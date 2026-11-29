@@ -1,3 +1,6 @@
+import { t } from '../i18n.js';
+import { escapeAttr } from './html.js';
+
 // Clockwise pod order; keep aligned with the `.gf-pod-grid` CSS placement.
 const POD_COLUMNS = ['left', 'right', 'right', 'left'];
 
@@ -35,7 +38,7 @@ export function planechaseHtml(state, actions, { t, escapeHtml, escapeAttr, rend
   return `
       <div class="gf-planechase">
         <div class="gf-planechase-plane">
-          <span class="gf-planechase-label" title="Aktive Ebene (Regel 901.7)">🌌 Ebene</span>
+          <span class="gf-planechase-label" title="${escapeAttr(t('bd.planar.activeTitle'))}">${t('bd.planar.active')}</span>
           <!-- Deliberately no data-hover-card: a plane is not in the card
                cache at all (the bulk importer drops the "planar" layout), so
                a hover lookup by name could only ever miss. Note: no

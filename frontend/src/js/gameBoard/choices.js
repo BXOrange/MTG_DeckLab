@@ -65,8 +65,11 @@ export function createChoiceRenderer(ctx) {
   // rather than being fully blocked.
   function pendingChoiceHtml(pending, aside = false) {
     const icon = CHOICE_ICONS[pending.kind] || '❔';
-    const heading = pending.kind === 'proliferate' ? t('bd.proliferate.title')
-      : pending.prompt || pending.description || t('bd.choice.needed');
+    const heading = {
+      proliferate: 'bd.proliferate.title',
+      graveyard_replacement: 'bd.graveyardReplacement.title',
+    }[pending.kind];
+    const title = heading ? t(heading) : pending.prompt || pending.description || t('bd.choice.needed');
     const body = pending.kind === 'proliferate'
       ? proliferateChoiceHtml(pending)
       : pending.kind === 'graveyard_replacement'
@@ -100,7 +103,7 @@ export function createChoiceRenderer(ctx) {
           <div class="gf-modal-head">
             <span class="gf-modal-icon">${icon}</span>
             <div>
-              <h4>${escapeHtml(heading)}</h4>
+              <h4>${escapeHtml(title)}</h4>
               <p class="gf-modal-who">${escapeHtml(t('bd.choice.forWhom', { name: playerName(pending.player_id) }))}</p>
               ${pending.source_name ? `<p class="gf-modal-source">${escapeHtml(t('bd.choice.triggeredBy', { name: pending.source_name }))}</p>` : ''}
             </div>
@@ -231,7 +234,7 @@ export function createChoiceRenderer(ctx) {
       const img = card.card_id ? cardImageUrl(card.card_id, 'small', 'front') : null;
       return `<article class="gf-clash-card" data-hover-card="${escapeHtml(card.name || '')}"${printingHoverAttr(card.card_id)}>
         ${img ? `<img class="gf-lt-card-img" src="${escapeAttr(img)}" alt="${escapeAttr(card.name || '')}" loading="lazy">` : ''}
-        <span class="gf-lt-card-label">${escapeHtml(card.name || 'Karte')}</span>
+        <span class="gf-lt-card-label">${escapeHtml(card.name || t('bd.choice.cardFallback'))}</span>
       </article>`;
     }).join('');
     const buttons = (pending.options || []).map((opt) => {

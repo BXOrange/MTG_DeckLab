@@ -793,9 +793,9 @@ export function createGameBoardView(opts = {}) {
         if (res.status === 400) {
           setStatus(t('bd.msg.actionNotAllowed', { detail: serverErrorText(res.data?.detail) }), 'warning');
         } else if (res.status === 404) {
-          setStatus('Spielsitzung abgelaufen.', 'warning');
+          setStatus(t('bd.msg.sessionExpired'), 'warning');
         } else {
-          setStatus(`Fehler (${res.status}).`, 'warning');
+          setStatus(t('bd.msg.requestFailed', { status: res.status }), 'warning');
         }
       }
     });
@@ -1535,7 +1535,7 @@ export function createGameBoardView(opts = {}) {
     castTargeting = {
       instanceId: send.instance_id,
       requirements: Array.from({ length: count }, () => ({
-        label: 'zu tappende bleibende Karte', options: action.tap_cost.options, optional: false,
+        labelKey: action.tap_cost.untap ? 'bd.untap.permanent' : 'bd.tap.permanent', options: action.tap_cost.options, optional: false,
       })),
       reqIndex: 0, targets: [], x: send.x || 0, send,
       excludePicked: true, isTapChoice: true,
@@ -1661,7 +1661,7 @@ export function createGameBoardView(opts = {}) {
       .join('');
     return `
       <div class="gf-delayed-panel">
-        <h4>⏳ Geplant (Regel 603.7)</h4>
+        <h4>${t('bd.delayed.heading')}</h4>
         <ul class="gf-delayed-list">${items}</ul>
       </div>`;
   }

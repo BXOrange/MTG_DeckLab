@@ -105,6 +105,8 @@ class CollectiveEffortBrowserTest(unittest.TestCase):
                 pick({'instance_id': enchantment.instance_id})
                 pick({'player_id': 'p1'})
                 self.assertIsNone(page.evaluate('window.lastAction || null'))
+                self.assertIn('Permanent to tap', page.locator('.gf-target-modal h4').inner_text())
+                self.assertIn('Cancel', page.locator('[data-cast-target-cancel]').inner_text())
                 pick({'instance_id': chosen[0].instance_id})
                 self.assertFalse(page.evaluate('''iid => [...document.querySelectorAll('[data-cast-target-pick]')]
                     .some(el => JSON.parse(el.dataset.castTargetPick).target?.instance_id === iid)''', chosen[0].instance_id))

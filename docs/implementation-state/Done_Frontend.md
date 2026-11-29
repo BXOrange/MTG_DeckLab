@@ -366,7 +366,7 @@ or interaction redesign has been delivered.
 
 ### BUG-61: Void-counter choice on the shared board
 
-- **What:** the `graveyard_replacement` choice renders as a checkbox list in `gameBoardView.js` (`graveyardReplacementHtml`), reusing proliferate's draft state and its confirm/clear handlers through a `SELECTION_KINDS` set. The hint and "None (plain exile)" come from `bd.graveyardReplacement.*` in both locales. The heading is engine-built German, like proliferate's (VIS-21).
+- **What:** the `graveyard_replacement` choice renders as a checkbox list in `gameBoardView.js` (`graveyardReplacementHtml`), reusing proliferate's draft state and its confirm/clear handlers through a `SELECTION_KINDS` set. The heading, hint, and "None (plain exile)" come from `bd.graveyardReplacement.*` in both locales.
 - **Validation:** real Chromium via Playwright on a Replay board in play mode: Dauthi Voidwalker plus Rest in Peace, three Grizzly Bears dying, the first box ticked and confirmed. Exactly that card got the void counter, with no page errors.
 
 ### PAR-181: X-dependent copy originals and tap-X costs on the shared board
@@ -545,6 +545,12 @@ or interaction redesign has been delivered.
 - Cryptic Cruiser, Oracle of Dust, and Void Attendant use the shared cost modal to choose which opponent-owned exiled card goes to its owner's graveyard. The board sends the choice as `opponent_exile_choices` and carries any announced target through the payment step.
 - The engine blanks the names of face-down exiled cards for unauthorized players (RULE 406.3). The modal displays those cards with a generic label. Face-down exile pile grouping and random selection (RULE 406.4) remain an engine limitation.
 - Chromium tests activate all three cards through the board and verify payment with the second offered card. Backend tests cover name visibility and the session payment contract.
+
+### Shared-board picker localization (VIS-21)
+
+- The tap-cost prompts for direct activation, mana dropdowns, and cast announcements use the selected language. Tap-cost drafts store translation keys and resolve them when rendered.
+- The board also localizes the damage distribution and mana split controls, picker buttons, empty zones, card controls, and static-effect labels.
+- Chromium regression tests cover both tap-cost activation routes in English and German and the cast payment route with Collective Effort.
 
 ## Multiplayer Lobby
 

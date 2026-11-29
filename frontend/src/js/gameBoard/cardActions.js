@@ -88,7 +88,7 @@ export function cardActionButtons(cardActions, attack) {
         a.replicate_costs?.length ? 'Replicate' : null,
         a.splice_ids?.length ? `Splice (${(a.splice_names || []).join(', ')})` : null,
         a.has_kicker ? (a.kicker_keyword === 'squad' ? 'Squad' : a.kicker_keyword === 'offspring' ? 'Offspring' : 'Kicker') : null,
-        a.pay_additional ? a.additional_cost_label || 'Zusatzkosten' : null,
+        a.pay_additional ? a.additional_cost_label || t('bd.cast.additionalCost') : null,
         a.bargained ? 'Bargain' : null,
         a.gift_opponent_id ? t('bd.cast.giftSuffix', { name: a.gift_opponent_name || a.gift_opponent_id }) : null,
       ].filter(Boolean).join(', ');
@@ -107,7 +107,7 @@ export function cardActionButtons(cardActions, attack) {
           { type: 'cast_spell', instance_id: a.instance_id, name: a.name, face: a.face, mode: a.mode, entwine: a.entwine, alt_cost: !!a.alt_cost, warp: a.warp, evoke: a.evoke, surge: a.surge, blitz: a.blitz, pay_additional: a.pay_additional, bargained: a.bargained, gift_opponent_id: a.gift_opponent_id, splice_ids: a.splice_ids, free: !!a.free },
           t(a.blitz != null ? 'bd.cast.blitzPlain' : a.surge ? 'bd.cast.surgePlain' : a.evoke ? 'bd.cast.evokePlain' : 'bd.cast.castPlain', {
             mode: a.warp ? `${modeHint(a)} Warp (${a.warp_cost_label || a.cost_label})` : a.blitz != null ? `${modeHint(a)} (${a.blitz_cost_label || a.cost_label})` : modeHint(a),
-            hint: `${hint}${a.pay_additional ? ` + ${a.additional_cost_label || 'Zusatzkosten'}` : ''}${a.bargained ? ' + Bargain' : ''}${giftHint(a)}`,
+            hint: `${hint}${a.pay_additional ? ` + ${a.additional_cost_label || t('bd.cast.additionalCost')}` : ''}${a.bargained ? ' + Bargain' : ''}${giftHint(a)}`,
             face: faceHint(a),
           })
         )
@@ -140,7 +140,7 @@ export function cardActionButtons(cardActions, attack) {
       buttons.push(`
         <div class="gf-cast-x">
           <input type="number" min="${a.min_x || 0}" max="${a.max_x}" value="${a.max_x}" data-x-input="${a.instance_id}" />
-          <button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-activate-x='${escapeAttr(JSON.stringify({ iid: a.instance_id, ability_index: a.ability_index, mode: a.mode }))}'>⚡ ${renderOracleText(a.cost_label || 'Aktivieren')} (X)${modeHint(a)}</button>
+          <button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-activate-x='${escapeAttr(JSON.stringify({ iid: a.instance_id, ability_index: a.ability_index, mode: a.mode }))}'>⚡ ${renderOracleText(a.cost_label || t('bd.cast.activateDefault'))} (X)${modeHint(a)}</button>
         </div>
       `);
     } else if (a.type === 'activate_ability' && a.power_tap_cost) {
@@ -151,32 +151,32 @@ export function cardActionButtons(cardActions, attack) {
       // which ones is the player's own choice, not an engine auto-pick.
       const startInfo = JSON.stringify({ iid: a.instance_id, type: 'activate_ability', ability_index: a.ability_index, mode: a.mode });
       buttons.push(
-        `<button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-tap-choice-start='${escapeAttr(startInfo)}'>⚡ ${renderOracleText(a.cost_label || 'Aktivieren')}${modeHint(a)}</button>`
+        `<button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-tap-choice-start='${escapeAttr(startInfo)}'>⚡ ${renderOracleText(a.cost_label || t('bd.cast.activateDefault'))}${modeHint(a)}</button>`
       );
     } else if (a.type === 'activate_ability' && a.counter_cost) {
       // PAR-247: "Remove a counter from a permanent you control" -- the picker asks for the holder and kind.
       const startInfo = JSON.stringify({ iid: a.instance_id, ability_index: a.ability_index, mode: a.mode });
       buttons.push(
-        `<button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-counter-choice-start='${escapeAttr(startInfo)}'>⚡ ${renderOracleText(a.cost_label || 'Aktivieren')}${modeHint(a)}</button>`
+        `<button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-counter-choice-start='${escapeAttr(startInfo)}'>⚡ ${renderOracleText(a.cost_label || t('bd.cast.activateDefault'))}${modeHint(a)}</button>`
       );
     } else if (a.type === 'activate_ability' && a.discard_cost) {
       // Cost includes "Discard a <type> card" (RULE 602.2b) — which cards pay it is the player's own choice.
       const startInfo = JSON.stringify({ iid: a.instance_id, type: 'activate_ability', ability_index: a.ability_index, mode: a.mode });
       buttons.push(
-        `<button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-discard-activate-start='${escapeAttr(startInfo)}'>⚡ ${renderOracleText(a.cost_label || 'Aktivieren')}${modeHint(a)}</button>`
+        `<button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-discard-activate-start='${escapeAttr(startInfo)}'>⚡ ${renderOracleText(a.cost_label || t('bd.cast.activateDefault'))}${modeHint(a)}</button>`
       );
     } else if (a.type === 'activate_ability' && a.sacrifice_cost) {
       // Cost includes "Sacrifice a <type>" (RULE 602.1) — which permanent
       // pays it is the player's own choice, not an engine auto-pick.
       const startInfo = JSON.stringify({ iid: a.instance_id, type: 'activate_ability', ability_index: a.ability_index, mode: a.mode });
       buttons.push(
-        `<button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-sacrifice-choice-start='${escapeAttr(startInfo)}'>⚡ ${renderOracleText(a.cost_label || 'Aktivieren')}${modeHint(a)}</button>`
+        `<button type="button" class="gf-card-action${loyaltyModifierClass(a.cost_label)}" data-sacrifice-choice-start='${escapeAttr(startInfo)}'>⚡ ${renderOracleText(a.cost_label || t('bd.cast.activateDefault'))}${modeHint(a)}</button>`
       );
     } else if (a.type === 'activate_ability') {
       buttons.push(
         actionButton(
           { type: 'activate_ability', instance_id: a.instance_id, ability_index: a.ability_index, mode: a.mode, name: a.name },
-          `⚡ ${renderOracleText(a.cost_label || 'Aktivieren')}${modeHint(a)}`,
+          `⚡ ${renderOracleText(a.cost_label || t('bd.cast.activateDefault'))}${modeHint(a)}`,
           loyaltyModifierClass(a.cost_label)
         )
       );
@@ -213,7 +213,7 @@ export function cardActionButtons(cardActions, attack) {
       if (optsList.length > 1) {
         const text = extraCost
           ? `${renderOracleText(a.cost_label)} →`
-          : '⟳ Tappen';
+          : `⟳ ${t('bd.tap.action')}`;
         buttons.push(manaChoiceControlHtml(
           a, optsList, 'tap_for_mana', text,
           { sacrificeCost: Boolean(a.sacrifice_cost) },
@@ -223,7 +223,7 @@ export function cardActionButtons(cardActions, attack) {
           const glyph = escapeHtml(manaOptionLabel(opt));
           const text = extraCost
             ? `${renderOracleText(a.cost_label)} → ${glyph}`
-            : '⟳ Tappen';
+            : `⟳ ${t('bd.tap.action')}`;
           if (a.tap_cost) {
             // Which Elves pay the "tap N" part is the player's own choice
             // (RULE 602.1) — open the picker instead of sending right away.

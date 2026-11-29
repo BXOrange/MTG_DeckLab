@@ -20,7 +20,7 @@ import { escapeHtml, escapeAttr, printingHoverAttr } from './html.js';
 // otherwise centres it).
 export function effectSummaryHtml(o) {
   const trace = [...(o.static_trace || [])];
-  if (o.is_creature && o.damage_marked) trace.push({ source: 'Schaden in diesem Zug', description: `−${o.damage_marked} Widerstandskraft (Anzeige)`, power: o.power, toughness: o.toughness - o.damage_marked, duration: 'end_of_turn' });
+  if (o.is_creature && o.damage_marked) trace.push({ source: t('bd.eff.damageThisTurn'), description: t('bd.eff.damageDisplay', { damage: o.damage_marked }), power: o.power, toughness: o.toughness - o.damage_marked, duration: 'end_of_turn' });
   if (!trace.length || o.instance_id == null) return '';
   const popId = `gf-eff-pop-${o.instance_id}`;
   const ptResult = o.power != null && o.toughness != null ? `${o.power}/${o.toughness - (o.damage_marked || 0)}` : null;
@@ -78,7 +78,7 @@ export function colorSplitHtml(a, kind) {
   const actionInfo = JSON.stringify({ type: kind, instance_id: a.instance_id, ability_index: a.ability_index });
   return `
     <div class="gf-mana-split" data-split-total="${total}" data-split-action='${escapeAttr(actionInfo)}'>
-      <span class="gf-split-hint">Farbkombination (${label}):</span>
+      <span class="gf-split-hint">${escapeHtml(t('bd.split.colorCombination', { amount: label }))}</span>
       ${inputs}
       <button type="button" class="gf-card-action" data-split-confirm>${t('bd.split.generate')}</button>
     </div>`;
@@ -122,7 +122,7 @@ export function castTargetHtml(a) {
   });
   const label = a.type === 'activate_ability'
     ? `${renderOracleText(t('bd.cast.activateLabel', { cost: a.cost_label || t('bd.cast.activateDefault') }))}${modeHint(a)}`
-    : `${renderOracleText(t(a.blitz != null ? 'bd.cast.blitzLabel' : a.surge ? 'bd.cast.surgeLabel' : a.evoke ? 'bd.cast.evokeLabel' : 'bd.cast.castLabel', { mode: a.warp ? `${modeHint(a)} Warp (${a.warp_cost_label || a.cost_label})` : a.blitz != null ? `${modeHint(a)} (${a.blitz_cost_label || a.cost_label})` : modeHint(a), face: faceHint(a) }))}${a.pay_additional ? ` + ${a.additional_cost_label || 'Zusatzkosten'}` : ''}${a.bargained ? ' + Bargain' : ''}${giftHint(a)}`;
+    : `${renderOracleText(t(a.blitz != null ? 'bd.cast.blitzLabel' : a.surge ? 'bd.cast.surgeLabel' : a.evoke ? 'bd.cast.evokeLabel' : 'bd.cast.castLabel', { mode: a.warp ? `${modeHint(a)} Warp (${a.warp_cost_label || a.cost_label})` : a.blitz != null ? `${modeHint(a)} (${a.blitz_cost_label || a.cost_label})` : modeHint(a), face: faceHint(a) }))}${a.pay_additional ? ` + ${a.additional_cost_label || t('bd.cast.additionalCost')}` : ''}${a.bargained ? ' + Bargain' : ''}${giftHint(a)}`;
   const lc = a.type === 'activate_ability' ? loyaltyModifierClass(a.cost_label) : '';
   const lockedHint = a.locked ? `<span class="hint">Ohne Kicker: ${escapeHtml(a.lock_reason || t('bd.cast.noValidTarget'))}</span>` : '';
   return `<div class="gf-cast-targets">${lockedHint}${xField}${kickerFieldHtml(a)}${replicateFieldsHtml(a)}<button type="button" class="gf-card-action${lc}" data-cast-target-start='${escapeAttr(startInfo)}'>${label}</button></div>`;
@@ -167,7 +167,7 @@ export function lookTopChoiceHtml(pending) {
       if (opt.id === 'decline') {
         const action = JSON.stringify({ type: 'decline' });
         return `<button type="button" class="gf-lt-card gf-lt-decline" data-action='${escapeAttr(action)}'>
-          <span class="gf-lt-decline-label">${escapeHtml(opt.label || 'Fertig')}</span>
+          <span class="gf-lt-decline-label">${escapeHtml(opt.label || t('bd.cast.finishCostChoice'))}</span>
         </button>`;
       }
       const action = JSON.stringify({ type: 'choose', option_id: opt.id, instance_id: opt.instance_id, name: opt.label });

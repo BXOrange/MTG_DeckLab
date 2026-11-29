@@ -163,7 +163,7 @@ export function createCardRenderer(ctx) {
     // an actual transform (RULE 712.6 stays a real game action, offered
     // instead among `buttons` when the card's own ability allows it).
     const flipButton = o.has_back_face
-      ? `<button type="button" class="gf-card-flip" data-flip-toggle="${o.instance_id}" title="Andere Seite ansehen" aria-label="Andere Seite ansehen">🔄</button>`
+      ? `<button type="button" class="gf-card-flip" data-flip-toggle="${o.instance_id}" title="${escapeAttr(t('bd.tile.flip'))}" aria-label="${escapeAttr(t('bd.tile.flip'))}">🔄</button>`
       : '';
     const draggable = reorderable || (cardActions && cardActions.some(isPlayableCardAction));
     const dragAttrs = draggable ? ` draggable="true" data-draggable-card="true"` : '';
@@ -273,7 +273,7 @@ export function createCardRenderer(ctx) {
     // Cards actually *in* the array for someone else's hand are ones the
     // server chose to send, i.e. revealed — always shown, whatever the
     // toggle says.
-    if (!isOwn || !p.hand.length) return objGrid(p.hand, 'leer', byInstance, pending);
+    if (!isOwn || !p.hand.length) return objGrid(p.hand, t('bd.zone.empty'), byInstance, pending);
     const imageCache = getState().imageCache;
     return `<div class="card-grid" data-order-zone="${escapeAttr(`hand:${p.id}`)}">${orderedByLocal(`hand:${p.id}`, p.hand).map(o =>
       objCard(o, imageCache, pending ? [] : byInstance[o.instance_id] || [], true)
@@ -532,7 +532,7 @@ export function createCardRenderer(ctx) {
   function collapsibleZoneHtml(cls, label, key, count, bodyHtml) {
     const empty = count === 0;
     if (empty) {
-      return `<div class="gf-zone ${cls}"><h4>${escapeHtml(label)} (0) — <span class="gf-zone-empty">leer</span></h4></div>`;
+      return `<div class="gf-zone ${cls}"><h4>${escapeHtml(label)} (0) — <span class="gf-zone-empty">${t('bd.zone.empty')}</span></h4></div>`;
     }
     const open = ctx.expandedZones.has(key);
     return `

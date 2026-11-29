@@ -129,7 +129,7 @@ export function createCastController(ctx) {
       const count = action.tap_cost.count === 'x' ? x : action.tap_cost.count;
       ctx.castTargeting = { instanceId: ct.instanceId, send: payload, x,
         requirements: Array.from({ length: count }, () => ({
-          label: action.tap_cost.untap ? t('bd.untap.permanent') : 'zu tappende bleibende Karte', options, optional: false,
+          labelKey: action.tap_cost.untap ? 'bd.untap.permanent' : 'bd.tap.permanent', options, optional: false,
           shared_creature_type: action.tap_cost.shared_creature_type,
         })),
         reqIndex: 0, targets: [], excludePicked: true, isTapChoice: true,
@@ -516,7 +516,7 @@ export function createCastController(ctx) {
           <div class="gf-modal-head">
             <span class="gf-modal-icon">${modalGlyph}</span>
             <div>
-              <h4>${heading}: ${escapeHtml(req.label || '')}</h4>
+              <h4>${heading}: ${escapeHtml(req.labelKey ? t(req.labelKey) : (req.label || ''))}</h4>
               <p class="gf-modal-who">${escapeHtml(progress)}</p>
               ${aside ? `<p class="gf-modal-source">${escapeHtml(t('bd.cast.asideHint'))}</p>` : ''}
             </div>
@@ -524,7 +524,7 @@ export function createCastController(ctx) {
           </div>
           <div class="gf-choice-options">${buttons.join('')}</div>
           <div class="gf-modal-foot">
-            <button type="button" class="gf-decline" data-cast-target-cancel="${iid}">✕ Abbrechen</button>
+            <button type="button" class="gf-decline" data-cast-target-cancel="${iid}">✕ ${t('common.cancel')}</button>
           </div>
         </div>
       </div>
@@ -540,16 +540,16 @@ export function createCastController(ctx) {
       const fields = targets.map((target, row) => {
         const option = requirement?.options?.find((candidate) => target.player_id != null
           ? candidate.player_id === target.player_id : candidate.instance_id === target.instance_id);
-        return `<label>${escapeHtml(option?.name || `Ziel ${row + 1}`)}
+        return `<label>${escapeHtml(option?.name || t('bd.damage.target', { n: row + 1 }))}
           <input type="number" min="${escapeAttr(division.min_each)}" max="${escapeAttr(division.total)}" step="1" value="${escapeAttr(ct.damageDraft?.[index]?.[row] ?? division.min_each)}" data-damage-requirement="${escapeAttr(index)}" />
         </label>`;
       }).join('');
-      return `<fieldset><legend>${escapeHtml(requirement?.label || 'Schaden verteilen')} — insgesamt ${escapeHtml(division.total)}</legend>${fields}</fieldset>`;
+      return `<fieldset><legend>${escapeHtml(requirement?.label || t('bd.damage.distribute'))} — ${escapeHtml(t('bd.damage.total', { total: division.total }))}</legend>${fields}</fieldset>`;
     }).join('');
     return `<div class="gf-modal-overlay"><div class="gf-modal gf-target-modal" role="dialog" aria-modal="true">
-      <h4>Schaden verteilen</h4>${rows}<p data-damage-error role="alert"></p>
-      <div class="gf-modal-foot"><button type="button" data-damage-confirm>Bestätigen</button>
-        <button type="button" data-cast-target-cancel="${escapeAttr(ct.instanceId)}">✕ Abbrechen</button></div>
+      <h4>${t('bd.damage.distribute')}</h4>${rows}<p data-damage-error role="alert"></p>
+      <div class="gf-modal-foot"><button type="button" data-damage-confirm>${t('bd.common.confirm')}</button>
+        <button type="button" data-cast-target-cancel="${escapeAttr(ct.instanceId)}">✕ ${t('common.cancel')}</button></div>
     </div></div>`;
   }
 
@@ -691,7 +691,7 @@ export function createCastController(ctx) {
         allocations[index] = values;
       }
       if (!valid) {
-        ctx.root.querySelector('[data-damage-error]').textContent = 'Bitte den gesamten Schaden in ganzen Zahlen auf alle gewählten Ziele verteilen.';
+        ctx.root.querySelector('[data-damage-error]').textContent = t('bd.damage.invalidDistribution');
         return;
       }
       ct.allocatedDamage = allocations;
@@ -737,7 +737,7 @@ export function createCastController(ctx) {
           sum += n;
         });
         if (sum !== total) {
-          setStatus(`Summe muss genau ${total} sein (aktuell ${sum}).`, 'warning');
+          setStatus(t('bd.split.invalidTotal', { total, sum }), 'warning');
           render();
           return;
         }
@@ -779,7 +779,7 @@ export function createCastController(ctx) {
         // "N target X", `expandMultiTargetRequirements`) which still sends
         // `targets`.
         const requirements = Array.from({ length: count }, () => ({
-          label: action.exile_cost ? t(action.exile_cost.spell ? 'bd.exile.spell' : 'bd.exile.permanent') : action.tap_cost?.untap ? t('bd.untap.permanent') : 'zu tappende Kreatur', options, optional: false,
+          labelKey: action.exile_cost ? (action.exile_cost.spell ? 'bd.exile.spell' : 'bd.exile.permanent') : (action.tap_cost.untap ? 'bd.untap.permanent' : 'bd.tap.creature'), options, optional: false,
           shared_creature_type: action.tap_cost?.shared_creature_type,
         }));
         const send = info.type === 'activate_ability'

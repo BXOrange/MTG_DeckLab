@@ -29,9 +29,9 @@ export function staticEffectsPanelHtml(view, s) {
   const reductions = collectCostReductions(view.legal_actions || []);
   if (!actives.length && !traced.length && !reductions.length) {
     return `<div class="gf-statics"><h4>${t('bd.statics.panelHeading')}</h4>
-      <p class="empty-state">Zurzeit keine statischen Effekte im Spiel.</p></div>`;
+      <p class="empty-state">${t('bd.statics.none')}</p></div>`;
   }
-  const layerLabel = (l) => (l === 'cost' ? 'Kosten (601.2f)' : `Layer ${l}`);
+  const layerLabel = (l) => (l === 'cost' ? t('bd.statics.costLayer') : `Layer ${l}`);
   // A continuous effect's two *bounds* (Regel 611 duration, Regel 613.6
   // "solange"-Bedingung) are shown next to what it does — an effect that
   // ends at end of combat, or that is currently switched off because its
@@ -42,7 +42,7 @@ export function staticEffectsPanelHtml(view, s) {
     const bits = [];
     if (e.duration) bits.push(`<span class="gf-static-duration">⏳ ${escapeHtml(e.duration)}</span>`);
     if (e.condition) bits.push(`<span class="gf-static-condition">❓ ${escapeHtml(e.condition)}</span>`);
-    if (e.condition && e.active === false) bits.push('<span class="gf-static-inactive">inaktiv</span>');
+    if (e.condition && e.active === false) bits.push(`<span class="gf-static-inactive">${t('bd.statics.inactive')}</span>`);
     return bits.join(' ');
   };
   const activeList = actives.length
@@ -77,7 +77,7 @@ export function staticEffectsPanelHtml(view, s) {
     .join('');
 
   const costBlock = reductions.length
-    ? `<div class="gf-static-costs"><h5>Kostenanpassungen</h5><ul class="gf-static-list">${reductions
+    ? `<div class="gf-static-costs"><h5>${t('bd.statics.costAdjustments')}</h5><ul class="gf-static-list">${reductions
         .map((r) => `<li><strong>${escapeHtml(r.name)}</strong>: ${escapeHtml(r.base)} → ${escapeHtml(r.effective)}</li>`)
         .join('')}</ul></div>`
     : '';
@@ -97,7 +97,7 @@ export function playerCountersHtml(p, s, view) {
   if (poison > 0) {
     // RULE 704.5c: ten poison counters and that player loses.
     bits.push(
-      `<span class="gf-pcounter${poison >= 10 ? ' gf-pcounter--lethal' : ''}" title="Giftmarken (Regel 704.5c: 10 = verloren)">☠️ ${poison}/10</span>`,
+      `<span class="gf-pcounter${poison >= 10 ? ' gf-pcounter--lethal' : ''}" title="${escapeAttr(t('bd.counter.poisonTitle'))}">☠️ ${poison}/10</span>`,
     );
   }
   for (const [kind, amount] of Object.entries(p.counters || {})) {
@@ -132,7 +132,8 @@ export function playerCountersHtml(p, s, view) {
     const rooms = p.dungeon.rooms || [];
     const index = rooms.findIndex((r) => r.name === p.dungeon.current_room);
     const room = index >= 0 ? rooms[index] : null;
-    const title = `${p.dungeon.name} (Regel 309) — Raum ${index + 1}/${rooms.length}${room ? `: ${room.effect_text}` : ''}`;
+    const title = t('bd.dungeon.roomTitle', { name: p.dungeon.name, current: index + 1, total: rooms.length })
+      + (room ? `: ${room.effect_text}` : '');
     bits.push(
       `<span class="gf-pcounter gf-pcounter--designation" title="${escapeAttr(title)}">🗝️ ${escapeHtml(p.dungeon.current_room || p.dungeon.name)}</span>`,
     );
@@ -146,26 +147,26 @@ export function playerCountersHtml(p, s, view) {
   // its abilities functioning from there (902.4).
   if (p.vanguard) {
     bits.push(
-      `<span class="gf-pcounter gf-pcounter--designation" title="${escapeAttr(`Vanguard-Avatar (Regel 902): ${p.vanguard.name}`)}">🧝 ${escapeHtml(p.vanguard.name)}</span>`,
+      `<span class="gf-pcounter gf-pcounter--designation" title="${escapeAttr(t('bd.designation.vanguardTitle', { name: p.vanguard.name }))}">🧝 ${escapeHtml(p.vanguard.name)}</span>`,
     );
   }
   // RULE 904: the archenemy's scheme deck, and any ongoing scheme still
   // face up (904.9).
   if (s.archenemy_id === p.id || (p.scheme_deck_count || 0) > 0) {
     bits.push(
-      `<span class="gf-pcounter gf-pcounter--designation" title="Erzfeind (Regel 904): Machenschaften im Stapel">😈 ${p.scheme_deck_count || 0}</span>`,
+      `<span class="gf-pcounter gf-pcounter--designation" title="${escapeAttr(t('bd.designation.archenemyTitle'))}">😈 ${p.scheme_deck_count || 0}</span>`,
     );
   }
   for (const scheme of p.ongoing_schemes || []) {
     bits.push(
-      `<span class="gf-pcounter" title="${escapeAttr(`Andauernde Machenschaft (Regel 904.9): ${scheme.name}`)}">📜 ${escapeHtml(scheme.name)}</span>`,
+      `<span class="gf-pcounter" title="${escapeAttr(t('bd.designation.schemeTitle', { name: scheme.name }))}">📜 ${escapeHtml(scheme.name)}</span>`,
     );
   }
   const emblems = p.emblems || [];
   if (emblems.length) {
     const titles = emblems.map((e) => e.description || '').join(' · ');
     bits.push(
-      `<span class="gf-pcounter" title="${escapeAttr(`Embleme (Regel 114): ${titles}`)}">🎖️ ${emblems.length}</span>`,
+      `<span class="gf-pcounter" title="${escapeAttr(t('bd.designation.emblemsTitle', { names: titles }))}">🎖️ ${emblems.length}</span>`,
     );
   }
   const cmd = commanderDamageHtml(p.commander_damage, view);

@@ -94,9 +94,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 - **VIS-9 · Accessibility** — alt-text on cards, tab navigation,
   high-contrast mode. docs/05 PART 10.
 - **VIS-10 · Responsive/mobile layout** — only checked at desktop width; at 375px the app header (`.app-header-right`) overflows the page and the sidebar must be collapsed by hand.
-- **VIS-21 · Hard-coded German picker labels.** `gameBoardView.js` passes literal German labels to the tap-cost
-  pickers ('zu tappende Kreatur', 'zu tappende bleibende Karte', ~lines 3222, 3355, 3495), so the English UI
-  shows German. Move them into `locales/de|en/board.js` keys and sweep the board for other literal UI text.
 
 ## DB — Database
 
