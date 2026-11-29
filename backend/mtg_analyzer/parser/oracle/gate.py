@@ -89,7 +89,7 @@ _ATTACH_KEYWORDS = frozenset({"equip", "fortify", "reconfigure"})
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1081"
+PARSER_VERSION = "1088"
 
 
 def parser_source_hash() -> str:
@@ -614,6 +614,7 @@ def _parse_cache_key(card: Any) -> tuple[Any, ...]:
         getattr(card, "type_line", "") or "",
         getattr(card, "name", "") or "",
         getattr(card, "oracle_text", "") or "",
+        getattr(card, "mana_cost_string", "") or "",
         tuple(getattr(card, "keywords", None) or ()),
         bool(getattr(card, "is_instant", False)),
         bool(getattr(card, "is_sorcery", False)),
@@ -1105,6 +1106,20 @@ def _spell_mv_antecedent_ok(spec: AbilitySpec) -> bool:
     event = (spec.trigger or {}).get("event") if spec.ability_kind == "triggered" else None
     events = event if isinstance(event, list) else [event]
     return bool(events) and all(e in _SPELL_MV_EVENTS for e in events)
+
+
+def _becomes_x_antecedent_ok(spec: AbilitySpec, card: Any) -> bool:
+    """RULE 107.3a: X plus a constant in a base-P/T change needs an announced X."""
+    reads_x = any(
+        kind == "bind" and params.get("name") == "becomes_power"
+        and (params.get("amount") or {}).get("amount") == "x"
+        for kind, params in _effect_nodes(spec)
+    )
+    if not reads_x:
+        return True
+    if spec.ability_kind == "activated":
+        return "{x}" in (spec.cost or {}).get("text", "").lower()
+    return spec.ability_kind == "spell_effect" and "{x}" in (getattr(card, "mana_cost_string", "") or "").lower()
 
 
 def _spell_name_antecedent_ok(spec: AbilitySpec) -> bool:
@@ -2771,6 +2786,9 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
             all_claimed = False
             unclaimed.append(spec.raw_text)
         if not _action_limit_ok(spec):
+            all_claimed = False
+            unclaimed.append(spec.raw_text)
+        if not _becomes_x_antecedent_ok(spec, card):
             all_claimed = False
             unclaimed.append(spec.raw_text)
         if not _dig_x_ok(spec) or not _amass_x_ok(spec) or not _tap_x_cost_ok(spec) or not _cast_window_ok(spec) \

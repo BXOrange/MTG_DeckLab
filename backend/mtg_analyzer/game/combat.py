@@ -35,6 +35,7 @@ from ..models.cards.card_query import name_matches
 from .attack_scope import attacks_opponent_of
 from ..parser.oracle.catalogue.levels import leveler_base_text
 from ..parser.oracle.catalogue.station import station_base_text
+from ..parser.oracle.catalogue.static_rows.keyword_flags import flag_keywords_and_ward
 
 if TYPE_CHECKING:  # pragma: no cover - typing only, avoids a model→game cycle
     from ..models.cards.card import Card
@@ -127,7 +128,7 @@ _ORACLE_PATTERNS: dict[str, re.Pattern[str]] = {
 #: quality on a multi-protection permanent ("Protection from red and from
 #: blue" — the Sword-of-X-and-Y cycle), so the *clause* is captured whole and
 #: `protections_of` splits it on " and from " to recover each quality.
-_PROTECTION_RE = re.compile(r"protection from ([a-z][a-z ]*?)(?=[.,;\n]|$)")
+_PROTECTION_RE = re.compile(r"protection from ([a-z][a-z ]*?)(?=[.,;\n(]|$)")
 
 #: "protection from <quality>" qualities that name a card type rather than a
 #: colour/"creatures"/blanket form, mapped to the `Card` attribute that
@@ -196,7 +197,7 @@ def keywords_of(card: "Card") -> frozenset[str]:
         for slug, pattern in _ORACLE_PATTERNS.items():
             if pattern.search(text):
                 found.add(slug)
-        if _PROTECTION_RE.search(text):
+        if protections_of_text(text):
             found.add("protection")
     return frozenset(found)
 
@@ -214,22 +215,24 @@ def protections_of_text(text: str) -> frozenset[str]:
     static ability's rewritten text (`GameObject.effective_oracle_text`) can
     be checked the same way as a card's printed text (`protections_of`).
     """
-    text = (text or "").lower()
     quals: set[str] = set()
-    for match in _PROTECTION_RE.finditer(text):
-        clause = match.group(1)
-        for quality in re.split(r"\s+and\s+from\s+", clause):
-            quality = quality.strip()
-            if not quality:
+    for line in (text or "").lower().splitlines():
+        if "protection from " not in line:
+            continue
+        # RULE 702.16a: only the printed keyword list supplies intrinsic protection.
+        # Protection inside an instruction is installed by that ability's effect.
+        for item in line.split(","):
+            item = item.strip().removeprefix("and ")
+            match = _PROTECTION_RE.match(item)
+            if not match:
+                if flag_keywords_and_ward(item) is None:
+                    break
                 continue
-            if quality in ("everything",):
-                quals.add("everything")
-            elif quality in ("all colors", "all colours"):
-                quals.add("all_colors")
-            elif quality in _COLOUR_WORDS:
-                quals.add(_COLOUR_WORDS[quality])
-            else:
-                quals.add(quality)
+            for quality in re.split(r"\s+and\s+from\s+", match[1].strip()):
+                if quality in ("all colors", "all colours"):
+                    quals.add("all_colors")
+                else:
+                    quals.add(_COLOUR_WORDS.get(quality, quality))
     return frozenset(quals)
 
 

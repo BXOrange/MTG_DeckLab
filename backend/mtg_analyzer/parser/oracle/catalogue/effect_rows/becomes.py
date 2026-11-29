@@ -38,7 +38,7 @@ from ..subgrammars import (
 )
 from ..named_groups import OF_YOU, battlefield_group
 from ...spec import CHOSEN_COLOR_SENTINEL, CHOSEN_COLORS_SENTINEL, CHOSEN_LAND_TYPE_SENTINEL, EffectSpec
-from ..clause_reading import ClauseReading, REVEALED, REVEALED_REFERENT
+from ..clause_reading import CREATED, ClauseReading, REVEALED, REVEALED_REFERENT
 from .shared import compile_clause, EffectHandler, ANY_NUMBER_TARGET_CAP, SELF_SUBJECT
 
 #: The reading under which a bare "it" is the ability's own source.
@@ -81,11 +81,16 @@ _COLOR_LIST = rf"(?:{_COLOR_WORD})(?: and (?:{_COLOR_WORD}))*"
 _DURATION = rf"{FIXED_DURATION_PATTERN}|{'|'.join(re.escape(w) for w in _WHILE_SOURCE_ON_BATTLEFIELD)}"
 
 _KEYWORDS = r"[a-z0-9{},' ]+?"
+_FIXED_PROTECTION = re.compile(r"protection from (white|blue|black|red|green|colorless)")
 _BODY = (
     rf"(?:(?P<colors>colorless|{_ALL_COLORS}|{_COLOR_LIST})"
     r"|the (?P<choice>color or colors|color|basic land type) of your choice"
     r"|(?P<art>an? )?(?P<legendary>legendary )?(?:(?P<lp>\d+|x)/(?P<lt>\d+|x) )?(?P<words>[a-z' -]+?)"
-    r"(?: with (?:base )?power and toughness (?:(?P<bp>\d+|x)/(?P<bt>\d+|x)|(?P<each>each equal to its mana value)))?)"
+    rf"(?: with (?:(?P<pt_kw>{_KEYWORDS}) and )?(?:base )?power and toughness "
+    r"(?:(?P<bp>\d+|x)/(?P<bt>\d+|x)|(?P<each>each equal to its mana value)"
+    r"|(?P<spell_mv>each equal to that spell's mana value)"
+    r"|each equal to x plus (?P<x_plus>\d+)"
+    r"|(?P<source_pt>equal to ~'s power and toughness)))?)"
     r"(?: named (?P<name_before>[a-z0-9', -]+?))?"
     # "... base power and toughness 8/8, flying, and first strike"
     r"(?P<ckw>,(?! loses)(?: [a-z ]+?,)+ and (?!gains|has|loses)[a-z ]+?)?"
@@ -107,7 +112,7 @@ _SUBJECT = (
     rf"(?:(?P<may>you may have )?(?:{TARGET}|(?P<extra>{_EXTRA_TARGET_ALT})|(?P<own>~))|(?P<group>{'|'.join(_GROUPS)})|(?P<multi>1 or more target creatures))"
 )
 _BECOMES_RE = compile_clause(
-    rf"(?:(?P<lead>{_DURATION}), )?{_SUBJECT} (?P<verb>becomes?) {_BODY}(?: (?P<dur>{_DURATION}))?"
+    rf"(?:(?P<lead>{_DURATION}), )?(?:{_SUBJECT}|(?P<pronoun>it)) (?P<verb>becomes?) {_BODY}(?: (?P<dur>{_DURATION}))?"
     rf"(?:\. it'?s still an? (?P<still_sentence>{'|'.join(_RETAINED_TYPES)}))?"
 )
 
@@ -154,6 +159,10 @@ def _pt_static(m: re.Match[str]) -> Optional[dict]:
     """The layer-7b ``pt_set`` of "base power and toughness N/M" / "N/M <type> creature" / "each equal to its mana value"."""
     if m.group("each"):
         return {"type": "pt_set", "params": {"pt_selector": "mana_value", "affects": "self"}}
+    if m.group("spell_mv") or m.group("source_pt") or m.group("x_plus"):
+        return {"type": "pt_set", "params": {
+            "power": "$becomes_power", "affects": "self",
+            "toughness": "$becomes_toughness" if m.group("source_pt") else "$becomes_power"}}
     power, toughness = m.group("bp") or m.group("lp"), m.group("bt") or m.group("lt")
     if power is None:
         return None
@@ -179,7 +188,9 @@ def _statics(m: re.Match[str], kind: Optional[str]) -> Optional[list[dict]]:
         if words is None:
             words = _land_type_words(m.group("words"))
             if (words is None or not target_kind_allowed(kind, _LAND_KINDS)
-                    or any(m.group(key) for key in ("addition", "ckw", "wkw", "kw", "ability", "wability", "losekw"))):
+                    or any(m.group(key) for key in (
+                        "addition", "ckw", "wkw", "kw", "ability", "wability", "losekw",
+                        "pt_kw", "spell_mv", "source_pt", "x_plus"))):
                 return None
             return [*statics, {"type": "type_change", "params": {
                 "set_land_types": [w.capitalize() for w in words], "affects": "self"}}]
@@ -216,9 +227,26 @@ def _statics(m: re.Match[str], kind: Optional[str]) -> Optional[list[dict]]:
             statics.append(pt)
     elif not m.group("loses"):
         return None
-    for group in ("ckw", "wkw", "kw"):
+    for group in ("pt_kw", "ckw", "wkw", "kw"):
         if m.group(group):
-            resolved = flag_keywords_and_ward(m.group(group).lstrip(", "))
+            keywords_text = m.group(group).lstrip(", ")
+            ordinary = []
+            protections = []
+            for part in re.split(r",|\band\b", keywords_text):
+                part = part.strip()
+                protection = _FIXED_PROTECTION.fullmatch(part)
+                if protection:
+                    protections.append(protection[1])
+                elif part:
+                    ordinary.append(part)
+            if protections:
+                # RULE 702.16a: protection carries a quality in a layer-6 static.
+                statics.append({"type": "grant_protection_static", "params": {
+                    "protections": protections, "affects": "self"}})
+                if not ordinary:
+                    continue
+                keywords_text = " and ".join(ordinary)
+            resolved = flag_keywords_and_ward(keywords_text)
             if resolved is None:
                 return None
             keywords, ward_cost = resolved
@@ -285,7 +313,7 @@ def _choice(m: re.Match[str], kind: Optional[str]) -> Optional[tuple[str, dict]]
         "set_land_types": [CHOSEN_LAND_TYPE_SENTINEL], "affects": "self"}}
 
 
-def _becomes(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+def _becomes(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
     if m.group("lead") and m.group("dur"):
         return None
     # Number agreement: "you may have ~ become" and a plural group take "become", every other subject "becomes".
@@ -296,7 +324,20 @@ def _becomes(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         return None  # a singular body takes its article, a plural group's body (artifact creatures) has none
     if m.group("group") and (m.group("choice") or m.group("words") is None or not m.group("words").endswith("creatures")):
         return None
-    found = _subject(m)
+    if m.group("pronoun"):
+        if not (m.group("spell_mv") or m.group("source_pt")):
+            return None  # Existing pronoun clauses use the shared object phrase.
+        if reading.previous_subject:
+            found = None, {
+                "target_kind": None, "previous_subject": True,
+                **({"referent": "created"} if reading.referents_of(CREATED) else {}),
+            }
+        elif reading.self_subject:
+            found = None, {"target_kind": None, "self_subject": True}
+        else:
+            return None
+    else:
+        found = _subject(m)
     if found is None:
         return None
     kind, subject = found
@@ -322,12 +363,27 @@ def _becomes(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if condition:
         params["condition"] = condition
     grant = EffectSpec("grant_until", params)
+    if m.group("spell_mv"):
+        # RULE 608.2h: use the cast event's mana value, including the announced X.
+        grant = _bind_pt(grant, "power", {"kind": "trigger_event", "field": "mana_value"})
+    elif m.group("x_plus"):
+        # RULE 107.3a: the amount uses the X announced for this cast or activation.
+        grant = _bind_pt(grant, "power", {"kind": "fixed", "amount": "x", "plus": int(m.group("x_plus"))})
+    elif m.group("source_pt"):
+        for stat in ("toughness", "power"):
+            grant = _bind_pt(grant, stat, {
+                "kind": "characteristic", "characteristic": stat, "of": "source"})
     if m.group("may"):
         return [EffectSpec("optional", {"effects": [grant.to_dict()]})]  # "you may have ~ become ..."
     if chosen is None:
         return [grant]
     # RULE 608.2d: the choice is made as the effect resolves; the tail reads it back through the placeholder.
     return [EffectSpec("choose_for_source", {"kind": chosen[0]}), EffectSpec("seq", {"effects": [grant.to_dict()]})]
+
+
+def _bind_pt(effect: EffectSpec, stat: str, amount: dict) -> EffectSpec:
+    return EffectSpec("bind", {
+        "name": f"becomes_{stat}", "amount": amount, "effects": [effect.to_dict()]})
 
 
 #: RULE 303.4f / 305.1c: "it becomes an Aura with enchant creature" (Cloudform, Lightform, Rageform). The permanent gains
@@ -436,7 +492,7 @@ def _has_base_pt_is_type(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 ROWS: list[EffectHandler] = [
     EffectHandler("becomes_reveal_measured_pt", _REVEAL_MEASURED_RE, _reveal_measured),
     EffectHandler("becomes_measured_pt", _MEASURED_RE, _measured_pt, reading_aware=True),
-    EffectHandler("becomes_characteristics", _BECOMES_RE, _becomes, fallback_for=(
+    EffectHandler("becomes_characteristics", _BECOMES_RE, _becomes, reading_aware=True, fallback_for=(
         "animate_quoted_cda", "animate_self", "animate_self_leading_eot", "animate_target",
         "animate_target_base_pt_order", "animate_target_leading_eot", "becomes_in_addition",
     )),

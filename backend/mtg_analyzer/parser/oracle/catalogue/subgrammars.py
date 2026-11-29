@@ -162,6 +162,7 @@ _UNMODELED_SUPERTYPES = frozenset({"basic", "world", "ongoing"})
 _ADJECTIVE_STATE_WORDS = frozenset({"attacking", "blocking", "tapped", "untapped"})
 _ADJECTIVE_COLOR_WORDS = frozenset(w for w in COLOR_LETTERS if w != "colorless")
 _ADJECTIVE_TYPE_WORDS = frozenset({"artifact", "enchantment", "land", "planeswalker"})
+_EXACT_TARGET_PT = r"-?\d+/-?\d+"
 
 
 def target_adjective_filter(word: str) -> Optional[dict]:
@@ -169,6 +170,11 @@ def target_adjective_filter(word: str) -> Optional[dict]:
     ``None`` (fail closed — a word that is none of the vocabulary is never guessed to be a subtype)."""
 
     w = word.lower()
+    if re.fullmatch(_EXACT_TARGET_PT, w):
+        # RULE 115.1: the target's current P/T must match both printed values.
+        power, toughness = map(int, w.split("/"))
+        return {"min_power": power, "max_power": power,
+                "min_toughness": toughness, "max_toughness": toughness}
     if w in _ADJECTIVE_STATE_WORDS:
         return None
     if w == "werewolf":
@@ -199,7 +205,8 @@ def _adjective_alternation() -> str:
 TARGET_ADJECTIVE = _adjective_alternation()
 # RULE 115.1: adjective slots compose as an intersection, never a discarded word.
 #: A comma between two negations ("target nonwhite, nonblack creature", Seize the Soul) stacks them like a space does.
-TARGET_ADJECTIVES = rf"(?:{TARGET_ADJECTIVE}|attacking|blocking|tapped|untapped)(?:(?: |, (?=non))(?:{TARGET_ADJECTIVE}|attacking|blocking|tapped|untapped))*"
+_TARGET_ADJECTIVE_PART = rf"(?:{TARGET_ADJECTIVE}|{_EXACT_TARGET_PT}|attacking|blocking|tapped|untapped)"
+TARGET_ADJECTIVES = rf"{_TARGET_ADJECTIVE_PART}(?:(?: |, (?=non)){_TARGET_ADJECTIVE_PART})*"
 
 
 def target_adjectives_filter(words: str) -> Optional[dict]:

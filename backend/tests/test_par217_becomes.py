@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_analyzer.game.binding.core import bind_from_catalogue
+from mtg_analyzer.game.combat import is_protected_from
 from mtg_analyzer.game.mana_abilities import mana_abilities_for
 from mtg_analyzer.models.cards.card import Card
+from mtg_analyzer.models.game.game_object import GameObject, Zone
 from mtg_analyzer.parser.oracle.gate import parse_oracle
 from mtg_analyzer.parser.oracle.segmenter import parse_effect_body
 from tests.support.game import creature, land
@@ -686,3 +689,234 @@ def test_resolving_mana_value_animation_captures_value_once():
 def test_color_subset_specs_bind_including_deferred_bodies(name):
     from tests.test_bug12_modeled_cards_bind import _bind_everything
     _bind_everything(DB.get_card(name))
+
+
+def test_opal_guardian_gains_flying_and_protection_when_it_animates():
+    eng = game()
+    card = Card(id='opal-guardian', name='Opal Guardian', type_line='Enchantment',
+                oracle_text='When an opponent casts a creature spell, if Opal Guardian is an enchantment, '
+                            'Opal Guardian becomes a 3/4 Gargoyle creature with flying and protection from red.')
+    assert parse_oracle(card).modeled
+    guardian = board(eng, card)
+    red_creature = GameObject(creature('Red creature', cost='{R}'), owner_id='p2', zone=Zone.HAND)
+    bind_from_catalogue(red_creature)
+    opponent = eng.state.player_by_id('p2')
+    opponent.hand.append(red_creature)
+    opponent.mana_pool.add('R', 1)
+    assert not is_protected_from(guardian, red_creature)
+
+    eng.state.active_player_index = 1
+    eng.cast_spell(opponent, red_creature)
+    eng.resolve_until_stable()
+    refresh(eng)
+
+    assert guardian.is_creature and not guardian.is_enchantment
+    assert guardian.has_subtype('Gargoyle')
+    assert (guardian.power, guardian.toughness) == (3, 4)
+    assert 'flying' in guardian.granted_keywords
+    assert is_protected_from(guardian, red_creature)
+
+
+def test_animation_declines_unmodeled_protection_quality():
+    assert parse_effect_body(
+        "target enchantment becomes a 4/4 giant creature with flying and protection from each of that spell's colors."
+    ) is None
+
+
+def test_island_of_wak_wak_sets_only_base_power_of_a_flying_target():
+    from mtg_analyzer.game.targeting import legal_targets
+
+    eng = game()
+    card = Card(id='island-of-wak-wak', name='Island of Wak-Wak', type_line='Land', is_land=True,
+                oracle_text='{T}: Target creature with flying has base power 0 until end of turn.')
+    assert parse_oracle(card).modeled
+    island = board(eng, card)
+    flier = board(eng, creature('Flier', power=3, toughness=4, oracle_text='Flying'), 'p2')
+    grounded = board(eng, creature('Grounded', power=3, toughness=4), 'p2')
+    ability = island.activated_abilities[0]
+    options = legal_targets(eng.state, 'p1', ability.effects[0].target_specs[0], island)
+    assert flier.instance_id in {entry['instance_id'] for entry in options}
+    assert grounded.instance_id not in {entry['instance_id'] for entry in options}
+
+    eng.activate_ability(eng.state.player_by_id('p1'), island, 0, targets=[flier])
+    eng.resolve_until_stable()
+    refresh(eng)
+    assert (flier.power, flier.toughness) == (0, 4)
+    end_turn(eng)
+    assert (flier.power, flier.toughness) == (3, 4)
+
+
+def test_power_toughness_and_keyword_grant_captures_the_group_at_resolution():
+    eng = game()
+    existing = board(eng, creature('Existing', power=1, toughness=2))
+    cast(eng, 'Until end of turn, creatures you control have base power and toughness 5/5 and gain trample.')
+    newcomer = board(eng, creature('Newcomer', power=1, toughness=2))
+    refresh(eng)
+    assert (existing.power, existing.toughness) == (5, 5)
+    assert 'trample' in existing.granted_keywords
+    assert (newcomer.power, newcomer.toughness) == (1, 2)
+    assert 'trample' not in newcomer.granted_keywords
+    end_turn(eng)
+    assert (existing.power, existing.toughness) == (1, 2)
+    assert 'trample' not in existing.granted_keywords
+
+
+def test_leading_duration_base_stats_resolve_on_the_previous_target():
+    eng = game()
+    target = board(eng, creature('Target', power=2, toughness=3))
+    cast(eng, 'Put a flying counter on target creature you control. '
+              'Until end of turn, it has base power and toughness 5/5.', [target])
+    refresh(eng)
+    assert (target.power, target.toughness) == (5, 5)
+    end_turn(eng)
+    assert (target.power, target.toughness) == (2, 3)
+    assert parse_effect_body('until end of turn, it has base power and toughness 5/5.') is None
+
+
+def test_sephiroth_only_makes_the_counter_optional():
+    card = DB.get_card('Sephiroth, Fallen Hero')
+    assert card is not None
+    parsed = parse_oracle(card)
+    assert parsed.modeled
+    trigger = next(spec for spec in parsed.specs if spec.ability_kind == 'triggered')
+    assert not trigger.optional
+    assert [effect.type for effect in trigger.effects] == ['optional', 'for_each']
+
+    eng = game()
+    target = board(eng, creature('Target', power=2, toughness=3))
+    cast(eng, 'Put a +1/+1 counter on target creature you control.', [target])
+    cast(eng, 'You may put a cell counter on target creature. Until end of turn, '
+              'each modified creature you control has base power and toughness 7/5.', [target])
+    pick(eng, 'decline')
+    refresh(eng)
+    assert (target.power, target.toughness) == (8, 6)
+
+
+def test_temporary_base_power_grant_cannot_follow_a_blinked_source():
+    eng = game()
+    source = board(eng, creature('Source', power=2, toughness=3,
+                                 oracle_text='{0}: Until end of turn, this creature has base power 4.'))
+    eng.activate_ability(eng.state.player_by_id('p1'), source, 0)
+    eng.rules.blink(source)
+    eng.resolve_until_stable()
+    refresh(eng)
+    assert (source.power, source.toughness) == (2, 3)
+
+
+@pytest.mark.parametrize('target_grows', [False, True])
+def test_pendelhaven_checks_both_current_stats_at_announcement_and_resolution(target_grows):
+    from mtg_analyzer.game.targeting import legal_targets
+
+    eng = game()
+    card = Card(id='pendelhaven', name='Pendelhaven', type_line='Legendary Land', is_land=True,
+                oracle_text='{T}: Add {G}.\n{T}: Target 1/1 creature gets +1/+2 until end of turn.')
+    assert parse_oracle(card).modeled
+    source = board(eng, card)
+    target = board(eng, creature('Small', power=1, toughness=1))
+    wrong_power = board(eng, creature('Higher power', power=2, toughness=1))
+    wrong_toughness = board(eng, creature('Higher toughness', power=1, toughness=2))
+    ability = source.activated_abilities[0]
+    options = legal_targets(eng.state, 'p1', ability.effects[0].target_specs[0], source)
+    available = {entry['instance_id'] for entry in options}
+    assert target.instance_id in available
+    assert wrong_power.instance_id not in available
+    assert wrong_toughness.instance_id not in available
+
+    eng.activate_ability(eng.state.player_by_id('p1'), source, 0, targets=[target])
+    if target_grows:
+        target.add_counters('+1/+1')
+        refresh(eng)
+    eng.resolve_until_stable()
+    refresh(eng)
+    assert (target.power, target.toughness) == ((2, 2) if target_grows else (2, 3))
+
+
+def test_veiled_sentry_uses_the_cast_spell_mana_value_including_x():
+    eng = game()
+    card = DB.get_card('Veiled Sentry')
+    assert card is not None and parse_oracle(card).modeled
+    sentry = board(eng, card)
+    opponent = eng.state.player_by_id('p2')
+    spell = GameObject(creature('X Spell', cost='{X}{R}'), owner_id='p2', zone=Zone.HAND)
+    bind_from_catalogue(spell)
+    opponent.hand.append(spell)
+    opponent.mana_pool.add('R', 4)
+    eng.state.active_player_index = 1
+
+    eng.cast_spell(opponent, spell, x=3)
+    eng.resolve_until_stable()
+    refresh(eng)
+    assert sentry.is_creature and not sentry.is_enchantment and sentry.has_subtype('Illusion')
+    assert (sentry.power, sentry.toughness) == (4, 4)
+    second = GameObject(creature('Other spell', cost='{0}'), owner_id='p2', zone=Zone.HAND)
+    bind_from_catalogue(second)
+    opponent.hand.append(second)
+    eng.cast_spell(opponent, second)
+    assert len(eng.state.stack) == 1
+
+
+def test_woodcaller_animates_the_untapped_land_with_a_power_toughness_snapshot():
+    eng = game()
+    card = DB.get_card('Woodcaller Automaton')
+    assert card is not None and parse_oracle(card).modeled
+    player = eng.state.player_by_id('p1')
+    source = GameObject(card, owner_id='p1', zone=Zone.HAND)
+    bind_from_catalogue(source)
+    player.hand.append(source)
+    player.mana_pool.add('C', card.converted_mana_cost)
+    forest = board(eng, land())
+    forest.tapped = True
+
+    eng.cast_spell(player, source)
+    eng.resolve_until_stable()
+    source.temp_power += 1
+    refresh(eng)
+    pick(eng, str(forest.instance_id))
+    refresh(eng)
+    assert not forest.tapped and forest.is_land and forest.is_creature
+    assert forest.has_subtype('Treefolk') and 'haste' in forest.granted_keywords
+    snapshot = (source.power, source.toughness)
+    assert snapshot[0] != snapshot[1]
+    assert (forest.power, forest.toughness) == snapshot
+    source.add_counters('+1/+1')
+    refresh(eng)
+    assert (forest.power, forest.toughness) == snapshot
+    eng.rules.blink(source)
+    eng.resolve_until_stable()
+    assert eng.state.pending_choice is None
+
+
+def test_becomes_rejects_spell_mana_value_without_a_cast_trigger():
+    card = Card(id='invalid', name='Invalid', type_line='Sorcery',
+                oracle_text="Target creature becomes an Illusion creature with power and toughness "
+                            "each equal to that spell's mana value.")
+    assert not parse_oracle(card).modeled
+
+
+def test_becomes_rejects_x_plus_a_constant_without_an_x_cost():
+    card = Card(id='unannounced-x', name='Unannounced X', type_line='Sorcery', mana_cost_string='{U}',
+                oracle_text='Target creature becomes a blue Fractal with base power and toughness '
+                            'each equal to X plus 1 until end of turn.')
+    assert not parse_oracle(card).modeled
+
+
+@pytest.mark.parametrize('x', [0, 3])
+def test_fractalize_uses_announced_x_plus_one(x):
+    eng = game()
+    card = DB.get_card('Fractalize')
+    assert card is not None and parse_oracle(card).modeled
+    player = eng.state.player_by_id('p1')
+    spell = GameObject(card, owner_id='p1', zone=Zone.HAND)
+    bind_from_catalogue(spell)
+    player.hand.append(spell)
+    player.mana_pool.add('U', x + 1)
+    target = board(eng, creature('Bear'))
+
+    eng.cast_spell(player, spell, x=x, targets=[target])
+    eng.resolve_until_stable()
+    refresh(eng)
+    assert (target.power, target.toughness) == (x + 1, x + 1)
+    assert target.colors == {'G', 'U'} and target.has_subtype('Fractal')
+    assert not target.has_subtype('Bear')
+    end_turn(eng)
+    assert (target.power, target.toughness) == (2, 2) and target.has_subtype('Bear')

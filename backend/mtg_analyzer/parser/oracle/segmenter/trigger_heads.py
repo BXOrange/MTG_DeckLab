@@ -360,6 +360,12 @@ def cast_trigger_segment(
         "condition": cast_spell_trigger_condition(subj),
         **trigger_keys,
     }
+    source_type = re.match(r"if (~ is an? [a-z]+),", body)
+    if source_type is not None:
+        gate = static_condition(source_type[1])
+        if gate is not None and gate.get("kind") == "is_card_type":
+            # RULE 603.4: check the source's type at the event as well as in the effect body.
+            trigger["active_if"] = gate
     two_rider_parts = _cast_mana_two_rider_parts(body, reading=ClauseReading(self_subject=True))
     if two_rider_parts is not None:
         base_effects, riders = two_rider_parts

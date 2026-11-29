@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from ..clause_reading import ClauseReading
+from ..clause_reading import CREATED, ClauseReading
 from ..combat_phrase import combat_tail
 from typing import Optional
 from ..clause_primitives import split_keywords_with_parametric
@@ -12,7 +12,7 @@ from ..count_phrase import parse_count_phrase
 from ..named_groups import OF_ANY, OF_OPPONENTS, OF_YOU, battlefield_group
 from ..duration_phrase import FIXED_DURATIONS, FIXED_DURATION_PATTERN
 from ..counters import counter_choice_list, parse_counter_choice_items
-from ..static_handlers import object_filter, ATTACHED_SUBJECT_PATTERN
+from ..static_handlers import object_filter, ATTACHED_SUBJECT_PATTERN, flag_keywords_and_ward
 from ..subgrammars import (
     COUNT,
     count_of,
@@ -536,7 +536,7 @@ REST_OF_GAME_DURATION = "rest_of_game"
 #: Literal digits or the `{X}` form (Katara — "X can't be 0", a documented
 #: simplification: X is announced, and 0 is already meaningless for it).
 _BASE_PT_UNTIL_EOT_RE = compile_clause(
-    rf"(?:{SELF_SUBJECT}|(?P<group>creatures you control)"
+    rf"(?:(?P<leading_duration>{FIXED_DURATION_PATTERN}), )?(?:(?P<selfref>{SELF_SUBJECT})|(?P<group>creatures you control)"
     # "target creature [you control] has base power and toughness N/N until
     # end of turn" (Quandrix Charm / Turn to Frog / Snakeform / Creeperhulk
     # / Ovinize — 59 SOLO). `grant_until` already resolves a RULE 115 target
@@ -544,43 +544,69 @@ _BASE_PT_UNTIL_EOT_RE = compile_clause(
     rf"|{TARGET})"
     # "~'s base power and toughness become 7/9" (Seven of Nine, Unassimilated) is the possessive spelling of "~ has
     # base power and toughness 7/9"; only the literal "~" subject takes it (checked in `_base_pt_until_eot`).
-    rf"(?: (?:has|have) base power and toughness|(?P<possessive>'s) base power and toughness (?:become|becomes)) "
-    rf"(?P<p>\d+|x)/(?P<t>\d+|x)(?: (?P<duration>{FIXED_DURATION_PATTERN}))?"
+    r"(?: (?:has|have) base (?:(?:power and toughness (?P<p>\d+|x)/(?P<t>\d+|x))"
+    r"|(?P<stat>power|toughness) (?P<value>\d+))"
+    r"|(?P<possessive>'s) base power and toughness (?:become|becomes) (?P<pp>\d+|x)/(?P<pt>\d+|x))"
+    r"(?: and gains? (?P<keywords>[a-z0-9{}, ]+?))?"
+    rf"(?: (?P<duration>{FIXED_DURATION_PATTERN}))?"
     rf"(?:\. x can'?t be 0)?(?:\. activate only during your turn)?"
 )
 
 
-def _base_pt_until_eot(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    def _v(g: str) -> "int | str":
-        return "x" if g.lower() == "x" else int(g)
-
+def _base_pt_until_eot(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
     tgt = (m.groupdict().get("target") or "").strip()
-    if m.groupdict().get("possessive") and (tgt or m.groupdict().get("group")):
+    group = bool(m.group("group"))
+    pronoun = m.group("selfref") == "it"
+    previous = pronoun and reading.previous_subject
+    if pronoun and not (previous or reading.self_subject):
         return None
-    if m.group("duration") is None and (tgt or m.groupdict().get("group") or not m.string.lstrip().startswith("~")):
+    if m.group("possessive") and m.group("selfref") != "~":
+        return None
+    if m.group("leading_duration") and m.group("duration"):
+        return None
+    duration = m.group("leading_duration") or m.group("duration")
+    if duration is None and (tgt or group or not m.string.lstrip().startswith("~")):
         # RULE 611.2a: with no stated duration the effect lasts for the rest of the game. Only the literal "~" subject (a bare "it" belongs to `base_pt_previous`)
         # (Gigantoplasm's granted "{X}: ~ has base power and toughness X/X.") is claimed without one.
         return None
-    params: dict = {
-        "power": _v(m.group("p")), "toughness": _v(m.group("t")),
-        "affects": battlefield_group(OF_YOU) if m.groupdict().get("group") else "self",
-    }
+    if m.group("stat"):
+        # RULE 613.4b: preserve the other half of the current layer-7b value.
+        params = dict.fromkeys(("power", "toughness"))
+        params[m.group("stat")] = int(m.group("value"))
+    else:
+        params = {"power": count_or_x_of(m.group("p") or m.group("pp")),
+                  "toughness": count_or_x_of(m.group("t") or m.group("pt"))}
+    params["affects"] = battlefield_group(OF_YOU) if group else "self"
+
+    extra_statics = []
+    if m.group("keywords"):
+        resolved = flag_keywords_and_ward(m.group("keywords"))
+        if resolved is None:
+            return None
+        keywords, ward_cost = resolved
+        extra_statics.append({"type": "grant_keyword", "params": {
+            "keywords": keywords, "affects": params["affects"], **({"ward_cost": ward_cost} if ward_cost else {}),
+        }})
     target_kind = None
+    creature_filter = {}
     if tgt:
         target_kind = resolve_target_kind(tgt)
         if not target_kind_allowed(target_kind, ("creature",)):
             return None
+        creature_filter = {**(resolve_target_creature_state_filter(tgt) or {}), **target_quality_filter(tgt)}
     return [EffectSpec("grant_until", {
         "static": {"type": "pt_set", "params": params},
         # RULE 611.2a: "until end of turn" etc., or (self subject, nothing stated) the rest of the game.
-        "duration": FIXED_DURATIONS[m.group("duration")] if m.group("duration") else REST_OF_GAME_DURATION,
+        "duration": FIXED_DURATIONS[duration] if duration else REST_OF_GAME_DURATION,
         "target_kind": target_kind,
-        # RULE 400.7: a never-expiring grant is pinned to this visit of the source (`GrantUntilEffect.self_subject`
-        # parks it on the object ids + zone incarnations), so a later new object never inherits the old X/X.
-        **({"self_subject": True} if m.group("duration") is None else {}),
+        # RULE 400.7: a source change applies to this visit only, even with a finite duration.
+        **({"self_subject": True} if m.group("selfref") and not previous else {}),
+        **({"previous_subject": True} if previous else {}),
+        **({"referent": "created"} if previous and reading.referents_of(CREATED) else {}),
+        **({"lock_group": True} if group else {}),
+        **({"extra_statics": extra_statics} if extra_statics else {}),
         **({"optional": True} if tgt and target_is_optional(m) else {}),
-        **({"creature_filter": resolve_target_creature_state_filter(tgt)}
-           if tgt and resolve_target_creature_state_filter(tgt) else {}),
+        **({"creature_filter": creature_filter} if creature_filter else {}),
     })]
 
 
@@ -1472,6 +1498,7 @@ ROWS: list[EffectHandler] = [
         "base_pt_until_eot",
         _BASE_PT_UNTIL_EOT_RE,
         _base_pt_until_eot,
+        reading_aware=True,
     ),
     EffectHandler(
         "choose_creature_type_until_eot",

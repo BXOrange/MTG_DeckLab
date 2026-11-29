@@ -315,7 +315,9 @@ def line_enters_if_cast(ctx: LineContext) -> Optional[Segment]:
         spec = AbilitySpec(
             "triggered",
             effects=effects,
-            trigger={"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}},
+            # RULE 603.4: a permanent put onto the battlefield without casting never announces targets.
+            trigger={"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"},
+                     "active_if": {"kind": "flag", "flag": "was_cast"}},
             optional=optional,
             raw_text=raw,
             parser=provenance,

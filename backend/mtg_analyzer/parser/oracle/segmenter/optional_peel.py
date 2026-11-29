@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from ..catalogue.effect_rows.costs_mana_limits import MAY_COST_THEN_CLAUSE, MAY_EFFECT_THEN_ANTECEDENT_PHRASES
+from ..catalogue.duration_phrase import FIXED_DURATION_PATTERN
 from .late import parse_effect_body
 
 MAY_HAVE_TARGET_GET_RE = re.compile(
@@ -86,6 +87,9 @@ MID_BODY_ITS_CONTROLLER_MAY_RE = re.compile(
 
 #: A sentence that opens with the outcome test of an optional/cost clause before it (RULE 608.2c / 603.12).
 _IF_YOU_DO_SENTENCE_RE = re.compile(r"\.\s+(?:if|when) you do\b", re.I)
+_OPTIONAL_COUNTER_BEFORE_DURATION_RE = re.compile(
+    rf"^you may put [^.]+ counters? on [^.]+\.\s+(?:{FIXED_DURATION_PATTERN}),", re.I,
+)
 
 
 def peel_optional(body: str) -> tuple[str, bool]:
@@ -101,6 +105,9 @@ def peel_optional(body: str) -> tuple[str, bool]:
         # the stack; only applying the pump is optional on resolution.
         return body, False
     if PAY_ENERGY_THEN_PEEL_GUARD_RE.match(body):
+        return body, False
+    if _OPTIONAL_COUNTER_BEFORE_DURATION_RE.match(body):
+        # RULE 608.2c: the next instruction's duration starts a mandatory effect.
         return body, False
     # PAR-152 (Jocasta): "…, if this card is in your graveyard, you may return it to the battlefield tapped and
     # attacking." — the intervening-if just says where the trigger functions (a graveyard-zone trigger, like
