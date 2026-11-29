@@ -55,7 +55,7 @@ PAR-287 closes the cross-sentence referents: **+54 newly parser-modeled names** 
 6 wrong referents corrected) across versions 998–1002; residue in PAR-321–324, `singletons.md`
 and the Un-set block.
 PAR-286 closes the trigger and cost heads: **+98 covered names** across versions 987–997
-(one wrong earlier claim withdrawn); residue in MEC-151–155, VIS-22, `singletons.md` and the Un-set block.
+(one wrong earlier claim withdrawn); residue in MEC-151–155, `singletons.md` and the Un-set block.
 PAR-285 closes the shared object filters: **165 newly covered names (+22 authored cards now
 parser-modeled), zero coverage losses** across versions 970–986; residue routed in the backlog,
 `singletons.md` and the parked Un-set block.

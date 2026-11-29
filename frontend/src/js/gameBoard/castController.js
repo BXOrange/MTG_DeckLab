@@ -70,6 +70,8 @@ export function createCastController(ctx) {
       payload = { ...send, return_choices: targets.map((t) => t.instance_id) };
     } else if (isSacrificeCountChoice) {
       payload = { ...send, sacrifice_choices: targets.map((t) => t.instance_id) };
+    } else if (ct.isOpponentExileChoice) {
+      payload = { ...send, opponent_exile_choices: targets.map((t) => t.instance_id) };
     } else if (isGraveyardExileChoice) {
       payload = { ...send, graveyard_exile_choices: targets.map((t) => t.instance_id) };
     } else if (isTapChoice) {
@@ -90,6 +92,18 @@ export function createCastController(ctx) {
       send.face, send.mode, send.pay_additional, send.bargained, send.evoke,
       send.gift_opponent_id, send.surge, send.blitz, send.alt_cost, send.warp, send.splice_ids, send.free);
     if (action) action = selectedKickerAction(action, send.kicked);
+    // RULE 602.2b: choose the opponent-owned card that pays the activation cost.
+    if (!payload.opponent_exile_choices && action?.opponent_exile_cost) {
+      const { count, options } = action.opponent_exile_cost;
+      ctx.castTargeting = { instanceId: ct.instanceId, send: payload, x,
+        requirements: Array.from({ length: count }, () => ({
+          label: t('bd.exile.opponentCostCard'), options, optional: false,
+        })),
+        reqIndex: 0, targets: [], excludePicked: true, isOpponentExileChoice: true, isExileChoice: true,
+      };
+      finishCastIfReady();
+      return;
+    }
     if (!payload.tap_choices && action?.exile_value_cost) {
       const options = action.exile_value_cost.options;
       ctx.castTargeting = { instanceId: ct.instanceId, send: payload, x,
@@ -463,16 +477,17 @@ export function createCastController(ctx) {
     // A cost *choice* (RULE 602.1: tap N / sacrifice / discard for a cost),
     // not a RULE 115 target — different heading and glyph from "Ziel wählen".
     const isDiscardChoice = ctx.castTargeting.isDiscardChoice;
-    const isCostChoice = ctx.castTargeting.isTapChoice || ctx.castTargeting.isSacrificeChoice || isDiscardChoice || ctx.castTargeting.isGraveyardExileChoice || ctx.castTargeting.isSacrificeCountChoice || ctx.castTargeting.isReturnChoice || ctx.castTargeting.isBlightChoice || ctx.castTargeting.isRevealChoice || ctx.castTargeting.isCounterChoice;
+    const isCostChoice = ctx.castTargeting.isTapChoice || ctx.castTargeting.isSacrificeChoice || isDiscardChoice || ctx.castTargeting.isOpponentExileChoice || ctx.castTargeting.isGraveyardExileChoice || ctx.castTargeting.isSacrificeCountChoice || ctx.castTargeting.isReturnChoice || ctx.castTargeting.isBlightChoice || ctx.castTargeting.isRevealChoice || ctx.castTargeting.isCounterChoice;
     const modalGlyph = ctx.castTargeting.isCounterChoice ? '🔢' : ctx.castTargeting.isRevealChoice ? '👁️' : ctx.castTargeting.isBlightChoice ? '🥀' : ctx.castTargeting.isReturnChoice ? '↩️' : (ctx.castTargeting.isGraveyardExileChoice || ctx.castTargeting.isExileChoice) ? '🌀' : isDiscardChoice ? '🗑️' : (ctx.castTargeting.isTapChoice ? '⟳' : ((ctx.castTargeting.isSacrificeChoice || ctx.castTargeting.isSacrificeCountChoice) ? '💀' : '🎯'));
     const buttons = options.map((o) => {
       const payload = JSON.stringify({
         instance_id: iid, target: targetOptionPayload(o), controller_id: o.controller_id ?? null,
       });
-      const hover = o.instance_id != null ? ` data-hover-card="${escapeHtml(o.name || '')}"${printingHoverAttr(o.card_id)}` : '';
+      const hiddenExile = ctx.castTargeting.isOpponentExileChoice && !o.name;
+      const hover = o.instance_id != null && !hiddenExile ? ` data-hover-card="${escapeHtml(o.name || '')}"${printingHoverAttr(o.card_id)}` : '';
       // VIS-13: who controls this candidate, so two same-named permanents
       // on different boards can be told apart.
-      const name = ctx.castTargeting.isPowerTapChoice ? `${o.name} (${o.power})` : ctx.castTargeting.isExileValueChoice ? `${o.name} (${o.mana_value})` : o.name;
+      const name = ctx.castTargeting.isPowerTapChoice ? `${o.name} (${o.power})` : ctx.castTargeting.isExileValueChoice ? `${o.name} (${o.mana_value})` : (hiddenExile ? t('bd.hand.faceDownAlt') : o.name);
       return `<button type="button"${hover} data-cast-target-pick='${escapeAttr(payload)}'>${modalGlyph} ${escapeHtml(name)}${targetControllerChipHtml(o)}</button>`;
     });
     const exileValuePaid = ctx.castTargeting.isExileValueChoice
@@ -599,7 +614,7 @@ export function createCastController(ctx) {
           prepareCastTargeting(action);
           return;
         }
-        if (action?.reveal_cost || action?.counter_cost) {
+        if (action?.reveal_cost || action?.counter_cost || action?.opponent_exile_cost) {
           // PAR-247: an announced X that is paid with chosen cards (Martyr of Ashes) goes through the cost pickers.
           ctx.castTargeting = {
             instanceId: Number(iid), requirements: [], reqIndex: 0, targets: [], x,

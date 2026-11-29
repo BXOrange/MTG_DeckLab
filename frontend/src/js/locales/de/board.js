@@ -228,6 +228,7 @@ export default {
   'bd.choice.typeLabel': "Oder Antwort eintippen",
   'bd.choice.typeSubmit': "Antwort bestätigen",
   'bd.msg.actionNotAllowedShort': "Aktion nicht erlaubt: {detail}",
+  'bd.exile.opponentCostCard': "Karte aus dem Exil in den Friedhof ihres Besitzers legen",
   'bd.exile.graveyardCostCard': "zu verbannende Friedhofskarte",
   'bd.reveal.card': 'zu zeigende Karte',
   'bd.counter.holder': 'Von welcher Karte soll der Marker entfernt werden?',

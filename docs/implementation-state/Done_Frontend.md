@@ -540,6 +540,12 @@ or interaction redesign has been delivered.
 - **What:** Wirewood Symbiote and other activated return costs open a separate “Welche Karte auf die Hand zurück?” choice after target selection. The shared board submits the selected IDs as `return_choices` and preserves the target payload through that cost round. Counted costs prevent duplicate picks; cancelling sends no activation, and UI drafts retain the return-choice round.
 - **Files:** `gameBoardView.js`, `locales/{de,en}.js`.
 
+### Opponent-exile activation-cost picker (VIS-25)
+
+- Cryptic Cruiser, Oracle of Dust, and Void Attendant use the shared cost modal to choose which opponent-owned exiled card goes to its owner's graveyard. The board sends the choice as `opponent_exile_choices` and carries any announced target through the payment step.
+- The engine blanks the names of face-down exiled cards for unauthorized players (RULE 406.3). The modal displays those cards with a generic label. Face-down exile pile grouping and random selection (RULE 406.4) remain an engine limitation.
+- Chromium tests activate all three cards through the board and verify payment with the second offered card. Backend tests cover name visibility and the session payment contract.
+
 ## Multiplayer Lobby
 
 ### Player secret in the client (BUG-39)

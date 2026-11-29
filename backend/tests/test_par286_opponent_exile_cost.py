@@ -161,3 +161,17 @@ def test_offer_lists_the_pool_and_the_session_wire_applies_the_pick():
     })
     engine.resolve_until_stable()
     assert second.zone == Zone.GRAVEYARD and first.zone == Zone.EXILE
+
+
+def test_offer_redacts_face_down_exile_names_for_unauthorized_players():
+    engine, cruiser, _, first, second = _two_exiled()
+    for exiled in (first, second):
+        exiled.face_down_in_exile = True
+    second.face_down_exile_viewers_explicit = True
+    second.face_down_exile_viewers = {"p1"}
+
+    session = GameSession(engine, mode="replay", require_setup=False)
+    action = next(a for a in session.view(perspective="p1")["legal_actions"]
+                  if a["type"] == "activate_ability" and a["instance_id"] == cruiser.instance_id)
+    options = {o["instance_id"]: o["name"] for o in action["opponent_exile_cost"]["options"]}
+    assert options == {first.instance_id: "", second.instance_id: second.name}

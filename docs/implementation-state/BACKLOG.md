@@ -86,8 +86,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## VIS — Visuals
 
-- **VIS-22 · Board picker for the opponent-exile cost.** PAR-286 M4: legal actions offer `opponent_exile_cost` (`{count: 1, options: [{instance_id, name, owner_id}]}`) and the session accepts `opponent_exile_choices`, but `gameBoard/castController.js` sends no choice, so a board activation of Cryptic Cruiser / Oracle of Dust / Void Attendant auto-picks the first opponent-owned exiled card. Add the picker next to the `exile_value_cost` / `tap_cost` prompts; verify in a browser.
-
 - **VIS-15 · Deck building tool.** Add a dedicated navigation section for creating and editing
   Commander decks with card search/filtering, commander selection, card quantities, live deck
   metrics, server-authoritative legality feedback and saved drafts/decks for analysis and play;

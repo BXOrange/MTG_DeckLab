@@ -228,6 +228,7 @@ export default {
   'bd.choice.typeLabel': "Or type the answer",
   'bd.choice.typeSubmit': "Confirm answer",
   'bd.msg.actionNotAllowedShort': "Action not allowed: {detail}",
+  'bd.exile.opponentCostCard': "Put an exiled card into its owner’s graveyard",
   'bd.exile.graveyardCostCard': "graveyard card to exile",
   'bd.reveal.card': 'card to reveal',
   'bd.counter.holder': 'Remove the counter from which permanent?',

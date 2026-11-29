@@ -1912,10 +1912,15 @@ class ActivationMixin:
         """The offer-time shape of the opponent-exile cost (RULE 602.2b / 601.2h): exactly one of ``options`` is the
         activator's pick (a foretold, suspended or "until ~ leaves" card is not interchangeable). Answered with
         ``hand_card_choices`` (session key ``opponent_exile_choices``); no pick falls back to the first option."""
-        return {"count": 1, "options": [
-            {"instance_id": card.instance_id, "name": card.name, "owner_id": card.owner_id}
-            for card in self._opponent_exile_pool(player)
-        ]}
+        options = []
+        for card in self._opponent_exile_pool(player):
+            # RULE 406.3: a face-down card can pay this cost without revealing its identity before payment.
+            can_look = (not card.face_down_in_exile
+                        or ((card.hideaway_source_id is not None or card.face_down_exile_viewers_explicit)
+                            and player.id in card.face_down_exile_viewers))
+            options.append({"instance_id": card.instance_id, "name": card.name if can_look else "",
+                            "owner_id": card.owner_id})
+        return {"count": 1, "options": options}
 
     def _resolve_put_hand_card_cost(
         self, player: Player, chosen_ids: Optional[list[int]]

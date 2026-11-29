@@ -730,7 +730,13 @@ export function createGameBoardView(opts = {}) {
       if (action) {
         action = selectedKickerAction(action, ct.send.kicked);
         const expanded = expandMultiTargetRequirements(action.targets || [], ct.x || 0);
-        const sameShape = ct.isTapChoice || ct.isSacrificeChoice || ct.isDiscardChoice || ct.isGraveyardExileChoice || ct.isSacrificeCountChoice || ct.isReturnChoice || ct.isBlightChoice
+        if (ct.isOpponentExileChoice) {
+          if (!action.opponent_exile_cost || action.opponent_exile_cost.count !== ct.requirements?.length) return;
+          ct.requirements = ct.requirements.map((req) => ({
+            ...req, options: action.opponent_exile_cost.options,
+          }));
+        }
+        const sameShape = ct.isOpponentExileChoice || ct.isTapChoice || ct.isSacrificeChoice || ct.isDiscardChoice || ct.isGraveyardExileChoice || ct.isSacrificeCountChoice || ct.isReturnChoice || ct.isBlightChoice
           ? Array.isArray(ct.requirements)
           : expanded.requirements.length === (ct.requirements || []).length;
         if (sameShape && Number.isInteger(ct.reqIndex)) {
