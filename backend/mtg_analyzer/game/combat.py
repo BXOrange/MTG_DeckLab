@@ -1821,7 +1821,9 @@ def _quality_matches_type(quality: str, card: "Card") -> bool:
     return singular in subtypes
 
 
-def is_protected_from(obj: "GameObject", source: "GameObject") -> bool:
+def is_protected_from(
+    obj: "GameObject", source: "GameObject", *, source_controller_id: str | None = None,
+) -> bool:
     """Whether ``obj`` has protection that applies to ``source`` (RULE 702.16).
 
     Protection means ``source`` can't damage, enchant/equip/fortify, block
@@ -1849,6 +1851,17 @@ def is_protected_from(obj: "GameObject", source: "GameObject") -> bool:
         | frozenset(getattr(obj, "temp_protections", None) or set())
         | frozenset(getattr(obj, "granted_protections", None) or set())
     )
+    if "each of your opponents" in quals:
+        # RULE 702.16k: targeting uses the controller of the spell/ability.
+        # For other sources, consult their controller or owner if uncontrolled.
+        player_id = source_controller_id
+        if player_id is None:
+            zone = getattr(source, "zone", None)
+            player_id = (getattr(source, "controller_id", None)
+                         if zone is None or zone in ("battlefield", "stack")
+                         else getattr(source, "owner_id", None))
+        if player_id is not None and player_id != obj.controller_id:
+            return True
     return protection_qualities_cover(quals, source)
 
 

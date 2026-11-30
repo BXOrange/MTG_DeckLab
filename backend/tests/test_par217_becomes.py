@@ -717,10 +717,11 @@ def test_opal_guardian_gains_flying_and_protection_when_it_animates():
     assert is_protected_from(guardian, red_creature)
 
 
-def test_animation_declines_unmodeled_protection_quality():
-    assert parse_effect_body(
-        "target enchantment becomes a 4/4 giant creature with flying and protection from each of that spell's colors."
-    ) is None
+def test_animation_requires_a_cast_trigger_for_spell_color_protection():
+    card = Card(id='invalid-protection', name='Invalid Protection', type_line='Sorcery',
+                oracle_text="Target enchantment becomes a 4/4 Giant creature with flying "
+                            "and protection from each of that spell's colors.")
+    assert not parse_oracle(card).modeled
 
 
 def test_island_of_wak_wak_sets_only_base_power_of_a_flying_target():
@@ -998,3 +999,73 @@ def test_cast_spell_pronoun_does_not_grant_a_quoted_ability_to_its_source():
     parsed = parse_oracle(card)
     assert not parsed.modeled
     assert any('it gains "' in clause for clause in parsed.unclaimed)
+
+
+@pytest.mark.parametrize('counter_spell', [False, True])
+def test_opal_titan_uses_current_or_last_known_stack_colors(counter_spell):
+    eng = game()
+    card = DB.get_card('Opal Titan')
+    assert card is not None and parse_oracle(card).modeled
+    titan = board(eng, card)
+    seer = board(eng, DB.get_card('Blind Seer'))
+    player = eng.state.player_by_id('p1')
+    opponent = eng.state.player_by_id('p2')
+    spell = GameObject(creature('Red spell', cost='{R}'), owner_id='p2', zone=Zone.HAND)
+    bind_from_catalogue(spell)
+    opponent.hand.append(spell)
+    opponent.mana_pool.add('R', 1)
+    eng.state.active_player_index = 1
+    eng.cast_spell(opponent, spell)
+
+    player.mana_pool.add_many({'U': 2, 'C': 2})
+    eng.activate_ability(player, seer, 0, targets=[spell])
+    eng.rules.resolve_top_of_stack()
+    eng.resolve_pending_choice('U')
+    eng.rules.resume_deferred_effects()
+    refresh(eng)
+    assert spell.colors == {'U'}
+    if counter_spell:
+        eng.rules.counter_spell(spell)
+
+    eng.resolve_until_stable()
+    refresh(eng)
+    assert titan.is_creature and not titan.is_enchantment
+    assert titan.has_subtype('Giant') and (titan.power, titan.toughness) == (4, 4)
+    blue = board(eng, creature('Blue creature', cost='{U}'))
+    red = board(eng, creature('Red creature', cost='{R}'))
+    assert is_protected_from(titan, blue) and not is_protected_from(titan, red)
+    eng.rules.deal_damage(titan, 2, source=blue)
+    assert titan.damage_marked == 0
+
+
+def test_figure_of_fable_protects_against_its_current_controllers_opponents():
+    from mtg_analyzer.game.combat import can_block
+    from mtg_analyzer.game.control import gain_control
+    from mtg_analyzer.game.targeting import TargetSpec, legal_targets
+
+    eng = game()
+    card = DB.get_card('Figure of Fable')
+    assert card is not None and parse_oracle(card).modeled
+    figure = board(eng, card)
+    for index in range(3):
+        activate(eng, figure, index)
+    assert figure.has_subtype('Avatar') and (figure.power, figure.toughness) == (7, 8)
+
+    own = board(eng, creature('Own creature'))
+    enemy = board(eng, creature('Enemy creature'), 'p2')
+    equipment = board(eng, DB.get_card('Bonesplitter'), 'p2')
+    assert not can_block(figure, enemy)
+    assert not eng.rules._attachment_legal(equipment, figure, check_control=False)
+    assert not is_protected_from(figure, own)
+    eng.rules.deal_damage(figure, 2, source=enemy)
+    assert figure.damage_marked == 0
+
+    # The opponent can control an ability whose permanent source is ours.
+    spec = TargetSpec(kind='creature')
+    assert figure.instance_id not in {t['instance_id'] for t in legal_targets(eng.state, 'p2', spec, own)}
+    assert figure.instance_id in {t['instance_id'] for t in legal_targets(eng.state, 'p1', spec, enemy)}
+
+    gain_control(eng.state, figure, 'p2')
+    refresh(eng)
+    assert is_protected_from(figure, own) and not is_protected_from(figure, enemy)
+    assert eng.rules._attachment_legal(equipment, figure, check_control=False)

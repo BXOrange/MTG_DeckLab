@@ -860,6 +860,14 @@ class GrantUntilEffect(GameEffect):
             obj = context.state.find_object(chosen_ids[0])
             params["power"] = params["toughness"] = getattr(obj, "mana_value", 0) or 0
             params.pop("pt_selector", None)
+        if spec_type == "grant_protection_static" and params.pop("protection_from_trigger_spell_colors", False):
+            # RULE 608.2h: measure the triggering spell once, including its last known stack colors.
+            event = context.trigger_event or {}
+            stack_id = event.get("spell_stack_id")
+            spell = next((item.obj for item in context.state.stack if item.stack_id == stack_id), None)
+            colors = (spell.colors if spell is not None
+                      else context.state.departed_spell_colors.get(stack_id, event.get("colors") or ()))
+            params["protections"] = [*params.get("protections", []), *sorted(colors)]
         ability = EffectRegistry.create(str(spec_type), params)
         if not isinstance(ability, StaticAbility):
             return

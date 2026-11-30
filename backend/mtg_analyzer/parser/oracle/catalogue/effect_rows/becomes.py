@@ -81,6 +81,9 @@ _COLOR_LIST = rf"(?:{_COLOR_WORD})(?: and (?:{_COLOR_WORD}))*"
 _DURATION = rf"{FIXED_DURATION_PATTERN}|{'|'.join(re.escape(w) for w in _WHILE_SOURCE_ON_BATTLEFIELD)}"
 
 _KEYWORDS = r"[a-z0-9{},' ]+?"
+_OPPONENT_PROTECTION = "protection from each of your opponents"
+_SPELL_COLOR_PROTECTION = "protection from each of that spell's colors"
+_KEYWORD_GROUPS = ("pt_kw", "ckw", "wkw", "kw", "protection_tail")
 _FIXED_PROTECTION = re.compile(r"protection from (white|blue|black|red|green|colorless)")
 _BODY = (
     rf"(?:(?P<colors>colorless|{_ALL_COLORS}|{_COLOR_LIST})"
@@ -92,6 +95,7 @@ _BODY = (
     r"|each equal to the number of (?P<source_counters>[a-z]+|[+-]1/[+-]1) counters on (?P<counter_host>it|~)"
     r"|each equal to x plus (?P<x_plus>\d+)"
     r"|(?P<source_pt>equal to ~'s power and toughness)))?)"
+    rf"(?: and (?P<protection_tail>{_OPPONENT_PROTECTION}|{_SPELL_COLOR_PROTECTION}))?"
     r"(?: named (?P<name_before>[a-z0-9', -]+?))?"
     # "... base power and toughness 8/8, flying, and first strike"
     r"(?P<ckw>,(?! loses)(?: [a-z ]+?,)+ and (?!gains|has|loses)[a-z ]+?)?"
@@ -191,7 +195,7 @@ def _statics(m: re.Match[str], kind: Optional[str]) -> Optional[list[dict]]:
             if (words is None or not target_kind_allowed(kind, _LAND_KINDS)
                     or any(m.group(key) for key in (
                         "addition", "ckw", "wkw", "kw", "ability", "wability", "losekw",
-                        "pt_kw", "spell_mv", "source_pt", "x_plus", "source_counters"))):
+                        "pt_kw", "spell_mv", "source_pt", "x_plus", "source_counters", "protection_tail"))):
                 return None
             return [*statics, {"type": "type_change", "params": {
                 "set_land_types": [w.capitalize() for w in words], "affects": "self"}}]
@@ -228,22 +232,29 @@ def _statics(m: re.Match[str], kind: Optional[str]) -> Optional[list[dict]]:
             statics.append(pt)
     elif not m.group("loses"):
         return None
-    for group in ("pt_kw", "ckw", "wkw", "kw"):
+    for group in _KEYWORD_GROUPS:
         if m.group(group):
             keywords_text = m.group(group).lstrip(", ")
             ordinary = []
             protections = []
+            spell_colors = False
             for part in re.split(r",|\band\b", keywords_text):
                 part = part.strip()
                 protection = _FIXED_PROTECTION.fullmatch(part)
                 if protection:
                     protections.append(protection[1])
+                elif part == _OPPONENT_PROTECTION:
+                    protections.append("each of your opponents")
+                elif part == _SPELL_COLOR_PROTECTION:
+                    spell_colors = True
                 elif part:
                     ordinary.append(part)
-            if protections:
+            if protections or spell_colors:
                 # RULE 702.16a: protection carries a quality in a layer-6 static.
                 statics.append({"type": "grant_protection_static", "params": {
-                    "protections": protections, "affects": "self"}})
+                    "protections": protections, "affects": "self",
+                    **({"protection_from_trigger_spell_colors": True} if spell_colors else {}),
+                }})
                 if not ordinary:
                     continue
                 keywords_text = " and ".join(ordinary)
@@ -326,7 +337,12 @@ def _becomes(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSp
     if m.group("group") and (m.group("choice") or m.group("words") is None or not m.group("words").endswith("creatures")):
         return None
     if m.group("pronoun"):
-        if not (m.group("spell_mv") or m.group("source_pt")):
+        dynamic_protection = any(
+            phrase in (m.group(key) or "")
+            for key in _KEYWORD_GROUPS
+            for phrase in (_SPELL_COLOR_PROTECTION, _OPPONENT_PROTECTION)
+        )
+        if not (m.group("spell_mv") or m.group("source_pt") or dynamic_protection):
             return None  # Existing pronoun clauses use the shared object phrase.
         if reading.previous_subject:
             found = None, {

@@ -58,7 +58,7 @@ Single-axis packages (one missing building block; the rest of the sentence alrea
 
 Operation families (no single-axis repair; sub-cluster by slot before building):
 
-- **PAR-293 · P/T, keyword grants and characteristics.** `P2 P/T und Keyword-Vergabe` 584 / 562 / 306; `P2 Charakteristik` 146 / 143 / 66. PAR-285 close (mis-scanned as object filters): "becomes a N/N <type> with <quality>" / base P/T: Animate Spell, Cosmium Confluence, Domesticated Watercourse, Figure of Fable, Opal Titan, Optimus Prime Inspiring Leader.
+- **PAR-293 · P/T, keyword grants and characteristics.** `P2 P/T und Keyword-Vergabe` 584 / 562 / 306; `P2 Charakteristik` 146 / 143 / 66. PAR-285 close (mis-scanned as object filters): "becomes a N/N <type> with <quality>" / base P/T: Animate Spell, Cosmium Confluence, Domesticated Watercourse, Optimus Prime Inspiring Leader.
 - **PAR-294 · Replacement effects.** `P2 Ersatzeffekte` 558 / 550 / 302. PAR-284 close: Unbreathing Horde (prevent damage and remove a +1/+1 counter instead; the entry count parses). PAR-291 close: life sets inside "if you would lose the game, instead ..." (Exquisite Archangel, Lich's Mirror, Nira, Stunning Reversal, The Golden Throne, Enduring Angel; the life-set row exists, the lose-the-game replacement head does not).
 - **PAR-295 · Graveyard returns and zone moves.** `P2 Friedhof` 425 / 415 / 239; `P2 Zonenwechsel` 236 / 221 / 76. "Return target <type> card with mana value N or less from your graveyard" (10 cards, e.g. Can't Stay Away, Orzhov Charm) needs a mana-value key on graveyard target kinds plus one `filter_slots` row. PAR-284 close: Paradoxical Outcome, Revival Experiment (zone-move producers feeding a returned-this-way tally).
 - **PAR-296 · Damage.** `P2 Schaden` 400 / 383 / 233.

@@ -53,9 +53,9 @@ Block template (do not change this, copy below the line, fill in there):
 - **Started / last update:** 2026-11-29 / 2026-11-30
 - **Goal of this run:** Support fixed-color protection, temporary base-P/T changes and exact P/T target qualifiers.
 - **Done:** Fixed protection grants, single-stat and P/T-plus-keyword effects, correct group and pronoun binding, and exact P/T target qualifiers. Measured P/T changes now cover Veiled Sentry, Woodcaller Automaton and Fractalize. Gideon, Ascendant Spirit and Possessed Goat resolve their counter-driven effects. The v1091 backend suite finished with 28,338 passed and 518 skipped. Both full-cache binding and shadowing checks passed. Gameplay regressions are in `test_par217_becomes.py`.
-- **In progress:** Counter-driven transformations and chained grants are verified at v1091.
-- **Next step:** Probe dynamic protection from opponents (Figure of Fable) and from the cast spell's colors (Opal Titan). Verify the full protection behavior and the cast spell's color read at resolution.
-- **Decisions:** Keep dynamic protection qualities and unsupported operands fail-closed. Record only verified card gains.
-- **Baselines / artefacts:** v1081 baseline 26,921 covered. v1091 has 26,939 covered (76.0%), eighteen new covered names and zero lost. The v1087 full-cache assignment is complete and measures 536 P/T and keyword-grant sentences and 130 characteristic-change sentences.
-- **Known failures:** No failures in the v1091 verification. The backend suite used the bundled example at the ignored local config path for the duration of the run.
-- **Residue:** Remaining characteristic changes include dynamic protection (Figure of Fable and Opal Titan), equip after a type change (Domesticated Watercourse), and independent modal, attachment and transform clauses (Cosmium Confluence, Animate Spell, Optimus Prime).
+- **In progress:** Dynamic protection for Figure of Fable and Opal Titan is verified at v1092.
+- **Next step:** Probe Equipment animation and the equip grant on Domesticated Watercourse. Reuse the existing grant_equip_ability primitive and verify that cleanup removes the granted ability and attachment.
+- **Decisions:** Read protection against opponents through the current controller and take spell colors from the exact stack item. Record only verified card gains.
+- **Baselines / artefacts:** v1081 baseline 26,921 covered. v1092 has 26,941 covered (76.0%), twenty new covered names and zero lost. The v1087 full-cache assignment is complete and measures 536 P/T and keyword-grant sentences and 130 characteristic-change sentences.
+- **Known failures:** No failures in the v1092 verification. The backend suite used the bundled example at the ignored local config path for the duration of the run.
+- **Residue:** Remaining characteristic changes include equip after a type change (Domesticated Watercourse), and independent modal, attachment and transform clauses (Cosmium Confluence, Animate Spell, Optimus Prime).

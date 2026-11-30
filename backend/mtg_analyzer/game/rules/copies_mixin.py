@@ -367,6 +367,9 @@ class CopiesMixin:
     def _capture_stack_copy_departure(self, item):
         from ..copy_event_state import capture_departure
 
+        # RULE 608.2h: a cast-triggered effect can still need the spell's final stack colors.
+        if item.kind == "spell" and item.obj is not None:
+            self.state.departed_spell_colors[item.stack_id] = frozenset(item.obj.colors)
         capture_departure(self, item)
         miracle_id = (item.trigger_event or {}).get("miracle_instance_id")
         obj = self.state.find_object(miracle_id) if miracle_id is not None else None

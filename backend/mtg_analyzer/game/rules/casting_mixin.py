@@ -1313,6 +1313,7 @@ class CastingResolutionMixin:
         # RULE 611.3a: the newly cast stack object immediately receives
         # static keyword grants based on its completed mana payment.
         continuous.recompute(self.state)
+        event.data["spell_stack_id"] = item.stack_id
 
         specs = effects_target_specs(item.effects)
         if any(spec.per_player or spec.any_number for spec in specs):

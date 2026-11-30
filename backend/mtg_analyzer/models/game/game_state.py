@@ -1252,6 +1252,8 @@ class GameState:
         # RULE 608.2h/702.15c: damage by a departed object uses its old
         # characteristics (including granted lifelink), not a returned visit.
         self.zone_visit_sources: dict[tuple[int, int], GameObject] = {}
+        # RULE 608.2h: exact last-known colors of spells that left the stack.
+        self.departed_spell_colors: dict[int, frozenset[str]] = {}
         # RULE 707.10c: copied stack items are held here until their targets are chosen.
         self.copiable_stack_recipes: dict[int, Optional[StackItem]] = {}
         self.pending_stack_copies: list[dict[str, Any]] = []
