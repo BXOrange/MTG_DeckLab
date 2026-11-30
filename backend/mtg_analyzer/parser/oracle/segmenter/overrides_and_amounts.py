@@ -168,7 +168,7 @@ _OVERRIDE_TARGET_RE = re.compile(
     r"\btarget (?:[a-z ]*?(?P<card>card)(?: with [^,.]+?)? from your graveyard"
     # PAR-288: a one-word state qualifier ("target attacking creature", Grey Knight Paragon) is part of the announced
     # phrase the replacement's "it" must repeat, and "defending player controls" (Purifying Dragon) is a controller scope.
-    r"|(?:(?:attacking|blocking|tapped|untapped) )?"
+    r"|(?:(?:attacking|blocking|tapped|untapped)(?: or (?:attacking|blocking|tapped|untapped))? )?"
     r"(?P<noun>creature(?: or planeswalker)?|player(?: or planeswalker)?|opponent|permanent|spell)"
     r"(?P<scope> you control| an opponent controls| you don't control| defending player controls)?\b)"
     r"|\b(?P<any>any target)\b", re.I,
@@ -213,7 +213,9 @@ def _resolve_override_referents(base_text: str, replacement_text: str) -> str:
         rewritten = re.sub(r"^you may put it\b", "you may put " + target.group(0), rewritten, flags=re.I)
     # PAR-139 (madness overrides): "instead create X of those tokens" names the base's own tokens, and
     # "divided … among those permanents and/or players" the base's own "any number of targets".
-    base_tokens = re.search(r"\bcreate (?:a|an|\d+) (?P<phrase>.+? tokens?)\b", base_text, flags=re.I)
+    # The token's own keyword rider ("... token with flying and vigilance", Starnheim Unleashed) stays part of it.
+    base_tokens = (re.search(r"\bcreate (?:a|an|\d+) (?P<phrase>.+? tokens? with [^.\"]+?)\.?$", base_text, flags=re.I)
+                   or re.search(r"\bcreate (?:a|an|\d+) (?P<phrase>.+? tokens?)\b", base_text, flags=re.I))
     if base_tokens is not None:
         rewritten = re.sub(r"\b(?P<n>x|\d+) of those tokens\b",
                            lambda m: f"{m.group('n')} {base_tokens.group('phrase')}", rewritten, flags=re.I)

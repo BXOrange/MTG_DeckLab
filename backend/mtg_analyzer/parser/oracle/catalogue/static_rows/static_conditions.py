@@ -1114,6 +1114,18 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     # drop the stricter reading.
     (re.compile(r"you cast it from your hand", re.I),
      lambda m: {"kind": "flag", "flag": "was_cast_from_hand"}),
+    # RULE 601.2a: the zone a spell was cast from, stamped at cast time -- "if this spell was cast from a
+    # graveyard" (the Increasing cycle, Secrets of the Key) / "wasn't cast from your hand" (Twinned Vision).
+    (re.compile(r"this spell was cast from (?:a|your) graveyard", re.I),
+     lambda m: {"kind": "flag", "flag": "was_cast_from_graveyard"}),
+    (re.compile(r"this spell wasn'?t cast from your hand", re.I),
+     lambda m: {"kind": "not", "condition": {"kind": "flag", "flag": "was_cast_from_hand"}}),
+    # RULE 601.2b/702.143d: the spell's own cast-time records -- "if this spell was bargained / foretold / its
+    # additional cost was paid" (Kellan's Lightblades, Starnheim Unleashed, Cinder Strike).
+    (re.compile(r"this spell was bargained", re.I), lambda m: {"kind": "flag", "flag": "bargained"}),
+    (re.compile(r"this spell was foretold", re.I), lambda m: {"kind": "flag", "flag": "foretold"}),
+    (re.compile(r"this spell'?s additional cost was paid", re.I),
+     lambda m: {"kind": "flag", "flag": "additional_cost_paid"}),
     # Addendum — the spell's own cast-time stamp (RULE 505.1).
     (re.compile(r"you cast this spell during your main phase", re.I),
      lambda m: {"kind": "flag", "flag": "cast_during_your_main_phase"}),
