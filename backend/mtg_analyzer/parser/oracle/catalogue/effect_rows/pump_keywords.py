@@ -531,12 +531,16 @@ _PUMP_X_REFERENT_AMOUNTS: dict[str, dict] = {
     "its toughness": {"kind": "characteristic", "characteristic": "toughness", "of": "target", "minimum": 0},
     "that creature's toughness": {"kind": "characteristic", "characteristic": "toughness", "of": "target", "minimum": 0},
     "the result": {"kind": "die_result"},
+    # PAR-293: the ability's own source ("where X is ~'s power", Storm, Queen of Wakanda), read as the effect resolves.
+    "~'s power": {"kind": "characteristic", "characteristic": "power", "of": "source", "minimum": 0},
+    "~'s toughness": {"kind": "characteristic", "characteristic": "toughness", "of": "source", "minimum": 0},
 }
 #: PAR-293: the magnitude signs are free per axis ("gets -x/-0", "gets +x/-x" -- RULE 107.1b keeps the measured
 #: amount non-negative, the printed sign flips it), and an optional leading keyword grant shares the duration
-#: ("target creature gains trample and gets +x/+0 until end of turn, where x is ...").
+#: ("target creature gains trample and gets +x/+0 until end of turn, where x is ..."). The subject is any pump
+#: subject (target, "~", a group, an Aura's "enchanted creature"); `pump_target` decides which are pumpable.
 _PUMP_TARGET_X_AMOUNT_RE = compile_clause(
-    rf"(?P<lead_duration>until end of turn, )?{TARGET} (?:gains? (?P<kw>[a-z, ]+?) and )?gets? "
+    rf"(?P<lead_duration>until end of turn, )?{SUBJECT} (?:gains? (?P<kw>[a-z, ]+?) and )?gets? "
     r"(?P<psign>[+-])(?P<paxis>x|0)/(?P<tsign>[+-])(?P<taxis>x|0)(?P<trail_duration> until end of turn)?, "
     r"where x is (?P<phrase>.+)"
 )
@@ -566,6 +570,8 @@ def _pump_target_x_amount(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     target_kind, selector = subject
     referent = _PUMP_X_REFERENT_AMOUNTS.get(phrase)
     if referent is not None:
+        if referent.get("of") == "target" and m.groupdict().get("selfref"):
+            return None  # "~ gets ..., where X is its power": the contextual self-pump rows own the pronoun's referent
         amount_spec = dict(referent)
     else:
 

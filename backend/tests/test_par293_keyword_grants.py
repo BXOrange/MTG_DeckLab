@@ -133,3 +133,32 @@ def test_fatal_frenzy_pumps_by_the_targets_power_then_sacrifices_it_at_end_step(
     advance_to(eng, 'end')
     eng.resolve_until_stable()
     assert bear.zone.name != 'BATTLEFIELD'
+
+
+def test_group_gains_keyword_and_gets_x_pump_measured_from_the_board():
+    eng = game()
+    bears = [board(eng, creature(f'Bear{i}', power=2, toughness=2), 'p1') for i in range(2)]
+    board(eng, creature('Foe', power=2, toughness=2), 'p2')
+    for i in range(3):
+        board(eng, creature(f'Golem{i}', type_line='Artifact Creature — Golem'), 'p1')
+    cast(eng, 'Creatures you control gain trample and get +x/+0 until end of turn, '
+              'where x is the number of artifacts you control.')
+    refresh(eng)
+    assert all('trample' in _keywords(b) and b.power == 5 for b in bears)  # RULE 608.2h: X = 3, fixed at resolution
+    end_turn(eng)
+    assert all('trample' not in _keywords(b) and b.power == 2 for b in bears)
+
+
+def test_opponents_group_gets_negative_x_pump():
+    eng = game()
+    foes = [board(eng, creature(f'Foe{i}', power=4, toughness=4), 'p2') for i in range(2)]
+    mine = board(eng, creature('Mine', power=4, toughness=4), 'p1')
+    cast(eng, 'Creatures your opponents control get -x/-0 until end of turn, where x is the number of creatures you control.')
+    refresh(eng)
+    assert [f.power for f in foes] == [3, 3] and mine.power == 4  # one creature of mine: X = 1
+
+
+def test_source_power_referent_and_self_subject_parse():
+    for text in ("~ gets +x/+0 until end of turn, where x is the number of artifacts you control.",
+                 "until end of turn, another target attacking creature gains flying and gets +x/+0, where x is ~'s power."):
+        assert parse_effect_body(text) is not None
