@@ -556,7 +556,22 @@ def _signed_x_axis(sign: str, axis: str) -> object:
     return "$px" if sign == "+" else "-$px"
 
 
+def _claimed_by_dedicated_x_row(clause: str) -> bool:
+    """Whether an older dedicated "where X is ..." row models ``clause``; that row's IR is the established one.
+
+    The widened grammar below also fits these shapes (group subjects, "~'s power", counted devotion), but each keeps
+    its dedicated `amount_from_count_selector` pump instead of a generic `bind`.
+    """
+    for regex, build in _DEDICATED_X_AMOUNT_ROWS:
+        dedicated = regex.fullmatch(clause.strip())
+        if dedicated is not None and build(dedicated) is not None:
+            return True
+    return False
+
+
 def _pump_target_x_amount(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    if _claimed_by_dedicated_x_row(m.string):
+        return None
     phrase = m.group("phrase")
     # `normalize` moves a leading duration behind the measurement ("..., where x is its power until end of turn").
     after_phrase = phrase.endswith(_END_OF_TURN_TAIL)
@@ -786,6 +801,15 @@ def _group_pump_devotion(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if not selector:
         return None
     return [EffectSpec("pump", {"selector": battlefield_group(OF_YOU), "amount_from_count_selector": selector})]
+
+
+#: The older rows `_pump_target_x_amount` yields to (see `_claimed_by_dedicated_x_row`); all are defined above.
+_DEDICATED_X_AMOUNT_ROWS = (
+    (_GROUP_PUMP_COUNT_SELECTOR_RE, _group_pump_count_selector),
+    (_GROUP_PUMP_OTHER_SOURCE_POWER_RE, _group_pump_other_source_power),
+    (_PUMP_TARGET_SOURCE_POWER_RE, _pump_target_source_power),
+    (_GROUP_PUMP_DEVOTION_RE, _group_pump_devotion),
+)
 
 
 # ---------------------------------------------------------------------------
@@ -1175,8 +1199,10 @@ def _pump_until(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 
 #: "<subject> has/have base power and toughness N/M until end of turn" (Serendib Sorcerer, Sorceress Queen, Flatline,
 #: Inkfathom Witch). RULE 613.4b: a layer-7b `pt_set`, parked by `grant_until` for the turn (RULE 611.2); a group keeps its
-#: selector as the static's own ``affects`` so it covers whatever matches at each recompute (RULE 611.2c).
-def _base_pt_until_eot(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+#: selector as the static's own ``affects``, locked to the objects present as it resolves (RULE 611.2c).
+#: `counters_blocking`'s older ``base_pt_until_eot`` row owns the self/"creatures you control"/plain-target subjects;
+#: this one is its fallback for the rest (an opponents' group, Flatline).
+def _base_pt_until_eot_subject(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     subject = pump_target(m)
     if subject is None:
         return None
@@ -1185,6 +1211,8 @@ def _base_pt_until_eot(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     params: dict = {"static": static, "duration": "end_of_turn", "target_kind": target_kind}
     if selector:
         static["params"]["affects"] = selector
+        # RULE 611.2c: a resolving effect that sets characteristics affects only the objects there as it resolves.
+        params["lock_group"] = True
     state_filter = pump_target_creature_filter(m)
     if state_filter:
         params["creature_filter"] = state_filter
@@ -1741,11 +1769,13 @@ ROWS: list[EffectHandler] = [
         ),
         _pump_until,
     ),
-    # "target creature has base power and toughness 0/2 until end of turn" (Serendib Sorcerer).
+    # "target creature has base power and toughness 0/2 until end of turn" (Serendib Sorcerer); the older
+    # `base_pt_until_eot` row (counters_blocking) claims its own subjects first, this serves the rest.
     EffectHandler(
-        "base_pt_until_eot",
+        "base_pt_until_eot_subject",
         compile_clause(rf"{SUBJECT}(?: other than ~)? (?:has|have) base power and toughness (?P<p>\d+)/(?P<t>\d+) until end of turn"),
-        _base_pt_until_eot,
+        _base_pt_until_eot_subject,
+        fallback_for=("base_pt_until_eot",),
     ),
     # MEC-87: the permanent (no "until …" tail at all) sibling of the row
     # above — "target creature gets +2/+2 and gains horsemanship."

@@ -715,7 +715,7 @@ grant_fixed_protection
 lose_banding
 grant_until_previous
 pump_until
-base_pt_until_eot
+base_pt_until_eot_subject
 pump_and_grant_indefinite
 pump_grant_while_tapped
 group_cant_attack_this_turn
