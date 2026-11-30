@@ -979,6 +979,23 @@ class TargetSpec:
         }.get(self.kind, self.kind)
 
 
+#: RULE 303.4 / 702.5a: the tail of an "Enchant <types> spell on the stack" quality (Animate Spell) -- the host is a
+#: spell, not a permanent.
+ENCHANT_STACK_SPELL_SUFFIX = " spell on the stack"
+
+
+def enchant_stack_spell_filter(quality: str) -> Optional[dict[str, Any]]:
+    """The `TargetSpec.spell_filter` of an "Enchant <type> [or <type>] spell on the stack" quality, else ``None``.
+
+    RULE 303.4a / 702.5a: such an Aura's target is a spell on the stack, so it announces a "spell" target narrowed to
+    the printed card types ("instant or sorcery") instead of a permanent."""
+    quality = str(quality or "").strip().lower()
+    if not quality.endswith(ENCHANT_STACK_SPELL_SUFFIX):
+        return None
+    words = [w.strip() for w in quality[: -len(ENCHANT_STACK_SPELL_SUFFIX)].split(" or ") if w.strip()]
+    return {"card_types": words} if words else {}
+
+
 def spell_target_specs(obj: GameObject) -> list[TargetSpec]:
     """The target requirements a spell announces, gathered from its effects.
 
@@ -1003,6 +1020,12 @@ def spell_target_specs(obj: GameObject) -> list[TargetSpec]:
     if not specs and "enchant" in (getattr(obj, "parametric_keywords", None) or {}):
         enchant = (getattr(obj, "parametric_keywords", None) or {}).get("enchant") or {}
         quality = str(enchant.get("quality", "")).strip().lower()
+        stack_filter = enchant_stack_spell_filter(quality)
+        if stack_filter is not None:
+            # RULE 303.4a: an Aura that enchants a spell on the stack targets that spell as it is cast.
+            return _mark_prior_target_antecedents(
+                [TargetSpec(kind="spell", description="zu verzaubernder Zauberspruch", spell_filter=stack_filter or None)]
+            )
         specs.append(
             TargetSpec(
                 kind="player" if quality == "player" else "opponent" if quality == "opponent" else "permanent",

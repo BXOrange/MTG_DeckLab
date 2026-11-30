@@ -78,7 +78,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## MEC — Game mechanic
 
-- **MEC-180 · Auras that enchant a spell on the stack.** Animate Spell (PAR-293 split): "Enchant instant or sorcery spell on the stack" (RULE 303.4, 702.5) attaches the Aura to a stack object; when it becomes attached, the spell card is put onto the battlefield as a creature with base P/T equal to its mana value; when the Aura leaves, the owner sacrifices that permanent unless they cast it. Needs the stack-object attachment primitive; size other "enchant ... spell" cards with `engine_bench.py` first.
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
 
 ## PLR — Player management

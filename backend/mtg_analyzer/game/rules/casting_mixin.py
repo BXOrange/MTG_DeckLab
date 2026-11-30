@@ -87,7 +87,7 @@ from ..effects.core import (
     WinConditionEffect,
 )
 from ..targeting import (
-    TargetSpec, collapse_groups, enchant_non_subtype_predicate, enchant_union_predicate, expand_counts, legal_targets, target_meets_restrictions,
+    ENCHANT_STACK_SPELL_SUFFIX, TargetSpec, collapse_groups, enchant_non_subtype_predicate, enchant_union_predicate, expand_counts, legal_targets, target_meets_restrictions,
 )
 from .. import continuations
 
@@ -1735,6 +1735,35 @@ class CastingResolutionMixin:
             self._attachment_event(obj, target)
         return True
 
+    def _attach_to_stack_spell(self, aura: GameObject, item: StackItem) -> bool:
+        """Attach an Aura whose quality is "Enchant <types> spell on the stack" to that spell (RULE 303.4 / 702.5a, MEC-180).
+
+        A spell is no permanent, so `_attachment_legal` never applies; the host's identity is its card's stable
+        ``instance_id`` (the same field every other host uses), and it stays legal exactly while the card is still a
+        spell on the stack (`_illegal_attachment_actions`). Fires `ATTACHED_TO_SPELL`, the trigger event of "when ~
+        becomes attached to an instant or sorcery"."""
+        from ..targeting import _spell_matches_filter, enchant_stack_spell_filter
+
+        spell = item.obj
+        quality = str(((aura.parametric_keywords or {}).get("enchant") or {}).get("quality", ""))
+        spell_filter = enchant_stack_spell_filter(quality)
+        if (spell_filter is None or item not in self.state.stack or item.kind != "spell" or spell is None
+                or (spell_filter and not _spell_matches_filter(spell, spell_filter, self.state))):
+            return False
+        changed = aura.attached_to != spell.instance_id
+        if changed:
+            # RULE 613.7e / 701.3c: becoming attached gives the attachment a new timestamp.
+            aura.timestamp = self.state.next_timestamp()
+        aura.attached_to = spell.instance_id
+        if changed:
+            aura.attachment_generation += 1
+            self.state.fire_event(GameEvent(EventType.ATTACHED_TO_SPELL,
+                instance_id=aura.instance_id, controller_id=aura.controller_id,
+                attachment_incarnation=aura.zone_incarnation,
+                target_id=spell.instance_id, target_incarnation=spell.zone_incarnation,
+                attachment_generation=aura.attachment_generation))
+        return True
+
     def _attachment_event(self, obj, target):
         # RULE 701.3b / 603.2: attaching to the existing host is no event.
         if isinstance(target, GameObject):
@@ -1831,6 +1860,13 @@ class CastingResolutionMixin:
                 if (host is not None and host.zone == Zone.GRAVEYARD
                         and quality.endswith("card in a graveyard")):
                     continue  # RULE 303.4: this Aura's enchant quality names a card there.
+                if quality.endswith(ENCHANT_STACK_SPELL_SUFFIX):
+                    # RULE 303.4 / 702.5a: this Aura enchants a spell, legal while it is still on the stack (the
+                    # reverse lookup above does not search the stack).
+                    spell_host = self.state.find_object(host_id)
+                    if (spell_host is not None and spell_host.zone == Zone.STACK
+                            and any(i.obj is spell_host for i in self.state.stack)):
+                        continue
                 # RULE 704.5m/n: an attachment cannot remain on an object
                 # that has left, including a direct exile zone move.
                 found.append(SbaAction(
@@ -2610,6 +2646,7 @@ class CastingResolutionMixin:
             not specs and item.kind == "spell" and item.obj is not None and item.targets
             and self._attachment_kind(item.obj) == "enchant"
             and all(isinstance(t, Player) or (isinstance(t, GameObject) and t.zone == Zone.BATTLEFIELD)
+                    or (isinstance(t, StackItem) and t.kind == "spell")
                     for t in item.targets)
         ):
             # RULE 303.4a / 608.3b: an Aura spell's "enchant" quality is its target requirement (it has no
@@ -3020,7 +3057,7 @@ class CastingResolutionMixin:
                 self.state.linked_exile_visits[(obj.instance_id, obj.zone_incarnation)] = list(linked)
             resolve_blitz(self.state, obj, item.controller_id)
             if self._attachment_kind(obj) == "enchant":
-                targets = [t for t in target_slots if isinstance(t, (GameObject, Player))]
+                targets = [t for t in target_slots if isinstance(t, (GameObject, Player, StackItem))]
                 target = targets[0] if targets else None
                 # RULE 303.4f (MEC-34): "Enchant creature card in a
                 # graveyard" — the target isn't a permanent at all, so it
@@ -3033,7 +3070,9 @@ class CastingResolutionMixin:
                 target_in_graveyard = isinstance(target, GameObject) and target.zone == Zone.GRAVEYARD
                 if target_in_graveyard:
                     obj.reanimate_target_id = target.instance_id
-                elif not (target is not None and self.attach_to_target(obj, target)):
+                elif not (target is not None and (
+                        self._attach_to_stack_spell(obj, target) if isinstance(target, StackItem)
+                        else self.attach_to_target(obj, target))):
                     if getattr(obj, "bestowed", False):
                         # RULE 702.103e/608.3b: a bestowed Aura spell whose
                         # target is illegal as it begins resolving ceases to

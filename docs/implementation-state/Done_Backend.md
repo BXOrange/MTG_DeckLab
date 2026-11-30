@@ -7571,6 +7571,13 @@ Reusable support includes additional token batches under replacement effects (Ch
 - **What:** Animate Dead's own target isn't a permanent at all (RULE 303.4f's special case for the handful of Auras that enchant a graveyard *card*), so `RulesEngine._resol…
 - **Files:** `models/game_object.py` (`GameObject.reanimate_target_id`), `game/rules/casting_mixin.py` (`_resolve_permanent_spell`'s graveyard-target bypass), `game/targeting.py` (`legal_targets`'s graveyard-quality "enchant" branch), `game/effects/core.py` (`ReturnFromGraveyardEffect`'s `target_kind="self_enchant_target"`, `SacrificeAttachedPermanentEffect`, its `EffectRegistry` entry), `game/ability_catalogue.py` (Animate Dead).
 
+### MEC-180: Animate Spell — an Aura that enchants a spell on the stack (RULE 303.4 / 702.5a)
+
+- **What:** "Enchant instant or sorcery spell on the stack" is a reusable primitive. `targeting.enchant_stack_spell_filter` turns the quality into a "spell" target narrowed to the printed card types. On resolution `RulesEngine._attach_to_stack_spell` attaches the Aura to the spell card's stable `instance_id` and fires `EventType.ATTACHED_TO_SPELL`. The SBA check keeps that host legal while it is still on the stack (RULE 704.5m otherwise), and the Aura fizzles when its spell is gone (RULE 608.2b). `put_enchanted_spell_onto_battlefield` moves the card from the stack to the battlefield (a spell copy ceases to exist); since the Aura still names the same `instance_id`, it is now attached to the permanent, matching the card's ruling. `sacrifice_enchanted_card_unless_cast` reuses the RULE 608.2g play-during-resolution window (`_request_resolution_play(sacrifice_unless_cast=True)`): the owner may cast it from the battlefield paying its costs, otherwise it is sacrificed. The P/T selector `stack_mana_value` reads the spell's mana value with its announced X (`GameObject.stack_mana_value`, RULE 202.3e).
+- **Why hand-authored:** Animate Spell is the only "enchant … spell" card in the cache (`engine_bench.py cards`), so no parser handler; PARSER_VERSION unchanged.
+- **Files:** `game/card_catalogue/a/animate_spell.py`, `game/effects/enchanted_spell.py`, `game/effects/registry.py`, `game/targeting.py`, `game/continuous.py`, `game/isa.py`, `game/rules/{casting_mixin,search_mixin}.py`, `models/game/{events,game_object}.py`; tests `tests/test_animate_spell_family.py`.
+- **Known gap:** like every spell, the stack-spell target is validated through the offered `legal_targets`, not rejected again at announcement.
+
 ### MEC-36: Damping Sphere — mana-type override by amount + per-caster storm tax
 
 - **What:** "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.

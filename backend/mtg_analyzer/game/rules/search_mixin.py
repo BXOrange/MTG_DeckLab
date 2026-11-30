@@ -246,9 +246,13 @@ class SearchMixin:
                                  noncreature_only: bool = False,
                                  copy_for_player_id: Optional[str] = None,
                                  draw_if_no_cast_player_id: Optional[str] = None,
-                                 max_casts: Optional[int] = None) -> None:
+                                 max_casts: Optional[int] = None,
+                                 sacrifice_unless_cast: bool = False) -> None:
         """RULE 608.2g: offer a cast/play from the specified zone during this resolution. ``repeat`` offers the pool
-        again after each cast; ``max_casts`` caps how many ("cast up to two sorcery spells from among them")."""
+        again after each cast; ``max_casts`` caps how many ("cast up to two sorcery spells from among them").
+
+        ``sacrifice_unless_cast`` ("...sacrifices it unless they cast it", Animate Spell, RULE 701.17): the offered
+        permanents, which are on the battlefield, are sacrificed when the offer closes without having been cast."""
         if self.state.pending_choice or self.state.resolution_play_choice:
             raise ValueError("another resolution choice is already pending")
         zones = [zone] if isinstance(zone, str) else zone
@@ -273,6 +277,7 @@ class SearchMixin:
             "noncreature_only": bool(noncreature_only),
             "copy_for_player_id": copy_for_player_id,
             "draw_if_no_cast_player_id": draw_if_no_cast_player_id,
+            "sacrifice_unless_cast": bool(sacrifice_unless_cast),
             "mana_wildcard": mana_wildcard, "cast_rider": cast_rider,
             "owner_life_loss": bool(owner_life_loss), "owner_life_losses": list(owner_life_losses or []),
             "prior_wildcard": {obj.instance_id: self.state.mana_wildcard_permission.get(obj.instance_id)
@@ -347,6 +352,14 @@ class SearchMixin:
                     self.lose_life(self.state.player_by_id(loss["owner_id"]), loss["amount"])
             choice["owner_life_losses"] = []
         self.state.resolution_play_choice = None
+        if choice.get("sacrifice_unless_cast"):
+            # RULE 701.17: "...unless they cast it" -- a permanent still on the battlefield at the same visit it was
+            # offered at was not cast (a cast moves it to the stack), so it is sacrificed now.
+            for iid in choice["instance_ids"]:
+                held = self.state.find_object(iid)
+                if (held is not None and held in self.state.battlefield and iid != played_id
+                        and choice["zone_incarnations"].get(str(iid), held.zone_incarnation) == held.zone_incarnation):
+                    self.put_into_graveyard(held)
         # ``keep_bottom``: a repeated offer carries the bottom-of-library step to its last round (RULE 608.2c: "then put
         # the rest on the bottom" follows the whole casting sequence, not its first cast).
         if not cancelled and not keep_bottom and choice.get("bottom_remaining"):

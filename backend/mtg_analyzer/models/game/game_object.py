@@ -1049,6 +1049,11 @@ class GameObject:
         #: result. ``None`` for every ordinary Aura, and reset on a new
         #: object the same as every other cast-time-scoped field.
         self.reanimate_target_id: Optional[int] = None
+        #: MEC-180: the mana value this card had as a spell on the stack (its announced X counted, RULE 202.3e), stamped
+        #: when an Aura's "put that card onto the battlefield" moves it off the stack so the "power and toughness each
+        #: equal to its mana value" clause can read the spell's value rather than the battlefield's X = 0. ``None`` for
+        #: every other object; reset like every other zone-scoped field.
+        self.stack_mana_value: Optional[int] = None
         #: Static abilities (`StaticAbility`) this object grants through the
         #: layer system (RULE 613) — anthems, keyword grants, type changes,
         #: cost reductions. Read by `game/continuous.py`.
@@ -1835,6 +1840,7 @@ class GameObject:
         self.chosen_number = None
         self.entered_via_ability_id = None
         self.reanimate_target_id = None
+        self.stack_mana_value = None
         self.temp_power = 0
         self.temp_toughness = 0
         self.temp_keywords = set()

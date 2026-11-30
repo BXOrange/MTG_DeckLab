@@ -49,6 +49,7 @@ from .additional_steps import AdditionalBeginningPhaseEffect, AdditionalEndStepE
 from .linked_pool_riders import EFFECT_FACTORIES as _LINKED_POOL_FACTORIES
 from .conditional_flicker import EFFECT_FACTORIES as _CONDITIONAL_FLICKER_FACTORIES
 from .assimilate import EFFECT_FACTORIES as _ASSIMILATE_FACTORIES
+from .enchanted_spell import EFFECT_FACTORIES as _ENCHANTED_SPELL_FACTORIES
 from .emblem_bodies import GainControlOfCastTargetsEffect, DelayReturnDyingSubjectEffect, CompleteTurnLifeLossEffect
 from .haunted import HauntedCreatureEffect
 from .loss_replacements import RecoverInsteadOfLosingEffect
@@ -157,6 +158,9 @@ for _name, _factory in _CONDITIONAL_FLICKER_FACTORIES.items():
     EffectRegistry.register(_name, _factory)
 
 for _name, _factory in _ASSIMILATE_FACTORIES.items():  # RULE 701.72
+    EffectRegistry.register(_name, _factory)
+
+for _name, _factory in _ENCHANTED_SPELL_FACTORIES.items():  # RULE 303.4 / 702.5a (MEC-180)
     EffectRegistry.register(_name, _factory)
 
 EffectRegistry.register('additional_end_step', lambda p: AdditionalEndStepEffect(

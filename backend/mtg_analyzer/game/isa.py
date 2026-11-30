@@ -830,6 +830,8 @@ _ALIAS_TYPES: dict[str, str] = {
     "return_creatures_by_power_parity": "move_object",
     "return_dying_subject_to_battlefield": "move_object",
     "return_from_graveyard": "move_object",
+    # MEC-180 Animate Spell: the spell the Aura is attached to moves from the stack to the battlefield.
+    "put_enchanted_spell_onto_battlefield": "move_object",
     "return_creature_to_dead_creature_owner": "move_object",  # Reincarnation: the pick returns for the dead creature's owner
     "return_remembered_graveyard_cards": "move_object",
     "return_captured_graveyard_card": "move_object",
@@ -874,6 +876,8 @@ _ALIAS_TYPES: dict[str, str] = {
     "reveal_random_hand_card": "reveal",
     "reveal_random_hand_card_if_named": "reveal",
     "sacrifice_attached_permanent": "sacrifice",
+    # MEC-180 Animate Spell: the owner's cast offer is the RULE 608.2g window; the instruction itself is the sacrifice.
+    "sacrifice_enchanted_card_unless_cast": "sacrifice",
     "sacrifice_permanents_per_counter": "sacrifice",
     "sacrifice_self": "sacrifice",
     "sacrifice_specific": "sacrifice",

@@ -3031,6 +3031,10 @@ def _apply_layer_3_text(state: "GameState", abilities: list) -> None:
 
 #: The `type_change` / `pt_set` ``pt_selector`` value that reads each affected object's own mana value.
 PT_SELECTOR_MANA_VALUE = "mana_value"
+#: `type_change` ``pt_selector``: the affected object's mana value *as the spell it was* (RULE 202.3e: an X in the cost
+#: counted as announced), stamped on it as an Aura moved it off the stack ("power and toughness each equal to its mana
+#: value", Animate Spell's ruling: use X). Falls back to the plain mana value when nothing was stamped.
+PT_SELECTOR_STACK_MANA_VALUE = "stack_mana_value"
 
 
 def _current_subtypes(obj: "GameObject") -> set[str]:
@@ -3138,6 +3142,9 @@ def _apply_layer_4_type(state: "GameState", abilities: list) -> dict[int, tuple[
         for obj in affected:
             if pt_selector == PT_SELECTOR_MANA_VALUE:
                 obj_power = obj_toughness = getattr(obj, "mana_value", 0) or 0
+            elif pt_selector == PT_SELECTOR_STACK_MANA_VALUE:
+                stamped = getattr(obj, "stack_mana_value", None)
+                obj_power = obj_toughness = (getattr(obj, "mana_value", 0) or 0) if stamped is None else stamped
             elif pt_selector == "vehicle":
                 # "Target Vehicle becomes an artifact creature until end of turn." (Mech Hangar, Peacewalker Colossus)
                 # — RULE 301.7: it has the printed Vehicle P/T of *whichever* Vehicle was chosen.

@@ -44,6 +44,10 @@ class EventType:
     TAPPED = "TAPPED"
     ATTACHED_TO_PERMANENT = "ATTACHED_TO_PERMANENT"  # RULE 701.3 / 603.2
     ATTACHED_TO_CREATURE = "ATTACHED_TO_CREATURE"  # RULE 701.3 / 603.2
+    #: An Aura becomes attached to a spell on the stack (RULE 303.4 / 702.5a, MEC-180 "Enchant instant or sorcery spell on
+    #: the stack"): ``instance_id`` is the Aura, ``target_id`` the spell's card. Distinct from the permanent events above,
+    #: whose hosts are permanents ("an Aura becomes attached to a nonland permanent" never sees a spell).
+    ATTACHED_TO_SPELL = "ATTACHED_TO_SPELL"
     #: The mirror image of `TAPPED`: a permanent transitions tapped →
     #: untapped (RULE 701.22), fired once per genuine transition by
     #: `RulesEngine.set_tapped` — every real untap route (the untap step's
