@@ -47,6 +47,7 @@ from .shared import (
     MULTI_TARGET_ALT,
     multi_target_params,
     MULTI_TARGET_QUANTIFIER,
+    MULTI_TARGET_QUANTIFIER_X,
     MULTI_TARGET_SCOPE_TAIL,
     MULTI_TARGET_YOU_KINDS,
     NONCREATURE_SUBTYPE_WORDS,
@@ -176,6 +177,22 @@ _ATTACHED_DEALS_THAT_MUCH_RE = compile_clause(
     r"(?:~|this [a-z]+) deals that much damage to (?P<who>that creature'?s controller|that creature)"
 )
 _ATTACHED_IT_DEALS_THAT_MUCH_RE = compile_clause(r"it deals that much damage to its controller")
+
+
+#: PAR-296: an Aura's own "~ deals N damage to **enchanted creature**" (Fatal Attraction, Tilonalli's Crown) / "...to
+#: **enchanted artifact's controller**" (Gremlin Infestation) -- the host (or its controller) of the Aura that is the
+#: damage's source (RULE 303.4). Same recipient subjects as the echo rows above, with a printed amount.
+_ATTACHED_HOST_DAMAGE_RE = compile_clause(
+    r"(?:~|this [a-z]+|it) deals? (?P<n>\d+|x) damage to enchanted "
+    r"(?:creature|artifact|land|permanent|enchantment)(?P<ctrl>'s controller)?"
+)
+
+
+def _attached_host_damage(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    if reading.attached_subject:
+        return None  # under a host-subject trigger "it" is the enchanted permanent itself, not the Aura
+    recipient = "attached_permanent_controller" if m.group("ctrl") else "attached_permanent_object"
+    return [EffectSpec("damage", {"amount": count_or_x_of(m.group("n")), "recipient_subject": recipient})]
 
 
 def _attached_deals_that_much(m: re.Match[str]) -> list[EffectSpec]:
@@ -854,6 +871,32 @@ def _damage_each_multi_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("damage", {"amount": int(m.group("amount")), **params})]
 
 
+#: PAR-296: "~ deals N damage to each of two / up to N / X / up to X **targets**" (Furious Reprisal, Pinnacle of Rage,
+#: Chandra, the Firebrand, Myojin of Roaring Blades, Fall of the Titans, Firestorm, Crackle with Power) — the bare
+#: "targets" is RULE 115.4's "any target" per pick, which the typed plural table (`MULTI_TARGET_ALT`) deliberately has
+#: no row for (see `_DAMAGE_EACH_RANGE_RE`). RULE 601.2d: the full amount goes to every chosen target. "N times X"
+#: (Crackle with Power) is the announced X multiplied (`DealDamageEffect.x_multiplier`, RULE 107.3).
+_DAMAGE_EACH_ANY_TARGETS_RE = compile_clause(
+    rf"{SELF_SUBJECT_PREFIX}"
+    rf"deals? (?:(?P<times>\d+) times )?(?P<amount>\d+|x) damage to each of {MULTI_TARGET_QUANTIFIER_X}targets"
+)
+#: RULE 115.4: the kind a bare "targets" pick draws from.
+_ANY_TARGET_KIND = "any"
+
+
+def _damage_each_any_targets(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    params = multi_target_params(m, kind_override=_ANY_TARGET_KIND)
+    if params is None:
+        return None
+    amount = count_or_x_of(m.group("amount"))
+    spec: dict[str, Any] = {"amount": amount, **params}
+    if m.group("times"):
+        if amount != "x":
+            return None  # "5 times 3" is not a printed shape; fail closed
+        spec["x_multiplier"] = int(m.group("times"))
+    return [EffectSpec("damage", spec)]
+
+
 #: RULE 601.2d's "divided as you choose among any number of target(s)"
 #: (PAR-15's own named biggest cluster — Fire Covenant/Aurelia's Fury/
 #: Avacyn's Judgment/Bogardan Hellkite-shaped) — a *split* total, not the
@@ -1503,6 +1546,37 @@ _DAMAGE_GROUP_RE = compile_clause(
 )
 
 
+#: PAR-296: "each creature and each planeswalker" / "each attacking creature and each blocking creature" -- two
+#: noun phrases naming one set of recipients (RULE 120.3: every object in it is dealt the damage once). Each side is
+#: read by the shared noun-phrase grammar and the sets are joined with the `any_of` filter combinator, so an object in
+#: both is still one recipient (a union, never two packets).
+_GROUP_UNION_JOINER = " and each "
+
+
+#: RULE 120.3: only these card types are ever dealt damage by a permanent-group clause (a creature, a planeswalker's
+#: loyalty, a battle's defense); a side naming any other noun ("each land") is no recipient set this row models.
+_DAMAGEABLE_GROUP_TYPES = frozenset({"creature", "planeswalker", "battle"})
+
+
+def _damage_group_union(text: str) -> Optional[dict[str, Any]]:
+    """The battlefield group of an "each A [and each B]" noun phrase (``text`` is what follows the first "each")."""
+    sides = text.split(_GROUP_UNION_JOINER)
+    groups = [parse_count_phrase(SINGULAR_GROUP_HEADS.sub(r"\1s", side)) for side in sides]
+    if len(groups) == 1:
+        return groups[0]
+    if len(groups) != 2 or any(g is None or g.get("zone") != "battlefield" or g.get("of") != "any" for g in groups):
+        return None
+    filters = [g.get("filter") for g in groups]
+    if any(not f or f.get("card_type") not in _DAMAGEABLE_GROUP_TYPES for f in filters):
+        return None
+    # The shared grammar already reads the bare type pair ("creatures and planeswalkers" -> `card_type_any`); only a
+    # pair it declines (a qualified side: "non-giant creatures and planeswalkers") needs the combinator.
+    whole = parse_count_phrase(SINGULAR_GROUP_HEADS.sub(r"\1s", text.replace(_GROUP_UNION_JOINER, " and ")))
+    if whole is not None:
+        return whole
+    return {"zone": "battlefield", "of": "any", "filter": {"any_of": filters}}
+
+
 def _damage_group(m: re.Match[str], *, that_player: str = "event_player") -> Optional[list[EffectSpec]]:
 
     text = m.group("group")
@@ -1527,7 +1601,7 @@ def _damage_group(m: re.Match[str], *, that_player: str = "event_player") -> Opt
             break
     if any(word in text for word in ("target", "that player", "dealt damage", "blocking", "blocked")):
         return None
-    group = parse_count_phrase(SINGULAR_GROUP_HEADS.sub(r"\1s", text))
+    group = _damage_group_union(text)
     if group is None or group.get("zone") != "battlefield":
         return None
     if blocking_source:
@@ -1580,6 +1654,43 @@ def _damage_target_player_and_group(m: re.Match[str], reading: ClauseReading) ->
     if not inner or len(inner) != 1 or inner[0].type != "damage" or inner[0].params.get("group_player") not in ("player", "opponent"):
         return None
     return [EffectSpec("damage", {**inner[0].params, "group_and_players": "scoped_player"})]
+
+
+#: PAR-296: "~ deals N damage to <X> and M damage to you / that creature's controller" (Char-Dog, Daredevil's Billy Club,
+#: Spicy Oatmeal Pizza, Forge Devil, Fire and Brimstone, Neonate's Rush, Shocker, Bellowing Fiend) -- one source dealing
+#: two packets in one resolution (RULE 120.1: each is its own damage event). The first half is whatever the ordinary
+#: damage rows read (it alone announces a RULE 115 target); the second names a role recipient, never a second target,
+#: so it is re-read as the elided "~ deals M damage to <role>" clause. A first half that is not a single damage effect
+#: leaves the whole sentence unclaimed.
+_DAMAGE_COMPOUND_ROLE_RE = compile_clause(
+    rf"{SELF_SUBJECT_PREFIX}deals? (?P<first>(?:\d+|x) damage to .+?) "
+    r"and (?P<n2>\d+|x) damage to (?P<role>you|its controller|that creature'?s controller)"
+)
+#: "its controller" after a first half that targeted a creature names that creature's controller (RULE 109.4); the
+#: dedicated `damage_to_prev_subject_controller` row reads that wording.
+_COMPOUND_CONTROLLER_ROLES = ("its controller", "that creature's controller", "that creature\u2019s controller")
+
+
+def _damage_compound_role(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    role = m.group("role")
+    first = match_clause_once(f"~ deals {m.group('first')}", reading=reading)
+    if not first or len(first) != 1 or first[0].type != "damage":
+        return None
+    if role == "you":
+        second = match_clause_once(f"~ deals {m.group('n2')} damage to you", reading=reading)
+    else:
+        # The creature the first packet hit, read back: only a targeted creature (or the trigger's own subject)
+        # has a controller to name.
+        targeted = first[0].params.get("target_kind")
+        if targeted not in {"creature", "creature_you_dont_control", "creature_you_control"} and not reading.group_subject:
+            return None
+        second = match_clause_once(
+            f"~ deals {m.group('n2')} damage to that creature's controller",
+            reading=reading if reading.group_subject else reading.only(previous_subject=True),
+        )
+    if not second or len(second) != 1 or second[0].type != "damage":
+        return None
+    return [*first, *second]
 
 
 #: "~ deals 1 damage to each nonblack creature **and an additional 1 damage to each green creature**." (Kaervek's
@@ -2105,11 +2216,12 @@ ROWS: list[EffectHandler] = [
         })],
     ),
     # "This creature deals N damage to target creature that's blocking it"
-    # (Arc Spitter). The qualifier is a combat-assignment target restriction,
+    # (Arc Spitter) / "...target creature blocking it" (Flowstone Salamander, Godo's Irregulars,
+    # Goblin Javelineer; PAR-296 -- the relative clause is optional). The qualifier is a combat-assignment target restriction,
     # not a generic creature quality filter.
     EffectHandler(
         "damage_creature_blocking_source",
-        compile_clause(rf"{SELF_SUBJECT_PREFIX}deals? (?P<n>\d+) damage to target creature that'?s blocking (?:it|~)"),
+        compile_clause(rf"{SELF_SUBJECT_PREFIX}deals? (?P<n>\d+) damage to target creature (?:that'?s )?blocking (?:it|~)"),
         lambda m: [EffectSpec("damage", {
             "amount": int(m.group("n")), "target_kind": "creature_blocking_source",
         })],
@@ -2184,6 +2296,7 @@ ROWS: list[EffectHandler] = [
                   requires=ClauseReading(attached_subject=True)),
     EffectHandler("attached_it_deals_that_much", _ATTACHED_IT_DEALS_THAT_MUCH_RE, _attached_it_deals_that_much,
                   requires=ClauseReading(attached_subject=True)),
+    EffectHandler("attached_host_damage", _ATTACHED_HOST_DAMAGE_RE, _attached_host_damage, reading_aware=True),
     EffectHandler(
         "group_deals_to_damaged_controller", _GROUP_DEALS_TO_DAMAGED_CONTROLLER_RE,
         _group_deals_to_damaged_controller, requires=ClauseReading(group_subject=True),
@@ -2218,6 +2331,12 @@ ROWS: list[EffectHandler] = [
             rf"(?P<target>{MULTI_TARGET_ALT})"
         ),
         _damage_each_multi_target,
+    ),
+    # PAR-296: the bare-"targets" (any target) sibling with a fixed / X count.
+    EffectHandler(
+        "damage_each_any_targets",
+        _DAMAGE_EACH_ANY_TARGETS_RE,
+        _damage_each_any_targets,
     ),
     # ENG-30: "deals N damage to each of 1 or 2 targets" (Storm of Steel) —
     # tried before the row above since that row's `_MULTI_TARGET_ALT` has no
@@ -2410,6 +2529,10 @@ ROWS: list[EffectHandler] = [
     ),
     EffectHandler(
         "damage_plus_additional", _DAMAGE_PLUS_ADDITIONAL_RE, _damage_plus_additional, reading_aware=True,
+    ),
+    # PAR-296: two damage packets to different recipients in one clause ("... and 2 damage to you").
+    EffectHandler(
+        "damage_compound_role", _DAMAGE_COMPOUND_ROLE_RE, _damage_compound_role, reading_aware=True,
     ),
     EffectHandler("damage_group", _DAMAGE_GROUP_RE, _damage_group),
     EffectHandler(

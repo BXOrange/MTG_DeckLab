@@ -3595,8 +3595,12 @@ class DamageEqualToPowerEffect(GameEffect):
         characteristic: str = "power",
         dealer_count: int = 1,
         dealer_count_max: Optional[int] = None,
+        amount_multiplier: int = 1,
     ) -> None:
         super().__init__(source)
+        #: "deals damage equal to **twice** its power" (Polliwallop, Thing Swing) — the measured characteristic
+        #: times this factor, measured once as the damage is dealt (RULE 608.2h).
+        self.amount_multiplier = max(1, int(amount_multiplier))
         #: "Up to two target creatures you control **each** deal damage equal to their power to target creature
         #: an opponent controls." (Band Together, Common Goal) — RULE 115.1a / 601.2c: several dealers announced
         #: by one requirement (``dealer_count``, ``dealer_count_max`` for "one or two", ``dealer_optional`` for
@@ -3676,7 +3680,7 @@ class DamageEqualToPowerEffect(GameEffect):
             legal = legal_targets(context.state, controller_id, self.target_spec, self.source)
             if getattr(dealer, "instance_id", None) not in {entry.get("instance_id") for entry in legal}:
                 return
-        amount = (getattr(dealer, self.characteristic, None) or 0)
+        amount = self._measure(dealer)
         if amount <= 0:
             return
         if self.recipient is not None:
@@ -3741,7 +3745,7 @@ class DamageEqualToPowerEffect(GameEffect):
         else:
             dealers = list(context.previous_targets)
         # RULE 120.1: measure every dealer before applying the simultaneous damage.
-        packets = [(dealer, getattr(dealer, self.characteristic, None) or 0) for dealer in dealers]
+        packets = [(dealer, self._measure(dealer)) for dealer in dealers]
         with context.engine.damage_batch():
             for dealer, amount in packets:
                 if hasattr(dealer, "instance_id") and amount > 0 and dealer is not recipient:
@@ -3767,9 +3771,13 @@ class DamageEqualToPowerEffect(GameEffect):
         }
         with context.engine.damage_batch():
             for dealer in dealers:
-                amount = getattr(dealer, self.characteristic, None) or 0
+                amount = self._measure(dealer)
                 if getattr(dealer, "instance_id", None) in legal and amount > 0 and dealer is not recipient:
                     context.deal_damage(recipient, amount, dealer)
+
+    def _measure(self, dealer: Any) -> int:
+        """The dealer's characteristic as it last existed (RULE 608.2h), scaled by ``amount_multiplier``."""
+        return (getattr(dealer, self.characteristic, None) or 0) * self.amount_multiplier
 
     def _implied_recipient(self, context: GameContext, dealer: Any) -> Optional[Any]:
         """The single recipient a role phrase names (see ``recipient``); None when it is gone."""

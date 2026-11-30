@@ -282,7 +282,7 @@ MULTI_TARGET_QUANTIFIER_X = rf"(?:(?P<x_count>(?P<x_up_to>up to )?x )|{MULTI_TAR
 _OTHER_MULTI_SIBLINGS: dict[str, str] = dict(OTHER_TARGET_KINDS)
 
 
-def multi_target_params(m: re.Match[str], allow_spell: bool = False) -> Optional[dict]:
+def multi_target_params(m: re.Match[str], allow_spell: bool = False, kind_override: Optional[str] = None) -> Optional[dict]:
     """The shared ``{target_kind, count, optional?, distinct_controllers?}``
     params for a `_MULTI_TARGET_QUANTIFIER` + `_MULTI_TARGET_ALT` match, or
     ``None`` if the target phrase isn't recognized or the count is < 2 (the
@@ -295,11 +295,14 @@ def multi_target_params(m: re.Match[str], allow_spell: bool = False) -> Optional
     ``count_max`` to the ceiling (`targeting.TargetSpec.count_max`) — never
     ``optional``, since fewer than the minimum isn't a legal choice.
 
+    ``kind_override`` supplies a kind the plural phrase cannot name through the shared table (the damage family's
+    bare "targets" is RULE 115.4's "any target").
+
     ``allow_spell=True`` (only `exile_multi_target`) additionally recognizes
     "target spells" — see `_MULTI_TARGET_ALT_WITH_SPELL`'s docstring for why
     this isn't just folded into the shared alternation every caller reads.
     """
-    kind = (
+    kind = kind_override or (
         _multi_target_kind_with_spell(m.group("target"))
         if allow_spell else _multi_target_kind(m.group("target"))
     )

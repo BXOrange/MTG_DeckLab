@@ -274,12 +274,17 @@ _DAMAGE_RECIPIENT_KINDS: frozenset[str] = frozenset(
         "creature_or_planeswalker",
     }
 )
-_DEALS_POWER = r"deals? damage equal to its (?P<stat>power|toughness) to"
+_DEALS_POWER = r"deals? damage equal to (?P<twice>twice )?its (?P<stat>power|toughness) to"
+#: PAR-296: "twice its power" (Polliwallop, Thing Swing, Punishing Punch) doubles the measured characteristic.
+_TWICE_MULTIPLIER = 2
 
 
 def _stat_param(m: re.Match[str]) -> dict:
     """RULE 208/209: "equal to its toughness" sizes the damage by toughness (Creature Bond-style); power is the default."""
-    return {"characteristic": "toughness"} if m.group("stat") == "toughness" else {}
+    params: dict = {"characteristic": "toughness"} if m.group("stat") == "toughness" else {}
+    if m.groupdict().get("twice"):
+        params["amount_multiplier"] = _TWICE_MULTIPLIER
+    return params
 
 #: Role phrases naming the single recipient of a one-sided power hit without announcing a target (RULE 115.1).
 #: "its controller" / "that creature's controller" read the dealer's controller (Backlash, Traitor's Roar);

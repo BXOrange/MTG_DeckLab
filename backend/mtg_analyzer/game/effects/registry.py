@@ -2342,6 +2342,7 @@ EffectRegistry.register(
         characteristic=p.get("characteristic", "power"),
         dealer_count=int(p.get("dealer_count", 1) or 1),
         dealer_count_max=p.get("dealer_count_max"),
+        amount_multiplier=int(p.get("amount_multiplier", 1) or 1),
     ),
 )
 EffectRegistry.register(

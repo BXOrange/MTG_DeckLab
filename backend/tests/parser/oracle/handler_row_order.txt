@@ -34,12 +34,14 @@ damage_equal_to_power_previous_group_to_source
 damage_to_attacked_defender
 attached_deals_that_much
 attached_it_deals_that_much
+attached_host_damage
 group_deals_to_damaged_controller
 group_deals_to_its_controller
 damage_to_prev_subject_controller
 damage_to_prev_object
 damage_to_trigger_subject_controller
 damage_each_multi_target
+damage_each_any_targets
 damage_each_range
 divided_damage
 divided_damage_range
@@ -74,6 +76,7 @@ skip_their_next_event_player
 skip_your_draw_step_this_turn
 damage_group_previous_controller
 damage_plus_additional
+damage_compound_role
 damage_group
 damage_selector
 damage_each_creature_keyword
