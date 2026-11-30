@@ -39,7 +39,7 @@ Block template (do not change this, copy below the line, fill in there):
 - **Goal of this run:** <which part of the ticket this run closes>
 - **Done:** <bullets — what is finished, with file/test names>
 - **In progress:** <current unfinished implementation>
-- **Next step:** Remaining measured solo shapes (v1098 `blocked`): "each unblocked creature has base P/T" (Inkfathom Witch needs a group noun) and "loses all abilities and has base P/T N/N until end of turn" (Sudden Spoiling, Vedalken Humiliator, Polymorphist's Jest: needs ability-loss + pt_set on a player's group); group/player fixed protection (Crypsis "creatures your opponents control", Spare from Evil "non-Human creatures", Cliffside Rescuer "each of your opponents" = player protection quality, Floating Shield/Kabira "the chosen color" from an ETB choice, Devoted Caretaker "instant spells", Samite Elder "each of that permanent's colors", Dominaria's Judgment conditional list); then the "you may have <~/target> get/become" prefix (Cultivator of Blades, Junkyo Bell, Mirkwood Meditator, Master of Winds). Static "enchanted creature gets -x/-x, where x" is a separate static row.
+- **Next step:** <the exact next action a fresh session takes>
 - **Decisions:** <choices made and why, so they aren't re-litigated>
 - **Baselines / artefacts:** <snapshot paths, measured numbers, PARSER_VERSION>
 - **Known failures:** <red tests and whether they are ours or pre-existing>
@@ -47,3 +47,15 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## PAR-296 · Damage
+
+- **Started / last update:** 2026-11-30 / 2026-11-30
+- **Goal of this run:** Work the measured `P2 Schaden` package cluster by cluster (largest card unlock per effort first), reusing the PAR-294 damage primitives (damage-modifier grammar, `reduce_damage`, `prevent_damage` source filters, `damage_replacement_this_turn`).
+- **Done:** nothing yet.
+- **In progress:** nothing.
+- **Next step:** Sub-cluster the `P2 Schaden` rows of the v1110 scan by head/body and SOLO count (`parser_probe.py blocked`), then build the largest shape.
+- **Decisions:** Selected by the orchestrator: highest `only` count among open tickets at v1110, and the ticket the PAR-294 damage primitives narrow most.
+- **Baselines / artefacts:** v1110, 27,118 / 35,444 covered. `P2 Schaden` at v1110 (`find_fragments.py --all-cards --axes`): 369 sentences / 354 touched / 223 only (backlog text: 400 / 383 / 233 from an older scan).
+- **Known failures:** None. The config-file test needs the ignored local config path; runs use the bundled example there temporarily.
+- **Residue:** —
