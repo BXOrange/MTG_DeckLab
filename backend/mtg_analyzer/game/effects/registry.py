@@ -194,6 +194,8 @@ EffectRegistry.register("reveal_opponents_hands", lambda p: StaticAbility(
     "reveal_opponents_hands", affects="each_player" if p.get("all_players") else "opponents",
 ))
 EffectRegistry.register("creature_damage_life_floor", lambda p: StaticAbility("creature_damage_life_floor", affects="controller"))
+# RULE 614.1a: standing "damage that would reduce your life total to less than 1 reduces it to 1 instead" (Ali from Cairo).
+EffectRegistry.register("damage_life_floor_static", lambda p: StaticAbility("damage_life_floor", affects="controller", params=dict(p)))
 
 EffectRegistry.register("measure_physical_property", lambda p: MeasurePhysicalPropertyEffect())
 

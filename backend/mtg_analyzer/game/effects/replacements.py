@@ -491,7 +491,79 @@ def _damage_source_scope_ok(
         dealer = context.state.find_object(dealer_id)
         if dealer is None or not matches_object_filter(dealer, source_filter, state=context.state):
             return False
-    return True
+    # RULE 609.7a: "a spell" / "an instant or sorcery source" -- a resolving instant or sorcery is the dealer.
+    if params.get("is_spell") and not event.get("source_is_instant_or_sorcery"):
+        return False
+    return _damage_recipient_scope_ok(params, effect, event, context)
+
+
+def _damage_recipient_scope_ok(
+    params: dict[str, Any], effect: ReplacementEffect, event: GameEvent, context: GameContext,
+) -> bool:
+    """``recipient_scope`` (PAR-294): which recipient the printed "would deal damage to <recipient>" names, read off the
+    host (RULE 614.1, 615.1). ``you``: the host's controller; ``self``: the host permanent; ``enchanted_player``: the
+    player the host Aura is attached to (RULE 303.4b); ``equipped``: the creature the host is attached to;
+    ``your_creature``: a creature the host's controller controls. Unset means any recipient."""
+    scope = params.get("recipient_scope")
+    if scope is None:
+        return True
+    host = effect.source
+    if host is None:
+        return False
+    target_id = event.get("target_id")
+    if scope == "you":
+        return bool(event.get("is_player")) and target_id == host.controller_id
+    if scope == "enchanted_player":
+        return bool(event.get("is_player")) and target_id == getattr(host, "attached_to", None)
+    if event.get("is_player"):
+        return False
+    if scope == "self":
+        return target_id == host.instance_id
+    if scope == "equipped":
+        return target_id == getattr(host, "attached_to", None)
+    target = context.state.find_object(target_id)
+    if scope == "your_creature":
+        return target is not None and bool(target.is_creature) and target.controller_id == host.controller_id
+    return False  # an unknown scope never matches (fail closed)
+
+
+def _reduce_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
+    """Damage that would be dealt is made smaller instead (RULE 614.1, 616.1), the printed amount phrase being
+    ``minus`` N (Lashknife Barrier, Benevolent Unicorn: "that much damage minus 1"), ``half`` (Ghosts of the
+    Innocent: "half that damage, rounded down") or a cap -- ``at_least`` N becomes ``cap_to`` M (Divine Presence: "4 or
+    more damage ... deals 3 damage instead"). A result of 0 means no damage is dealt (RULE 120.8). Source and
+    recipient scope are the shared `_damage_source_scope_ok` vocabulary."""
+    minus = int(params.get("minus", 0))
+    half = bool(params.get("half", False))
+    at_least = params.get("at_least")
+    cap_to = params.get("cap_to")
+    effect = ReplacementEffect(
+        event_type=EventType.DAMAGE,
+        replacement_fn=lambda e, c: e,
+        description=str(params.get("description", "")),
+    )
+
+    def _applies(event: GameEvent, context: GameContext) -> bool:
+        src = effect.source
+        if params.get("your_sources_only") and (src is None or event.get("source_controller_id") != src.controller_id):
+            return False
+        if at_least is not None and int(event.get("amount", 0) or 0) < int(at_least):
+            return False
+        return _damage_source_scope_ok(params, effect, event, context)
+
+    def replace(event: GameEvent, context: GameContext) -> Optional[GameEvent]:
+        dealt = int(event.get("amount", 0) or 0)
+        if dealt <= 0:
+            return event
+        if cap_to is not None:
+            return event.copy_with(amount=int(cap_to))
+        if half:
+            return event.copy_with(amount=dealt // 2)  # "rounded down" (the only printed rounding)
+        return event.copy_with(amount=max(0, dealt - minus))
+
+    effect.replacement_fn = replace
+    effect.condition = _applies  # RULE 616.1e -- see _prevent_damage_replacement
+    return effect
 
 
 def _double_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
@@ -1235,15 +1307,22 @@ def _gain_life_replacement(params: dict[str, Any]) -> ReplacementEffect:
     """
     plus = params.get("plus")
     multiplier = int(params.get("multiplier", 2))
+    #: Phial of Galadriel's "while you have 5 or less life": the gaining player's life as the gain would happen.
+    life_at_most = params.get("life_at_most")
     effect = ReplacementEffect(
         event_type=EventType.LIFE_GAIN,
         replacement_fn=lambda e, c: e,
         description=str(params.get("description", "")),
     )
 
-    def _applies(event: GameEvent, _context: GameContext) -> bool:
+    def _applies(event: GameEvent, context: GameContext) -> bool:
         src = effect.source
-        return src is not None and event.get("player_id") == src.controller_id
+        if src is None or event.get("player_id") != src.controller_id:
+            return False
+        if life_at_most is None:
+            return True
+        player = context.state.player_by_id(src.controller_id)
+        return player is not None and player.life <= int(life_at_most)
 
     def replace(event: GameEvent, context: GameContext) -> Optional[GameEvent]:
         # `_applies` is already checked by `can_replace()` (`effect.condition`
@@ -1760,19 +1839,31 @@ def _draw_multiplier_replacement(params: dict[str, Any]) -> ReplacementEffect:
     """
     multiplier = int(params.get("multiplier", 2))
     except_first = bool(params.get("except_first_in_draw_step", False))
+    #: Blood Scrivener / Phial of Galadriel: "while you have no cards in hand" -- the hand as the draw would happen.
+    while_hand_empty = bool(params.get("while_hand_empty", False))
+    #: Blood Scrivener's "and you lose 1 life" rider, paid once per replaced draw.
+    lose_life = int(params.get("lose_life", 0))
     effect = ReplacementEffect(
         event_type=EventType.DRAW,
         replacement_fn=lambda e, c: e,
         description=str(params.get("description", "")),
     )
 
-    def _applies(event: GameEvent, _context: GameContext) -> bool:
+    def _applies(event: GameEvent, context: GameContext) -> bool:
         src = effect.source
         if src is None or event.get("player_id") != src.controller_id:
             return False
+        if while_hand_empty:
+            player = context.state.player_by_id(src.controller_id)
+            if player is None or player.hand:
+                return False
         return not (except_first and event.get("first_in_draw_step"))
 
-    def replace(event: GameEvent, _context: GameContext) -> Optional[GameEvent]:
+    def replace(event: GameEvent, context: GameContext) -> Optional[GameEvent]:
+        if lose_life > 0:
+            player = context.state.player_by_id(event.get("player_id"))
+            if player is not None:
+                context.engine.lose_life(player, lose_life)
         return event.copy_with(count=int(event.get("count", 1)) * multiplier)
 
     effect.replacement_fn = replace
@@ -2088,6 +2179,7 @@ ReplacementRegistry.register('regenerate_self', lambda params: RegenerateSelfRep
 ReplacementRegistry.register("redirect_damage", _redirect_damage_replacement)
 ReplacementRegistry.register("prevent_damage_convert_counters", _prevent_damage_convert_counters_replacement)
 ReplacementRegistry.register("double_damage", _double_damage_replacement)
+ReplacementRegistry.register("reduce_damage", _reduce_damage_replacement)
 ReplacementRegistry.register("damage_to_counters", _damage_to_counters_replacement)
 ReplacementRegistry.register(
     "draw_instead", lambda params: _draw_instead_replacement(params))

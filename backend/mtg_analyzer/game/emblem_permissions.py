@@ -86,6 +86,16 @@ def publicly_revealed_library_tops(state):
             and not getattr(ability.source, "phased_out", False)}
 
 
+def standing_damage_life_floor(state, player):
+    """RULE 614.1a: the floor a standing "damage that would reduce your life total to less than N reduces it to N
+    instead" static (Ali from Cairo, Fortune Thief) gives ``player``, or ``None``; the highest floor wins."""
+    floors = [int(ability.params.get("floor", 1)) for ability in continuous._battlefield_static_abilities(state)
+              if ability.layer == "damage_life_floor" and ability.source.controller_id == player.id
+              and not continuous._static_ability_ceased(ability)
+              and not getattr(ability.source, "phased_out", False)]
+    return max(floors) if floors else None
+
+
 def creature_damage_life_floor(state, player):
     """RULE 614.1a: the emblem's condition is checked at the damage event."""
     return any(ability.layer == 'creature_damage_life_floor'

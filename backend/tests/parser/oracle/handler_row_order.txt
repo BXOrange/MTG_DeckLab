@@ -970,6 +970,7 @@ target_permanent_lock_until_next_turn
 players_cannot_cast_until_hydras_next_turn
 die_to_exile_this_turn
 next_draw_replacement
+damage_life_floor
 next_loss_replacement
 defending_player_chooses_blocker
 defending_player_exiles_own

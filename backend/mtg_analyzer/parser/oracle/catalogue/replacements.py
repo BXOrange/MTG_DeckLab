@@ -38,7 +38,7 @@ from typing import Optional
 from ..spec import EffectSpec
 from .clause_primitives import EXCLUDES_SOURCE_PARAM
 from .counter_replacement_statics import counter_modifier_specs, damage_to_counters_specs
-from .life_replacement_statics import opponent_life_change_specs
+from .life_replacement_statics import opponent_life_change_specs, state_conditioned_replacement_specs
 from .damage_modifier_statics import damage_modifier_specs
 from .die_exile_statics import die_to_exile_then_specs
 from .draw_replacement_statics import draw_instead_specs
@@ -668,7 +668,7 @@ def _standing_prevent_count_spec(m: "re.Match[str]") -> Optional[EffectSpec]:
 #: Effect types `replacement_clause_specs` can emit -- they bind through `ReplacementRegistry`, never `EffectRegistry`.
 REPLACEMENT_CLAUSE_EFFECT_TYPES: frozenset[str] = frozenset({
     "additional_creature_tokens", "additional_damage", "damage_to_counters", "opponent_life_change", "additional_named_token", "destroy_remove_counters", "die_to_exile", "double_counters",
-    "double_damage",
+    "double_damage", "reduce_damage",
     "double_tokens", "draw_instead", "draw_multiplier", "lose_game_instead", "optional_draw_dig", "gain_life_replacement", "heal_others_on_damage", "ignore_one", "prevent_damage",
     "redirect_damage", "roll_dice_modifier", "substitute_token", "win_instead_of_empty_draw",
 })
@@ -873,4 +873,4 @@ def replacement_clause_specs(clause: str) -> Optional[list[EffectSpec]]:
             return [spec]
 
     # PAR-216: the open object-phrase grammar behind the closed vocabulary above (combat/noncombat, hosts, redirects).
-    return prevention_static_specs(text) or damage_modifier_specs(text) or lose_game_instead_specs(text) or die_to_exile_then_specs(text) or draw_instead_specs(text) or counter_modifier_specs(text) or damage_to_counters_specs(text) or opponent_life_change_specs(text)
+    return prevention_static_specs(text) or damage_modifier_specs(text) or lose_game_instead_specs(text) or die_to_exile_then_specs(text) or draw_instead_specs(text) or counter_modifier_specs(text) or damage_to_counters_specs(text) or opponent_life_change_specs(text) or state_conditioned_replacement_specs(text)

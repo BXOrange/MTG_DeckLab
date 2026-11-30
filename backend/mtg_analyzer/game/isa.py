@@ -379,6 +379,7 @@ _INSTRUCTION_TYPES: dict[str, str] = {
     "reveal_opponents_hands": "reveal",
     "reveal_top_library": "reveal",
     "creature_damage_life_floor": "deal_damage",
+    "damage_life_floor_static": "deal_damage",
     "haunted_owner_damage": "deal_damage",
     "control_while_haunted": "gain_control",
     "gain_control_of_cast_targets": "gain_control",

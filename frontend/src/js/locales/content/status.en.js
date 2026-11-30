@@ -421,7 +421,7 @@ export default [
             title: 'Replacement / prevention effects',
             rule: '614–616',
             items: [
-              ['full', 'Replacement effects (prevent_damage/double_damage/double_counters/double_tokens)'],
+              ['full', 'Replacement effects (prevent_damage/double_damage/reduce_damage/double_counters/double_tokens)'],
               ['full', '"If a creature dealt damage this way would die this turn, exile it instead" — single, "any target", and mass-damage ("to each creature") forms all arm on the actual hit set'],
               ['full', 'Ordering choice with 2+ simultaneous replacement effects'],
               ['full', 'Optional land/nonland draw replacement — Abundance / Pavel Chekov: reveal until the chosen kind, put it in hand, and order or randomize the rest below the library'],
@@ -649,7 +649,7 @@ export default [
               ['full', 'Private hand exile with conditional draw or taxed owner play permission; exact card visits and resumable choices'],
               ['full', 'Temporary control with combat-trigger/type riders and exact captured references for delayed combat control'],
               ['full', 'Private per-player hand choices for simultaneous battlefield entry, repeat rounds, and draw for opponents who pass'],
-              ['partial', 'Total oracle-parser coverage (76.5% · 27,097 / 35,444, PARSER_VERSION 1108)'],
+              ['partial', 'Total oracle-parser coverage (76.5% · 27,111 / 35,444, PARSER_VERSION 1109)'],
               ['partial', 'Of which Commander-legal (80.6% · 26,261 / 32,595) — the subset relevant to Goldfish/Deck-Analyzer; remainder by cause in scripts/commander_tail_report.py'],
               ['full', 'Edicts with X, half or a third per player; simultaneous sacrifices after APNAP choices, optional payments and consequences when sacrificing is impossible'],
               ['full', 'Interactive choice instead of automation: which object to tap/sacrifice/return'],

@@ -5,7 +5,8 @@
 the closed vocabulary (Furnace of Rath, Torbran, ...); this module is the open grammar behind it: the source slot is a
 host word or a `parse_object_phrase` noun phrase ("another red source you control", "a giant source you control", "a
 creature you control that entered this turn"), the recipient slot a small closed set, and the answer a `double_damage` /
-`additional_damage` replacement spec (`game/effects/replacements.py`). Anything the slots do not fully parse returns
+`additional_damage` / `reduce_damage` replacement spec (`game/effects/replacements.py`; the reduction answers are "that
+much damage minus N", "half that damage, rounded down" and "<N> or more damage ... deals <M> damage instead"). Anything the slots do not fully parse returns
 ``None`` (fail-closed). Pure -- no ``game/`` imports (parser security boundary).
 """
 
@@ -23,15 +24,30 @@ _RECIPIENTS: dict[str, dict[str, Any]] = {
     "an opponent or a permanent an opponent controls": {"to_opponent_only": True},
     "an opponent": {"to_opponent_only": True, "players_only": True},
     "a player": {"players_only": True},
+    "you": {"recipient_scope": "you"},
+    "~": {"recipient_scope": "self"},
+    "enchanted player": {"recipient_scope": "enchanted_player"},
+    "a creature you control": {"recipient_scope": "your_creature"},
+    "equipped creature": {"recipient_scope": "equipped"},
 }
-#: The optional "to that `<recipient>`" tail repeats the recipient slot; it never changes the amount's recipient.
-_TAIL_WORDS = ("permanent or player", "player or permanent", "player", "permanent")
+#: The optional "to <that recipient>" tail repeats the recipient slot; it never changes the amount's recipient. Each
+#: recipient names the tails it may repeat itself with (an unrelated tail fails the whole clause).
+_GENERIC_TAILS = frozenset({"that permanent or player", "that player or permanent", "that player", "that permanent"})
+_RECIPIENT_TAILS: dict[str, frozenset[str]] = {
+    "you": frozenset({"you"}),
+    "~": frozenset({"~"}),
+    "enchanted player": frozenset({"that player"}),
+    "a creature you control": frozenset({"that creature"}),
+    "equipped creature": frozenset({"equipped creature"}),
+}
 
 _DAMAGE_MODIFIER_RE = re.compile(
-    r"if (?P<source>.+?) would deal (?P<combat>combat |noncombat )?damage(?: to (?P<recipient>.+?))?, "
+    r"if (?P<source>.+?) would deal (?:(?P<min>\d+) or more |(?P<combat>combat |noncombat )?)damage(?: to (?P<recipient>.+?))?, "
     r"(?:it|that source) deals (?:(?P<mult>double that damage|twice that much damage)"
-    r"|that much damage plus (?P<plus>\d+))"
-    rf"(?: to that (?:{'|'.join(_TAIL_WORDS)}))? instead",
+    r"|(?P<half>half that damage, rounded down)"
+    r"|that much damage (?P<op>plus|minus) (?P<n>\d+)"
+    r"|(?P<cap>\d+) damage)"
+    r"(?:,? to (?P<tail>that [a-z ]+|you|~|equipped creature))? instead",
     re.IGNORECASE,
 )
 
@@ -56,8 +72,10 @@ def _source_params(text: str) -> Optional[dict[str, Any]]:
     text = text.strip()
     if text == "~":
         return {"self_only": True}
-    if text == "enchanted creature":
+    if text in ("enchanted creature", "equipped creature"):
         return {"attached_only": True}
+    if text in ("a spell", "an instant or sorcery source"):
+        return {"is_spell": True}  # RULE 609.7a: a resolving instant or sorcery is the dealer
     params: dict[str, Any] = {}
     if text.startswith("another "):
         params["exclude_self"] = True
@@ -88,17 +106,34 @@ def damage_modifier_specs(text: str) -> Optional[list[EffectSpec]]:
     if m is None:
         return None
     # No recipient named ("if a creature you control that entered this turn would deal damage") means any recipient.
-    recipient = _RECIPIENTS["a permanent or player"] if m.group("recipient") is None else _RECIPIENTS.get(m.group("recipient").lower())
+    recipient_text = None if m.group("recipient") is None else m.group("recipient").lower()
+    recipient = _RECIPIENTS["a permanent or player"] if recipient_text is None else _RECIPIENTS.get(recipient_text)
     source = _source_params(m.group("source").lower())
     if recipient is None or source is None:
         return None
+    tail = m.group("tail")
+    if tail is not None:
+        allowed = _RECIPIENT_TAILS.get(recipient_text or "", _GENERIC_TAILS)
+        if tail.lower() not in allowed:
+            return None
     params: dict[str, Any] = {**source, **recipient}
     combat = (m.group("combat") or "").strip().lower()
     if combat == "combat":
         params["combat_only"] = True
     elif combat == "noncombat":
         params["noncombat_only"] = True
+    # "<N> or more damage ... deals <M> damage instead" is the only form with a threshold, and vice versa.
+    if (m.group("min") is None) != (m.group("cap") is None):
+        return None
+    if m.group("cap") is not None:
+        return [EffectSpec("reduce_damage", {**params, "at_least": int(m.group("min")), "cap_to": int(m.group("cap"))})]
+    if m.group("min") is not None:
+        return None
+    if m.group("half"):
+        return [EffectSpec("reduce_damage", {**params, "half": True})]
+    if m.group("op") == "minus":
+        return [EffectSpec("reduce_damage", {**params, "minus": int(m.group("n"))})]
     if m.group("mult"):
         # "twice that much" / "double that damage" are the same RULE 616.1 doubling.
         return [EffectSpec("double_damage", params)]
-    return [EffectSpec("additional_damage", {**params, "amount": int(m.group("plus"))})]
+    return [EffectSpec("additional_damage", {**params, "amount": int(m.group("n"))})]

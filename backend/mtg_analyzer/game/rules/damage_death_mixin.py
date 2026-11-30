@@ -643,12 +643,17 @@ class DamageDeathMixin:
             # `lose_life` choke point as any other life loss so triggers
             # watching for "loses life" fire consistently regardless of
             # cause.
-            from ..emblem_permissions import creature_damage_life_floor
+            from ..emblem_permissions import creature_damage_life_floor, standing_damage_life_floor
             # RULE 120.3 / 614.1a: Worship changes the life consequence,
             # not the damage dealt (lifelink and damage triggers see it all).
             life_lost = final
             if creature_damage_life_floor(self.state, final_target):
                 life_lost = min(final, max(0, final_target.life - 1))
+            # RULE 614.1a: Ali from Cairo / Fortune Thief -- a life total already below the floor is not
+            # "reduced to less than" it by this damage, so nothing is lost and nothing is raised.
+            standing_floor = standing_damage_life_floor(self.state, final_target)
+            if standing_floor is not None:
+                life_lost = min(life_lost, max(0, final_target.life - standing_floor))
             self.lose_life(final_target, life_lost, cause="damage")
             self.state.record_stat(final_target.id, "damage_taken", amount=final)
             if source is not None:
