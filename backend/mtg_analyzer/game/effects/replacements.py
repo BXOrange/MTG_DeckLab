@@ -522,6 +522,8 @@ def _damage_recipient_scope_ok(
     if scope == "equipped":
         return target_id == getattr(host, "attached_to", None)
     target = context.state.find_object(target_id)
+    if scope == "any_creature":
+        return target is not None and bool(target.is_creature)
     if scope == "your_creature":
         return target is not None and bool(target.is_creature) and target.controller_id == host.controller_id
     return False  # an unknown scope never matches (fail closed)

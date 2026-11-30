@@ -969,6 +969,7 @@ bounce_and_prohibit_name_until_next_turn
 target_permanent_lock_until_next_turn
 players_cannot_cast_until_hydras_next_turn
 die_to_exile_this_turn
+damage_replacement_this_turn
 next_draw_replacement
 damage_life_floor
 next_loss_replacement

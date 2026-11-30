@@ -53,7 +53,7 @@ from .enchanted_spell import EFFECT_FACTORIES as _ENCHANTED_SPELL_FACTORIES
 from .emblem_bodies import GainControlOfCastTargetsEffect, DelayReturnDyingSubjectEffect, CompleteTurnLifeLossEffect
 from .haunted import HauntedCreatureEffect
 from .draw_replacements import InstallNextDrawReplacementEffect
-from .die_replacements import InstallDieToExileThisTurnEffect
+from .die_replacements import InstallDamageReplacementThisTurnEffect, InstallDieToExileThisTurnEffect
 from .loss_replacements import InstallNextLossReplacementEffect, RecoverInsteadOfLosingEffect
 from . import become_copy_paid_exile  # noqa: F401
 from . import copy_player_creatures  # noqa: F401
@@ -181,6 +181,8 @@ EffectRegistry.register("delay_return_dying_subject", lambda p: DelayReturnDying
 ))
 EffectRegistry.register("recover_instead_of_losing", lambda p: RecoverInsteadOfLosingEffect())
 EffectRegistry.register("die_to_exile_this_turn", lambda p: InstallDieToExileThisTurnEffect(p.get("subject", "any")))
+EffectRegistry.register("damage_replacement_this_turn", lambda p: InstallDamageReplacementThisTurnEffect(
+    p.get("replacement"), p.get("params")))
 EffectRegistry.register("next_draw_replacement", lambda p: InstallNextDrawReplacementEffect(p.get("effects")))
 EffectRegistry.register("next_loss_replacement", lambda p: InstallNextLossReplacementEffect(p.get("effects")))
 EffectRegistry.register('linked_exile_permission', lambda p: StaticAbility(

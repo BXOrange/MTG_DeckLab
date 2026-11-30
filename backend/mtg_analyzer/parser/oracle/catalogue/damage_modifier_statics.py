@@ -29,6 +29,7 @@ _RECIPIENTS: dict[str, dict[str, Any]] = {
     "enchanted player": {"recipient_scope": "enchanted_player"},
     "a creature you control": {"recipient_scope": "your_creature"},
     "equipped creature": {"recipient_scope": "equipped"},
+    "a creature": {"recipient_scope": "any_creature"},
 }
 #: The optional "to <that recipient>" tail repeats the recipient slot; it never changes the amount's recipient. Each
 #: recipient names the tails it may repeat itself with (an unrelated tail fails the whole clause).
@@ -39,10 +40,11 @@ _RECIPIENT_TAILS: dict[str, frozenset[str]] = {
     "enchanted player": frozenset({"that player"}),
     "a creature you control": frozenset({"that creature"}),
     "equipped creature": frozenset({"equipped creature"}),
+    "a creature": frozenset({"that creature"}),
 }
 
 _DAMAGE_MODIFIER_RE = re.compile(
-    r"if (?P<source>.+?) would deal (?:(?P<min>\d+) or more |(?P<combat>combat |noncombat )?)damage(?: to (?P<recipient>.+?))?, "
+    r"if (?P<source>.+?) would deal (?:(?P<min>\d+) or more |(?P<combat>combat |noncombat )?)damage(?: to (?P<recipient>.+?))?(?P<turn> this turn)?, "
     r"(?:it|that source) deals (?:(?P<mult>double that damage|twice that much damage)"
     r"|(?P<half>half that damage, rounded down)"
     r"|that much damage (?P<op>plus|minus) (?P<n>\d+)"
@@ -52,7 +54,18 @@ _DAMAGE_MODIFIER_RE = re.compile(
 )
 
 #: The singular source noun phrase's head word, to be pluralised for `parse_object_phrase` (which reads plural heads).
+#: "double all damage that <sources> you control would deal" (Absorbing Man and Titania): the same RULE 616.1 doubling.
+_DOUBLE_ALL_RE = re.compile(r"double all damage that (?P<source>[a-z ]+?)s (?P<ctrl>you control )?would deal", re.IGNORECASE)
+#: Plated Pegasus: "if a spell would deal damage to <recipient>, prevent N damage that spell would deal to that <...>".
+_PREVENT_N_RE = re.compile(
+    r"if a spell would deal damage to a permanent or player, prevent (?P<n>\d+) damage that spell would deal to "
+    r"that permanent or player", re.IGNORECASE)
+
 _SINGULAR_HEAD_RE = re.compile(r"^(?P<lead>(?:(?:a|an) )?)(?P<head>[a-z]+(?: [a-z]+)*?)(?P<tail>(?: you control)?(?: with .+| that .+)?)$")
+
+
+_SPELL_SOURCE_RE = re.compile(
+    r"(?P<art>a|an) (?P<pre>(?:[a-z]+ )?)instant or sorcery spell(?P<ctrl> you control)?")
 
 
 def _pluralise_source(text: str) -> Optional[str]:
@@ -72,6 +85,13 @@ def _source_params(text: str) -> Optional[dict[str, Any]]:
     text = text.strip()
     if text == "~":
         return {"self_only": True}
+    if text == "any source":
+        return {}
+    # "a red instant or sorcery spell you control" (Fire Servant): a spell dealer (RULE 609.7a) narrowed by the rest.
+    spell_m = _SPELL_SOURCE_RE.fullmatch(text)
+    if spell_m is not None:
+        narrowed = _source_params(f"{spell_m.group('art')} {spell_m.group('pre')}source{spell_m.group('ctrl') or ''}")
+        return None if narrowed is None else {**narrowed, "is_spell": True}
     if text in ("enchanted creature", "equipped creature"):
         return {"attached_only": True}
     if text in ("a spell", "an instant or sorcery source"):
@@ -100,10 +120,28 @@ def _source_params(text: str) -> Optional[dict[str, Any]]:
     return params
 
 
-def damage_modifier_specs(text: str) -> Optional[list[EffectSpec]]:
-    """Specs for a standing damage multiplier/bonus line (final period already stripped), else ``None``."""
+def damage_modifier_specs(text: str, *, this_turn: bool = False) -> Optional[list[EffectSpec]]:
+    """Specs for a damage multiplier/bonus line (final period already stripped), else ``None``.
+
+    A standing line (``this_turn`` False) is a static replacement; "... this turn" is a resolving effect that parks the
+    same replacement on its controller until end of turn (RULE 614.1a, 611.2b), the two never sharing a sentence."""
+    specs = _damage_modifier_specs(text, this_turn)
+    if specs is None or not this_turn:
+        return specs
+    return [EffectSpec(THIS_TURN_EFFECT, {"replacement": s.type, "params": dict(s.params)}) for s in specs]
+
+
+#: The resolving effect that parks a damage replacement until end of turn (`game/effects/die_replacements.py`).
+THIS_TURN_EFFECT = "damage_replacement_this_turn"
+
+
+def _damage_modifier_specs(text: str, this_turn: bool) -> Optional[list[EffectSpec]]:
+    if not this_turn:
+        extra = _standing_forms(text)
+        if extra is not None:
+            return extra
     m = _DAMAGE_MODIFIER_RE.fullmatch(text)
-    if m is None:
+    if m is None or bool(m.group("turn")) != this_turn:
         return None
     # No recipient named ("if a creature you control that entered this turn would deal damage") means any recipient.
     recipient_text = None if m.group("recipient") is None else m.group("recipient").lower()
@@ -137,3 +175,18 @@ def damage_modifier_specs(text: str) -> Optional[list[EffectSpec]]:
         # "twice that much" / "double that damage" are the same RULE 616.1 doubling.
         return [EffectSpec("double_damage", params)]
     return [EffectSpec("additional_damage", {**params, "amount": int(m.group("n"))})]
+
+
+def _standing_forms(text: str) -> Optional[list[EffectSpec]]:
+    """The two standing phrasings that are not "it deals ... instead": "double all damage that ... would deal" and
+    Plated Pegasus's "prevent N damage that spell would deal" (a `prevent_damage` shield of N on a spell dealer)."""
+    m = _DOUBLE_ALL_RE.fullmatch(text)
+    if m is not None:
+        source = _source_params(f"a {m.group('source')}{' you control' if m.group('ctrl') else ''}")
+        return None if source is None else [EffectSpec("double_damage", source)]
+    m = _PREVENT_N_RE.fullmatch(text)
+    if m is not None:
+        # RULE 615.7: a prevention shield, not a reduction -- "damage can't be prevented" (RULE 615.12) must stop it.
+        return [EffectSpec("prevent_damage", {"to": "any", "amount": int(m.group("n")),
+                                              "source_filter": {"is_spell": True}})]
+    return None
