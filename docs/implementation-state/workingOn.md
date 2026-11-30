@@ -51,11 +51,23 @@ Block template (do not change this, copy below the line, fill in there):
 ## PAR-293 · P/T, keyword grants and characteristics
 
 - **Started / last update:** 2026-11-29 / 2026-11-30
-- **Goal of this run:** Close the remaining characteristic-change cards (Cosmium Confluence, Optimus Prime, Animate Spell).
+- **Goal of this run:** Close the remaining characteristic-change cards (Cosmium Confluence, Optimus Prime); Animate Spell split to MEC-180.
 - **Done:** Fixed protection grants, single-stat and P/T-plus-keyword effects, group and pronoun binding, exact P/T target qualifiers, counter-driven effects (Gideon, Possessed Goat), temporary Equipment with Equip. v1094: an untargeted counter recipient is "it" for the following sentences, also across the recipient choice and repeated modes (Cosmium Confluence); "Turn target permanent you control to its other face" transforms the chosen permanent; a source characteristic change plus a group keyword grant under one end-of-turn duration (Optimus Prime, Inspiring Leader). Gameplay regressions in `test_par217_becomes.py`.
 - **In progress:** nothing.
-- **Next step:** User decision on Animate Spell (see Residue). Once decided, close PAR-293.
+- **Next step:** Parked while MEC-180 runs. On resume, pick the largest measured cluster from the v1094 full-cache assignment of the open P/T, keyword-grant and characteristic-change sentences (`find-fragments`), and implement it.
 - **Decisions:** Read protection against opponents through the current controller and take spell colors from the exact stack item. Record only verified card gains.
 - **Baselines / artefacts:** v1094 has 26,949 covered of 35,444 (76.0%), +7 vs v1093 (26,942); no lost-card diff run. `--full-cache` 28,852 passed / 14 skipped.
 - **Known failures:** None. The config-file test needs the ignored local config path; runs use the bundled example there temporarily.
-- **Residue:** Animate Spell only. Its "Enchant instant or sorcery spell on the stack" is unclaimed; it needs an Aura attached to a stack object, a "becomes attached" trigger, putting that spell card onto the battlefield as a creature with P/T = its mana value, and "owner sacrifices it unless they cast it" on leaving. No primitive exists. **User decision:** promote to its own MEC ticket (and close PAR-293), or hand-author with a new "Aura on a stack object" primitive.
+- **Residue:** The open sentences of the `P2 P/T und Keyword-Vergabe` and `P2 Charakteristik` categories (536 and 128 at the v1093 assignment; re-measure at v1094). Animate Spell is now MEC-180.
+
+## MEC-180 · Auras that enchant a spell on the stack
+
+- **Started / last update:** 2026-11-30 / 2026-11-30
+- **Goal of this run:** Make Animate Spell playable with a reusable "Aura attached to a stack object" primitive.
+- **Done:** nothing yet; split from PAR-293.
+- **In progress:** nothing.
+- **Next step:** Read Animate Spell with `understand-card` (rulings), size other "enchant ... spell" cards across the cache, search the engine for an existing attach-to-stack-object or "put spell onto battlefield" primitive (`engine_bench.py`), then design the primitive.
+- **Decisions:** User chose to split Animate Spell out of PAR-293 and work it next.
+- **Baselines / artefacts:** PARSER_VERSION 1094, 26,949 covered.
+- **Known failures:** None. The config-file test needs the ignored local config path; runs use the bundled example there temporarily.
+- **Residue:** The whole ticket.

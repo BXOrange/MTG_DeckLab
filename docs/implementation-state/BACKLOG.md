@@ -58,7 +58,7 @@ Single-axis packages (one missing building block; the rest of the sentence alrea
 
 Operation families (no single-axis repair; sub-cluster by slot before building):
 
-- **PAR-293 · P/T, keyword grants and characteristics.** `P2 P/T und Keyword-Vergabe` 584 / 562 / 306; `P2 Charakteristik` 146 / 143 / 66. PAR-285 close (mis-scanned as object filters): "becomes a N/N <type> with <quality>" / base P/T: Animate Spell, Cosmium Confluence, Optimus Prime Inspiring Leader.
+- **PAR-293 · P/T, keyword grants and characteristics.** `P2 P/T und Keyword-Vergabe` 584 / 562 / 306; `P2 Charakteristik` 146 / 143 / 66. PAR-285 close (mis-scanned as object filters): "becomes a N/N <type> with <quality>" / base P/T is done (Cosmium Confluence, Optimus Prime Inspiring Leader); Animate Spell moved to MEC-180.
 - **PAR-294 · Replacement effects.** `P2 Ersatzeffekte` 558 / 550 / 302. PAR-284 close: Unbreathing Horde (prevent damage and remove a +1/+1 counter instead; the entry count parses). PAR-291 close: life sets inside "if you would lose the game, instead ..." (Exquisite Archangel, Lich's Mirror, Nira, Stunning Reversal, The Golden Throne, Enduring Angel; the life-set row exists, the lose-the-game replacement head does not).
 - **PAR-295 · Graveyard returns and zone moves.** `P2 Friedhof` 425 / 415 / 239; `P2 Zonenwechsel` 236 / 221 / 76. "Return target <type> card with mana value N or less from your graveyard" (10 cards, e.g. Can't Stay Away, Orzhov Charm) needs a mana-value key on graveyard target kinds plus one `filter_slots` row. PAR-284 close: Paradoxical Outcome, Revival Experiment (zone-move producers feeding a returned-this-way tally).
 - **PAR-296 · Damage.** `P2 Schaden` 400 / 383 / 233.
@@ -78,6 +78,7 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## MEC — Game mechanic
 
+- **MEC-180 · Auras that enchant a spell on the stack.** Animate Spell (PAR-293 split): "Enchant instant or sorcery spell on the stack" (RULE 303.4, 702.5) attaches the Aura to a stack object; when it becomes attached, the spell card is put onto the battlefield as a creature with base P/T equal to its mana value; when the Aura leaves, the owner sacrifices that permanent unless they cast it. Needs the stack-object attachment primitive; size other "enchant ... spell" cards with `engine_bench.py` first.
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
 
 ## PLR — Player management
