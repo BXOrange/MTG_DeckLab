@@ -49,6 +49,7 @@ from ..catalogue.static_handlers import static_condition
 from ..catalogue.subgrammars import OTHER_TARGET_PART_RE
 from ..spec import EffectSpec, ParserProvenance, TARGET_CHOOSER_OPPONENT
 from .optional_peel import (
+    MAY_HAVE_GET_THEN_SACRIFICE_RE,
     rewrite_may_have_get,
     MID_BODY_ITS_CONTROLLER_MAY_RE,
     MID_BODY_OPTIONAL_RE,
@@ -716,6 +717,16 @@ def _parse_effect_body_inner(
         # The payoff runs after the optional choice, when the combat event is no longer live: "defending player" then
         # reads the attacker's own combat_defender (`defending_player`) instead of the event's (`trigger_player`).
         return [EffectSpec("optional", {"effects": [_defender_after_choice(s.to_dict()) for s in rider + payoff]})]
+    # RULE 608.2c / 603.5: "you may have X get ... . If you do, sacrifice it at the beginning of the next end step."
+    # (Hazoret's Favor, Junkyo Bell, Attack-in-the-Box): declining skips the pump and the sacrifice together. Targets
+    # are announced with the trigger; only applying the unit is optional.
+    pump_sacrifice = MAY_HAVE_GET_THEN_SACRIFICE_RE.fullmatch(body)
+    if pump_sacrifice is not None:
+        pump = parse_effect_body(rewrite_may_have_get("you may have " + pump_sacrifice.group("before")).removeprefix("you may "), reading=reading)
+        rider = parse_effect_body(pump_sacrifice.group("after"), reading=reading)
+        if not pump or not rider:
+            return None
+        return [EffectSpec("optional", {"effects": [s.to_dict() for s in pump + rider]})]
     # Preserve the existing hand-cheat package before placement-tail folding.
     # Its choice already owns haste and the delayed sacrifice (MEC-73).
     if "that creature gains haste until end of turn" in body:

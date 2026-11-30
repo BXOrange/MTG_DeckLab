@@ -18,6 +18,15 @@ MAY_HAVE_TARGET_GET_RE = re.compile(
     re.IGNORECASE,
 )
 
+#: "you may have <subject> get ... . If you do, sacrifice it at the beginning of the next end step." (Hazoret's Favor,
+#: Junkyo Bell, Attack-in-the-Box): the pump and its sacrifice rider are one optional unit (RULE 608.2c), so the
+#: caller wraps both; the rider names the pumped creature by pronoun.
+MAY_HAVE_GET_THEN_SACRIFICE_RE = re.compile(
+    r"you may have (?P<before>[^.]+?(?:\.\d)?[^.]*)\.\s*if you do, "
+    r"(?P<after>sacrifice (?:it|that creature) at the beginning of the next end step)\.?",
+    re.IGNORECASE,
+)
+
 #: A plural group subject keeps the plural verb ("other attacking creatures get"), every singular one takes the "s".
 _PLURAL_GROUP_RE = re.compile(r"(?:(?:other|all) )?(?:[a-z]+ )?creatures(?: you control)?", re.IGNORECASE)
 
@@ -120,6 +129,8 @@ def peel_optional(body: str) -> tuple[str, bool]:
         return body, False
     if re.fullmatch(r"you may have (?:it|~) assign no combat damage this turn\.\s*if you do, .+", body, re.I | re.S):
         return body, False  # PAR-316: the rider is the optional action; the payoff is its "if you do"
+    if MAY_HAVE_GET_THEN_SACRIFICE_RE.fullmatch(body):
+        return body, False  # the optional pump and its sacrifice rider stay one unit (parsed in effect_body)
     if MAY_HAVE_TARGET_GET_RE.match(body):
         # RULE 603.5/603.3d: targets are required when the trigger is put on
         # the stack; only applying the pump is optional on resolution.

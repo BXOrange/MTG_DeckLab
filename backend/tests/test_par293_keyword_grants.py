@@ -273,3 +273,51 @@ def test_may_have_source_become_and_base_power_toughness_cards_are_modeled():
     for name in ("Mirkwood Meditator", "Angel's Tomb", "Cultivator of Blades", "Sudden Spoiling"):
         card = DB.get_card(name)
         assert card is not None and parse_oracle(card).modeled, name
+
+
+_PUMP_THEN_SACRIFICE = ('You may have target creature you control get +2/+0 and gain haste until end of turn. '
+                        'If you do, sacrifice it at the beginning of the next end step.')
+
+
+def _answer_optional(eng, accept):
+    choice = eng.state.pending_choice
+    assert choice is not None and choice['kind'] == 'composite_optional'
+    eng.resolve_pending_choice('yes' if accept else 'no')
+    eng.resolve_until_stable()
+
+
+def test_optional_pump_with_sacrifice_rider_runs_both_or_neither():
+    for accept in (True, False):
+        eng = game()
+        target = board(eng, creature('Bear', power=2, toughness=2), 'p1')
+        cast(eng, _PUMP_THEN_SACRIFICE, [target])
+        _answer_optional(eng, accept)  # RULE 608.2c: declining skips the pump and the sacrifice together
+        refresh(eng)
+        assert (target.power == 4) is accept and ('haste' in _keywords(target)) is accept
+        from tests.support.star_trek import advance_to
+        advance_to(eng, 'end')
+        eng.resolve_until_stable()
+        assert (target.zone.name == 'BATTLEFIELD') is (not accept)  # RULE 603.7: the delayed sacrifice exists only if accepted
+
+
+def test_pump_sacrifice_riders_are_modeled_by_the_parser():
+    from tests.test_par210_player_references import DB
+    from mtg_analyzer.parser.oracle.gate import parse_oracle
+    for name in ("Hazoret's Favor", "Junkyo Bell", "Attack-in-the-Box"):
+        card = DB.get_card(name)
+        assert card is not None and parse_oracle(card).modeled, name
+
+
+def test_measured_pump_with_sacrifice_rider_sacrifices_the_pumped_creature():
+    from tests.support.star_trek import advance_to
+    eng = game()
+    target = board(eng, creature('Bear', power=2, toughness=2), 'p1')
+    spare = board(eng, creature('Spare', power=2, toughness=2), 'p1')
+    cast(eng, 'You may have target creature you control get +X/+X until end of turn, where X is the number of '
+              'creatures you control. If you do, sacrifice that creature at the beginning of the next end step.', [target])
+    _answer_optional(eng, True)
+    refresh(eng)
+    assert target.power == 4
+    advance_to(eng, 'end')
+    eng.resolve_until_stable()
+    assert target.zone.name != 'BATTLEFIELD' and spare.zone.name == 'BATTLEFIELD'
