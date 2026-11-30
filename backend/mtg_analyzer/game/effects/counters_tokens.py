@@ -453,6 +453,9 @@ class AddCountersEffect(GameEffect):
                         if combat.matches_object_filter(o, self.creature_filter, state=context.state)
                     ]
                 if self.choose_one:
+                    # RULE 608.2h: the permanent picked is "it" for the clauses after this one; a pending pick
+                    # is handed to the parked remainder when it is answered.
+                    context.previous_targets = [members[0]] if len(members) == 1 else []
                     context.engine._request_counter_recipient_choice(self, amount, members)
                     return
                 for one in members:

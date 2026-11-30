@@ -328,6 +328,10 @@ def announces_creature_target(specs: list[EffectSpec]) -> bool:
     # with no controller, by the time a later clause asks).
     if last.type == "counter":
         return True
+    # RULE 608.2h / 122.1: "put three +1/+1 counters on a Cave you control. It becomes ..." (Cosmium Confluence) -- the
+    # permanent the controller picked (`choose_one`, no RULE 115 target) is the next sentence's "it".
+    if last.type == "add_counters" and last.params.get("choose_one") and isinstance(last.params.get("group"), dict):
+        return True
     # "Tap enchanted creature. If …, put three stun counters on **it**." (Kitnap — PAR-135): the Aura's host is
     # the pick the pronoun names though nothing targeted it (`TapEffect` leaves it in `previous_targets`).
     if last.type == "tap" and last.params.get("target_kind") == "attached_permanent":

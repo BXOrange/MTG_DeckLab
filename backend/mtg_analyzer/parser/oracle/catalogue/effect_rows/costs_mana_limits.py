@@ -1932,6 +1932,22 @@ def _transform(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec("transform", {})]
 
 
+#: RULE 701.27a / 701.28a: "Turn target permanent you control to its other face." (Optimus Prime, Inspiring Leader) is a
+#: transform of the one object chosen; `TransformEffect` leaves a permanent with no back face alone (RULE 701.27d).
+_TRANSFORM_TARGET_RE = compile_clause(rf"(?:transform|convert|turn) {TARGET}(?: to its other face)?")
+#: The target kinds this row addresses: a permanent the controller owns the transformation of.
+_TRANSFORM_TARGET_KINDS = ("permanent_you_control", "creature_you_control", "permanent", "creature")
+
+
+def _transform_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    kind = resolve_target_kind(m.group("target"))
+    if kind not in _TRANSFORM_TARGET_KINDS:
+        return None
+    if m.group(0).startswith("turn ") and "to its other face" not in m.group(0):
+        return None  # "turn" alone is not a transform verb
+    return [EffectSpec("transform", {"target_kind": kind})]
+
+
 #: RULE 610.3: modern "exile <target> until ~ leaves" is one instruction.
 #: The engine returns the exiled incarnation immediately after departure;
 #: old two-ability wording retains an ordinary separate return trigger.
@@ -2645,6 +2661,7 @@ ROWS: list[EffectHandler] = [
         compile_clause(rf"(?:transform|convert) (?:{re.escape(SELF)}|it|her|him|this permanent|this creature)"),
         _transform,
     ),
+    EffectHandler("transform_target", _TRANSFORM_TARGET_RE, _transform_target),
     # RULE 610.3: modern duration-bound exile returns immediately when the
     # source leaves; old two-ability O-Ring wording keeps its own trigger.
     EffectHandler(

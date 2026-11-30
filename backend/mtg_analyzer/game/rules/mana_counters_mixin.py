@@ -888,6 +888,8 @@ class ManaCountersMixin:
         self._pending_counter_recipient = {
             "kind": effect.kind, "amount": amount, "source": source,
             "candidate_ids": [o.instance_id for o in candidates],
+            # The remainder of the resolution parks at this depth once the choice is open.
+            "deferred_depth": len(self.state.deferred_effects),
         }
         self.open_choice({
             "kind": "counter_recipient",
@@ -910,6 +912,13 @@ class ManaCountersMixin:
         chosen = self._object_by_instance_id(chosen_id)
         if chosen is not None and chosen in self.state.battlefield:
             self.add_counters(chosen, pending["amount"], pending["kind"], source=pending["source"])
+            # RULE 608.2h: "Put three +1/+1 counters on a Cave you control. It becomes ..." -- the parked remainder
+            # (which sits at the depth recorded when the choice opened) reads the pick as "it".
+            depth = pending["deferred_depth"]
+            if len(self.state.deferred_effects) > depth:
+                frame = self.state.deferred_effects[depth]
+                if frame.get("kind", self.DEFERRED_TAIL) == self.DEFERRED_TAIL:
+                    frame["previous_targets"] = [chosen]
         self.check_state_based_actions()
     def bolster(
         self, player: Player, amount: int, source: Optional[GameObject] = None

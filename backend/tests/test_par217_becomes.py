@@ -1107,3 +1107,94 @@ def test_domesticated_watercourse_equips_draws_and_detaches_at_cleanup(end_turn_
 
 def test_equipment_transform_declines_unsupported_equip_costs():
     assert parse_effect_body('until end of turn, ~ becomes an equipment artifact with equip {q}.') is None
+
+
+# --- Cosmium Confluence: an untargeted counter recipient is "it" for the animation -------------------------------
+
+COSMIUM_CONFLUENCE = (
+    "Choose three. You may choose the same mode more than once.\n"
+    "• Search your library for a Cave card, put it onto the battlefield tapped, then shuffle.\n"
+    "• Put three +1/+1 counters on a Cave you control. It becomes a 0/0 Elemental creature with haste. "
+    "It's still a land.\n"
+    "• Destroy target enchantment."
+)
+
+
+def _cave(name: str) -> Card:
+    return Card(id=name, name=name, type_line='Land — Cave', is_land=True)
+
+
+def _cast_confluence(eng, modes):
+    card = Card(id='cosmium', name='Cosmium Confluence', type_line='Sorcery', is_sorcery=True,
+                mana_cost_string='{0}', converted_mana_cost=0, oracle_text=COSMIUM_CONFLUENCE)
+    assert parse_oracle(card).modeled
+    spell = GameObject(card, owner_id='p1', zone=Zone.HAND)
+    bind_from_catalogue(spell)
+    eng.state.player_by_id('p1').hand.append(spell)
+    eng.cast_spell(eng.state.player_by_id('p1'), spell, mode=modes)
+    eng.resolve_until_stable()
+
+
+def test_cosmium_confluence_animates_the_cave_that_received_the_counters():
+    eng = game()
+    first = board(eng, _cave('Cave One'), 'p1')
+    second = board(eng, _cave('Cave Two'), 'p1')
+    _cast_confluence(eng, [1, 0, 0])
+    pick(eng, str(second.instance_id))
+    refresh(eng)
+    assert second.is_creature and second.is_land and (second.power, second.toughness) == (3, 3)
+    assert not first.is_creature
+
+
+def test_cosmium_confluence_repeated_mode_animates_each_pick_and_a_lone_cave_needs_no_choice():
+    eng = game()
+    first = board(eng, _cave('Cave One'), 'p1')
+    second = board(eng, _cave('Cave Two'), 'p1')
+    _cast_confluence(eng, [1, 1, 0])
+    pick(eng, str(first.instance_id))
+    pick(eng, str(second.instance_id))
+    refresh(eng)
+    assert first.is_creature and second.is_creature and first.power == second.power == 3
+
+    solo = game()
+    only = board(solo, _cave('Lone Cave'), 'p1')
+    _cast_confluence(solo, [1, 0, 0])
+    refresh(solo)
+    assert solo.state.pending_choice is None
+    assert only.is_creature and only.is_land and only.power == 3
+
+
+# --- Optimus Prime, Inspiring Leader: transform a chosen permanent; become a Construct and grant the group trample ---
+
+OPTIMUS = (
+    "{1}: Turn target permanent you control to its other face.\n"
+    "{1}: Until end of turn, ~ becomes a Construct with base power and toughness 6/6 and creatures you control "
+    "gain trample."
+)
+
+
+def test_optimus_clauses_parse_and_unrelated_turn_clauses_stay_unclaimed():
+    card = Card(id='opt', name='Optimus Test', type_line='Legendary Artifact Creature — Robot', is_creature=True,
+                power=3, toughness=3, oracle_text=OPTIMUS.replace('~', 'Optimus Test'))
+    assert parse_oracle(card).modeled
+    assert parse_effect_body('turn target creature face down') is None
+
+
+def test_optimus_activation_sets_base_pt_and_grants_the_group_trample():
+    eng = game()
+    optimus = board(eng, Card(id='opt', name='Optimus Test', type_line='Legendary Artifact Creature — Robot',
+                              is_creature=True, power=3, toughness=3,
+                              oracle_text=OPTIMUS.replace('~', 'Optimus Test')), 'p1')
+    ally = board(eng, creature('Ally Bear'), 'p1')
+    foe = board(eng, creature('Foe Bear'), 'p2')
+    index = next(i for i, a in enumerate(optimus.activated_abilities)
+                 if any(type(e).__name__ == 'PumpEffect' for e in a.effects))
+    eng.state.player_by_id('p1').mana_pool.add_many({'C': 1})
+    eng.activate_ability(eng.state.player_by_id('p1'), optimus, index)
+    eng.resolve_until_stable()
+    refresh(eng)
+    assert (optimus.power, optimus.toughness) == (6, 6)
+    assert 'trample' in {k.lower() for k in ally.granted_keywords} and 'trample' not in {k.lower() for k in foe.granted_keywords}
+    end_turn(eng)
+    assert (optimus.power, optimus.toughness) == (3, 3)
+    assert 'trample' not in {k.lower() for k in ally.granted_keywords}

@@ -51,11 +51,11 @@ Block template (do not change this, copy below the line, fill in there):
 ## PAR-293 · P/T, keyword grants and characteristics
 
 - **Started / last update:** 2026-11-29 / 2026-11-30
-- **Goal of this run:** Support fixed-color protection, temporary base-P/T changes and exact P/T target qualifiers.
-- **Done:** Fixed protection grants, single-stat and P/T-plus-keyword effects, correct group and pronoun binding, and exact P/T target qualifiers. Measured P/T changes now cover Veiled Sentry, Woodcaller Automaton and Fractalize. Gideon, Ascendant Spirit and Possessed Goat resolve their counter-driven effects. The v1091 backend suite finished with 28,338 passed and 518 skipped. Both full-cache binding and shadowing checks passed. Gameplay regressions are in `test_par217_becomes.py`.
-- **In progress:** Temporary Equipment with Equip and the cleanup rule are verified at v1093.
-- **Next step:** Bind Cosmium Confluence’s untargeted counter recipient to its land animation. The modal header and Cave search already parse in isolation. Check the shared choose_objects continuation and repeated modes.
+- **Goal of this run:** Close the remaining characteristic-change cards (Cosmium Confluence, Optimus Prime, Animate Spell).
+- **Done:** Fixed protection grants, single-stat and P/T-plus-keyword effects, group and pronoun binding, exact P/T target qualifiers, counter-driven effects (Gideon, Possessed Goat), temporary Equipment with Equip. v1094: an untargeted counter recipient is "it" for the following sentences, also across the recipient choice and repeated modes (Cosmium Confluence); "Turn target permanent you control to its other face" transforms the chosen permanent; a source characteristic change plus a group keyword grant under one end-of-turn duration (Optimus Prime, Inspiring Leader). Gameplay regressions in `test_par217_becomes.py`.
+- **In progress:** nothing.
+- **Next step:** User decision on Animate Spell (see Residue). Once decided, close PAR-293.
 - **Decisions:** Read protection against opponents through the current controller and take spell colors from the exact stack item. Record only verified card gains.
-- **Baselines / artefacts:** v1081 baseline 26,921 covered. v1093 has 26,942 covered (76.0%), twenty-one new covered names and zero lost. The v1093 full-cache assignment is complete and measures 536 P/T and keyword-grant sentences and 128 characteristic-change sentences.
-- **Known failures:** The final v1093 suite passed with 28,344 passed and 518 skipped. Full-cache binding and shadowing passed. The backend suite used the bundled example at the ignored local config path for the duration of the run.
-- **Residue:** Remaining characteristic changes include independent modal, attachment and transform clauses (Cosmium Confluence, Animate Spell, Optimus Prime).
+- **Baselines / artefacts:** v1094 has 26,949 covered of 35,444 (76.0%), +7 vs v1093 (26,942); no lost-card diff run. `--full-cache` 28,852 passed / 14 skipped.
+- **Known failures:** None. The config-file test needs the ignored local config path; runs use the bundled example there temporarily.
+- **Residue:** Animate Spell only. Its "Enchant instant or sorcery spell on the stack" is unclaimed; it needs an Aura attached to a stack object, a "becomes attached" trigger, putting that spell card onto the battlefield as a creature with P/T = its mana value, and "owner sacrifices it unless they cast it" on leaving. No primitive exists. **User decision:** promote to its own MEC ticket (and close PAR-293), or hand-author with a new "Aura on a stack object" primitive.

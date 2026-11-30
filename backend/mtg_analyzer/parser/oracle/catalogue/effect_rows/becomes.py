@@ -36,6 +36,7 @@ from ..subgrammars import (
     target_quality_filter,
     TARGET,
 )
+from ..clause_hooks import match_clause
 from ..named_groups import OF_YOU, battlefield_group
 from ...spec import CHOSEN_COLOR_SENTINEL, CHOSEN_COLORS_SENTINEL, CHOSEN_LAND_TYPE_SENTINEL, EffectSpec
 from ..clause_reading import CREATED, ClauseReading, REVEALED, REVEALED_REFERENT
@@ -525,7 +526,29 @@ def _has_base_pt_is_type(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     })]
 
 
+#: RULE 611.2a / 613.1f: "~ becomes a Construct with base power and toughness 6/6 and creatures you control gain
+#: trample until end of turn" (Optimus Prime, Inspiring Leader) is two independent continuous effects sharing one
+#: duration: the source's own characteristic change and a group keyword grant. Each half is read by its own row.
+_END_OF_TURN = "until end of turn"
+_BECOMES_AND_GROUP_GRANT_RE = compile_clause(
+    rf"(?:(?P<lead>{FIXED_DURATION_PATTERN}), )?(?P<head>~ becomes [a-z0-9' /,-]+?) and "
+    rf"(?P<tail>(?:other )?[a-z]+ you control (?:gain|have) [a-z ,]+?)(?: (?P<dur>{FIXED_DURATION_PATTERN}))?"
+)
+
+
+def _becomes_and_group_grant(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    duration = m.group("lead") or m.group("dur")
+    if bool(m.group("lead")) == bool(m.group("dur")) or duration != _END_OF_TURN:
+        return None  # one duration phrase, leading or trailing; a group `pump` only lasts to the end of turn (RULE 514.2)
+    head = match_clause(f"{m.group('head')} {duration}")
+    tail = match_clause(f"{m.group('tail')} {duration}")
+    if not head or not tail or head[-1].type != "grant_until" or tail[-1].type != "pump":
+        return None
+    return [*head, *tail]
+
+
 ROWS: list[EffectHandler] = [
+    EffectHandler("becomes_and_group_grant", _BECOMES_AND_GROUP_GRANT_RE, _becomes_and_group_grant),
     EffectHandler("becomes_reveal_measured_pt", _REVEAL_MEASURED_RE, _reveal_measured),
     EffectHandler("becomes_measured_pt", _MEASURED_RE, _measured_pt, reading_aware=True),
     EffectHandler("becomes_characteristics", _BECOMES_RE, _becomes, reading_aware=True, fallback_for=(

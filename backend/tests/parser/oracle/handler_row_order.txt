@@ -524,6 +524,7 @@ add_mana_any_combination
 add_mana_additional_event_player
 add_mana_additional_its_controller
 transform
+transform_target
 exile_until_leaves
 return_from_graveyard_transformed
 return_self_from_graveyard
@@ -997,6 +998,7 @@ transform_all_objects
 redirect_all_damage_from_target
 redirect_next_time_to_source_controller
 redirect_next_n_chosen_source
+becomes_and_group_grant
 becomes_reveal_measured_pt
 becomes_measured_pt
 becomes_characteristics
