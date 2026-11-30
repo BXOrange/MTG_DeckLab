@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import copy
 import re
-from typing import Any, Callable, Optional, Union
+from typing import Any, Callable, Optional, Sequence, Union
 
 from ...models.cards import card_query
 from ...models.cards.card import Card
@@ -184,6 +184,8 @@ class ManaCountersMixin:
     #: but "any type that permanent produced" (Kinnan) can, since a Basalt
     #: Monolith produces exactly that.
     _MANA_TYPE_LABELS: dict[str, str] = {**_ANY_COLOR_LABELS, "C": "Farblos"}
+    #: Labels for the fixed non-colour alternatives a "protection from X or from the color of your choice" pick offers.
+    _PROTECTION_QUALITY_LABELS: dict[str, str] = {"artifacts": "Artefakte", "creatures": "Kreaturen"}
     @continuations.choice('copied_mana_option', answer=continuations.ANSWER_STR, rule='707.10')
     def _resume_copied_mana_option(self, choice, answer):
         from ..effects.copied_mana_ability import choose_option
@@ -256,7 +258,7 @@ class ManaCountersMixin:
         )
     def grant_protection_choice(
         self, target: GameObject, player: Player, allow_colorless: bool = False,
-        also: Optional[list[GameObject]] = None,
+        also: Optional[list[GameObject]] = None, extra_qualities: Sequence[str] = (),
     ) -> None:
         """Open the interactive "protection from the colour of your choice"
         pick (RULE 702.16, Mother/Giver of Runes) for ``target``.
@@ -264,11 +266,15 @@ class ManaCountersMixin:
         Opens a `grant_protection_color` `pending_choice` carrying the target's
         instance id; `_resume_grant_protection_color` finishes it by adding
         the chosen quality to ``target.temp_protections`` (cleared at cleanup).
-        ``allow_colorless`` adds Giver of Runes' extra "colorless" option.
+        ``allow_colorless`` adds Giver of Runes' extra "colorless" option;
+        ``extra_qualities`` adds further fixed alternatives ("protection from artifacts or from the color of your choice",
+        Apostle's Blessing), each a RULE 702.16a quality word the protection readers already know.
         """
         options = [{"id": color, "label": label} for color, label in self._ANY_COLOR_LABELS.items()]
         if allow_colorless:
             options.append({"id": "colorless", "label": "Farblos"})
+        for quality in extra_qualities:
+            options.append({"id": quality, "label": self._PROTECTION_QUALITY_LABELS.get(quality, quality)})
         self.open_choice({
             "kind": "grant_protection_color",
             "player_id": player.id,

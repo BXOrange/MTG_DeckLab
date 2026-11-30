@@ -4236,9 +4236,17 @@ class GrantProtectionEffect(GameEffect):
         group: Optional[dict[str, Any]] = None,
         selector: Any = None,
         source: Optional["GameObject"] = None,
+        extra_qualities: tuple[str, ...] = (),
+        target_controller_chooses: bool = False,
     ) -> None:
         super().__init__(source)
         self.allow_colorless = allow_colorless
+        #: "protection from artifacts or from the color of your choice" (Apostle's Blessing): further fixed alternatives
+        #: offered beside the colours (RULE 702.16a).
+        self.extra_qualities = tuple(extra_qualities)
+        #: "the color of its controller's choice" (Pale Wayfarer, Wishmonger): the recipient's controller picks, not
+        #: the ability's controller.
+        self.target_controller_chooses = target_controller_chooses
         #: "Target creature and each other creature that shares a color with it gain protection from the chosen
         #: color" (Bathe in Light, MEC-126): ``{"shares", "filter"}`` — the one colour pick covers the target
         #: and its sharing group (`composition.shared_characteristic_group`).
@@ -4265,7 +4273,9 @@ class GrantProtectionEffect(GameEffect):
 
             members = group_selector_objects(context.state, controller.id, self.selector, src=self.source)
             if members:
-                context.engine.grant_protection_choice(members[0], controller, self.allow_colorless, also=members[1:])
+                context.engine.grant_protection_choice(
+                    members[0], controller, self.allow_colorless, also=members[1:], extra_qualities=self.extra_qualities,
+                )
             return
         if self.previous_subject:
             recipients = list(context.previous_targets)
@@ -4280,11 +4290,18 @@ class GrantProtectionEffect(GameEffect):
                 context, recipients[0], str(self.group.get("shares", "")), self.group.get("filter"),
             )
             if members:
-                context.engine.grant_protection_choice(members[0], controller, self.allow_colorless, also=members[1:])
+                context.engine.grant_protection_choice(
+                    members[0], controller, self.allow_colorless, also=members[1:], extra_qualities=self.extra_qualities,
+                )
             return
         for target in recipients:
             if target is not None:
-                context.engine.grant_protection_choice(target, controller, self.allow_colorless)
+                chooser = controller
+                if self.target_controller_chooses:
+                    chooser = context.state.player_by_id(target.controller_id)
+                context.engine.grant_protection_choice(
+                    target, chooser, self.allow_colorless, extra_qualities=self.extra_qualities,
+                )
 
 
 class GrantFixedProtectionGroupEffect(GameEffect):

@@ -454,7 +454,13 @@ def _redirect_damage_to_self(m: re.Match[str]) -> list[EffectSpec]:
 #: — the interactive `grant_protection_color` pick, `temp_protections`,
 #: cleared at cleanup) is Mother of Runes'; only the parser recognition of
 #: this exact phrasing was missing.
-_PROT_CHOICE_SUFFIX = r" gains? protection from the colou?r of your choice until end of turn"
+#: RULE 702.16a: a fixed alternative may precede the colour pick ("protection from artifacts or from the color of your
+#: choice", Apostle's Blessing; "colorless or from ...", Angelic Intervention), and the recipient's controller may be the
+#: chooser ("the color of its controller's choice", Pale Wayfarer).
+_PROT_CHOICE_SUFFIX = (
+    r" gains? protection from (?:(?P<alt>colorless|artifacts) or from )?"
+    r"the colou?r of (?:(?P<yours>your)|(?P<theirs>its controller's)) choice until end of turn"
+)
 _GRANT_PROT_CHOICE_TARGET_RE = compile_clause(rf"{TARGET}{_PROT_CHOICE_SUFFIX}")
 _GRANT_PROT_CHOICE_SELF_RE = compile_clause(rf"{SELF_SUBJECT}{_PROT_CHOICE_SUFFIX}")
 _GRANT_PROT_CHOICE_PREV_RE = compile_clause(rf"it{_PROT_CHOICE_SUFFIX}")
@@ -465,15 +471,32 @@ def _grant_prot_choice_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     kind = resolve_target_kind(m.group("target"))
     if not target_kind_allowed(kind, _GRANT_PROT_CHOICE_KINDS):
         return None
-    return [EffectSpec("grant_protection", {"target_kind": kind})]
+    params = {"target_kind": kind, **_prot_choice_params(m)}
+    return [EffectSpec("grant_protection", params)]
 
 
-def _grant_prot_choice_self(m: re.Match[str]) -> list[EffectSpec]:
-    return [EffectSpec("grant_protection", {"target_kind": None})]
+def _prot_choice_params(m: re.Match[str]) -> dict:
+    """The optional fixed alternative and chooser a matched `_PROT_CHOICE_SUFFIX` carries."""
+    params: dict = {}
+    if m.group("alt") == "colorless":
+        params["allow_colorless"] = True
+    elif m.group("alt"):
+        params["extra_qualities"] = [m.group("alt")]
+    if m.group("theirs"):
+        params["target_controller_chooses"] = True
+    return params
 
 
-def _grant_prot_choice_prev(m: re.Match[str]) -> list[EffectSpec]:
-    return [EffectSpec("grant_protection", {"previous_subject": True})]
+def _grant_prot_choice_self(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    if m.group("theirs"):
+        return None  # a self subject has no separate controller to hand the pick to
+    return [EffectSpec("grant_protection", {"target_kind": None, **_prot_choice_params(m)})]
+
+
+def _grant_prot_choice_prev(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    if m.group("theirs"):
+        return None
+    return [EffectSpec("grant_protection", {"previous_subject": True, **_prot_choice_params(m)})]
 
 
 _GROUP_FIXED_PROTECTION_RE = compile_clause(

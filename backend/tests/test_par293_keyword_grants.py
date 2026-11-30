@@ -162,3 +162,63 @@ def test_source_power_referent_and_self_subject_parse():
     for text in ("~ gets +x/+0 until end of turn, where x is the number of artifacts you control.",
                  "until end of turn, another target attacking creature gains flying and gets +x/+0, where x is ~'s power."):
         assert parse_effect_body(text) is not None
+
+
+def test_base_power_toughness_until_end_of_turn_for_a_target_and_a_group():
+    eng = game()
+    target = board(eng, creature('Bear', power=5, toughness=5), 'p1')
+    foe = board(eng, creature('Foe', power=4, toughness=4), 'p2')
+    cast(eng, 'Target creature has base power and toughness 0/2 until end of turn.', [target])
+    refresh(eng)
+    assert (target.power, target.toughness) == (0, 2)  # RULE 613.4b: layer 7b sets the base values
+    end_turn(eng)
+    assert (target.power, target.toughness) == (5, 5)  # RULE 611.2a: ends at cleanup
+    cast(eng, 'Creatures your opponents control have base power and toughness 0/1 until end of turn.')
+    refresh(eng)
+    assert (foe.power, foe.toughness) == (0, 1) and (target.power, target.toughness) == (5, 5)
+
+
+def test_base_power_toughness_other_than_source_excludes_the_source():
+    from mtg_analyzer.models.cards.card import Card
+    from mtg_analyzer.parser.oracle.gate import UNMODELED, parse_oracle
+    card = Card(id='SS', name='Serendib Sorcerer', type_line='Creature — Human Wizard', is_creature=True, power=2,
+                toughness=2, oracle_text='{T}: Target creature other than Serendib Sorcerer has base power and '
+                                         'toughness 0/2 until end of turn.')
+    parsed = parse_oracle(card)
+    assert parsed.coverage != UNMODELED  # RULE 109.5: the "other than" source exclusion rides on the grant
+    assert parsed.specs[0].effects[0].params['excludes_source'] is True
+
+
+def _choice_then_pick(eng, quality):
+    from tests.test_par217_becomes import pick
+    assert eng.state.pending_choice['kind'] == 'grant_protection_color'
+    assert quality in {o['id'] for o in eng.state.pending_choice['options']}
+    pick(eng, quality)
+
+
+def test_protection_from_artifacts_or_a_chosen_color_offers_both():
+    eng = game()
+    target = board(eng, creature('Bear'), 'p1')
+    cast(eng, 'Target creature you control gains protection from artifacts or from the color of your choice until end of turn.',
+         [target])
+    _choice_then_pick(eng, 'artifacts')
+    refresh(eng)
+    assert 'artifacts' in set(target.temp_protections)  # RULE 702.16a
+    end_turn(eng)
+    assert not target.temp_protections  # RULE 514.2
+
+
+def test_protection_from_colorless_or_a_chosen_color_offers_colorless():
+    eng = game()
+    target = board(eng, creature('Bear'), 'p1')
+    cast(eng, 'Target creature you control gains protection from colorless or from the color of your choice until end of turn.',
+         [target])
+    _choice_then_pick(eng, 'colorless')
+    assert 'colorless' in set(target.temp_protections)
+
+
+def test_controllers_choice_protection_is_picked_by_the_targets_controller():
+    eng = game()
+    foe_bear = board(eng, creature('Foe Bear'), 'p2')
+    cast(eng, "Target creature gains protection from the color of its controller's choice until end of turn.", [foe_bear])
+    assert eng.state.pending_choice['player_id'] == 'p2'

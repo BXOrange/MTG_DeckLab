@@ -1173,6 +1173,24 @@ def _pump_until(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("grant_until", params)]
 
 
+#: "<subject> has/have base power and toughness N/M until end of turn" (Serendib Sorcerer, Sorceress Queen, Flatline,
+#: Inkfathom Witch). RULE 613.4b: a layer-7b `pt_set`, parked by `grant_until` for the turn (RULE 611.2); a group keeps its
+#: selector as the static's own ``affects`` so it covers whatever matches at each recompute (RULE 611.2c).
+def _base_pt_until_eot(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    subject = pump_target(m)
+    if subject is None:
+        return None
+    target_kind, selector = subject
+    static: dict = {"type": "pt_set", "params": {"power": int(m.group("p")), "toughness": int(m.group("t"))}}
+    params: dict = {"static": static, "duration": "end_of_turn", "target_kind": target_kind}
+    if selector:
+        static["params"]["affects"] = selector
+    state_filter = pump_target_creature_filter(m)
+    if state_filter:
+        params["creature_filter"] = state_filter
+    return [EffectSpec("grant_until", params)]
+
+
 #: MEC-87's permanent sibling of `_pump_until`/`_grant_until` combined —
 #: "Target creature gets +2/+2 and gains horsemanship." (Riding the Dilu
 #: Horse-shaped, Portal Three Kingdoms' own "This effect lasts
@@ -1722,6 +1740,12 @@ ROWS: list[EffectHandler] = [
             r"the beginning of the next end step))"
         ),
         _pump_until,
+    ),
+    # "target creature has base power and toughness 0/2 until end of turn" (Serendib Sorcerer).
+    EffectHandler(
+        "base_pt_until_eot",
+        compile_clause(rf"{SUBJECT}(?: other than ~)? (?:has|have) base power and toughness (?P<p>\d+)/(?P<t>\d+) until end of turn"),
+        _base_pt_until_eot,
     ),
     # MEC-87: the permanent (no "until …" tail at all) sibling of the row
     # above — "target creature gets +2/+2 and gains horsemanship."

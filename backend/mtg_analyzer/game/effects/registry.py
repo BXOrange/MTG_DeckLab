@@ -3175,6 +3175,8 @@ EffectRegistry.register(
         previous_subject=bool(p.get("previous_subject", False)),
         group=p.get("group") if isinstance(p.get("group"), dict) else None,
         selector=p.get("selector"),
+        extra_qualities=tuple(p.get("extra_qualities") or ()),
+        target_controller_chooses=bool(p.get("target_controller_chooses", False)),
     ),
 )
 EffectRegistry.register(
