@@ -33,6 +33,8 @@ are stable; reuse a retired id only for the same subject. Sequencing:
 
 ## ENG — Game engine
 
+- **ENG-69 · Replacement order choice during a life payment.** Paying life is losing life (RULE 119.4), so it passes the replaceable `LIFE_LOSS` pre-event (`lose_life`). With two applicable life-loss replacements (two Bloodletter of Aclazotz, an opponent paying Phyrexian mana on your turn) RULE 616.1 asks the affected player to order them, which a synchronous cost payment cannot resume; `LIFE_GAIN` has the same shape. Not reproduced yet: write the failing test first.
+
 
 ## PAR — Parser
 
@@ -58,7 +60,6 @@ Single-axis packages (one missing building block; the rest of the sentence alrea
 
 Operation families (no single-axis repair; sub-cluster by slot before building):
 
-- **PAR-294 · Replacement effects.** `P2 Ersatzeffekte` 558 / 550 / 302. PAR-291 close remainder: Lich's Mirror (shuffle hand, graveyard and permanents into the library) and Enduring Angel (different head).
 - **PAR-295 · Graveyard returns and zone moves.** `P2 Friedhof` 425 / 415 / 239; `P2 Zonenwechsel` 236 / 221 / 76. "Return target <type> card with mana value N or less from your graveyard" (10 cards, e.g. Can't Stay Away, Orzhov Charm) needs a mana-value key on graveyard target kinds plus one `filter_slots` row. PAR-284 close: Paradoxical Outcome, Revival Experiment (zone-move producers feeding a returned-this-way tally).
 - **PAR-296 · Damage.** `P2 Schaden` 400 / 383 / 233.
 - **PAR-297 · Tokens and copies.** `P2 Spielsteine` 409 / 379 / 206; `P2 Kopie` 215 / 204 / 53. PAR-285 close: named tokens and token riders: Basri Ket, Bottle-Cap Blast, Brimaz King of Oreskos, Commodore Guff, Dora Milaje Elite, Emrakul and Chatterfang, Forbidden Friendship, Giant Caterpillar, Inquisitorial Rosette, Koma Cosmos Serpent, Koma World-Eater, Nahiri the Unforgiving, Parhelion II, Rukh Egg, Sigiled Sword of Valeron, Tamiyo Compleated Sage, Transluminant, Urza's Hot Dog Stand, Wurmcoil Engine, Wurmcoil Larva ("that's attacking" rider: Brimaz, Inquisitorial Rosette, Sigiled Sword, Parhelion II; two different tokens in one create: Forbidden Friendship, Wurmcoil Engine, Wurmcoil Larva). Measured in PAR-291 M4: "create an x/x <token>, where x is ..." is 34 solo / 46 blocked at v1074 (Arboreal Alliance, Flesh Carver, Seed Guardian, Miming Slime, Tumbleweed Rising, Kin-Tree Invocation, Pure Reflection, Inscription of Insight, Phantasmal Sphere, Dovescape).

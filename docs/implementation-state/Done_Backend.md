@@ -1187,6 +1187,44 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
 - **Files:** `parser/oracle/catalogue/{static_rows/static_conditions.py,count_phrase.py}`, `parser/oracle/segmenter/{conditions,effect_body,where_x,trigger_heads,line_rows_abilities,cost_line_patterns,line_rows_costs}.py`, `parser/oracle/spec.py`, `game/{static_conditions,effect_conditions,condition_query,continuous}.py`, `game/effects/core.py`, cost sites in `game/engine/{activation,casting}_mixin.py`, `game/rules/{damage_death,copies}_mixin.py`, `models/game/game_object.py`; tests `tests/test_par283_condition_vocabulary.py` (~90, real-engine for Blot Out the Sky, Built to Last, Falkenrath Aristocrat, Hellish Sideswipe, Boomerang Basics, twelve Traps via `can_cast`, ...).
 - **Validation:** version-masked full-pool diffs per milestone: v924–925 +71 (10 shape-only), v926 +13, v927 +5, v928 +15, v929 +4 (Battle of Wits, Near-Death Experience, Queen Marchesa, Jerren); 0 lost throughout. Re-scan at v929: `P1-A Bedingungen` 609 / 581 / 210 (from 707 / 674 / 278). Complete suite including `--full-cache` at close: 24,040 passed, 4 skipped.
 
+### Replacement effects (PAR-294, PARSER_VERSION 1103–1110, +95, 0 regressed)
+
+- **Damage (v1103, v1109, v1110):** one open damage-modifier grammar (`catalogue/damage_modifier_statics.py`) reads
+  "if <source> would deal [non]combat damage [to <recipient>], it deals double / that much plus N / that much minus
+  N / half that damage, rounded down / M damage instead", with "as long as" and "max speed" prefixes and a trailing
+  "this turn" (a resolving `damage_replacement_this_turn` parks the same replacement until cleanup, RULE 611.2b).
+  Scopes live in `replacements._damage_source_scope_ok` / `_damage_recipient_scope_ok`; `reduce_damage` is new and
+  a result of 0 deals no damage (RULE 120.8). Plated Pegasus's "prevent 1 damage that spell would deal" is a
+  `prevent_damage` shield, so "damage can't be prevented" stops it (RULE 615.12). "Damage that would reduce your
+  life total to less than 1 reduces it to 1 instead" floors the life lost, not the damage dealt, so lifelink and
+  damage triggers see all of it (RULE 614.1a; Ali from Cairo, Fortune Thief, Angel of Grace). Cards include Furnace
+  of Rath-style doublers, Goldnight Castigator, Ghosts of the Innocent, Divine Presence, Equal Treatment, Fire Servant.
+- **Losing the game (v1104):** "if you would lose the game, instead <body>" and the one-shot "the next time you would
+  lose the game this turn" (`game/effects/loss_replacements.py`; Exquisite Archangel, The Golden Throne, Nira).
+- **Dying and drawing (v1105):** turn-long "if a creature would die this turn, exile it instead" and the standing form
+  with a "When you do" reflexive trigger (RULE 603.12; Flaying Tendrils, Head of the Hunt, Valentin); "if you would
+  draw a card, <body> instead" and its one-shot "next time" form (`game/effects/draw_replacements.py`; Words of Waste
+  cycle, Underrealm Lich). Optional, targeted, skipping and drawing bodies fail closed.
+- **Tokens (v1106):** "twice that many of those tokens" is the existing doubler; `substitute_token` gained artifact
+  sources, an opponents scope and a predefined substitute from the token database that keeps its own ability (RULE
+  111.10; Draconic Visitor, Bloodspatter Vampire); Bilbo and Quina reuse the additional-token replacements.
+- **A spell's own "instead" (v1107):** "if this spell was cast from a graveyard / wasn't cast from your hand / was
+  bargained / was foretold / its additional cost was paid, <text> instead" is the spell's alternative text (RULE
+  608.2c), reusing the `if_else` override over cast-time flags (Plunder the Trollshaws, Kellan's Lightblades).
+- **Counters and life (v1108):** counter-placement modifiers over an open recipient (double, half, plus or minus one;
+  0 cancels the event, RULE 614.6; Vorinclex Monstrous Raider, Vizier of Remedies), `damage_to_counters` (Force
+  Bubble, Soul-Scar Mage), and opponents' life gain and loss (Plague Drone, Bloodletter of Aclazotz) through a new
+  replaceable `LIFE_LOSS` pre-event in `lose_life` (RULE 119.3); draw and life-gain doublings gated on an empty hand
+  or low life (v1109; Blood Scrivener, Phial of Galadriel).
+- **Close:** `P2 Ersatzeffekte` fell from 523 / 515 / 292 (v1101) to 425 / 421 / 210 (v1110); no clause template is
+  shared by 3 or more remaining only-cards. The 210 only-cards are in `singletons.md` ("Replacement-effect residue
+  (PAR-294 close)"), 30 of them annotated with their gap. A life payment meeting two life-loss replacements would
+  need a RULE 616.1 order choice mid-payment: ENG-69. Not listed: Enduring Angel and Cry of the Carnarium (also open
+  on other packages).
+- **Tests:** `tests/test_par294_*.py` (damage modifiers, loss, die-to-exile, draw, tokens, spell-conditional, counter,
+  life floor, damage reduction, state-conditioned, damage this turn), each through the real engine path with in- and
+  out-of-scope cases; full-cache tier at close.
+
 ### Player-scoped actions (PAR-291 M1–M5, PARSER_VERSION 1071–1075, +45, 0 regressed)
 
 - **M1 (v1071, +14):** "<player>'s life total becomes <amount>" is one row (`life_loss._SET_LIFE_TOTAL_RE`) for

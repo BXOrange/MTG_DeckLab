@@ -1129,6 +1129,219 @@ Each row was SOLO on the last `parser_probe.py blocked` sizing during PAR-293 (v
 | Yixlid Jailer | `cards in graveyards lose all abilities.` |
 | Zirilan of the Claw | `that dragon gains haste until end of turn.` |
 
+### Replacement-effect residue (PAR-294 close, PARSER_VERSION 1110)
+
+Every card here had all its open sentences in `P2 Ersatzeffekte (would/instead)` on the v1110 full-pool scan (`find_fragments.py --all-cards --axes`); no clause template is shared by 3 or more of them, and the largest shared heads are 3 to 10 cards with different bodies. Re-check with `parser_probe.py blocked` before hand-authoring. The 211 cards that also need another package are not listed; their replacement sentence goes with whichever work finishes the card.
+
+| Card | Gap | Notes |
+| --- | --- | --- |
+| Aegis of Honor, Forcefield, Jade Monolith, Words of War | "{1}: the next time a source of your choice would ... this turn" one-shot replacements | activated install of a self-removing replacement plus a "source of your choice" pick; Words of War also has a targeted body |
+| Eye for an Eye, Bamboozling Beeble | replacement body that depends on a per-event choice | needs a choice inside the replacement |
+| Pursuit of Knowledge, Obstinate Familiar | optional "you may ... instead" draw replacement | per-event choice; the v1105 draw replacements fail closed on "you may" |
+| Lich's Mirror | shuffle hand, graveyard and permanents into the library instead of losing | PAR-291 close remainder; the loss replacement exists (v1104), the body does not |
+| Collective Inferno | damage doubling for sources of the chosen type | chosen-type source filter on `double_damage` |
+| Crafty Cutpurse | tokens an opponent would create are created under your control this turn | this-turn controller change on token creation |
+| Dockbreacher, Hullbreacher | "except the first one they ... each turn" replacements | per-turn event counter on the replaced event |
+| Worldwalker Helm | additional Map token | Map is not in `NAMED_TOKEN_WORDS` |
+| Flitwing, Lyev Detective, Esix, Fractal Bloom, Moonlit Meditation | optional or "the first time ... each turn" token replacements | per-event choice / first-time-each-turn gate |
+| The Ancient Dingus | replacement with a random-card / other-zone body |  |
+| Halving Season | second replacement sentence unclaimed | the half-rounded-down counter row exists (v1108) |
+| Crumbling Sanctuary, Dralnu, Lich Lord | damage-to-X replacement bodies (exile the top N cards / sacrifice that many permanents) | one card per body |
+| Living Conundrum | "skip that draw" replacement |  |
+| Increasing Confusion | spell-conditional "mills twice that many" magnitude override | the cast-record conditions exist (v1107) |
+| Galadriel's Dismissal, Back for Seconds | kicked / bargained target or mode swaps | spell-conditional override changes the target, not the effect |
+| Essence Burn, Unnatural Aggression | single-object die-to-exile riders | Essence Burn needs the "black or green creature or planeswalker" target phrase; Unnatural Aggression names the fought creature |
+| Ravenous Slime | exile-instead with a counter based on the exiled card's power | LKI power of the replaced card |
+| Blood of the Martyr | redirect damage to you | redirection replacement |
+| Sekki, Seasons' Guide | prevent damage and remove counters, then a rider |  |
+
+#### Remaining cards open only on this package (v1110 full-pool scan)
+
+210 cards had every open sentence in `P2 Ersatzeffekte` at v1110. 30 are annotated above; the other 180 follow with their open sentences.
+
+| Card | Open sentence(s) |
+| --- | --- |
+| A-Town | `if you're in a city that starts with an a, instead add 1 mana of any color.` |
+| Ajani's Aid | `sacrifice ~: prevent all combat damage a creature of your choice would deal this turn.` |
+| Anafenza, the Foremost | `if a nontoken creature an opponent owns would die or a creature card not on the battlefield would be put into an opponent's graveyard, exile that card instead.` |
+| Anax, Hardened in the Forge | `whenever ~ or another nontoken creature you control dies, create a 1/1 red satyr creature token with "~ can't block." if the creature had power 4 or greater, create 2 of those tokens instead.` |
+| Anticognition | `if an opponent has 8 or more cards in their graveyard, instead counter that spell, then scry 2.` |
+| Bane's Contingency | `if that spell targets a commander you control, instead counter that spell, scry 2, then draw a card.` |
+| Barbed Wire | `{2}: prevent the next 1 damage that would be dealt by ~ this turn.` |
+| Blade of the Bloodchief | `if equipped creature is a vampire, put 2 +1/+1 counters on it instead.` |
+| Bring the Ending | `counter that spell instead if its controller has 3 or more poison counters.` |
+| Bronze Horse | `as long as you control another creature, prevent all damage that would be dealt to ~ by spells that target it.` |
+| Bruvac the Grandiloquent | `if an opponent would mill 1 or more cards, they mill twice that many cards instead.` |
+| Caduceus, Staff of Hermes | `as long as you have 30 or more life, equipped creature gets +5/+5 and has indestructible and "prevent all damage that would be dealt to ~."` |
+| Call Up Emrakul to Help | `it has "sacrifice ~: add {c}." if ~ was kicked, instead create a token that's a copy of emrakul, the promised end.` |
+| Camel | `as long as ~ is attacking, prevent all damage deserts would deal to ~ and to creatures banded with ~.` |
+| Can't Stay Away | `it gains "if ~ would die, exile it instead."` |
+| Caravan Vigil | `you may put that card onto the battlefield instead of putting it into your hand if a creature died this turn.` |
+| Careful Consideration | `if you cast this spell during your main phase, instead that player draws 4 cards, then discards 2 cards.` |
+| Chameleon Blur | `prevent all damage that creatures would deal to players this turn.` |
+| Chocobo Kick | `if this spell was kicked, the creature you control deals twice that much damage instead.` |
+| Cleansing Meditation | `if there are 7 or more cards in your graveyard, instead destroy all enchantments, then return all cards in your graveyard destroyed this way to the battlefield.` |
+| Collector Protector | `{w}, give an opponent a nonland card you own from outside the game: prevent the next 1 damage that would be dealt to you or ~ this turn.` |
+| Consign to Dream | `if that permanent is red or green, put it on top of its owner's library instead.` |
+| Court of Ambition | `if you're the monarch, instead each opponent loses 6 life unless they discard 2 cards.` |
+| Court of Ardenvale | `if you're the monarch, return that permanent card to the battlefield instead.` |
+| Crackling Emergence | `if enchanted land would be destroyed, instead sacrifice ~ and that land gains indestructible until end of turn.` |
+| Crater's Claws | `~ deals x plus 2 damage instead if you control a creature with power 4 or greater.` |
+| Crown of Empires | `gain control of that creature instead if you control artifacts named scepter of empires and throne of empires.` |
+| Cut Propulsion | `if that creature has flying, it deals twice that much damage to itself instead.` |
+| Dan, Shrewd Trader | `you can bargain any permanent instead of just artifacts, enchantments, and tokens.` |
+| Dark Temper | `if you control a black permanent, destroy the creature instead.` |
+| Deep Water | `{u}: until end of turn, if you tap a land you control for mana, it produces {u} instead of any other type.` |
+| Demonic Counsel | `if there are 4 or more card types among cards in your graveyard, instead search your library for any card, put it into your hand, then shuffle.` |
+| Desertion | `if an artifact or creature spell is countered this way, put that card onto the battlefield under your control instead of into its owner's graveyard.` |
+| Desperate Futurescribe | `if you've scried or surveilled this turn, put a +1/+1 counter on that creature instead.` |
+| Dispelling Exhale | `if a dragon was beheld, counter that spell unless its controller pays {4} instead.` |
+| Don't Blink | `if 1 or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead until end of turn.` |
+| Dreams of the Dead | `that creature gains "cumulative upkeep {2}." if the creature would leave the battlefield, exile it instead of putting it anywhere else.` |
+| Dryad Militant | `if an instant or sorcery card would be put into a graveyard from anywhere, exile it instead.` |
+| Educated Detective | `if all your commanders have been revealed, draw a card instead.` |
+| Elemental Expressionist | `until end of turn, it gains "if ~ would leave the battlefield, exile it instead of putting it anywhere else" and "when ~ is put into exile, create a 4/4 blue and red elemental creature token."` |
+| Eligeth, Crossroads Augur | `if you would scry a number of cards, draw that many cards instead.` |
+| Elvish Healer | `if it's a green creature, prevent the next 2 damage instead.` |
+| Epicenter | `each player sacrifices all lands they control instead if there are 7 or more cards in your graveyard.` |
+| Equinox | `enchanted land has "{t}: counter target spell if it would destroy a land you control."` |
+| Establishing Shot | `if this is the first spell you've cast this game, it deals 3 damage instead.` |
+| Expel from Orazca | `if you have the city's blessing, you may put that permanent on top of its owner's library instead.` |
+| Faith's Shield | `if you have 5 or less life, instead you and each permanent you control gain protection from the color of your choice until end of turn.` |
+| Fated Firepower | `if a source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus an amount of damage equal to the number of fire counters on ~ instead.` |
+| Fblthp, the Lost | `if it entered from your library or was cast from your library, draw 2 cards instead.` |
+| Festering Newt | `that creature gets -4/-4 instead if you control a creature named bogbrew witch.` |
+| Flame Discharge | `if you controlled a modified creature as you cast this spell, it deals x plus 2 damage instead.` |
+| Flaming Gambit | `that player or that planeswalker's controller may choose a creature they control and have ~ deal that damage to it instead.` |
+| Forger's Foundry | `when you spend this mana to cast an instant or sorcery spell with mana value 3 or less, you may exile that spell instead of putting it into its owner's graveyard as it resolves.` |
+| Freyalise's Winds | `if a permanent with a wind counter on it would untap during its controller's untap step, remove all wind counters from it instead.` |
+| Fylgja | `remove a healing counter from ~: prevent the next 1 damage that would be dealt to enchanted creature this turn.` |
+| Gather Specimens | `if a creature would enter the battlefield under an opponent's control this turn, it enters under your control instead.` |
+| Geth, Thane of Contracts | `it gains "if ~ would leave the battlefield, exile it instead of putting it anywhere else." activate only as a sorcery.` |
+| Goblin Bowling Team | `if ~ would deal damage to a permanent or player, it deals that much damage plus the result of a 6-sided die roll to that permanent or player instead.` |
+| Goblin Psychopath | `if you lose the flip, the next time it would deal combat damage this turn, it deals that damage to you instead.` |
+| Golden Demise | `if you have the city's blessing, instead only creatures your opponents control get -2/-2 until end of turn.` |
+| Gravebane Zombie | `if ~ would die, put it on top of its owner's library instead.` |
+| Gruesome Discovery | `if a creature died this turn, instead that player reveals their hand, you choose 2 cards from it, then that player discards those cards.` |
+| Guul Draz Overseer | `if that land is a swamp, those creatures get +2/+0 until end of turn instead.` |
+| Hallowed Moonlight | `if a creature would enter and it wasn't cast, exile it instead until end of turn.` |
+| Harmonious Emergence | `if enchanted land would be destroyed, instead sacrifice ~ and that land gains indestructible until end of turn.` |
+| Harsh Judgment | `if an instant or sorcery spell of the chosen color would deal damage to you, it deals that damage to its controller instead.` |
+| Harvest Mage | `{g}, {t}, discard a card: until end of turn, if you tap a land for mana, it produces 1 mana of a color of your choice instead of any other type and amount.` |
+| Hawkeye, Young Avenger | `if a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, instead it deals that much damage plus x, where x is ~'s power.` |
+| Heroism | `sacrifice a white creature: for each attacking red creature, prevent all combat damage that would be dealt by that creature this turn unless its controller pays {2}{r}.` |
+| Hexgold Slash | `if that creature has toxic, ~ deals 4 damage to that creature instead.` |
+| Horizon Stone | `if you would lose unspent mana, that mana becomes colorless instead.` |
+| Impulsive Maneuvers | `if you win the flip, the next time that creature would deal combat damage this turn, it deals double that damage instead.; if you lose the flip, the next time that creature would deal combat damage this turn, prevent that damage.` |
+| Incubation Druid | `if ~ has a +1/+1 counter on it, add 3 mana of that type instead.` |
+| Infernal Darkness | `if a land is tapped for mana, it produces {b} instead of any other type.` |
+| Inspire Awe | `prevent all combat damage that would be dealt this turn except combat damage that would be dealt by enchanted creatures and enchantment creatures.` |
+| Kamahl's Sledge | `if there are 7 or more cards in your graveyard, instead ~ deals 4 damage to that creature and 4 damage to that creature's controller.` |
+| Karai, Future of the Foot | `if its sneak cost was paid this turn, instead return that card to the battlefield.` |
+| Kill-Suit Cultist | `{b}, sacrifice ~: the next time damage would be dealt to target creature this turn, destroy that creature instead.` |
+| Kiora, the Crashing Wave | `+1: until your next turn, prevent all damage that would be dealt to and dealt by target permanent an opponent controls.` |
+| Kitsune Palliator | `{t}: prevent the next 1 damage that would be dealt to each creature and each player this turn.` |
+| Knight of the Hokey Pokey | `{1}{w}, do the hokey pokey: prevent all damage a source of your choice would deal to ~ this turn.` |
+| Kruphix, God of Horizons | `if you would lose unspent mana, that mana becomes colorless instead.` |
+| Kumena's Awakening | `if you have the city's blessing, instead only you draw a card.` |
+| Kylox's Voltstrider | `if that spell would be put into a graveyard, put it on the bottom of its owner's library instead.` |
+| Land Equilibrium | `if an opponent who controls at least as many lands as you do would put a land onto the battlefield, that player instead puts that land onto the battlefield then sacrifices a land of their choice.` |
+| Lantern of Undersight | `you draw cards from the bottom of your library instead of the top of your library.` |
+| Lava Burst | `if ~ would deal damage to a creature, that damage can't be prevented or dealt instead to another permanent or player.` |
+| Leader, Super-Genius | `if a creature you control would connive, instead you draw a card, then that creature connives.` |
+| Library of Leng | `if an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard.` |
+| Lightning, Army of One | `whenever ~ deals combat damage to a player, until your next turn, if a source would deal damage to that player or a permanent that player controls, it deals double that damage instead.` |
+| Llanowar Greenwidow | `it gains "if ~ would leave the battlefield, exile it instead of putting it anywhere else." this ability costs {1} less to activate for each basic land type among lands you control.` |
+| Mana Abundance | `if a player would add mana, instead all players add that mana.` |
+| Martyrdom | `until end of turn, target creature you control gains "{0}: the next 1 damage that would be dealt to target creature, planeswalker, or player this turn is dealt to ~ instead." only you may activate this ability.` |
+| Meticulous Excavation | `if it has unearth, instead exile it, then return that card to its owner's hand.` |
+| Mine Worker | `if you control creatures named power plant worker and tower worker, you gain 3 life instead.` |
+| Mistcaller | `sacrifice ~: until end of turn, if a nontoken creature would enter and it wasn't cast, exile it instead.` |
+| Mjölnir, Hammer of Thor | `double all damage equipped creature would deal.` |
+| Mourner's Shield | `{2}, {t}: prevent all damage that would be dealt this turn by a source of your choice that shares a color with the exiled card.` |
+| Mythos of Illuna | `if {r}{g} was spent to cast this spell, instead create a token that's a copy of that permanent, except the token has "when ~ enters, if it's a creature, it fights up to 1 target creature you don't control."` |
+| Mythos of Snapdax | `if {b}{r} was spent to cast this spell, you choose the permanents for each player instead.` |
+| Naked Singularity | `if tapped for mana, plains produce {r}, islands produce {g}, swamps produce {w}, mountains produce {u}, and forests produce {b} instead of any other type.` |
+| Necrodominance | `if a card or token would be put into your graveyard from anywhere, exile it instead.` |
+| Necromancer's Magemark | `if a creature you control that's enchanted would die, return it to its owner's hand instead.` |
+| Nephalia Academy | `if a spell or ability an opponent controls causes you to discard a card, you may reveal that card and put it on top of your library instead of putting it anywhere else.` |
+| Nissa's Chosen | `if ~ would die, put it on the bottom of its owner's library instead.` |
+| Once and Future | `if at least 3 green mana was spent to cast this spell, instead return those cards to your hand and exile ~.` |
+| Overblaze | `each time target permanent would deal damage to a permanent or player this turn, it deals double that damage to that permanent or player instead.` |
+| Pale Moon | `if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type until end of turn.` |
+| Paragon of Modernity | `if exactly 3 colors of mana were spent to activate this ability, put a +1/+1 counter on it instead.` |
+| Plagiarize | `if target player would draw a card, instead that player skips that draw and you draw a card until end of turn.` |
+| Porcelain Zealot | `if that creature has toxic, instead it gets +2/+2 until end of turn.` |
+| Power Plant Worker | `if you control creatures named mine worker and tower worker, put 2 +1/+1 counters on ~ instead.` |
+| Prairie Dog | `{4}{w}: until end of turn, if you would put 1 or more +1/+1 counters on a creature you control, put that many plus 1 +1/+1 counters on it instead.` |
+| Pride of Conquerors | `if you have the city's blessing, those creatures get +2/+2 until end of turn instead.` |
+| Prismatic Strands | `prevent all damage that sources of the color of your choice would deal this turn.` |
+| Pulse of Llanowar | `if a basic land you control is tapped for mana, it produces mana of a color of your choice instead of any other type.` |
+| Pyromancer's Gauntlet | `if a red instant or sorcery spell you control or a red planeswalker you control would deal damage to a permanent or player, it deals that much damage plus 2 to that permanent or player instead.` |
+| Pyromancer's Swath | `if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus 2 to that permanent or player instead.` |
+| Quantum Riddler | `as long as you have 1 or fewer cards in hand, if you would draw 1 or more cards, you draw that many cards plus 1 instead.` |
+| Quarum Trench Gnomes | `{t}: if target plains is tapped for mana, it produces colorless mana instead of white mana.` |
+| Quest for Pure Flame | `remove 4 quest counters from ~ and sacrifice it: if any source you control would deal damage to a permanent or player this turn, it deals double that damage to that permanent or player instead.` |
+| Queue of Beetles | `the stack is now first in, first out instead of last in, first out.` |
+| Rain of Gore | `if a spell or ability would cause its controller to gain life, that player loses that much life instead.` |
+| Rampaging Geoderm | `if it's attacking a battle, put a +1/+1 counter on it instead.` |
+| Rancid Earth | `if there are 7 or more cards in your graveyard, instead destroy that land and ~ deals 1 damage to each creature and each player.` |
+| Ravenous Tyrannosaurus | `excess damage is dealt to that creature's controller instead.` |
+| Reality Twist | `if tapped for mana, plains produce {r}, swamps produce {g}, mountains produce {w}, and forests produce {b} instead of any other type.` |
+| Reed Richards, Smartest Man | `the first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw 4 cards instead.` |
+| Regent's Authority | `if it's an enchantment creature or legendary creature, instead put a +1/+1 counter on it and it gets +1/+1 until end of turn.` |
+| Retriever Phoenix | `as long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield.` |
+| Ring of Ma'rûf | `{5}, {t}, exile ~: the next time you would draw a card this turn, instead put a card you own from outside the game into your hand.` |
+| Ritual of Subdual | `if a land is tapped for mana, it produces colorless mana instead of any other type.` |
+| Rix Maadi Reveler | `if ~'s spectacle cost was paid, instead discard your hand, then draw 3 cards.` |
+| Rock Hydra | `for each 1 damage that would be dealt to ~, if it has a +1/+1 counter on it, remove a +1/+1 counter from it and prevent that 1 damage.` |
+| Runed Terror | `instead of taking turns as normal, players take their phases sequentially.` |
+| Samurai of the Pale Curtain | `if a permanent would be put into a graveyard, exile it instead.` |
+| Sandman's Quicksand | `if this spell's mayhem cost was paid, creatures your opponents control get -2/-2 until end of turn instead.` |
+| Scepter of Empires | `it deals 3 damage instead if you control artifacts named crown of empires and throne of empires.` |
+| See the Unwritten | `if you control a creature with power 4 or greater, you may put 2 creature cards onto the battlefield instead of 1.` |
+| Serra's Hymn | `sacrifice ~: prevent the next x damage that would be dealt this turn to any number of targets, divided as you choose, where x is the number of verse counters on ~.` |
+| Sex Appeal | `if there are more people in the room of a different gender than you are as you cast this spell, prevent the next 6 damage this way instead.` |
+| Shaman en-Kor | `{1}{w}: the next time a source of your choice would deal damage to target creature this turn, that damage is dealt to ~ instead.` |
+| Sheltered Valley | `if ~ would enter, instead sacrifice each other permanent named ~ you control, then put ~ onto the battlefield.` |
+| Shield Dancer | `{2}{w}: the next time target attacking creature would deal combat damage to ~ this turn, that creature deals that damage to itself instead.` |
+| Silhouette | `if a spell or ability that targets that creature would cause a source to deal damage to that creature this turn, prevent that damage.` |
+| Soltari Guerrillas | `{0}: the next time ~ would deal combat damage to an opponent this turn, it deals that damage to target creature instead.` |
+| Soulfire Grand Master | `{2}{u/r}{u/r}: the next time you cast an instant or sorcery spell from your hand this turn, put that card into your hand instead of into your graveyard as it resolves.` |
+| Spell Crumple | `if that spell is countered this way, put it on the bottom of its owner's library instead of into that player's graveyard.` |
+| Statecraft | `prevent all combat damage that would be dealt to and dealt by creatures you control.` |
+| Steer Clear | `~ deals 4 damage to that creature instead if you controlled a mount as you cast this spell.` |
+| Stonewise Fortifier | `{4}{w}: prevent all damage that would be dealt to ~ by target creature this turn.` |
+| Stormscale Anarch | `if the discarded card was multicolored, ~ deals 4 damage instead.` |
+| Stubborn Denial | `if you control a creature with power 4 or greater, counter that spell instead.` |
+| Sulfuric Vapors | `if a red spell would deal damage to a permanent or player, it deals that much damage plus 1 to that permanent or player instead.` |
+| Suppressor Skyguard | `whenever a player attacks you, if that player has another opponent who isn't being attacked, prevent all combat damage that would be dealt to you this combat.` |
+| Surprise, Nerd! | `if a creature would get + some amount of power or toughness until end of turn, instead it gets - that amount of power or toughness.` |
+| Susan Foreman | `if you would planeswalk, instead look at the top 2 cards of your planar deck, put 1 on the bottom of your planar deck and the other on top, then planeswalk.` |
+| Szadek, Lord of Secrets | `if ~ would deal combat damage to a player, instead put that many +1/+1 counters on ~ and that player mills that many cards.` |
+| Teachings of the Archaics | `draw 3 cards instead if an opponent has at least 4 more cards in hand than you.` |
+| The Big Idea | `tap 3 untapped brainiacs you control: the next time you would roll a 6-sided die, instead roll 2 6-sided dice and use the total of those results.` |
+| The Girl in the Fireplace | `i — create a 1/1 white human noble creature token with vanishing 3 and "prevent all damage that would be dealt to ~."` |
+| The Mindskinner | `if a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards.` |
+| Throne of Empires | `create 5 of those tokens instead if you control artifacts named crown of empires and scepter of empires.` |
+| To the Slaughter | `if there are 4 or more card types among cards in your graveyard, instead that player sacrifices a creature and a planeswalker of their choice.` |
+| Torrent of Lava | `as long as ~ is on the stack, each creature has "{t}: prevent the next 1 damage that would be dealt to ~ by ~ this turn."` |
+| Twinstrike | `destroy those creatures instead if you have no cards in hand.` |
+| Twists and Turns // Mycoid Maze | `if a creature you control would explore, instead you scry 1, then that creature explores.` |
+| Ugin's Nexus | `if ~ would be put into a graveyard from the battlefield, instead exile it and take an extra turn after this 1.` |
+| Valley Flamecaller | `if a lizard, mouse, otter, or raccoon you control would deal damage to a permanent or player, it deals that much damage plus 1 instead.` |
+| Virtue of Strength // Garenbrig Growth | `if you tap a basic land for mana, it produces 3 times as much of that mana instead.` |
+| Visions of Beyond | `if a graveyard has 20 or more cards in it, draw 3 cards instead.` |
+| Wakandan Royal Guard | `if that creature is another hero, put 2 +1/+1 counters on it instead.` |
+| Well-Laid Plans | `prevent all damage that would be dealt to a creature by another creature if they share a color.` |
+| Wheel of Sun and Moon | `if a card would be put into enchanted player's graveyard from anywhere, instead that card is revealed and put on the bottom of that player's library.` |
+| Winds of Qal Sisma | `if you control a creature with power 4 or greater, instead prevent all combat damage that would be dealt this turn by creatures your opponents control.` |
+| Witch's Oven | `if the sacrificed creature's toughness was 4 or greater, create 2 food tokens instead.` |
+| Woolly Razorback | `as long as ~ has an ice counter on it, prevent all combat damage it would deal and it has defender.` |
+| Worship | `if you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead.` |
+| Zabaz, the Glimmerwasp | `if a modular triggered ability would put 1 or more +1/+1 counters on a creature you control, that many plus 1 +1/+1 counters are put on it instead.` |
+| Éowyn, Lady of Rohan | `if that creature is equipped, it gains first strike and vigilance until end of turn instead.` |
+
 ### Unsupported Rooms (reference only; not actionable queue entries)
 
 These explain the remaining Room coverage denominator and must not be treated as implementation work: `Crude Abattoir // Unsavory Kitchen`, `Solitary Study // Endless Corridor`. Both return `NEVER_SUPPORTED` because their Alchemy halves are a permanent non-goal.
