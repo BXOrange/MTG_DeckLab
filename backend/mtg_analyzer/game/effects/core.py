@@ -1523,6 +1523,12 @@ def _note_target_controllers(context: GameContext, chosen: list[Any]) -> None:
             context.target_controllers_before.setdefault(instance_id, controller)
 
 
+#: PAR-293: the filter keys of a counter group that no counter put on its members can change, so the group may be
+#: replayed by name as the next sentence's "they" (RULE 608.2c). Mirrors the parser's
+#: `segmenter.referents._REPLAYABLE_COUNTER_GROUP_FILTER_KEYS`.
+REPLAYABLE_COUNTER_GROUP_FILTER_KEYS: frozenset[str] = frozenset({"card_type", "not_reference", "attacking", "token"})
+
+
 def _apply_effects_partitioned(
     effects: list["GameEffect"],
     context: GameContext,
@@ -1776,8 +1782,8 @@ def _apply_effects_partitioned(
             elif (
                 isinstance(selecting, AddCountersEffect)
                 and isinstance(selecting.group, dict) and selecting.group_player is None
-                and selecting.group.get("filter") in (
-                    {"card_type": "creature"}, {"card_type": "creature", "not_reference": True})
+                and (selecting.group.get("filter") or {}).get("card_type") == "creature"
+                and set(selecting.group["filter"]) <= REPLAYABLE_COUNTER_GROUP_FILTER_KEYS
                 and not selecting.creature_filter
             ):
                 # PAR-128/169: "put a +1/+1 counter on each creature you control. Untap those creatures."

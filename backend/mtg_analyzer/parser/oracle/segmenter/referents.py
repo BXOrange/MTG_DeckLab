@@ -139,6 +139,13 @@ def _is_creature_only_group(group: object) -> bool:
     )
 
 
+#: PAR-293: the filter keys of a counter group that no counter put on its members can change, so replaying the group by
+#: name for the next sentence's "they" names the same creatures ("put a +1/+1 counter on each attacking creature. They
+#: gain indestructible ..."). A counter, keyword or power filter is excluded: the counters themselves could alter it.
+#: Mirrors `game/effects/core.REPLAYABLE_COUNTER_GROUP_FILTER_KEYS`.
+_REPLAYABLE_COUNTER_GROUP_FILTER_KEYS: frozenset[str] = frozenset({"card_type", "not_reference", "attacking", "token"})
+
+
 def _is_bare_creature_group(group: object) -> bool:
     """An unnarrowed creature group: replaying it later names the same objects (no counter/state filter)."""
     return _is_creature_only_group(group) and group["filter"] in _BARE_CREATURE_GROUP_FILTERS
@@ -363,7 +370,8 @@ def _announces_group_selector(specs: list[EffectSpec]) -> bool:
         # those creatures." — an unnarrowed creature group, replayable by name.
         return (
             # PAR-169: the structured form (`add_pt_counter_group`) of the same unnarrowed creature group.
-            _is_bare_creature_group(last.params.get("group"))
+            _is_creature_only_group(last.params.get("group"))
+            and set(last.params["group"]["filter"]) <= _REPLAYABLE_COUNTER_GROUP_FILTER_KEYS
             and set(last.params) <= _BARE_COUNTER_GROUP_PARAMS
         )
     if last.type == "damage":

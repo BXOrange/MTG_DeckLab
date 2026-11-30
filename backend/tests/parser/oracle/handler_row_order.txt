@@ -658,7 +658,7 @@ if_prev_subtype_pump
 if_prev_equipped_destroy
 pump_prev_singular_pt
 pump_prev_singular_kw
-pump_prev_haste_bare
+pump_prev_keywords_bare
 pump_previous_selector
 pump_attacking_subtype_target
 pump_other_attacking_creature

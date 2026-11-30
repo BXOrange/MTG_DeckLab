@@ -1009,13 +1009,19 @@ _PUMP_PREV_SINGULAR_KW_RE = compile_clause(
 
 #: The bare "It gains haste." / "Those tokens gain haste." a token- or copy-making (or reanimating)
 #: clause is followed by — no duration is printed, so the grant is what it says: indefinite (RULE 611.2c's
-#: omitted-duration default, `rest_of_game`). Haste only: any other bare grant stays unclaimed.
-_PUMP_PREV_HASTE_BARE_RE = compile_clause(rf"(?:{PREV_SUBJECT_SINGULAR}|they|those tokens) gains? haste")
+#: omitted-duration default, `rest_of_game`). PAR-293: any plain keyword list ("It gains first strike." after a
+#: counter, "They gain decayed."); a grant with a duration, a quoted ability or a condition is not this row.
+_PUMP_PREV_KEYWORDS_BARE_RE = compile_clause(
+    rf"(?:{PREV_SUBJECT_SINGULAR}|they|those (?:tokens|creatures|permanents)) gains? (?P<kw>[a-z][a-z, ]*)"
+)
 
 
-def _pump_prev_haste_bare(m: re.Match[str]) -> list[EffectSpec]:
+def _pump_prev_keywords_bare(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    keywords = token_keywords(m.group("kw"))
+    if keywords is None:
+        return None
     return [EffectSpec("grant_until", {
-        "static": {"type": "grant_keyword", "params": {"keywords": ["haste"]}},
+        "static": {"type": "grant_keyword", "params": {"keywords": keywords}},
         "duration": "rest_of_game", "previous_subject": True, "target_kind": None,
     })]
 
@@ -1447,7 +1453,7 @@ ROWS: list[EffectHandler] = [
         requires=ClauseReading(previous_subject=True),
     ),
     EffectHandler(
-        "pump_prev_haste_bare", _PUMP_PREV_HASTE_BARE_RE, _pump_prev_haste_bare, requires=ClauseReading(previous_subject=True),
+        "pump_prev_keywords_bare", _PUMP_PREV_KEYWORDS_BARE_RE, _pump_prev_keywords_bare, requires=ClauseReading(previous_subject=True),
     ),
     # "They gain first strike until end of turn." (Karlach, Fury of
     # Avernus, MEC-28) — the mass-selector sibling: only offered when the

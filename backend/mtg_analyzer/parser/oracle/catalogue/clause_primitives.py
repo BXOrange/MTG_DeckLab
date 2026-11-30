@@ -336,6 +336,10 @@ def announces_creature_target(specs: list[EffectSpec]) -> bool:
     # the pick the pronoun names though nothing targeted it (`TapEffect` leaves it in `previous_targets`).
     if last.type == "tap" and last.params.get("target_kind") == "attached_permanent":
         return True
+    if last.type == "tap" and "target_kind" in last.params and last.params["target_kind"] is None and len(specs) > 1:
+        # PAR-293 (RULE 608.2c): "put two +1/+1 counters on target creature and untap it. It gains hexproof ..." -- the
+        # trailing "untap it" only re-reads the earlier pick, which stays the next sentence's referent.
+        return announces_creature_target(specs[:-1])
     if last.type == "tap" and last.params.get("target_kind") == "source":
         return False  # "tap ~" picks nothing: the source is not a referent a later "it" can reach
     if last.type == "bind":

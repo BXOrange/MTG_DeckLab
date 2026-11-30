@@ -127,8 +127,10 @@ def test_bare_haste_after_a_copy_is_an_indefinite_grant():
     assert [s.type for s in specs] == ["copy_permanent", "grant_until", "create_delayed_trigger"]
     grant = specs[1].params
     assert grant["duration"] == "rest_of_game" and grant["previous_subject"] is True
-    # …but only haste: another bare grant would be a different card
-    assert not _parse("Create a token that's a copy of target creature you control. It gains flying.")
+    # PAR-293: any plain keyword list is the same indefinite grant (RULE 611.2a); an unknown keyword stays unclaimed
+    flying = _parse("Create a token that's a copy of target creature you control. It gains flying.")
+    assert flying[1].params["duration"] == "rest_of_game" and flying[1].params["static"]["params"]["keywords"] == ["flying"]
+    assert not _parse("Create a token that's a copy of target creature you control. It gains banana.")
 
 
 # --- execute -----------------------------------------------------------------------------------------
