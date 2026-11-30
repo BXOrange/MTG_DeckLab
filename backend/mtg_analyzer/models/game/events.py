@@ -499,6 +499,10 @@ class EventType:
     #: which fires *after* the gain has happened (a trigger source, not a
     #: replaceable pre-event).
     LIFE_GAIN = "LIFE_GAIN"
+    #: Pre-event of a life loss (RULE 119.3, 614.1): carries ``player_id`` and ``amount`` so a "would lose life, they
+    #: lose twice that much instead" replacement (RULE 616.1) can rewrite it before the life is lost. Distinct from
+    #: LIFE_LOST below, which fires after the loss has happened.
+    LIFE_LOSS = "LIFE_LOSS"
     LIFE_GAINED = "LIFE_GAINED"
     #: A player becomes the monarch (RULE 726.2) — fired by `become_monarch` only when the crown changes hands;
     #: carries ``player_id`` (the new monarch), the same per-player convention as LIFE_GAINED.

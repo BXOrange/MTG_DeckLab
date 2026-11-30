@@ -765,11 +765,25 @@ class DamageDeathMixin:
         if cause == "radiation" and continuous.has_radiation_life_gain(self.state, player):
             self.gain_life(player, amount)
             return
+        # RULE 119.3/614.1/616.1: routed through `apply_replacements` first, so "if an opponent would lose life,
+        # they lose twice that much life instead" (Bloodletter of Aclazotz) can rewrite the amount. With no such
+        # replacement active `_finish_life_loss` runs synchronously with the unchanged amount.
+        self.apply_replacements(GameEvent(EventType.LIFE_LOSS, player_id=player.id, amount=amount, cause=cause), on_resolved={
+            "kind": "life_loss", "player_id": player.id, "amount": amount, "cause": cause,
+        })
+
+    def _finish_life_loss(self, callback: dict, resolved: Optional[GameEvent]) -> None:
+        player = self.state.player_by_id(callback["player_id"])
+        if player is None or resolved is None:
+            return
+        amount = int(resolved.get("amount", callback["amount"]) or 0)
+        if amount <= 0:
+            return
         player.lose_life(amount)
-        # Every life-loss path funnels through here (see this method's docstring), so
+        # Every life-loss path funnels through here (see `lose_life`'s docstring), so
         # this one event is what `GameState.life_lost_this_turn` is derived from.
         self.state.fire_event(
-            GameEvent(EventType.LIFE_LOST, player_id=player.id, amount=amount, cause=cause)
+            GameEvent(EventType.LIFE_LOST, player_id=player.id, amount=amount, cause=callback["cause"])
         )
     def destroy(
         self, obj: GameObject, can_be_regenerated: bool = True, by_effect: bool = True,

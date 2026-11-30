@@ -405,6 +405,61 @@ def _prevent_damage_convert_counters_replacement(params: dict[str, Any]) -> Repl
     return effect
 
 
+def _damage_to_counters_replacement(params: dict[str, Any]) -> ReplacementEffect:
+    """Damage that would be dealt becomes that many counters instead (RULE 614.1a, 616.1, 122.1).
+
+    Force Bubble / Delaying Shield ("if damage would be dealt to you, put that many depletion counters on ~
+    instead"), Lichenthrope / Phytohydra ("if damage would be dealt to ~, put that many -1/-1 / +1/+1 counters on it
+    instead"), Soul-Scar Mage ("if a source you control would deal noncombat damage to a creature an opponent
+    controls, put that many -1/-1 counters on that creature instead"). ``to`` names the recipient the replacement
+    watches (``"you"``: the source's controller as a player, ``"self"``: the host permanent, ``"opponent_creature"``);
+    ``counters_on`` is where the counters go (``"host"`` or ``"recipient"``); the source-side scope params are the
+    shared `_damage_source_scope_ok` vocabulary plus ``your_sources_only``. The damage event never happens
+    (RULE 614.6), so nothing is dealt and no damage trigger fires.
+    """
+    to = str(params.get("to", "self"))
+    kind = str(params.get("kind", "+1/+1"))
+    counters_on = str(params.get("counters_on", "host"))
+    your_sources_only = bool(params.get("your_sources_only", False))
+    effect = ReplacementEffect(
+        event_type=EventType.DAMAGE,
+        replacement_fn=lambda e, c: e,
+        description=str(params.get("description", "")),
+    )
+
+    def _recipient_ok(event: GameEvent, context: GameContext) -> bool:
+        src = effect.source
+        if src is None:
+            return False
+        if to == "you":
+            return bool(event.get("is_player")) and event.get("target_id") == src.controller_id
+        if event.get("is_player"):
+            return False
+        if to == "self":
+            return event.get("target_id") == src.instance_id
+        target = context.state.find_object(event.get("target_id"))
+        return target is not None and target.is_creature and target.controller_id != src.controller_id
+
+    def _applies(event: GameEvent, context: GameContext) -> bool:
+        src = effect.source
+        if your_sources_only and (src is None or event.get("source_controller_id") != src.controller_id):
+            return False
+        return _damage_source_scope_ok(params, effect, event, context) and _recipient_ok(event, context)
+
+    def replace(event: GameEvent, context: GameContext) -> Optional[GameEvent]:
+        dealt = int(event.get("amount", 0) or 0)
+        if dealt <= 0:
+            return event
+        recipient = effect.source if counters_on == "host" else context.state.find_object(event.get("target_id"))
+        if recipient is not None:
+            context.engine.add_counters(recipient, dealt, kind, source=effect.source)
+        return None  # RULE 614.6: the replaced damage is never dealt
+
+    effect.replacement_fn = replace
+    effect.condition = _applies  # RULE 616.1e -- see _prevent_damage_replacement
+    return effect
+
+
 def _damage_source_scope_ok(
     params: dict[str, Any], effect: ReplacementEffect, event: GameEvent, context: GameContext,
 ) -> bool:
@@ -691,7 +746,12 @@ def _double_counters_replacement(params: dict[str, Any]) -> ReplacementEffect:
     ``plus`` (default ``None``) switches from the multiplicative "twice that
     many" to the *additive* "that many plus N" shape (Hardened Scales/
     Conclave Mentor's "that many plus one +1/+1 counters", RULE 616.1);
-    ``multiplier`` (default 2) is the "twice"/"triple" factor otherwise.
+    ``multiplier`` (default 2) is the "twice"/"triple" factor otherwise. PAR-294: ``minus`` (Vizier of Remedies'
+    "that many -1/-1 counters minus 1") subtracts, ``half`` (``"down"``: Halving Season, Vorinclex) halves rounded
+    down -- a result of 0 means no counters are put (RULE 614.6: the event does not happen); ``self_only`` (Mowu's
+    "on ~") and ``recipient_filter`` (an object filter over a *permanent you control*: Mauhúr's "an army, goblin, or
+    orc you control") scope the recipient; ``opponent_effects_only`` is the causer-scoped inverse of
+    ``your_effects_only`` ("if an opponent would put counters").
     ``recipient`` scopes by the counters' recipient rather than the causer:
     ``"creature_you_control"`` (Branching Evolution/Corpsejack Menace/
     Hardened Scales — a creature this effect's source controls) or
@@ -703,6 +763,11 @@ def _double_counters_replacement(params: dict[str, Any]) -> ReplacementEffect:
     kind_filter = params.get("kind")
     your_effects_only = bool(params.get("your_effects_only", False))
     plus = params.get("plus")
+    minus = params.get("minus")
+    halve = params.get("half") == "down"
+    self_only = bool(params.get("self_only", False))
+    recipient_filter = params.get("recipient_filter")
+    opponent_effects_only = bool(params.get("opponent_effects_only", False))
     multiplier = int(params.get("multiplier", 2))
     recipient = params.get("recipient")
     effect = ReplacementEffect(
@@ -711,12 +776,30 @@ def _double_counters_replacement(params: dict[str, Any]) -> ReplacementEffect:
         description=str(params.get("description", "")),
     )
 
-    def _applies(event: GameEvent, _context: GameContext) -> bool:
+    def _applies(event: GameEvent, context: GameContext) -> bool:
         if kind_filter and event.get("kind") != kind_filter:
             return False
         if your_effects_only:
             src = effect.source
             if src is None or event.get("source_controller_id") != src.controller_id:
+                return False
+        if opponent_effects_only:
+            # A counter placed with no causing player (a Saga's entry lore counter) is nobody's effect.
+            src = effect.source
+            cause = event.get("source_controller_id")
+            if src is None or cause is None or cause == src.controller_id:
+                return False
+        if self_only:
+            src = effect.source
+            if src is None or event.get("is_player") or event.get("target_id") != src.instance_id:
+                return False
+        if recipient_filter:
+            src = effect.source
+            target = None if event.get("is_player") else context.state.find_object(event.get("target_id"))
+            if src is None or target is None or target.controller_id != src.controller_id:
+                return False
+            from ..combat import matches_object_filter
+            if not matches_object_filter(target, recipient_filter, state=context.state):
                 return False
         if recipient == "creature":
             # "…put on **a creature**" (Primal Vigor) — any creature, whoever
@@ -755,7 +838,16 @@ def _double_counters_replacement(params: dict[str, Any]) -> ReplacementEffect:
         amount = int(event.get("amount", 0) or 0)
         if amount <= 0:
             return event
-        new_amount = amount + int(plus) if plus is not None else amount * multiplier
+        if plus is not None:
+            new_amount = amount + int(plus)
+        elif minus is not None:
+            new_amount = amount - int(minus)
+        elif halve:
+            new_amount = amount // 2
+        else:
+            new_amount = amount * multiplier
+        if new_amount <= 0:
+            return None  # RULE 614.6: a replaced event with nothing left to do does not happen
         return event.copy_with(amount=new_amount)
 
     effect.replacement_fn = replace
@@ -1164,6 +1256,46 @@ def _gain_life_replacement(params: dict[str, Any]) -> ReplacementEffect:
 
     effect.replacement_fn = replace
     effect.condition = _applies  # RULE 616.1e — see _prevent_damage_replacement
+    return effect
+
+
+def _opponent_life_change_replacement(params: dict[str, Any]) -> ReplacementEffect:
+    """An opponent's life gain or life loss is rewritten instead (RULE 119.3, 614.1, 616.1).
+
+    ``event`` ``"gain"`` is Plague Drone / Tainted Remedy ("if an opponent would gain life, that player loses that
+    much life instead": the gain never happens, the loss happens in its place); ``"loss"`` is Bloodletter of
+    Aclazotz ("if an opponent would lose life during your turn, they lose twice that much life instead", scaled by
+    ``multiplier``, default 2; ``during_your_turn`` gates it on the host's controller being the active player).
+    "Opponent" is read against ``effect.source``'s controller.
+    """
+    gain = str(params.get("event", "loss")) == "gain"
+    multiplier = int(params.get("multiplier", 2))
+    during_your_turn = bool(params.get("during_your_turn", False))
+    effect = ReplacementEffect(
+        event_type=EventType.LIFE_GAIN if gain else EventType.LIFE_LOSS,
+        replacement_fn=lambda e, c: e,
+        description=str(params.get("description", "")),
+    )
+
+    def _applies(event: GameEvent, context: GameContext) -> bool:
+        src = effect.source
+        if src is None or event.get("player_id") in (None, src.controller_id):
+            return False
+        return not during_your_turn or context.state.active_player.id == src.controller_id
+
+    def replace(event: GameEvent, context: GameContext) -> Optional[GameEvent]:
+        amount = int(event.get("amount", 0) or 0)
+        if amount <= 0:
+            return event
+        if not gain:
+            return event.copy_with(amount=amount * multiplier)
+        player = context.state.player_by_id(event.get("player_id"))
+        if player is not None:
+            context.engine.lose_life(player, amount)
+        return None  # RULE 614.6: the replaced life gain never happens
+
+    effect.replacement_fn = replace
+    effect.condition = _applies  # RULE 616.1e -- see _prevent_damage_replacement
     return effect
 
 
@@ -1956,6 +2088,7 @@ ReplacementRegistry.register('regenerate_self', lambda params: RegenerateSelfRep
 ReplacementRegistry.register("redirect_damage", _redirect_damage_replacement)
 ReplacementRegistry.register("prevent_damage_convert_counters", _prevent_damage_convert_counters_replacement)
 ReplacementRegistry.register("double_damage", _double_damage_replacement)
+ReplacementRegistry.register("damage_to_counters", _damage_to_counters_replacement)
 ReplacementRegistry.register(
     "draw_instead", lambda params: _draw_instead_replacement(params))
 ReplacementRegistry.register(
@@ -1968,6 +2101,7 @@ ReplacementRegistry.register("roll_dice_modifier", _roll_dice_modifier_replaceme
 ReplacementRegistry.register("ignore_one", _ignore_one_replacement)
 ReplacementRegistry.register("heal_others_on_damage", _heal_others_on_damage_replacement)
 ReplacementRegistry.register("gain_life_replacement", _gain_life_replacement)
+ReplacementRegistry.register("opponent_life_change", _opponent_life_change_replacement)
 ReplacementRegistry.register("die_to_exile", _die_to_exile_replacement)
 ReplacementRegistry.register("draw_exile_face_up", _draw_exile_face_up_replacement)
 ReplacementRegistry.register("mill_replacement", _mill_replacement)
