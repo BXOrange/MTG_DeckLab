@@ -392,8 +392,11 @@ def peel_condition(
         inner = None
         # BUG-68, RULE 608.2c: in "A. If C, B." the gate C belongs to B alone, and B still reads what
         # A produced, so those referents ride along into the gated clause.
+        names_source = (match.groupdict().get("cond") or "").startswith("~ is ")
         rest_reading = ClauseReading(
-            self_subject=reading.self_subject, referents=reading.referents_of(*GATED_REST_REFERENT_KINDS),
+            self_subject=reading.self_subject or (names_source and not reading.referents
+                                                 and not reading.group_subject and not reading.attached_subject),
+            referents=reading.referents_of(*GATED_REST_REFERENT_KINDS),
             group_subject=reading.group_subject, attached_subject=reading.attached_subject)
         if row.parse_rest is not None:
             inner = row.parse_rest(match.group("rest"), reading=rest_reading)
@@ -437,6 +440,9 @@ def peel_condition(
             # with no gate at all, which is the one outcome worse than leaving
             # the card unmodeled.
             return True, None
+        # RULE 608.2c: a source-type condition gates the whole instruction.
+        # Placing a counter can itself change the source's characteristics.
+        gate_once = names_source and len(inner) > 1
         gated: list[EffectSpec] = []
         for spec in inner:
             params = dict(spec.params)
@@ -449,8 +455,11 @@ def peel_condition(
                 row.rewrite_params(params, match)
             # An inner spec that already carries a gate of its own ("if it was kicked, tap target artifact. If that
             # artifact is an Equipment, attach it to ~") keeps it: both must hold (RULE 608.2c), not the outer one alone.
-            gated.append(EffectSpec(spec.type, params, condition=condition if spec.condition is None else {
-                "kind": "all", "conditions": [condition, spec.condition]}))
+            inner_condition = spec.condition if gate_once else (
+                condition if spec.condition is None else {"kind": "all", "conditions": [condition, spec.condition]})
+            gated.append(EffectSpec(spec.type, params, condition=inner_condition))
+        if gate_once:
+            gated = [EffectSpec("seq", {"effects": [spec.to_dict() for spec in gated]}, condition=condition)]
         trailing = (match.groupdict().get("trailing") or "").strip().lstrip(". ").strip()
         if not trailing:
             return True, gated

@@ -103,6 +103,9 @@ def puts_counter_on_source(spec: EffectSpec) -> bool:
 def animates_source(spec: EffectSpec) -> bool:
     """PAR-287: "~ becomes a 5/5 ... creature until end of turn" (Gideon, Ally of Zendikar) -- a source-only type change, so the
     next sentence's "it" ("prevent all damage that would be dealt to it this turn") is still the source."""
+    if spec.type == "bind":
+        effects = spec.params.get("effects") or []
+        return len(effects) == 1 and animates_source(EffectSpec(**effects[0]))
     static = spec.params.get("static") or {}
     return (
         spec.type == "grant_until" and spec.params.get("self_subject") is True and not spec.params.get("target_kind")

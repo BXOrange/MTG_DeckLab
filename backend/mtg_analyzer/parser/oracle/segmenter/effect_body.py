@@ -1742,6 +1742,9 @@ def _parse_effect_body_inner(
                 # `, then` connector. It is sequencing, not effect grammar.
                 part = re.sub(r"^then\s+", "", part.strip(), flags=re.IGNORECASE)
                 part = created_noun_to_pronoun(part, referents)
+                if collected and puts_counter_on_source(collected[-1]):
+                    # RULE 109.5: the quoted ability belongs to the permanent just given a counter.
+                    part = re.sub(r"""^it(?= gains? ["'])""", "~", part)
                 another_player = collected and ANOTHER_TARGET_PLAYER_RE.match(part) is not None
                 if another_player:
                     part = ANOTHER_TARGET_PLAYER_RE.sub("", part, count=1)  # parsed as "target player ..."; stamped below

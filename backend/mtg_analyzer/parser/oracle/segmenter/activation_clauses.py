@@ -385,7 +385,8 @@ SERIES_COMMA_CONNECTOR = (
 )
 CONNECTORS: tuple[str, ...] = (
     # RULE 701.19b: "then shuffle" closes a library search's own sentence; it is not a further instruction to cut at.
-    r"\.\s+", r";\s+", r",?\s+then\s+(?!shuffle\.?$)", PRONOUN_COMMA_CONNECTOR, SERIES_COMMA_CONNECTOR, AND_CONNECTOR,
+    r"\.\s+", r";\s+", r",?\s+then\s+(?!shuffle\.?$)", PRONOUN_COMMA_CONNECTOR, SERIES_COMMA_CONNECTOR,
+    r"\s+and\s+(?=it (?:becomes|gains)\b)", AND_CONNECTOR,
 )
 
 

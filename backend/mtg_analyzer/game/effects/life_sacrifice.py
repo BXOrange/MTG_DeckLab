@@ -635,6 +635,11 @@ class PreventDamageEffect(GameEffect):
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         from ..durations import apply_timed_prevention
+        if self.self_only:
+            # RULE 400.7: a shield for this permanent cannot protect a later visit.
+            visit = context.resolving_source_incarnation
+            if self.source is None or (visit is not None and self.source.zone_incarnation != visit):
+                return
         if apply_timed_prevention(self, context, targets):
             return
         self._apply_shield(context, targets)

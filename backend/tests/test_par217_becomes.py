@@ -920,3 +920,81 @@ def test_fractalize_uses_announced_x_plus_one(x):
     assert not target.has_subtype('Bear')
     end_turn(eng)
     assert (target.power, target.toughness) == (2, 2) and target.has_subtype('Bear')
+
+
+def test_gideon_snapshots_loyalty_and_prevents_damage_until_cleanup():
+    eng = game()
+    card = DB.get_card('Gideon, Champion of Justice')
+    assert card is not None and parse_oracle(card).modeled
+    gideon = board(eng, card)
+    gideon.add_counters('loyalty', 4 - gideon.loyalty)
+    activate(eng, gideon, 1)
+
+    assert gideon.is_creature and gideon.is_planeswalker
+    assert (gideon.power, gideon.toughness) == (4, 4)
+    assert 'indestructible' in gideon.granted_keywords
+    gideon.add_counters('loyalty', 2)
+    refresh(eng)
+    assert (gideon.power, gideon.toughness) == (4, 4)
+
+    foe = board(eng, creature('Foe'), 'p2')
+    eng.rules.deal_damage(gideon, 2, source=foe)
+    assert gideon.loyalty == 6
+    end_turn(eng)
+    assert gideon.is_planeswalker and not gideon.is_creature
+    eng.rules.deal_damage(gideon, 2, source=foe)
+    assert gideon.loyalty == 4
+
+
+def test_ascendant_spirit_activated_abilities_follow_its_own_subtypes():
+    eng = game()
+    card = DB.get_card('Ascendant Spirit')
+    assert card is not None and parse_oracle(card).modeled
+    spirit = board(eng, card)
+    player = eng.state.player_by_id('p1')
+    player.mana_pool.add('C', 16, is_snow=True)
+
+    def level(index):
+        eng.activate_ability(player, spirit, index)
+        eng.resolve_until_stable()
+        refresh(eng)
+
+    level(1)
+    assert spirit.counters.get('flying', 0) == 0
+    level(0)
+    assert spirit.has_subtype('Warrior')
+    level(1)
+    assert spirit.counters['flying'] == 1 and spirit.has_subtype('Angel')
+    assert (spirit.power, spirit.toughness) == (4, 4)
+    level(2)
+    assert (spirit.power, spirit.toughness) == (6, 6)
+    level(2)
+    assert (spirit.power, spirit.toughness) == (8, 8)
+
+    hand_size = len(player.hand)
+    eng.rules.deal_damage(eng.state.player_by_id('p2'), 2, source=spirit, combat=True)
+    eng.resolve_until_stable()
+    assert len(player.hand) == hand_size + 2
+
+
+def test_gideon_animation_and_shield_do_not_follow_a_blinked_source():
+    eng = game()
+    gideon = board(eng, DB.get_card('Gideon, Champion of Justice'))
+    gideon.add_counters('loyalty', 4 - gideon.loyalty)
+    foe = board(eng, creature('Foe'), 'p2')
+    eng.activate_ability(eng.state.player_by_id('p1'), gideon, 1)
+    eng.rules.blink(gideon)
+    eng.resolve_until_stable()
+    refresh(eng)
+    assert not gideon.is_creature
+    loyalty = gideon.loyalty
+    eng.rules.deal_damage(gideon, 2, source=foe)
+    assert gideon.loyalty == loyalty - 2
+
+
+def test_cast_spell_pronoun_does_not_grant_a_quoted_ability_to_its_source():
+    card = DB.get_card('Rivaz of the Claw')
+    assert card is not None
+    parsed = parse_oracle(card)
+    assert not parsed.modeled
+    assert any('it gains "' in clause for clause in parsed.unclaimed)

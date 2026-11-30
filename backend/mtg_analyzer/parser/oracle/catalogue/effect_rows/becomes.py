@@ -89,6 +89,7 @@ _BODY = (
     rf"(?: with (?:(?P<pt_kw>{_KEYWORDS}) and )?(?:base )?power and toughness "
     r"(?:(?P<bp>\d+|x)/(?P<bt>\d+|x)|(?P<each>each equal to its mana value)"
     r"|(?P<spell_mv>each equal to that spell's mana value)"
+    r"|each equal to the number of (?P<source_counters>[a-z]+|[+-]1/[+-]1) counters on (?P<counter_host>it|~)"
     r"|each equal to x plus (?P<x_plus>\d+)"
     r"|(?P<source_pt>equal to ~'s power and toughness)))?)"
     r"(?: named (?P<name_before>[a-z0-9', -]+?))?"
@@ -159,7 +160,7 @@ def _pt_static(m: re.Match[str]) -> Optional[dict]:
     """The layer-7b ``pt_set`` of "base power and toughness N/M" / "N/M <type> creature" / "each equal to its mana value"."""
     if m.group("each"):
         return {"type": "pt_set", "params": {"pt_selector": "mana_value", "affects": "self"}}
-    if m.group("spell_mv") or m.group("source_pt") or m.group("x_plus"):
+    if m.group("spell_mv") or m.group("source_pt") or m.group("x_plus") or m.group("source_counters"):
         return {"type": "pt_set", "params": {
             "power": "$becomes_power", "affects": "self",
             "toughness": "$becomes_toughness" if m.group("source_pt") else "$becomes_power"}}
@@ -190,7 +191,7 @@ def _statics(m: re.Match[str], kind: Optional[str]) -> Optional[list[dict]]:
             if (words is None or not target_kind_allowed(kind, _LAND_KINDS)
                     or any(m.group(key) for key in (
                         "addition", "ckw", "wkw", "kw", "ability", "wability", "losekw",
-                        "pt_kw", "spell_mv", "source_pt", "x_plus"))):
+                        "pt_kw", "spell_mv", "source_pt", "x_plus", "source_counters"))):
                 return None
             return [*statics, {"type": "type_change", "params": {
                 "set_land_types": [w.capitalize() for w in words], "affects": "self"}}]
@@ -343,6 +344,8 @@ def _becomes(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSp
     kind, subject = found
     if kind in ("spell", "spell_or_permanent") and not (m.group("colors") or m.group("choice") in ("color", "color or colors")):
         return None
+    if m.group("counter_host") == "it" and not subject.get("self_subject"):
+        return None  # The pronoun must name the source whose counters the binder reads.
     duration, condition = _duration(m)
     chosen = None
     if m.group("choice"):
@@ -366,6 +369,9 @@ def _becomes(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSp
     if m.group("spell_mv"):
         # RULE 608.2h: use the cast event's mana value, including the announced X.
         grant = _bind_pt(grant, "power", {"kind": "trigger_event", "field": "mana_value"})
+    elif m.group("source_counters"):
+        grant = _bind_pt(grant, "power", {
+            "kind": "counters", "of": "source", "counter": m.group("source_counters")})
     elif m.group("x_plus"):
         # RULE 107.3a: the amount uses the X announced for this cast or activation.
         grant = _bind_pt(grant, "power", {"kind": "fixed", "amount": "x", "plus": int(m.group("x_plus"))})
