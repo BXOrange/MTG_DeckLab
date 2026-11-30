@@ -405,6 +405,40 @@ def _prevent_damage_convert_counters_replacement(params: dict[str, Any]) -> Repl
     return effect
 
 
+def _damage_source_scope_ok(
+    params: dict[str, Any], effect: ReplacementEffect, event: GameEvent, context: GameContext,
+) -> bool:
+    """The open source/recipient scope params both damage-modifier replacements share (PAR-294).
+
+    RULE 614.1/616.1: the replacement applies only to a damage event whose dealer and recipient fit the printed
+    phrase. ``self_only`` ("if ~ would deal damage"), ``attached_only`` ("if enchanted creature would deal ..."),
+    ``exclude_self`` ("another source you control"), ``source_filter`` (an object filter over the dealer),
+    ``combat_only``/``noncombat_only`` (a property of the event, RULE 510.2) and ``players_only`` ("to an
+    opponent": the recipient is a player, not one of their permanents).
+    """
+    if params.get("combat_only") and not event.get("combat"):
+        return False
+    if params.get("noncombat_only") and event.get("combat"):
+        return False
+    if params.get("players_only") and not event.get("is_player"):
+        return False
+    source = effect.source
+    dealer_id = event.get("source_id")
+    if params.get("self_only") and (source is None or dealer_id != source.instance_id):
+        return False
+    if params.get("exclude_self") and source is not None and dealer_id == source.instance_id:
+        return False
+    if params.get("attached_only") and (source is None or dealer_id != getattr(source, "attached_to", None)):
+        return False
+    source_filter = params.get("source_filter")
+    if source_filter:
+        from ..combat import matches_object_filter
+        dealer = context.state.find_object(dealer_id)
+        if dealer is None or not matches_object_filter(dealer, source_filter, state=context.state):
+            return False
+    return True
+
+
 def _double_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
     """Multiplies damage that would be dealt (RULE 614/616), e.g. Furnace of
     Rath/Dictate of the Twin Gods ("if a source would deal damage, it deals
@@ -436,7 +470,6 @@ def _double_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
     creature_only = bool(params.get("creature_only", False))
     to_opponent_only = bool(params.get("to_opponent_only", False))
     multiplier = int(params.get("multiplier", 2))
-    source_filter = params.get("source_filter")
     effect = ReplacementEffect(
         event_type=EventType.DAMAGE,
         replacement_fn=lambda e, c: e,  # replaced below once `effect` exists
@@ -455,11 +488,8 @@ def _double_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
             src = effect.source
             if src is None or event.get("source_controller_id") != src.controller_id:
                 return False
-        if source_filter:
-            from ..combat import matches_object_filter
-            dealer = context.state.find_object(event.get("source_id"))
-            if dealer is None or not matches_object_filter(dealer, source_filter, state=context.state):
-                return False
+        if not _damage_source_scope_ok(params, effect, event, context):
+            return False
         if to_opponent_only:
             src = effect.source
             if src is None:
@@ -560,6 +590,8 @@ def _additional_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
         if noncombat_only and event.get("combat"):
             return False
         if players_only and not event.get("is_player"):
+            return False
+        if not _damage_source_scope_ok(params, effect, event, context):
             return False
         if to_opponent_only:
             if src is None:

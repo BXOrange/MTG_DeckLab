@@ -37,6 +37,7 @@ from typing import Optional
 
 from ..spec import EffectSpec
 from .clause_primitives import EXCLUDES_SOURCE_PARAM
+from .damage_modifier_statics import damage_modifier_specs
 from .prevention_statics import prevention_static_specs
 from .subgrammars import COLOR_LETTERS
 
@@ -398,9 +399,11 @@ _HEAL_OTHERS_ON_DAMAGE_RE = re.compile(
     re.IGNORECASE,
 )
 
+#: Unbreathing Horde's one-sentence form ("If ~ would be dealt damage, prevent that damage and remove a +1/+1
+#: counter from it.") is the same shield: the alternation covers both printings.
 _PHANTOM_PREVENT_RE = re.compile(
-    r"if damage would be dealt to ~, prevent that damage\.\s*"
-    r"remove a (?P<counter>\+1/\+1|-1/-1) counter from ~\.?",
+    r"if (?:damage would be dealt to ~, prevent that damage\.\s*|~ would be dealt damage, prevent that damage and )"
+    r"remove a (?P<counter>\+1/\+1|-1/-1) counter from (?:~|it)\.?",
     re.IGNORECASE,
 )
 
@@ -799,4 +802,4 @@ def replacement_clause_specs(clause: str) -> Optional[list[EffectSpec]]:
             return [spec]
 
     # PAR-216: the open object-phrase grammar behind the closed vocabulary above (combat/noncombat, hosts, redirects).
-    return prevention_static_specs(text)
+    return prevention_static_specs(text) or damage_modifier_specs(text)
