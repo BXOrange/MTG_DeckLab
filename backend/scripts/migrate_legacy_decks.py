@@ -261,7 +261,7 @@ def _account_names(data_dir: Path) -> dict[str, list[str]]:
         return names
     if crypto.looks_plaintext(path):
         conn = _connect(path, read_only=True)
-    else:  # PLR-9e: an encrypted accounts.db needs its key (only read with --assign-assets-by-name)
+    else:  # PLR-9e: an encrypted accounts.db needs its key.
         conn = crypto.open_connection(path, crypto.resolve_key(path))
     try:
         for uuid, name_norm in conn.execute("SELECT player_uuid, name_norm FROM accounts WHERE role = ?", (ROLE_PLAYER,)):
@@ -420,8 +420,9 @@ def _asset_report_lines(plan: AssetPlan) -> list[str]:
         else:
             lines.append(f"  ASSIGN {name!r} -> account {uuid} ({plan.assign_rows[name]} row(s))")
     for name, count in sorted(plan.unassigned.items()):
-        note = (" (matches an account; rerun with --assign-assets-by-name to assign)"
-                if name in plan.matched_not_enabled else " (no unique matching account)")
+        note = " (no unique matching account)" if plan.assign_enabled else ""
+        if name in plan.matched_not_enabled:
+            note = " (matches an account; rerun with --assign-assets-by-name to assign)"
         lines.append(f"  UNASSIGNED (invisible, needs manual review): {name!r}: {count} row(s){note}")
     return lines
 
@@ -536,7 +537,13 @@ def apply(
     report.applied = True
     # What is left after the run: names still holding NULL-owner rows. With the flag on, a name that
     # is still plannable means the account already owned the same key (a conflict), never overwritten.
-    final_assets = plan_assets(paths[ASSETS_STORE], _account_names(data_dir), assign_enabled=assign_assets_by_name)
+    try:
+        accounts = _account_names(data_dir)
+    except crypto.AccountKeyMissingError:
+        if assign_assets_by_name:
+            raise
+        accounts = {}
+    final_assets = plan_assets(paths[ASSETS_STORE], accounts, assign_enabled=assign_assets_by_name)
     final_assets.conflicts = sum(final_assets.assign_rows.values())
     report.plans = {
         DECKS_STORE: plan_decks(paths[DECKS_STORE]),

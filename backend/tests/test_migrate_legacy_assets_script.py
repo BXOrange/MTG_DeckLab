@@ -79,6 +79,19 @@ def test_default_assigns_nothing_and_lists_every_name(data_dir):
         assert store.list_sleeves(_uuid(data_dir)) == []  # invisible to the runtime
 
 
+def test_default_completes_without_account_key(data_dir, monkeypatch):
+    def missing_key(_data_dir):
+        raise mig.crypto.AccountKeyMissingError("missing key")
+
+    monkeypatch.setattr(mig, "_account_names", missing_key)
+
+    report = mig.apply(data_dir)
+
+    assert report.applied
+    assert sum(report.plans["assets"].unassigned.values()) == 4
+    assert "no unique matching account" not in report.text()
+
+
 def test_preview_is_read_only_and_reports_the_plan(data_dir):
     before = (data_dir / "player_assets.db").read_bytes()
     report = mig.preview(data_dir, assign_assets_by_name=True)
