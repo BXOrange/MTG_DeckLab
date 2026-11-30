@@ -1069,3 +1069,41 @@ def test_figure_of_fable_protects_against_its_current_controllers_opponents():
     refresh(eng)
     assert is_protected_from(figure, own) and not is_protected_from(figure, enemy)
     assert eng.rules._attachment_legal(equipment, figure, check_control=False)
+
+
+@pytest.mark.parametrize('end_turn_requested', [False, True])
+def test_domesticated_watercourse_equips_draws_and_detaches_at_cleanup(end_turn_requested):
+    eng = game()
+    card = DB.get_card('Domesticated Watercourse')
+    assert card is not None and parse_oracle(card).modeled
+    watercourse = board(eng, card)
+    host = board(eng, creature('Equipped creature'))
+    player = eng.state.player_by_id('p1')
+
+    activate(eng, watercourse)
+    assert watercourse.is_artifact and watercourse.has_subtype('Equipment') and not watercourse.is_land
+    abilities = watercourse.activated_abilities + watercourse.granted_activated_abilities
+    equip_index, equip = next((i, ability) for i, ability in enumerate(abilities)
+                             if ability.attach_kind == 'equip')
+    assert equip.cost.sorcery_speed_only and equip.cost.targets_own_creature
+    activate(eng, watercourse, equip_index, targets=[host])
+    assert watercourse.attached_to == host.instance_id
+
+    hand_size = len(player.hand)
+    eng.rules.deal_damage(eng.state.player_by_id('p2'), 1, source=host, combat=True)
+    eng.resolve_until_stable()
+    assert len(player.hand) == hand_size + 1
+
+    eng.resume_at(0)
+    eng._cursor = len(eng._turn_steps) - 1
+    eng.state.end_turn_requested = end_turn_requested
+    assert eng.advance_step() == ('ending', 'cleanup')
+    assert watercourse.is_land and not watercourse.is_artifact
+    assert watercourse.attached_to is None
+    assert not watercourse.granted_activated_abilities
+    assert eng.state.priority_player is player
+    assert eng.advance_step() == ('ending', 'cleanup')
+
+
+def test_equipment_transform_declines_unsupported_equip_costs():
+    assert parse_effect_body('until end of turn, ~ becomes an equipment artifact with equip {q}.') is None

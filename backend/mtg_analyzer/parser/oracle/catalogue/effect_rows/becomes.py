@@ -85,6 +85,7 @@ _OPPONENT_PROTECTION = "protection from each of your opponents"
 _SPELL_COLOR_PROTECTION = "protection from each of that spell's colors"
 _KEYWORD_GROUPS = ("pt_kw", "ckw", "wkw", "kw", "protection_tail")
 _FIXED_PROTECTION = re.compile(r"protection from (white|blue|black|red|green|colorless)")
+_EQUIP_GRANT = re.compile(r"equip (?P<cost>(?:\{(?:\d+|[wubrgcs])\})+)")
 _BODY = (
     rf"(?:(?P<colors>colorless|{_ALL_COLORS}|{_COLOR_LIST})"
     r"|the (?P<choice>color or colors|color|basic land type) of your choice"
@@ -178,6 +179,7 @@ def _pt_static(m: re.Match[str]) -> Optional[dict]:
 def _statics(m: re.Match[str], kind: Optional[str]) -> Optional[list[dict]]:
     """The layered statics of one body, in the order their timestamps must follow (ability removal before any grant)."""
     statics: list[dict] = []
+    becomes_equipment = False
     name = m.group("name") or m.group("name_before")
     if name:
         statics.append({"type": "name_change", "params": {"name": name.title(), "affects": "self"}})
@@ -200,6 +202,7 @@ def _statics(m: re.Match[str], kind: Optional[str]) -> Optional[list[dict]]:
             return [*statics, {"type": "type_change", "params": {
                 "set_land_types": [w.capitalize() for w in words], "affects": "self"}}]
         colors, types, subtypes = words
+        becomes_equipment = "artifact" in types and "equipment" in subtypes
         if not (colors or types or subtypes) or (m.group("lp") and "creature" not in types):
             return None
         type_params: dict[str, Any] = {"affects": "self"}
@@ -237,12 +240,16 @@ def _statics(m: re.Match[str], kind: Optional[str]) -> Optional[list[dict]]:
             keywords_text = m.group(group).lstrip(", ")
             ordinary = []
             protections = []
+            equip_entries = []
             spell_colors = False
             for part in re.split(r",|\band\b", keywords_text):
                 part = part.strip()
                 protection = _FIXED_PROTECTION.fullmatch(part)
+                equip = _EQUIP_GRANT.fullmatch(part)
                 if protection:
                     protections.append(protection[1])
+                elif equip and becomes_equipment:
+                    equip_entries.append({"cost": equip["cost"]})
                 elif part == _OPPONENT_PROTECTION:
                     protections.append("each of your opponents")
                 elif part == _SPELL_COLOR_PROTECTION:
@@ -255,9 +262,16 @@ def _statics(m: re.Match[str], kind: Optional[str]) -> Optional[list[dict]]:
                     "protections": protections, "affects": "self",
                     **({"protection_from_trigger_spell_colors": True} if spell_colors else {}),
                 }})
-                if not ordinary:
+            if equip_entries:
+                # RULE 702.6a: the temporary Equipment gets sorcery-speed Equip abilities.
+                statics.append({"type": "grant_equip_ability", "params": {
+                    "affects": "self", "entries": equip_entries,
+                }})
+            if not ordinary:
+                if protections or spell_colors or equip_entries:
                     continue
-                keywords_text = " and ".join(ordinary)
+                return None
+            keywords_text = " and ".join(ordinary)
             resolved = flag_keywords_and_ward(keywords_text)
             if resolved is None:
                 return None

@@ -458,12 +458,15 @@ class TurnLoopMixin:
             # instead of running combat/postcombat/end for a turn the
             # effect already said is over.
             self.state.end_turn_requested = False
+            self.state.current_phase = "ending"
+            self.state.current_step = "cleanup"
             self._step_cleanup()
             self._cursor = len(self._turn_steps)
             if self.state.pending_choice:
-                self.state.current_phase = "ending"
-                self.state.current_step = "cleanup"
                 self.state.priority_player_index = None
+                return ("ending", "cleanup")
+            self._finish_step_window("ending", "cleanup", False)
+            if self.state.game_over or self.state.pending_choice or self.state.priority_player is not None:
                 return ("ending", "cleanup")
         if not ended_combat and self.state.current_step == "declare_attackers":
             self._enforce_attacks_if_able()
@@ -568,6 +571,26 @@ class TurnLoopMixin:
         self._finish_step_window(phase.name, step.name, step.gives_priority)
 
     def _finish_step_window(self, phase_name, step_name, gives_priority):
+        if step_name == "cleanup":
+            self.state.priority_player_index = None
+            self.state.priority_passed.clear()
+            if self.state.pending_choice:
+                return
+            # RULE 514.3a: expiring effects can leave an illegal attachment.
+            # If a state-based action occurs or a trigger is waiting, give
+            # priority in this cleanup and schedule another one after it.
+            acted = self.rules.check_state_based_actions()
+            if self.state.game_over:
+                return
+            gives_priority = bool(gives_priority or acted or self.rules.pending_triggers or self.state.stack)
+            if self.state.pending_choice or self.state.player_loss_batch:
+                self.state.pending_turn_step = {"phase": phase_name, "step": step_name,
+                                                "gives_priority": gives_priority}
+                return
+            if gives_priority:
+                phase = default_turn_sequence().phases[-1]
+                cleanup = next(step for step in phase.steps if step.name == "cleanup")
+                self._turn_steps.insert(self._cursor, (phase, cleanup))
         if step_name == "draw":
             # RULE 117.5: only after ALL turn-based draws, check SBAs before
             # granting priority. A loss-replacement choice can pause here too.
@@ -1562,11 +1585,18 @@ class TurnLoopMixin:
         if immediate_play:
             self._finish_resolution_play()
             return
-        if cleanup_discard and not self.state.pending_choice:
-            self._step_cleanup()
+        if cleanup_discard and not self.state.pending_choice and self._resume_cleanup_discard():
+            return
         if self.interactive_priority and self.state.priority_player is not None:
             return self._finish_resolution_interactive()
         self.resolve_until_stable()
+
+    def _resume_cleanup_discard(self) -> bool:
+        self._step_cleanup()
+        if self.state.current_step != "cleanup":
+            return False
+        self._finish_step_window(self.state.current_phase, "cleanup", False)
+        return True
 
     def _resume_paused_announcement(self, kind, pending) -> bool:
         """Finish an announcement through its ordinary action entry point."""
