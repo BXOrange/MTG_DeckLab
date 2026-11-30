@@ -532,18 +532,38 @@ _PUMP_X_REFERENT_AMOUNTS: dict[str, dict] = {
     "that creature's toughness": {"kind": "characteristic", "characteristic": "toughness", "of": "target", "minimum": 0},
     "the result": {"kind": "die_result"},
 }
+#: PAR-293: the magnitude signs are free per axis ("gets -x/-0", "gets +x/-x" -- RULE 107.1b keeps the measured
+#: amount non-negative, the printed sign flips it), and an optional leading keyword grant shares the duration
+#: ("target creature gains trample and gets +x/+0 until end of turn, where x is ...").
 _PUMP_TARGET_X_AMOUNT_RE = compile_clause(
-    rf"{TARGET} gets? \+(?P<paxis>x|0)/(?P<taxis>\+x|\+0) until end of turn, "
+    rf"(?P<lead_duration>until end of turn, )?{TARGET} (?:gains? (?P<kw>[a-z, ]+?) and )?gets? "
+    r"(?P<psign>[+-])(?P<paxis>x|0)/(?P<tsign>[+-])(?P<taxis>x|0)(?P<trail_duration> until end of turn)?, "
     r"where x is (?P<phrase>.+)"
 )
 
 
+_END_OF_TURN_TAIL = " until end of turn"
+
+
+def _signed_x_axis(sign: str, axis: str) -> object:
+    """One P/T axis of a "where X is" pump: the ``$px`` sentinel (``-$px`` for a minus), or a literal 0."""
+    if axis != "x":
+        return 0
+    return "$px" if sign == "+" else "-$px"
+
+
 def _pump_target_x_amount(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    phrase = m.group("phrase")
+    # `normalize` moves a leading duration behind the measurement ("..., where x is its power until end of turn").
+    after_phrase = phrase.endswith(_END_OF_TURN_TAIL)
+    if after_phrase:
+        phrase = phrase[: -len(_END_OF_TURN_TAIL)]
+    if sum(map(bool, (m.group("lead_duration"), m.group("trail_duration"), after_phrase))) != 1:
+        return None  # RULE 611.2a: exactly one "until end of turn" -- none is a permanent change, two is not a printed shape
     subject = pump_target(m)
     if subject is None:
         return None
     target_kind, selector = subject
-    phrase = m.group("phrase")
     referent = _PUMP_X_REFERENT_AMOUNTS.get(phrase)
     if referent is not None:
         amount_spec = dict(referent)
@@ -553,11 +573,19 @@ def _pump_target_x_amount(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         if counted is None:
             return None
         amount_spec = {"kind": "count_selector", "selector": counted}
-    if m.group("paxis") == "0" and m.group("taxis") != "+x":
+    if m.group("paxis") == "0" and m.group("taxis") != "x":
         return None  # "+0/+0, where X is ..." measures nothing
     pump_params: dict = {
-        "power": "$px" if m.group("paxis") == "x" else 0, "toughness": "$px" if m.group("taxis") == "+x" else 0,
+        "power": _signed_x_axis(m.group("psign"), m.group("paxis")),
+        "toughness": _signed_x_axis(m.group("tsign"), m.group("taxis")),
     }
+    if m.group("kw"):
+        keywords = token_keywords(m.group("kw"))
+        if keywords is None:
+            return None
+        pump_params["keywords"] = keywords
+    elif pump_params["power"] == pump_params["toughness"] == "-$px":
+        return None  # a bare -X/-X is the shared negative-count pump's (RULE 107.1b), claimed by its own row
     if target_kind:
         pump_params["target_kind"] = target_kind
     if selector:

@@ -91,3 +91,45 @@ def test_x_targets_gain_chosen_color_protection():
         pick(eng, eng.state.pending_choice['options'][0]['id'])
     refresh(eng)
     assert [len(_protections(b)) for b in bears] == [1, 1, 0]
+
+
+def test_target_gets_signed_x_pump_measured_from_the_board_until_end_of_turn():
+    # RULE 107.1b: the printed sign flips the measured amount; the count comes from the real board, not the test.
+    eng = game()
+    victim = board(eng, creature('Victim', power=5, toughness=5), 'p1')
+    for i in range(3):
+        board(eng, creature(f'Filler{i}'), 'p1')
+    cast(eng, 'Target creature gets -x/-0 until end of turn, where x is the number of creatures you control.', [victim])
+    refresh(eng)
+    assert (victim.power, victim.toughness) == (5 - 4, 5)  # four creatures including the victim
+    end_turn(eng)
+    assert (victim.power, victim.toughness) == (5, 5)
+
+
+def test_target_gains_keyword_and_gets_mixed_sign_x_pump_with_leading_duration():
+    eng = game()
+    target = board(eng, creature('Bear', power=2, toughness=4), 'p1')
+    cast(eng, 'Until end of turn, target creature you control gains trample and gets +x/-x, where x is its power.', [target])
+    refresh(eng)
+    assert 'trample' in _keywords(target)
+    assert (target.power, target.toughness) == (4, 2)  # X is its power as the effect resolves (RULE 608.2h)
+    end_turn(eng)
+    assert 'trample' not in _keywords(target) and (target.power, target.toughness) == (2, 4)
+
+
+def test_where_x_pump_needs_exactly_one_duration():
+    assert parse_effect_body('target creature gets -x/-0, where x is the number of cards in your hand.') is None
+
+
+def test_fatal_frenzy_pumps_by_the_targets_power_then_sacrifices_it_at_end_step():
+    # Unpinned from test_par188 (stays-unmodeled list): the parser now claims it, so prove the real behaviour.
+    from tests.support.star_trek import advance_to, cast, game as hand_game, vanilla
+    eng, p1, _p2 = hand_game('Fatal Frenzy', via_steps=True)
+    bear = vanilla(eng, 'p1', power=3, toughness=2)
+    cast(eng, p1, next(o for o in p1.hand if o.name == 'Fatal Frenzy'), targets=[bear])
+    eng.resolve_until_stable()
+    eng.recompute_continuous_effects()
+    assert bear.power == 6 and 'trample' in _keywords(bear)  # RULE 608.2h: X is its power as the spell resolves
+    advance_to(eng, 'end')
+    eng.resolve_until_stable()
+    assert bear.zone.name != 'BATTLEFIELD'
