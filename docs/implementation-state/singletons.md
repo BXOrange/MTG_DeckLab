@@ -791,6 +791,344 @@ PAR-303, Dark Deal above, and the "if you would lose the game, instead" life set
 | Awaken the Erstwhile | `each player discards all the cards in their hand, then creates that many 2/2 black Zombie tokens` | per-player "that many" from their own discard |
 | Flux | `each player discards any number of cards, then draws that many cards` | "any number" chooser discard per player |
 | Collision of Realms | `each player shuffles a creature they control into their library. each player who shuffled ... reveals cards until ...` | per-player dig keyed to the shuffled card |
+### P/T, keyword-grant and characteristic residue (PAR-293 close, PARSER_VERSION 1101)
+
+Each row was SOLO on the last `parser_probe.py blocked` sizing during PAR-293 (v1095–v1101); re-check before hand-authoring.
+
+| Card | Gap | Notes |
+| --- | --- | --- |
+| Noggle the Mind | Aura: "enchanted creature loses all abilities and is a colorless Noggle with base P/T 1/1" | `rows_attached_transform.py` has no "colorless <Type>" type word |
+| Witness Protection, Honest Work | Aura: loses all abilities and becomes a named creature with a quoted ability | needs a name-setting static |
+| Retro-Mutation | "it can't attack and loses all abilities" after a type sentence | combined restriction + ability loss on the host |
+| Frozen in Ice | "can't become untapped" beside ability loss | no "can't become untapped" primitive |
+| Ray of Frost | conditional ability-loss Aura | condition on the Aura static |
+| Day of Black Sun | "each creature with mana value X or less loses all abilities ... destroy those creatures" | mana-value group plus a "those creatures" referent |
+| Crypsis, Spare from Evil, Crown of Awe, Seht's Tiger, Stasis Coffin, Dominaria's Judgment | group or player protection ("creatures your opponents control", "non-Human creatures", conditional colour lists, player protection) | each subject is its own shape |
+| Cliffside Rescuer | "protection from each of your opponents" for a group | needs a player-protection quality on a group grant |
+| Floating Shield, Kabira Evangel | "protection from the chosen color" from an ETB choice | chosen-colour group grant |
+| Devoted Caretaker | "protection from instant spells" | spell-type protection quality |
+| Samite Elder | "protection from each of that permanent's colors" | measured colours of another permanent |
+| Anzrag's Rampage, Emperor of Bones, Coalstoke Gearhulk | "put a creature card exiled this way / with a finality counter onto the battlefield. It gains ..." | the antecedent clause is unclaimed |
+| Orcus, Prince of Undeath | "return up to X target creature cards with total mana value X or less ... They gain haste" | total-mana-value target bound |
+| Rhino, Terrible Trampler | "distribute three +1/+1 counters among up to three other target creatures. They gain trample" | distributed-counter targets as "they" |
+| Frie, Displaced in Time | "put N time counters on it. It gains suspend" | suspend as a grantable keyword |
+| Gisa, Glorious Resurrector | "They gain decayed" after a mass return | decayed is not a grantable keyword |
+| Frenzied Fugue, Angrath, the Flame-Chained, Magus of the Unseen, Might Makes Right, Evil's Thrall | threaten variants with a rider (enchanted permanent, mana-value-gated sacrifice, lose-control trigger, leading condition, "instead") | each rider is its own shape |
+| Death's Approach, Disturbing Conversion, Kinbinding, Knowledge Is Power | static "enchanted creature gets -X/-X, where X is ..." with no duration | static measured-pump row on the host |
+| Greven, Predator Captain, Phyrexian Ingester, Mirkwood Channeler, Perrie, the Pulverizer | "where X is" pumps blocked by another clause (self forms with costs, subtype target, "different kinds of counters") | the pump row parses; the other clause does not |
+| Inkfathom Witch | "each unblocked creature has base power and toughness 4/1" | "unblocked creature" group noun |
+
+#### Remaining cards open only on these two packages (v1101 full-pool scan)
+
+312 cards had every open sentence in `P2 P/T und Keyword-Vergabe` or `P2 Charakteristik` at v1101; no clause template is shared by 3 or more of them. 8 are annotated above; the other 304 follow with their open sentences.
+
+| Card | Open sentence(s) |
+| --- | --- |
+| Absolute Virtue | `you have protection from each of your opponents.` |
+| Across the Multiverse | `nontoken creatures you control which aren't from the mom main set get +1/+0 and gain haste.` |
+| Adamaro, First to Desire | `~'s power and toughness are each equal to the number of cards in the hand of the opponent with the most cards in hand.` |
+| Ageless Sentinels | `when ~ blocks, it becomes a bird giant, and it loses defender.` |
+| Akroma's Will | `creatures you control gain lifelink, indestructible, and protection from each color until end of turn.` |
+| Akroma, Vision of Ixidor | `at the beginning of each combat, until end of turn, each other creature you control gets +1/+1 if it has flying, +1/+1 if it has first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lif` |
+| Alandra, Sky Dreamer | `whenever you draw your fifth card each turn, ~ and drakes you control each get +x/+x until end of turn, where x is the number of cards in your hand.` |
+| Amalia Benavides Aguirre | `then destroy all other creatures if its power is exactly 20.` |
+| Amoeboid Changeling | `{t}: target creature gains all creature types until end of turn.; {t}: target creature loses all creature types until end of turn.` |
+| Angelic Aberration | `when ~ enters, sacrifice any number of creatures each with base power or toughness 1 or less.` |
+| Angelic Guardian | `whenever 1 or more creatures you control attack, they gain indestructible until end of turn.` |
+| Anhelo, the Painter | `the first instant or sorcery spell you cast each turn has casualty 2.` |
+| Archway of Innovation | `{u}, {t}: the next spell you cast this turn has improvise.` |
+| Arcum's Weathervane | `{2}, {t}: target snow land is no longer snow.; {2}, {t}: target nonsnow basic land becomes snow.` |
+| Arlinn Kord // Arlinn, Embraced by the Moon | `+1: until end of turn, up to 1 target creature gets +2/+2 and gains vigilance and haste.` |
+| Arni Brokenbrow | `boast — {1}: you may have arni's base power become 1 plus the greatest power among other creatures you control until end of turn.` |
+| Ashad, the Lone Cyberman | `the first nonlegendary artifact spell you cast each turn has casualty 2.` |
+| Assault on Osgiliath | `amass orcs x, then goblins and orcs you control gain double strike and haste until end of turn.` |
+| Assembly-Worker | `{t}: target ~ creature gets +1/+1 until end of turn.` |
+| Auntie Flint | `if ~ is on the battlefield or in the command zone and your deck's color identity is mono-black, creatures you control get +1/+0.` |
+| Aurelia, Exemplar of Justice | `until end of turn, that creature gets +2/+0, gains trample if it's red, and gains vigilance if it's white.` |
+| Azula, Ruthless Firebender | `{2}{b}: until end of turn, ~ gets +1/+1 for each experience counter you have and gains menace.` |
+| Azure Beastbinder | `if it's a creature, it also has base power and toughness 2/2 until your next turn.` |
+| Balance of Power | `if target opponent has more cards in hand than you, draw cards equal to the difference.` |
+| Ballroom Brawlers | `whenever ~ attacks, ~ and up to 1 other target creature you control both gain your choice of first strike or lifelink until end of turn.` |
+| Belbe's Armor | `{x}, {t}: target creature gets -x/+x until end of turn.` |
+| Belligerent Yearling | `whenever another dinosaur you control enters, you may have ~'s base power become equal to that creature's power until end of turn.` |
+| Better Than One | `a person outside the game becomes your teammate.` |
+| Black Dragon | `acid breath — when ~ enters, target creature an opponent controls gets -3/-3 until end of turn.` |
+| Blademane Baku | `{1}, remove x ki counters from ~: for each counter removed, ~ gets +2/+0 until end of turn.` |
+| Blades of Velis Vel | `up to 2 target creatures each get +2/+0 and gain all creature types until end of turn.` |
+| Blessing of Belzenlok | `if it's legendary, it also gains lifelink until end of turn.` |
+| Bloodlord of Vaasgoth | `whenever you cast a vampire creature spell, it gains bloodthirst 3.` |
+| Blossoming Calm | `you gain hexproof until your next turn.` |
+| Blue Dragon | `lightning breath — when ~ enters, until your next turn, target creature an opponent controls gets -3/-0, up to 1 other target creature gets -2/-0, and up to 1 other target creature gets -1/-0.` |
+| Bogardan Dragonheart | `sacrifice another creature: until end of turn, ~ becomes a dragon with base power and toughness 4/4, flying, and haste.` |
+| Bombur, Gentle Dreamer | `~ doesn't untap during your untap step unless you have an enduring story.` |
+| Brink of Madness | `at the beginning of your upkeep, if you have no cards in hand, sacrifice ~ and target opponent discards their hand.` |
+| Brutal Nightstalker | `when ~ enters, you may have target opponent discard a card.` |
+| Cactusfolk Sureshot | `at the beginning of combat on your turn, other creatures you control with power 4 or greater gain trample and haste until end of turn.` |
+| Canyon Vaulter | `whenever ~ saddles a mount or crews a vehicle during your main phase, that mount or vehicle gains flying until end of turn.` |
+| Carnival Barker | `{t}: you have thirty seconds to laud a creature you control to any people outside the game.; until end of turn, that creature gains trample and haste and gets +x/+0, where x is the number of those people who applauded.` |
+| Cast Through Time | `instant and sorcery spells you control have rebound.` |
+| Cephalid Snitch | `sacrifice ~: target creature loses protection from black until end of turn.` |
+| Chance for Glory | `creatures you control gain indestructible.` |
+| Change of Plans | `you may have any number of them phase out.` |
+| Chariot of the Sun | `{2}, {t}: until end of turn, target creature you control gains flying and has base toughness 1.` |
+| Chief Engineer | `artifact spells you cast have convoke.` |
+| Circle of the Moon Druid | `bear form — during your turn, ~ is a bear with base power and toughness 4/2.` |
+| Control Win Condition | `~'s power and toughness are each equal to the number of turns you've taken this game.` |
+| Crackling Spellslinger | `when ~ enters, if you cast it, the next instant or sorcery spell you cast this turn has storm.` |
+| Crag Saurian | `whenever a source deals damage to ~, that source's controller gains control of ~.` |
+| Cyclopean Titan | `when ~ dies, 2 target lands become swamps.` |
+| Cylian Sunsinger | `{r}{g}{w}: ~ and each other creature with the same name as it get +3/+3 until end of turn.` |
+| Damia, Sage of Stone | `at the beginning of your upkeep, if you have fewer than 7 cards in hand, draw cards equal to the difference.` |
+| Dark Apostle | `{3}, {t}: the next noncreature spell you cast this turn has cascade.` |
+| Dawn's Truce | `you and permanents you control gain hexproof until end of turn.; if the gift was promised, permanents you control also gain indestructible until end of turn.` |
+| Deepwood Elder | `{x}{g}{g}, {t}, discard a card: x target lands become forests until end of turn.` |
+| Defiling Tears | `until end of turn, target creature becomes black, gets +1/-1, and gains "{b}: regenerate ~."` |
+| Devoted Paladin | `beacon of hope — when ~ enters, creatures you control get +1/+1 and gain vigilance until end of turn.` |
+| Dion, Bahamut's Dominant // Bahamut, Warden of Light | `during your turn, ~ and other knights you control have flying.` |
+| Dire Undercurrents | `whenever a blue creature you control enters, you may have target player draw a card.; whenever a black creature you control enters, you may have target player discard a card.` |
+| Disciple of Kangee | `{u}, {t}: target creature gains flying and becomes blue until end of turn.` |
+| Displaced Dinosaurs | `as a historic permanent you control enters, it becomes a 7/7 dinosaur creature in addition to its other types.` |
+| Divine Intervention | `when you remove the last intervention counter from ~, the game is a draw.` |
+| Doctor Octopus, Master Planner | `at the beginning of your end step, if you have fewer than 8 cards in hand, draw cards equal to the difference.` |
+| Don & Raph, Hard Science | `whenever ~ attacks, the next noncreature spell you cast this turn has affinity for artifacts.` |
+| Don't Move | `until your next turn, whenever a creature becomes tapped, destroy it.` |
+| Doom's Time Platform | `if it doesn't have suspend, it gains suspend.` |
+| Dormant Grove // Gnarled Grovestrider | `then if that creature has toughness 6 or greater, transform ~.` |
+| Dragonsoul Knight | `{w}{u}{b}{r}{g}: until end of turn, ~ becomes a dragon, gets +5/+3, and gains flying and trample.` |
+| Drana, Kalastria Bloodchief | `{x}{b}{b}: target creature gets -0/-x until end of turn and ~ gets +x/+0 until end of turn.` |
+| Drop Bear | `~ has power and toughness each equal to the number of forests you control plus the number of bears you control.` |
+| Duelist of the Mind | `~'s power is equal to the number of cards you've drawn this turn.` |
+| Earthen Ally | `~ gets +1/+0 for each color among allies you control.` |
+| Ebon Dragon | `when ~ enters, you may have target opponent discard a card.` |
+| Echoing Echo | `target creature and all creatures that share a name with that creature gain echo {3} until the end of your next turn.` |
+| Elda, Conjurer of Spectacle | `the first nonlegendary creature spell you cast each turn has demonstrate.` |
+| Elder Land Wurm | `when ~ blocks, it loses defender.` |
+| Eldest Dragon Highlander | `{w}{u}{b}{r}{g}: elder dragons you control get +7/+7 until end of turn.` |
+| Eldrazi Mimic | `whenever another colorless creature you control enters, you may have ~'s base power and toughness become equal to that creature's power and toughness until end of turn.` |
+| Elegant Entourage | `whenever another creature you control enters, target creature other than ~ gets +1/+1 and gains trample until end of turn.` |
+| Elvish House Party | `~'s power and toughness are each equal to the current hour, using the 12-hour system.` |
+| Embiggen | `target non-brushwagg creature gets +1/+1 for each supertype, card type, and subtype it has until end of turn.` |
+| Emerin, Shivan Angel | `angels and dragons you control have flying, lifelink, ward 2, and "{r}: ~ gets +1/+0 until end of turn."` |
+| Empty-Shrine Kannushi | `~ has protection from each color among permanents you control.` |
+| Enemy of Enlightenment | `~ gets -1/-1 for each card in your opponents' hands.` |
+| Energybending | `lands you control gain all basic land types until end of turn.` |
+| Eon Frolicker | `until your next turn, you and planeswalkers you control gain protection from that player.` |
+| Ersatz Gnomes | `{t}: target spell becomes colorless.` |
+| Excavator | `{t}, sacrifice a basic land: target creature gains landwalk of each of the land types of the sacrificed land until end of turn.` |
+| Exponential Growth | `double target creature's power x times until end of turn.` |
+| Exuberant Wolfbear | `whenever ~ attacks, you may have the base power and toughness of target human you control become equal to ~'s power and toughness until end of turn.` |
+| Fabled Path of Searo Point | `{w}{u}{b}{r}{g}, {t}: creatures you control gain landwalk until end of turn.` |
+| Fear of Forgetting Names | `when ~ enters, target creature loses its name.` |
+| Fendeep Summoner | `{t}: up to 2 target swamps each become 3/5 treefolk warrior creatures in addition to their other types until end of turn.` |
+| Fists of Flame | `until end of turn, target creature gains trample and gets +1/+0 for each card you've drawn this turn.` |
+| Flamekin Herald | `commander spells you cast have cascade.` |
+| Flockchaser Phantom | `whenever ~ attacks, the next spell you cast this turn has convoke.` |
+| Flowerfoot Swordmaster | `whenever ~ becomes the target of a spell or ability you control for the first time each turn, mice you control get +1/+0 until end of turn.` |
+| Foraging Wickermaw | `~ becomes that color until end of turn.` |
+| Fractured Loyalty | `whenever enchanted creature becomes the target of a spell or ability, that spell or ability's controller gains control of that creature.` |
+| Full Bore | `if that creature was cast for its warp cost, it also gains trample and haste until end of turn.` |
+| Furnace Oriflamme | `if you're on the mirran team, creatures you control have haste.; if you're on the phyrexian team, creatures you control have trample.` |
+| Galion, Elvenking's Butler | `its base power and toughness become equal to ~'s power and toughness until end of turn.` |
+| Gallant Fowlknight | `kithkin creatures you control also gain first strike until end of turn.` |
+| Gargoyle Sentinel | `{3}: until end of turn, ~ loses defender and gains flying.` |
+| Gearshift Ace | `whenever ~ crews a vehicle, that vehicle gains first strike until end of turn.` |
+| Gen, Confider of Ages | `~ gets +1/+1 for each different year of release among other nontoken permanents you control.` |
+| Geometric Weird | `at the beginning of each end step, you may have ~'s base power and toughness each become equal to the greatest number of spells and abilities from different sources that were on the stack simultaneously that turn.` |
+| Getaway Glamer | `destroy target creature if no other creature has greater power.` |
+| Ghazbán Ogress | `when ~ enters, if 1 player has won more magic games that day than any other player, that player gains control of ~.` |
+| Gibbering Descent | `skip your upkeep step if you have no cards in hand.` |
+| Gilded Light | `you gain shroud until end of turn.` |
+| Gimli's Fury | `if it's legendary, it also gains trample until end of turn.` |
+| Glamer Gifter | `until end of turn, that creature has base power and toughness 4/4 and gains all creature types.` |
+| Glava, Five-Advents Mage | `whenever you cast a permanent spell with {x} in its mana cost or activate an ability with {x} in its activation cost that isn't a mana ability, you may have the value of x become 5.` |
+| Graceful Antelope | `whenever ~ deals combat damage to a player, you may have target land become a plains until ~ leaves the battlefield.` |
+| Grimlock, Dinobot Leader // Grimlock, Ferocious King | `dinosaurs, vehicles, and other transformers® creatures you control get +2/+0.; {2}, convert a transformers toy you own to its other mode: ~ becomes ~, ferocious king.` |
+| Grimoire of the Dead | `they're black zombies in addition to their other colors and types.` |
+| Grizzlegom, Hurloon Hero | `a deck with this commander can have any land cards.` |
+| Gruul Spellbreaker | `during your turn, you and ~ have hexproof.` |
+| Guardian of the Ages | `when a creature attacks you or a planeswalker you control, if ~ has defender, it loses defender and gains trample.` |
+| Guidelight Matrix | `{2}, {t}: target mount you control becomes saddled until end of turn.` |
+| Gustrider Exuberant | `sacrifice ~: creatures you control with power 5 or greater gain flying until end of turn.` |
+| Hag Hedge-Mage | `when ~ enters, if you control 2 or more swamps, you may have target player discard a card.` |
+| Halfdane | `at the beginning of your upkeep, ~'s base power and toughness become equal to the power and toughness of target creature other than ~ until the end of your next upkeep.` |
+| Hammerheim | `{t}: target creature loses all landwalk abilities until end of turn.` |
+| Hellcat, Undying Vigilante | `it loses all abilities and gains haste.` |
+| Heroic Charge | `if this spell was kicked, those creatures also gain trample until end of turn.` |
+| Heroic Reinforcements | `until end of turn, creatures you control get +1/+1 and gain haste.` |
+| Hollowsage | `whenever ~ becomes untapped, you may have target player discard a card.` |
+| Homarid Warrior | `{u}: ~ gains shroud until end of turn and doesn't untap during your next untap step.` |
+| Huge Truck | `whenever another creature you control becomes the target of a backup ability, ~ permanently gains all of the backup abilities shared this way.` |
+| Hunting Velociraptor | `dinosaur spells you cast have prowl {2}{r}.` |
+| Hydra's Impenetrable Hide | `each head gains indestructible until the end of the hydra's next turn.` |
+| Icatian Skirmishers | `whenever ~ attacks, all creatures banded with it gain first strike until end of turn.` |
+| Invasion of Muraganda // Primordial Plasm | `at the beginning of combat on your turn, another target creature gets +2/+2 and loses all abilities until end of turn.` |
+| Invasion of Segovia // Caetus, Sea Tyrant of Segovia | `noncreature spells you cast have convoke.` |
+| Ironheart, Clever Champion | `noncreature spells you cast have improvise.` |
+| Iymrith, Desert Doom | `then if you have fewer than 3 cards in hand, draw cards equal to the difference.` |
+| Jaxis, the Troublemaker | `it gains haste and "when ~ dies, draw a card." sacrifice it at the beginning of the next end step.` |
+| Jin Sakai, Ghost of Tsushima | `standoff — it gains double strike until end of turn.` |
+| Jodah's Avenger | `{0}: until end of turn, ~ gets -1/-1 and gains your choice of double strike, protection from red, vigilance, or shadow.` |
+| Joint Assault | `if it's paired with a creature, that creature also gets +2/+2 until end of turn.` |
+| Judith, Carnage Connoisseur | `that spell gains deathtouch and lifelink.` |
+| Junkyard Genius | `{1}{b}{r}, sacrifice another creature or artifact: until end of turn, other creatures you control get +1/+0 and gain menace and haste.` |
+| Kellan, Planar Trailblazer | `{2}{r}: if ~ is a detective, it becomes a 3/2 human faerie rogue and gains double strike.` |
+| Kinscaer Harpoonist | `whenever ~ attacks, you may have target creature lose flying until end of turn.` |
+| Kitsune Ace | `that vehicle gains first strike until end of turn.` |
+| Knight of the Widget | `~'s power and toughness are each equal to the number of order of the widget watermarks among permanents you control.` |
+| Kodama of the Center Tree | `~ has soulshift x, where x is the number of spirits you control.` |
+| Kolodin, Triumph Caster | `whenever a mount you control enters, it becomes saddled until end of turn.` |
+| Krang, Master Mind | `when ~ enters, if you have fewer than 4 cards in hand, draw cards equal to the difference.` |
+| Lazotep Plating | `you and permanents you control gain hexproof until end of turn.` |
+| Legion Leadership // Legion Stronghold | `double target creature's power and it gains first strike until end of turn.` |
+| Lena, Selfless Champion | `sacrifice ~: creatures you control with power less than ~'s power gain indestructible until end of turn.` |
+| Liliana of the Dark Realms | `−3: target creature gets +x/+x or -x/-x until end of turn, where x is the number of swamps you control.` |
+| Lizard, Connors's Curse | `~ formula — when ~ enters, up to 1 other target creature loses all abilities and becomes a green ~ creature with base power and toughness 4/4.` |
+| Lo and Li, Twin Tutors | `noble creatures you control and lesson spells you control have lifelink.` |
+| M'Baku, Jabari Chieftain | `whenever a creature attacks 1 of your opponents, if that player is the monarch, that creature gets +1/+1 and gains trample until end of turn.` |
+| Maelstrom Nexus | `the first spell you cast each turn has cascade.` |
+| Magewright's Stone | `{1}, {t}: untap target creature that has an activated ability with {t} in its cost.` |
+| Magnigoth Treefolk | `for each basic land type among lands you control, ~ has landwalk of that type.` |
+| Marvin, Murderous Mimic | `~ has all activated abilities of creatures you control that don't have the same name as ~.` |
+| Mass Diminish | `until your next turn, creatures target player controls have base power and toughness 1/1.` |
+| Master of Winds | `whenever you cast an instant, sorcery, or wizard spell, you may have ~'s base power and toughness become 4/1 or 1/4 until end of turn.` |
+| Meatsqueak, Hoard Lord | `for every 7 foods you control, squirrels you control get +3/+3.` |
+| Meddle | `if target spell has only 1 target and that target is a creature, change that spell's target to another creature.` |
+| Memnarchitect | `spells you cast have affinity for artifact creatures that weren't originally artifact creatures.` |
+| Mercurial Transformation | `target nonland permanent loses all abilities and becomes your choice of a blue frog creature with base power and toughness 1/1 or a blue octopus creature with base power and toughness 4/4 until end of turn.` |
+| Mesa Chicken | `stand up, flap your arms, cluck like a chicken: ~ gains flying until end of turn.` |
+| Minsc, Beloved Ranger | `{x}: until end of turn, target creature you control has base power and toughness x/x and becomes a giant in addition to its other types.` |
+| Minthara, Merciless Soul | `~ has ward {x}, where x is the number of experience counters you have.` |
+| Mirror Entity | `{x}: until end of turn, creatures you control have base power and toughness x/x and gain all creature types.` |
+| Mist Dragon | `{0}: ~ gains flying.; {0}: ~ loses flying.` |
+| Mizzium Tank | `whenever you cast a noncreature spell, ~ becomes an artifact creature and gets +1/+1 until end of turn.` |
+| Molten Disaster | `if this spell was kicked, it has split second.` |
+| Monoist Circuit-Feeder | `when ~ enters, until end of turn, target creature you control gets +x/+0 and target creature an opponent controls gets -0/-x, where x is the number of artifacts you control.` |
+| Moon Girl and Devil Dinosaur | `whenever you draw your second card each turn, until end of turn, ~'s base power and toughness become 6/6 and they gain trample.` |
+| Ms. Marvel, Kamala Khan | `until end of turn, ~ gains "~'s base power is equal to the number of cards in your hand."` |
+| Mycosynth Golem | `artifact creature spells you cast have affinity for artifacts.` |
+| Mythos of Nethroi | `destroy target nonland permanent if it's a creature or if {g}{w} was spent to cast this spell.` |
+| Mzed, Mercenary Leader | `if ~ is on the battlefield or in your command zone and your deck's color identity is mono-red, creatures you control have haste.` |
+| Nameless Inversion | `target creature gets +3/-3 and loses all creature types until end of turn.` |
+| Nazgûl | `a deck can have up to 9 cards named ~.` |
+| Neurok Transmuter | `{u}: until end of turn, target artifact creature becomes blue and isn't an artifact.` |
+| Nightcreep | `all creatures become black and all lands become swamps until end of turn.` |
+| Nissa, Worldwaker | `those lands become 4/4 elemental creatures with trample.; they're still lands.` |
+| Oko, Lorwyn Liege // Oko, Shadowmoor Scion | `+2: up to 1 target creature gains all creature types.` |
+| Otherworldly Escort | `it's a spirit detective.` |
+| Paladin Danse, Steel Maverick | `exile ~: each creature you control that's an artifact or human gains indestructible until end of turn.` |
+| Paragon of the Amesha | `{w}{u}{b}{r}{g}: until end of turn, ~ becomes an angel, gets +3/+3, and gains flying and lifelink.` |
+| Peri Brown | `the first historic spell you cast each turn has convoke.` |
+| Phantasmal Form | `up to 2 target creatures each have base power and toughness 3/3, gain flying, and become blue illusions in addition to their other colors and types until end of turn.` |
+| Phyrexian Splicer | `{2}, {t}, choose flying, first strike, trample, or shadow: until end of turn, target creature with the chosen ability loses it and another target creature gains it.` |
+| Prismatic Dragon | `during your upkeep, ~ becomes a random color permanently.; {2}: ~ becomes a random color permanently.` |
+| PuPu UFO | `{3}: until end of turn, ~'s base power becomes equal to the number of towns you control.` |
+| Quandrix, the Proof | `instant and sorcery spells you cast from your hand have cascade.` |
+| Quicksilver Dragon | `{u}: if target spell has only 1 target and that target is ~, change that spell's target to another creature.` |
+| Rabid Attack | `until end of turn, any number of target creatures you control each get +1/+0 and gain "when ~ dies, draw a card."` |
+| Ral's Staticaster | `whenever ~ attacks, if you control a ral planeswalker, ~ gets +1/+0 for each card in your hand until end of turn.` |
+| Rammas Echor, Ancient Shield | `at the beginning of combat on your turn, creatures you control with defender gain exalted until end of turn.` |
+| Rapid Fire | `if it doesn't have rampage, that creature gains rampage 2 until end of turn.` |
+| Razorgrass Invoker | `{8}: ~ and up to 1 other target creature each get +3/+3 until end of turn.` |
+| Reckless Velocitaur | `whenever ~ saddles a mount or crews a vehicle during your main phase, that mount or vehicle gets +2/+0 and gains trample until end of turn.` |
+| Riptide Mangler | `{1}{u}: ~'s base power becomes equal to target creature's power.` |
+| Rise of the Hobgoblins | `{r/w}: red creatures and white creatures you control gain first strike until end of turn.` |
+| Robaran Mercenaries | `~ has all activated abilities of all legendary creatures you control.` |
+| Rookie Mistake | `target creature gets +0/+2 and another target creature gets -2/-0 until end of turn.` |
+| Run Wild | `until end of turn, target creature gains trample and "{g}: regenerate ~."` |
+| S.N.O.T. | `you may have ~ enter stuck to another creature named ~ if you do, all those creatures form a single creature.; ~'s power and toughness are each equal to the square of the number of cards named ~ stuck together to form it.` |
+| Sami, Wildcat Captain | `spells you cast have affinity for artifacts.` |
+| Samut, Tyrant of Naktamun | `instant and sorcery spells you control have split second.` |
+| Sanctified Charge | `white creatures you control also gain first strike until end of turn.` |
+| Sarah's Wings | `target creature or player gains flying until end of turn.` |
+| Savage Alliance | `creatures target player controls gain trample until end of turn.` |
+| Scalpelexis | `if 2 or more of those cards have the same name, repeat this process.` |
+| Scuttling Sentinel | `until end of turn, that creature becomes a blue crab in addition to its other types and gains hexproof.` |
+| Seluma, Light of Aysen | `a deck with this commander can have angel cards of any color identity and any basic land cards.` |
+| Sensei Golden-Tail | `that creature gains bushido 1 and becomes a samurai in addition to its other creature types.` |
+| Serene Sleuth | `then each creature you control is no longer goaded.` |
+| Seven Dwarves | `a deck can have up to 7 cards named ~.` |
+| Shadow Puppeteers | `whenever a creature you control with flying attacks, you may have it become a red dragon with base power and toughness 4/4 in addition to its other colors and types until end of turn.` |
+| Shadow of the Second Sun | `at the beginning of each of enchanted player's postcombat main phases, there is an additional beginning phase after this phase.` |
+| Shape Stealer | `whenever ~ blocks or becomes blocked by a creature, ~'s base power and toughness become equal to that creature's power and toughness until end of turn.` |
+| Shaper Parasite | `when ~ is turned face up, target creature gets +2/-2 or -2/+2 until end of turn.` |
+| Shay Cormac | `{1}: permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn.` |
+| Sigarda, Heron's Grace | `you and humans you control have hexproof.` |
+| Sigil Blessing | `target creature you control gets +3/+3 and other creatures you control get +1/+1 until end of turn.` |
+| Silumgar Scavenger | `it gains haste until end of turn if it exploited that creature.` |
+| Sita Varma, Masked Racer | `then you may have the base power and toughness of each other creature you control become equal to ~'s power until end of turn.` |
+| Skittish Valesk | `if you lose the flip, turn ~ face down.` |
+| Skulduggery | `target creature you control gets +1/+1 and target creature an opponent controls gets -1/-1 until end of turn.` |
+| Skulking Killer | `when ~ enters, target creature an opponent controls gets -2/-2 until end of turn if that opponent controls no other creatures.` |
+| Slab Hammer | `if you do, the creature gets +2/+2 until end of turn.` |
+| Slavering Nulls | `whenever ~ deals combat damage to a player, if you control a swamp, you may have that player discard a card.` |
+| Sloppity Bilepiper | `{2}, {t}, sacrifice a creature: the next creature spell you cast this turn has cascade.` |
+| Smoldering Stagecoach | `whenever ~ attacks, the next instant spell and the next sorcery spell you cast this turn each have cascade.` |
+| Sokenzan Renegade | `at the beginning of your upkeep, if a player has more cards in hand than each other player, the player who has the most cards in hand gains control of ~.` |
+| Sparkspitter | `it has trample, haste, and "at the beginning of the end step, sacrifice ~."` |
+| Speedway Fanatic | `whenever ~ crews a vehicle, that vehicle gains haste until end of turn.` |
+| Sphinx of the Second Sun | `at the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase.` |
+| Starke of Rath | `that permanent's controller gains control of ~.` |
+| Stegron the Dinosaur Man | `{1}{r}, discard this card: until end of turn, target creature you control gets +3/+1 and becomes a dinosaur in addition to its other types.` |
+| Stone Giant | `{t}: target creature you control with toughness less than ~'s power gains flying until end of turn.` |
+| Storm, Force of Nature | `whenever ~ deals combat damage to a player, the next instant or sorcery spell you cast this turn has storm.` |
+| Strider, Ranger of the North | `then if that creature has power 4 or greater, it gains first strike until end of turn.` |
+| Subgoyf | `~'s power and toughness are each equal to the number of different subtypes other than creature types among cards in all graveyards and its toughness is equal to that number plus 1.` |
+| Supersize | `target creature gets +3½/+3½ until end of turn.` |
+| Suspend | `if it doesn't have suspend, it gains suspend.` |
+| Swarm Surge | `colorless creatures you control also gain first strike until end of turn.` |
+| Sygg's Command | `creatures target player controls gain lifelink until end of turn.` |
+| Symbiote Spider-Man | `it gains this card's other abilities.` |
+| TARDIS | `whenever ~ attacks, if you control a time lord, the next spell you cast this turn has cascade and you may planeswalk.` |
+| Tangletrove Kelp | `at the beginning of each combat, other clues you control become 6/6 plant creatures in addition to their other types until end of turn.` |
+| Temur Battle Rage | `that creature also gains trample until end of turn if you control a creature with power 4 or greater.` |
+| Teval, Arbiter of Virtue | `spells you cast have delve.` |
+| The Fantasticar | `whenever you cast a noncreature spell, you may have ~ become an artifact creature until end of turn.` |
+| The First Sliver | `sliver spells you cast have cascade.` |
+| The Judge of Height | `~ gets +1/+0 for each creature on the battlefield that it's taller than.` |
+| The Magical City, New | `{4}: ~ becomes a 1/1 white, blue, and red human artist creature until end of turn.` |
+| The Sixth Seraph | `artifact spells you cast have demonstrate.` |
+| The Spear of Leonidas | `bull rush — it gains double strike until end of turn.` |
+| The Stasis Coffin | `{2}, {t}, exile ~: you gain protection from everything until your next turn.` |
+| The Swamp Kitten | `land creatures and/or creatures you control with menace get +1/+1.; at the beginning of combat on your turn, target swamp you control becomes a 0/0 black land creature and gains menace.; it's still a land.` |
+| The Ten Rings | `at the beginning of your end step, if you have fewer than 10 cards in hand, draw cards equal to the difference.` |
+| Thermal Flux | `target nonsnow permanent becomes snow until end of turn.; target snow permanent isn't snow until end of turn.` |
+| Thoughtbound Primoc | `at the beginning of your upkeep, if a player controls more wizards than each other player, the player who controls the most wizards gains control of ~.` |
+| Thran Forge | `{2}: until end of turn, target nonartifact creature gets +1/+0 and becomes an artifact in addition to its other types.` |
+| Thrumming Stone | `spells you cast have ripple 4.` |
+| Tifa's Limit Break | `somersault — {0} — target creature gets +2/+2 until end of turn.; meteor strikes — {2} — double target creature's power and toughness until end of turn.; final heaven — {6}{g} — triple target creature's power and toughness until end of turn.` |
+| Toolcraft Exemplar | `if you control 3 or more artifacts, it also gains first strike until end of turn.` |
+| Toph, Earthbending Master | `whenever you attack, earthbend x, where x is the number of experience counters you have.` |
+| Traitor's Clutch | `target creature gets +1/+0, becomes black, and gains shadow until end of turn.` |
+| Tsagan, Raider Warlord | `max speed — ~ has deathtouch and other creatures you control have first strike.` |
+| Tundra Kavu | `{t}: target land becomes a plains or an island until end of turn.` |
+| Unclaimed Cat | `if you're on the mirran team, ~ has lifelink.; if you're on the phyrexian team, ~ has toxic 1.` |
+| Unruly Krasis | `whenever ~ attacks, you may have the base power and toughness of another target creature you control become x/x until end of turn, where x is ~'s power.` |
+| Untap, Upkeep, Draw | `after this phase, there is an additional untap step.; after this phase, there is an additional upkeep step.; after this phase, there is an additional draw step.` |
+| Ursine Champion | `{5}{g}: ~ gets +3/+3 and becomes a bear berserker until end of turn.` |
+| Valko Indorian | `a deck with this commander can have phyrexian cards of any color identity and any basic land cards.` |
+| Veteran Motorist | `whenever ~ crews a vehicle, that vehicle gets +1/+1 until end of turn.` |
+| Veteran's Voice | `tap enchanted creature: target creature other than the creature tapped this way gets +2/+1 until end of turn.` |
+| Vhati il-Dal | `{t}: until end of turn, target creature has base power 1 or base toughness 1.` |
+| Vihaan, Goldwaker | `at the beginning of combat on your turn, you may have treasures you control become 3/3 construct assassin artifact creatures in addition to their other types until end of turn.` |
+| Viridescent Wisps | `target creature becomes green and gets +1/+0 until end of turn.` |
+| Walker of the Wastes | `~ gets +1/+1 for each land you control named wastes.` |
+| Walking Sponge | `{t}: target creature loses your choice of flying, first strike, or trample until end of turn.` |
+| Wall of Fortune | `you may tap an untapped wall you control to have any player reroll a die that player rolled.` |
+| Wand of Orcus | `whenever equipped creature attacks or blocks, it and zombies you control gain deathtouch until end of turn.` |
+| Wand of the Worldsoul | `{t}: the next spell you cast this turn has convoke.` |
+| Wargling | `whenever ~ attacks while you control a creature with power 4 or greater, until end of turn, ~ gets +1/+0 and creatures you control gain trample.` |
+| We Ride at Dawn | `legendary creature spells you cast have convoke.` |
+| Weed-Pruner Poplar | `at the beginning of your upkeep, target creature other than ~ gets -1/-1 until end of turn.` |
+| Whispering Specter | `if you do, that player discards a card for each poison counter they have.` |
+| Wild Mammoth | `at the beginning of your upkeep, if a player controls more creatures than each other player, the player who controls the most creatures gains control of ~.` |
+| Wishful Merfolk | `{1}{u}: ~ loses defender and becomes a human until end of turn.` |
+| Wispdrinker Vampire | `{5}{w}{b}: creatures you control with power 2 or less gain deathtouch and lifelink until end of turn.` |
+| Witherbloom, the Balancer | `instant and sorcery spells you cast have affinity for creatures.` |
+| Xathrid Slyblade | `{3}{b}: until end of turn, ~ loses hexproof and gains first strike and deathtouch.` |
+| Xu-Ifit, Osteoharmonist | `it's a skeleton in addition to its other types and has no abilities.` |
+| Yixlid Jailer | `cards in graveyards lose all abilities.` |
+| Zirilan of the Claw | `that dragon gains haste until end of turn.` |
+
 ### Unsupported Rooms (reference only; not actionable queue entries)
 
 These explain the remaining Room coverage denominator and must not be treated as implementation work: `Crude Abattoir // Unsavory Kitchen`, `Solitary Study // Endless Corridor`. Both return `NEVER_SUPPORTED` because their Alchemy halves are a permanent non-goal.
