@@ -45,3 +45,49 @@ def test_counters_and_untap_then_pronoun_grant_follow_the_same_target():
 
 def test_a_bare_grant_with_a_condition_or_unknown_keyword_stays_unclaimed():
     assert parse_effect_body('put a +1/+1 counter on target creature. it gains banana') is None
+
+
+def _protections(obj) -> set[str]:
+    return set(obj._granted_protections)
+
+
+def test_target_gains_fixed_protection_and_flag_keyword_until_end_of_turn():
+    eng = game()
+    target = board(eng, creature('Bear'), 'p1')
+    other = board(eng, creature('Other'), 'p1')
+    cast(eng, 'Target creature gains flying and protection from red and from artifacts until end of turn.', [target])
+    refresh(eng)
+    assert {'R', 'artifacts'} <= _protections(target) and not _protections(other)  # RULE 702.16a
+    assert 'flying' in _keywords(target) and 'flying' not in _keywords(other)
+    end_turn(eng)
+    assert not _protections(target) and 'flying' not in _keywords(target)  # RULE 611.2a: ends at cleanup
+
+
+def test_fixed_protection_grants_reject_groups_players_and_unknown_qualities():
+    for text in ('creatures you control gain protection from red until end of turn.',
+                 'target creature gains protection from each of your opponents until end of turn.',
+                 'target creature gains protection from goblins until end of turn.'):
+        assert parse_effect_body(text) is None or 'grant_protection_static' not in str(parse_effect_body(text))
+
+
+def test_chosen_color_protection_grant_uses_the_pick():
+    from tests.test_par217_becomes import pick
+    eng = game()
+    target = board(eng, creature('Bear'), 'p1')
+    cast(eng, 'Choose a color. Target creature gains protection from the chosen color until end of turn.', [target])
+    if eng.state.pending_choice is not None:
+        pick(eng, eng.state.pending_choice['options'][0]['id'])
+    refresh(eng)
+    assert len(_protections(target)) == 1  # RULE 702.16a: exactly the one chosen colour
+
+
+def test_x_targets_gain_chosen_color_protection():
+    from tests.test_par217_becomes import pick
+    eng = game()
+    bears = [board(eng, creature(f'Bear {i}'), 'p1') for i in range(3)]
+    cast(eng, 'Choose a color. X target creatures gain protection from the chosen color until end of turn.',
+         bears[:2])
+    if eng.state.pending_choice is not None:
+        pick(eng, eng.state.pending_choice['options'][0]['id'])
+    refresh(eng)
+    assert [len(_protections(b)) for b in bears] == [1, 1, 0]

@@ -711,6 +711,7 @@ base_pt_previous
 target_quoted_until_source_cast
 source_quoted_ability
 grant_until
+grant_fixed_protection
 lose_banding
 grant_until_previous
 pump_until

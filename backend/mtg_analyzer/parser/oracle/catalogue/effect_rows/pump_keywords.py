@@ -1024,6 +1024,66 @@ def _grant_until(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("grant_until", params)]
 
 
+#: "[`<TARGET>` / ~] gains [<flag keywords> and ]protection from `<red / artifacts / each color / ...>`[ and from `<...>`] until
+#: end of turn" (Crimson Acolyte, Keeper of Kookus, Tel-Jilad Defiance, Eldritch Immunity ...) -- the fixed-quality sibling of
+#: Gods Willing's "color of your choice" row and of the group-only fixed-colour row. RULE 702.16a: protection carries a
+#: quality, so the grant is one layer-6 `grant_protection_static` (the same static `becomes_characteristics` uses), parked by
+#: `grant_until` for the duration (RULE 611.2); flag keywords ride along as `extra_statics`. Groups and player-protection
+#: ("each of your opponents") stay unclaimed rather than guess an ``affects`` or a player static.
+_FIXED_PROTECTION_QUALITIES = {
+    "white": "white", "blue": "blue", "black": "black", "red": "red", "green": "green",
+    "artifacts": "artifacts", "creatures": "creatures", "each color": "all_colors",
+}
+_FIXED_PROTECTION_KINDS = ("creature", "permanent", "creature_you_control", "permanent_you_control")
+_PROTECTION_FROM_RE = re.compile(r"protection from (?P<q>[a-z ]+?)(?: and from (?P<q2>[a-z ]+))?")
+_GRANT_FIXED_PROTECTION_RE = compile_clause(
+    rf"(?:{TARGET}|(?P<selfref>{re.escape(SELF)})) gains? (?P<kw>[a-z, ]+?) until end of turn"
+)
+
+
+def _grant_fixed_protection(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    protections: list[str] = []
+    flag_text: list[str] = []
+    for part in re.split(r", | and (?!from )", m.group("kw")):
+        part = part.strip()
+        pm = _PROTECTION_FROM_RE.fullmatch(part)
+        if pm is None:
+            flag_text.append(part)
+            continue
+        for quality in (pm.group("q"), pm.group("q2")):
+            if quality is None:
+                continue
+            word = _FIXED_PROTECTION_QUALITIES.get(quality)
+            if word is None:
+                return None
+            protections.append(word)
+    if not protections:
+        return None
+    statics: list[dict] = [{"type": "grant_protection_static", "params": {"protections": protections}}]
+    if flag_text:
+        flags = split_keywords_with_parametric(" and ".join(flag_text))
+        if flags is None or flags[1] or not flags[0]:
+            return None
+        statics.append({"type": "grant_keyword", "params": {"keywords": flags[0]}})
+    params: dict = {"static": statics[0], "duration": "end_of_turn"}
+    if len(statics) > 1:
+        params["extra_statics"] = statics[1:]
+    if m.groupdict().get("selfref"):
+        params["target_kind"] = None
+        params["self_subject"] = True
+        for static in statics:
+            static["params"]["affects"] = "self"
+    else:
+        kind = resolve_target_kind(m.group("target"))
+        if not target_kind_allowed(kind, _FIXED_PROTECTION_KINDS):
+            return None
+        params["target_kind"] = kind
+        state_filter = pump_target_creature_filter(m)
+        if state_filter:
+            params["creature_filter"] = state_filter
+    return [EffectSpec("grant_until", params)]
+
+
 #: MEC-88's temporary-removal sibling of `_grant_until` — "target creature
 #: loses banding and all "bands with other" abilities until end of turn."
 #: (Tolaria's own body, minus its separate "activate only during any
@@ -1599,6 +1659,7 @@ ROWS: list[EffectHandler] = [
         ),
         _grant_until,
     ),
+    EffectHandler("grant_fixed_protection", _GRANT_FIXED_PROTECTION_RE, _grant_fixed_protection),
     # MEC-88: "target creature loses banding and all 'bands with other'
     # abilities until end of turn." (Tolaria's body) / "…loses all 'bands
     # with other' abilities until end of turn." (Shelkin Brownie).
