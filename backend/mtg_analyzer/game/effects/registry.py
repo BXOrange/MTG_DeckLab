@@ -52,7 +52,7 @@ from .assimilate import EFFECT_FACTORIES as _ASSIMILATE_FACTORIES
 from .enchanted_spell import EFFECT_FACTORIES as _ENCHANTED_SPELL_FACTORIES
 from .emblem_bodies import GainControlOfCastTargetsEffect, DelayReturnDyingSubjectEffect, CompleteTurnLifeLossEffect
 from .haunted import HauntedCreatureEffect
-from .loss_replacements import RecoverInsteadOfLosingEffect
+from .loss_replacements import InstallNextLossReplacementEffect, RecoverInsteadOfLosingEffect
 from . import become_copy_paid_exile  # noqa: F401
 from . import copy_player_creatures  # noqa: F401
 from . import exile_creature_token_copy  # noqa: F401
@@ -178,6 +178,7 @@ EffectRegistry.register("delay_return_dying_subject", lambda p: DelayReturnDying
     tapped=bool(p.get('tapped', False)), extra_counters=p.get('extra_counters'),
 ))
 EffectRegistry.register("recover_instead_of_losing", lambda p: RecoverInsteadOfLosingEffect())
+EffectRegistry.register("next_loss_replacement", lambda p: InstallNextLossReplacementEffect(p.get("effects")))
 EffectRegistry.register('linked_exile_permission', lambda p: StaticAbility(
     'linked_exile_permission', affects='controller', params=dict(p)))
 EffectRegistry.register("opponent_draw_step", lambda p: StaticAbility("opponent_draw_step", affects="controller"))

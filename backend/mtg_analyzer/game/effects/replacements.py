@@ -1934,6 +1934,8 @@ ReplacementRegistry.register('regenerate_self', lambda params: RegenerateSelfRep
 ReplacementRegistry.register("redirect_damage", _redirect_damage_replacement)
 ReplacementRegistry.register("prevent_damage_convert_counters", _prevent_damage_convert_counters_replacement)
 ReplacementRegistry.register("double_damage", _double_damage_replacement)
+ReplacementRegistry.register(
+    "lose_game_instead", lambda params: _lose_game_instead_replacement(params))
 ReplacementRegistry.register("additional_damage", _additional_damage_replacement)
 ReplacementRegistry.register("damage_floor_from_source_power", _damage_floor_from_source_power_replacement)
 ReplacementRegistry.register("double_counters", _double_counters_replacement)
@@ -1972,3 +1974,9 @@ ReplacementRegistry.register('counters_instead_of_empty_draw', CountersInsteadOf
 from .edict_riders import skip_draw_replacement, life_gain_to_draw_replacement
 ReplacementRegistry.register("skip_draw", skip_draw_replacement)
 ReplacementRegistry.register("life_gain_to_draw", life_gain_to_draw_replacement)
+
+
+def _lose_game_instead_replacement(params: dict[str, Any]) -> ReplacementEffect:
+    """"If you would lose the game, instead <body>" (RULE 104.3 / 614.1a) -- see `LoseGameInsteadReplacement`."""
+    from .loss_replacements import LoseGameInsteadReplacement
+    return LoseGameInsteadReplacement(params.get("effects"))
