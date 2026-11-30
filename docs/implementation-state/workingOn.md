@@ -47,3 +47,15 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## PAR-294 · Replacement effects
+
+- **Started / last update:** 2026-11-30 / 2026-11-30
+- **Goal of this run:** Work the measured `P2 Ersatzeffekte (would/instead)` package cluster by cluster (largest card unlock per effort first), including the named PAR-284/PAR-291 close items.
+- **Done:** nothing yet.
+- **In progress:** nothing.
+- **Next step:** Sub-cluster the package by replacement head and body (`find-fragments --axes`, `parser_probe.py blocked` SOLO counts) and take the largest shape. Named items: Unbreathing Horde (prevent damage and remove a +1/+1 counter instead); "if you would lose the game, instead ..." life sets (Exquisite Archangel, Lich's Mirror, Nira, Stunning Reversal, The Golden Throne, Enduring Angel). Grep the engine for existing replacement primitives (`game/effects/replacements.py`, `apply_replacements`) before writing "needs a new primitive".
+- **Decisions:** Selected by the orchestrator: highest `only` count among open tickets at v1101.
+- **Baselines / artefacts:** v1102, 27,023 / 35,444 covered. v1101 full-pool scan: `P2 Ersatzeffekte` 523 sentences / 515 touched / 292 only.
+- **Known failures:** None. The config-file test needs the ignored local config path; runs use the bundled example there temporarily.
+- **Residue:** The whole package.
