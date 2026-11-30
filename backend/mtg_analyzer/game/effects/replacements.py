@@ -1352,6 +1352,12 @@ def _substitute_token_replacement(params: dict[str, Any]) -> ReplacementEffect:
     from_token = str(params.get("from_token", ""))
     from_creature_tokens = bool(params.get("from_creature_tokens", False))
     from_any_tokens = bool(params.get("from_any_tokens", False))
+    #: "If 1 or more artifact tokens would be created under your control, that many 5/5 Dragons ... instead."
+    #: (Draconic Visitor)
+    from_artifact_tokens = bool(params.get("from_artifact_tokens", False))
+    #: ``"opponents"``: the creating player is an opponent of the source's controller ("If an opponent would create a
+    #: Clue, they create a Blood instead." — Bloodspatter Vampire); the default is the controller's own creations.
+    scope = str(params.get("scope", "you"))
     to = dict(params.get("to") or {})
     min_level = int(params.get("min_level", 0) or 0)
     effect = ReplacementEffect(
@@ -1362,10 +1368,15 @@ def _substitute_token_replacement(params: dict[str, Any]) -> ReplacementEffect:
 
     def _applies(event: GameEvent, _context: GameContext) -> bool:
         src = effect.source
-        if src is None or event.get("controller_id") != src.controller_id:
+        if src is None:
+            return False
+        creator = event.get("controller_id")
+        if (creator == src.controller_id) == (scope == "opponents"):
             return False
         if min_level and int((getattr(src, "counters", None) or {}).get("class_level", 1) or 1) < min_level:
             return False
+        if from_artifact_tokens:
+            return bool(to) and bool(event.get("is_artifact")) and not event.get("token_definition")
         if from_any_tokens:
             return bool(to) and not event.get("token_definition")
         if from_creature_tokens:
@@ -1373,7 +1384,13 @@ def _substitute_token_replacement(params: dict[str, Any]) -> ReplacementEffect:
         return bool(to) and event.get("token_name") == from_token
 
     def replace(event: GameEvent, context: GameContext) -> Optional[GameEvent]:
-        return event.copy_with(token_name=to.get("token_name", from_token), token_definition=dict(to))
+        changes: dict[str, Any] = {"token_name": to.get("token_name", from_token), "token_definition": dict(to)}
+        if from_artifact_tokens or to.get("named_token"):
+            # The substitute's own type line, so a later replacement does not match the original's (a 5/5 Dragon
+            # is no artifact token; a Blood is no creature).
+            changes.update(is_artifact=bool(to.get("is_artifact", bool(to.get("named_token")))),
+                           is_creature=not to.get("named_token"))
+        return event.copy_with(**changes)
 
     effect.replacement_fn = replace
     effect.condition = _applies  # RULE 616.1e — see _prevent_damage_replacement

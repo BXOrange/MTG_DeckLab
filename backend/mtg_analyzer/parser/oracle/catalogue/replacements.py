@@ -73,6 +73,42 @@ _ADDITIONAL_NAMED_TOKEN_INSTEAD_RE = re.compile(
     r"instead create those tokens plus an? additional (?P<name>treasure|clue|food|blood|mutagen) token",
     re.IGNORECASE,
 )
+#: "If 1 or more tokens would be created under your control, twice that many of those tokens are created instead."
+#: (Mondrak, Glory Dominus; Bard, King of Dale; Adrix and Nev; Elspeth, Storm Slayer; Exalted Sunborn) — the same
+#: RULE 614.1/111.5 token doubler as Doubling Season, worded as a creation event rather than "an effect".
+_DOUBLE_TOKENS_TWICE_RE = re.compile(
+    r"if 1 or more tokens would be created under your control, twice that many of those tokens are created instead",
+    re.IGNORECASE,
+)
+#: "If you would create a Food token, instead create a Food token and a Treasure token." (Bilbo, Fellow Conspirator):
+#: the original creation stands and one extra named token joins it, i.e. `additional_named_token` scoped to the kind.
+_NAMED_TOKEN_PLUS_ANOTHER_RE = re.compile(
+    r"if you would create an? (?P<only>treasure|clue|food|blood) token, instead create an? (?P=only) token "
+    r"and an? (?P<name>treasure|clue|food|blood) token",
+    re.IGNORECASE,
+)
+#: "If 1 or more tokens would be created under your control, those tokens plus a 1/1 green Frog creature token are
+#: created instead." (Quina, Qu Gourmet) — one extra creature token per creation (`additional_creature_tokens`,
+#: ``fixed_amount`` 1), unlike Chatterfang's "that many".
+_ADDITIONAL_CREATURE_TOKEN_RE = re.compile(
+    r"if 1 or more tokens would be created under your control, those tokens plus an? (?P<p>\d+)/(?P<t>\d+) "
+    r"(?P<color>white|blue|black|red|green) (?P<sub>[a-z]+) creature token are created instead",
+    re.IGNORECASE,
+)
+#: "If 1 or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with
+#: flying are created instead." (Draconic Visitor) — `substitute_token` from every artifact token.
+_SUBSTITUTE_ARTIFACT_TOKENS_RE = re.compile(
+    r"if 1 or more artifact tokens would be created under your control, that many (?P<p>\d+)/(?P<t>\d+) "
+    r"(?P<color>white|blue|black|red|green) (?P<sub>[a-z]+) creature tokens with (?P<kw>flying) are created instead",
+    re.IGNORECASE,
+)
+#: "If an opponent would create a Clue, they create a Blood instead." (Bloodspatter Vampire) — an opponent's
+#: creation of the named token is replaced by the other named token (`substitute_token`, ``scope`` opponents).
+_OPPONENT_NAMED_TOKEN_SWAP_RE = re.compile(
+    r"if an opponent would create an? (?P<frm>treasure|clue|food|blood)(?: token)?, they create an? "
+    r"(?P<to>treasure|clue|food|blood)(?: token)? instead",
+    re.IGNORECASE,
+)
 #: Doubling Season's counter-doubling line ("a permanent you control" —
 #: the real card's own wording; engine-side unscoped by ``kind``, but this
 #: specific sentence is target-controller-scoped in its own text).
@@ -629,10 +665,10 @@ def _standing_prevent_count_spec(m: "re.Match[str]") -> Optional[EffectSpec]:
 
 #: Effect types `replacement_clause_specs` can emit -- they bind through `ReplacementRegistry`, never `EffectRegistry`.
 REPLACEMENT_CLAUSE_EFFECT_TYPES: frozenset[str] = frozenset({
-    "additional_damage", "additional_named_token", "destroy_remove_counters", "die_to_exile", "double_counters",
+    "additional_creature_tokens", "additional_damage", "additional_named_token", "destroy_remove_counters", "die_to_exile", "double_counters",
     "double_damage",
     "double_tokens", "draw_instead", "draw_multiplier", "lose_game_instead", "optional_draw_dig", "gain_life_replacement", "heal_others_on_damage", "ignore_one", "prevent_damage",
-    "redirect_damage", "roll_dice_modifier", "win_instead_of_empty_draw",
+    "redirect_damage", "roll_dice_modifier", "substitute_token", "win_instead_of_empty_draw",
 })
 
 
@@ -682,6 +718,36 @@ def replacement_clause_specs(clause: str) -> Optional[list[EffectSpec]]:
         if m.group("only"):
             params["only_token"] = m.group("only").strip().capitalize()
         return [EffectSpec("additional_named_token", params)]
+
+    if _DOUBLE_TOKENS_TWICE_RE.fullmatch(text):
+        return [EffectSpec("double_tokens", {})]
+
+    m = _NAMED_TOKEN_PLUS_ANOTHER_RE.fullmatch(text)
+    if m is not None and m.group("only").lower() != m.group("name").lower():
+        return [EffectSpec("additional_named_token", {
+            "token_name": m.group("name").capitalize(), "only_token": m.group("only").capitalize()})]
+
+    m = _ADDITIONAL_CREATURE_TOKEN_RE.fullmatch(text)
+    if m is not None:
+        sub = m.group("sub").capitalize()
+        return [EffectSpec("additional_creature_tokens", {
+            "token_name": sub, "power": int(m.group("p")), "toughness": int(m.group("t")),
+            "colors": [_COLOR_WORDS[m.group("color").lower()]], "subtypes": [sub], "fixed_amount": 1})]
+
+    m = _SUBSTITUTE_ARTIFACT_TOKENS_RE.fullmatch(text)
+    if m is not None:
+        sub = m.group("sub").capitalize()
+        return [EffectSpec("substitute_token", {
+            "from_artifact_tokens": True,
+            "to": {"token_name": sub, "power": int(m.group("p")), "toughness": int(m.group("t")),
+                   "colors": [_COLOR_WORDS[m.group("color").lower()]], "subtypes": [sub],
+                   "keywords": [m.group("kw").lower()]}})]
+
+    m = _OPPONENT_NAMED_TOKEN_SWAP_RE.fullmatch(text)
+    if m is not None and m.group("frm").lower() != m.group("to").lower():
+        return [EffectSpec("substitute_token", {
+            "from_token": m.group("frm").capitalize(), "scope": "opponents",
+            "to": {"token_name": m.group("to").capitalize(), "named_token": True}})]
 
     if _DOUBLE_COUNTERS_RE.fullmatch(text):
         return [EffectSpec("double_counters", {})]

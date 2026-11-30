@@ -201,10 +201,12 @@ class TokensSagasMixin:
             # "If you would create a Fish token, create a 3/3 Shark instead." (Fisher's Talent): the
             # substitute is made in the original's place, and is not itself replaced again here — the
             # replacement chain (RULE 616.1) already ran before this point.
-            from ...services.token_database import synthesize_token_card
+            from ...services.token_database import default_token_database, synthesize_token_card
+            # RULE 111.10: a predefined token (Blood) keeps its own printed ability, so it comes from the catalogue.
+            named = default_token_database().get_token(substitute["token_name"]) if substitute.get("named_token") else None
             result.extend(self.create_token(
                 controller_id,
-                synthesize_token_card(
+                named if named is not None else synthesize_token_card(
                     name=substitute.get("token_name", "Creature"), power=substitute.get("power", 1),
                     toughness=substitute.get("toughness", 1), colors=substitute.get("colors", []),
                     subtypes=substitute.get("subtypes", []), keywords=substitute.get("keywords", []),
