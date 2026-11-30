@@ -38,6 +38,8 @@ from typing import Optional
 from ..spec import EffectSpec
 from .clause_primitives import EXCLUDES_SOURCE_PARAM
 from .damage_modifier_statics import damage_modifier_specs
+from .die_exile_statics import die_to_exile_then_specs
+from .draw_replacement_statics import draw_instead_specs
 from .loss_replacement_statics import lose_game_instead_specs
 from .prevention_statics import prevention_static_specs
 from .subgrammars import COLOR_LETTERS
@@ -629,7 +631,7 @@ def _standing_prevent_count_spec(m: "re.Match[str]") -> Optional[EffectSpec]:
 REPLACEMENT_CLAUSE_EFFECT_TYPES: frozenset[str] = frozenset({
     "additional_damage", "additional_named_token", "destroy_remove_counters", "die_to_exile", "double_counters",
     "double_damage",
-    "double_tokens", "draw_multiplier", "lose_game_instead", "optional_draw_dig", "gain_life_replacement", "heal_others_on_damage", "ignore_one", "prevent_damage",
+    "double_tokens", "draw_instead", "draw_multiplier", "lose_game_instead", "optional_draw_dig", "gain_life_replacement", "heal_others_on_damage", "ignore_one", "prevent_damage",
     "redirect_damage", "roll_dice_modifier", "win_instead_of_empty_draw",
 })
 
@@ -803,4 +805,4 @@ def replacement_clause_specs(clause: str) -> Optional[list[EffectSpec]]:
             return [spec]
 
     # PAR-216: the open object-phrase grammar behind the closed vocabulary above (combat/noncombat, hosts, redirects).
-    return prevention_static_specs(text) or damage_modifier_specs(text) or lose_game_instead_specs(text)
+    return prevention_static_specs(text) or damage_modifier_specs(text) or lose_game_instead_specs(text) or die_to_exile_then_specs(text) or draw_instead_specs(text)

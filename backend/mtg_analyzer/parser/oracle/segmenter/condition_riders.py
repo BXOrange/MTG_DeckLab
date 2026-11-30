@@ -527,7 +527,7 @@ LOOK_TOP_SELECT_RE = re.compile(
     # MEC-143 (Hoshi Sato): "…, where X is the number of creature types among non-Borg creatures you control."
     r"|, where x is (?P<measured>the number of creature types among [^.]+?))?"
     r"(?:\.\s*|, then\s+)"
-    r"put (?P<m>\d+) of (?:them|those cards) into your hand and the (?:rest|other)\s+"
+    r"put (?P<m>\d+)(?: of (?:them|those cards))? into your hand and the (?:rest|other)\s+"
     r"(?P<dest>on the bottom of your library in any order|"
     r"on the bottom of your library in a random order|"
     r"on top of your library in any order|"

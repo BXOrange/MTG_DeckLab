@@ -995,6 +995,9 @@ def _die_to_exile_replacement(params: dict[str, Any]) -> ReplacementEffect:
     #: "…instead exile that card **and create a 2/2 black Zombie creature token**" (Kalitas, Traitor of Ghet) —
     #: a token description (power/toughness/colors/subtypes/token_name) the source's controller creates.
     token = dict(params["create_token"]) if isinstance(params.get("create_token"), dict) else None
+    #: "...exile it instead. **When you do**, <body>" (Head of the Hunt, Nemata): RULE 603.12 reflexive trigger of the
+    #: replacement's source, queued once the exile has happened (spec dicts, built when it fires).
+    then_trigger = [dict(spec) for spec in params.get("then_trigger") or []]
     effect = ReplacementEffect(
         event_type=EventType.WOULD_DIE,
         replacement_fn=lambda e, c: e,
@@ -1035,6 +1038,8 @@ def _die_to_exile_replacement(params: dict[str, Any]) -> ReplacementEffect:
         if obj is None:
             return event  # already gone — let the normal path no-op
         context.engine.exile(obj)
+        if then_trigger and effect.source is not None:
+            context.enqueue_reflexive_trigger(then_trigger, effect.source)
         if token is not None and effect.source is not None:
             from ...services.token_database import synthesize_token_card  # avoid a services↔effects cycle
 
@@ -1935,6 +1940,8 @@ ReplacementRegistry.register("redirect_damage", _redirect_damage_replacement)
 ReplacementRegistry.register("prevent_damage_convert_counters", _prevent_damage_convert_counters_replacement)
 ReplacementRegistry.register("double_damage", _double_damage_replacement)
 ReplacementRegistry.register(
+    "draw_instead", lambda params: _draw_instead_replacement(params))
+ReplacementRegistry.register(
     "lose_game_instead", lambda params: _lose_game_instead_replacement(params))
 ReplacementRegistry.register("additional_damage", _additional_damage_replacement)
 ReplacementRegistry.register("damage_floor_from_source_power", _damage_floor_from_source_power_replacement)
@@ -1974,6 +1981,12 @@ ReplacementRegistry.register('counters_instead_of_empty_draw', CountersInsteadOf
 from .edict_riders import skip_draw_replacement, life_gain_to_draw_replacement
 ReplacementRegistry.register("skip_draw", skip_draw_replacement)
 ReplacementRegistry.register("life_gain_to_draw", life_gain_to_draw_replacement)
+
+
+def _draw_instead_replacement(params: dict[str, Any]) -> ReplacementEffect:
+    """"If you would draw a card, <body> instead" (RULE 614.1a) -- see `DrawInsteadReplacement`."""
+    from .draw_replacements import DrawInsteadReplacement
+    return DrawInsteadReplacement(params.get("effects"))
 
 
 def _lose_game_instead_replacement(params: dict[str, Any]) -> ReplacementEffect:

@@ -32,7 +32,7 @@ from .effect_rows.shared import EffectHandler, match_clause_reading
 from .clause_hooks import register_clause_matcher
 from .effect_rows import damage_copy
 from .effect_rows import damage_prevention
-from .effect_rows import draw_discard_cast, edicts, loss_instead, player_restrictions
+from .effect_rows import die_exile_turn, draw_discard_cast, draw_instead, edicts, loss_instead, player_restrictions
 from .effect_rows import life_loss
 from .effect_rows import destroy_exile_counter
 from .effect_rows import tap_return_zones
@@ -262,6 +262,8 @@ HANDLERS: list[EffectHandler] = [
     *delayed_steps.ROWS,
     *duration_bodies.ROWS,
     *player_restrictions.ROWS,  # PAR-290: RULE 305.1 / 601.3a one-shot player bars
+    *die_exile_turn.ROWS,  # PAR-294: RULE 614.1a turn-long "if a creature would die this turn, exile it instead"
+    *draw_instead.ROWS,  # PAR-294: RULE 614.1a one-shot "next time you would draw a card this turn, ... instead"
     *loss_instead.ROWS,  # PAR-294: RULE 614.1a one-shot "next time you would lose the game this turn, instead"
     *defending_player_chooses.ROWS,  # PAR-317: RULE 506.2 -- the defending player's own pick
     # PAR-216: last, so it only ever claims clauses no older row reads (the older en-Kor redirect row keeps its IR).
