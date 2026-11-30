@@ -7,9 +7,29 @@ from ..catalogue.effect_rows.costs_mana_limits import MAY_COST_THEN_CLAUSE, MAY_
 from ..catalogue.duration_phrase import FIXED_DURATION_PATTERN
 from .late import parse_effect_body
 
+#: "you may have <subject> get/gain ..." (RULE 603.5/603.3d): the subject is a target, a pronoun, the source or a
+#: plural creature group; the verb only carries the optional wording. A downside rider ("if you do, sacrifice it",
+#: Hazoret's Favor, Attack-in-the-Box) makes declining the real choice, so those keep their own optional reading.
 MAY_HAVE_TARGET_GET_RE = re.compile(
-    r"(\byou may )have (target (?:[a-z-]+ )*?creature|it|that creature) (get|gain) ", re.IGNORECASE
+    r"(\byou may )have (?P<subject>target (?:[a-z-]+ )*?creature(?: you control)?|target [a-z]+(?: you control)?"
+    r"|it|that creature|~"
+    r"|(?:other |all )?(?:[a-z]+ )?creatures(?: you control)?) (?P<verb>get|gain) "
+    r"(?![^.]*\.\s*if you do\b)",
+    re.IGNORECASE,
 )
+
+#: A plural group subject keeps the plural verb ("other attacking creatures get"), every singular one takes the "s".
+_PLURAL_GROUP_RE = re.compile(r"(?:(?:other|all) )?(?:[a-z]+ )?creatures(?: you control)?", re.IGNORECASE)
+
+
+def rewrite_may_have_get(body: str) -> str:
+    """"you may have X get/gain ..." read as "X gets/gains ..." (the optional wording only carries the verb)."""
+    def _sub(m: "re.Match[str]") -> str:
+        plural = _PLURAL_GROUP_RE.fullmatch(m.group("subject")) is not None
+        verb = m.group("verb") if plural else m.group("verb") + "s"
+        return f"{m.group(1)}{m.group('subject')} {verb} "
+    return MAY_HAVE_TARGET_GET_RE.sub(_sub, body)
+
 
 
 

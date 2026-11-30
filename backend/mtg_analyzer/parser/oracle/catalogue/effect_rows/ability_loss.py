@@ -24,6 +24,7 @@ from ..subgrammars import (
     TARGET,
 )
 from ...spec import EffectSpec
+from ..named_groups import battlefield_group, OF_OPPONENTS, OF_YOU
 from .shared import compile_clause, EffectHandler
 
 #: Kinds the layer-6 removal can address: permanents on the battlefield, never a player or a spell.
@@ -126,13 +127,38 @@ def _loses_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return _grant(m, subject)
 
 
+def _loses_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    """"[each] creature(s) <you control | your opponents control | target player controls> lose(s) all abilities ...".
+
+    RULE 611.2c: the group is fixed when the effect resolves (``lock_group``), so a creature that enters later is
+    unaffected. A "target player controls" group is scoped to the chosen player (`group_controller`, as the land
+    animation rows do), written for "you" and evaluated for that player."""
+    controller = m.group("controller")
+    scoped = controller == "target player controls"
+    group = battlefield_group(OF_OPPONENTS if controller == "your opponents control" else OF_YOU, "creature")
+    specs = _grant(m, {"target_kind": "player" if scoped else None, "lock_group": True,
+                       **({"group_controller": "target_player"} if scoped else {})})
+    if specs is None:
+        return None
+    params = specs[0].params
+    for static in [params["static"], *params.get("extra_statics", [])]:
+        static["params"]["affects"] = group
+    return specs
+
+
 def _loses_self(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if m.group("becomes"):
         return None  # the source may be a noncreature permanent, which would lose its other card types as well
     return _grant(m, {"self_subject": True, "target_kind": None})
 
 
+_GROUP_TAIL = (_TAIL.replace("loses all", "loses? all").replace(" and has base", " and (?:has|have) base")
+               .replace(" and becomes an?", " and becomes? an?"))
+_LOSES_GROUP_RE = compile_clause(
+    rf"(?:each )?creatures? (?P<controller>you control|your opponents control|target player controls) {_GROUP_TAIL}")
+
 ROWS: list[EffectHandler] = [
     EffectHandler("loses_all_abilities_self", _LOSES_SELF_RE, _loses_self),
+    EffectHandler("loses_all_abilities_group", _LOSES_GROUP_RE, _loses_group),
     EffectHandler("loses_all_abilities_target", _LOSES_TARGET_RE, _loses_target),
 ]

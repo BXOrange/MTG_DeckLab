@@ -49,7 +49,7 @@ from ..catalogue.static_handlers import static_condition
 from ..catalogue.subgrammars import OTHER_TARGET_PART_RE
 from ..spec import EffectSpec, ParserProvenance, TARGET_CHOOSER_OPPONENT
 from .optional_peel import (
-    MAY_HAVE_TARGET_GET_RE,
+    rewrite_may_have_get,
     MID_BODY_ITS_CONTROLLER_MAY_RE,
     MID_BODY_OPTIONAL_RE,
     PAY_ENERGY_THEN_PEEL_GUARD_RE,
@@ -725,7 +725,11 @@ def _parse_effect_body_inner(
     # "you may **have** target creature get -2/-2 until end of turn" (Blightcaster, Battle-Rattle Shaman, the
     # cycling trio, Painsmith, …): "have … get" is only how the optional wording carries the verb — the effect is
     # "target creature gets -2/-2", which every pump / keyword-grant row already reads.
-    body = MAY_HAVE_TARGET_GET_RE.sub(r"\g<1>\g<2> \g<3>s ", body)
+    body = rewrite_may_have_get(body)
+    # "you may have ~'s base power and toughness become 4/2 until end of turn" (Mirkwood Meditator): "have" only
+    # carries the verb of the possessive base-P/T row (RULE 613.4b); "you may" stays for the optional wrapper
+    # (RULE 603.5), since a base P/T set can be worse than the current P/T.
+    body = re.sub(r"\b(you may )?have (~'s base power and toughness become \d+/\d+)", r"\1\2", body, flags=re.IGNORECASE)
     # Choosing explicit targets here is the announcement's ordinary group;
     # the counter placement acts on every member (RULE 115.1a).
     body = re.sub(
@@ -735,7 +739,7 @@ def _parse_effect_body_inner(
     # RULE 608.2c: optional causative animation uses the same subject and
     # verb as ordinary animation; leave "you may" for the optional wrapper.
     body = re.sub(
-        r"\b(you may )?have (it|target land(?: you control)?) become (?=an? \d+/\d+ )",
+        r"\b(you may )?have (it|~|target land(?: you control)?) become (?=an? \d+/\d+ )",
         r"\1\2 becomes ", body, flags=re.IGNORECASE,
     )
 

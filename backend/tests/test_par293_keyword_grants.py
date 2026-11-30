@@ -222,3 +222,54 @@ def test_controllers_choice_protection_is_picked_by_the_targets_controller():
     foe_bear = board(eng, creature('Foe Bear'), 'p2')
     cast(eng, "Target creature gains protection from the color of its controller's choice until end of turn.", [foe_bear])
     assert eng.state.pending_choice['player_id'] == 'p2'
+
+
+def _lost(eng, obj) -> bool:
+    eng.recompute_continuous_effects()
+    return bool(getattr(obj, 'loses_all_abilities', False))
+
+
+def test_opponents_group_loses_all_abilities_and_gets_base_power_toughness():
+    eng = game()
+    foes = [board(eng, creature(f'Foe{i}', power=4, toughness=4, oracle_text='Flying'), 'p2') for i in range(2)]
+    mine = board(eng, creature('Mine', power=3, toughness=3, oracle_text='Flying'), 'p1')
+    cast(eng, 'Creatures your opponents control lose all abilities and have base power and toughness 1/1 '
+              'until end of turn.')
+    assert all(_lost(eng, f) and (f.power, f.toughness) == (1, 1) for f in foes)  # RULE 613.7f, 613.4b
+    assert not _lost(eng, mine) and (mine.power, mine.toughness) == (3, 3)
+    late = board(eng, creature('Late', power=4, toughness=4), 'p2')
+    assert (late.power, late.toughness) == (4, 4)  # RULE 611.2c: the group was fixed on resolution
+    end_turn(eng)
+    assert not _lost(eng, foes[0]) and (foes[0].power, foes[0].toughness) == (4, 4)
+
+
+def test_target_players_creatures_lose_abilities_and_become_a_frog():
+    eng = game()
+    victim = board(eng, creature('Victim', power=5, toughness=5, oracle_text='Flying'), 'p2')
+    mine = board(eng, creature('Mine', power=3, toughness=3), 'p1')
+    cast(eng, 'Each creature target player controls loses all abilities and becomes a blue Frog with base power '
+              'and toughness 1/1 until end of turn.', [eng.state.player_by_id('p2')])
+    assert _lost(eng, victim) and (victim.power, victim.toughness) == (1, 1)
+    assert (mine.power, mine.toughness) == (3, 3) and not _lost(eng, mine)
+
+
+def test_may_have_get_reads_as_the_plain_pump_and_a_downside_rider_does_not():
+    from mtg_analyzer.parser.oracle.segmenter.optional_peel import rewrite_may_have_get
+    assert rewrite_may_have_get('you may have other attacking creatures get +1/+1 until end of turn') == \
+        'you may other attacking creatures get +1/+1 until end of turn'
+    assert rewrite_may_have_get('you may have ~ gain flying') == 'you may ~ gains flying'
+    rider = 'you may have it get +4/+0 until end of turn. if you do, sacrifice it at the beginning of the next end step.'
+    assert rewrite_may_have_get(rider) == rider  # declining is the real choice: left to the optional wrapper
+    assert parse_effect_body('you may have other attacking creatures get +1/+1 until end of turn') is not None
+    # RULE 603.5: "you may" survives every "have ..." rewrite as the optional wrapper; declining stays possible.
+    for body in ("you may have ~'s base power and toughness become 4/2 until end of turn.",
+                 "you may have ~ get +1/+1 until end of turn.", "you may have target creature gain flying until end of turn."):
+        assert [s.type for s in parse_effect_body(body)] == ["optional"], body
+
+
+def test_may_have_source_become_and_base_power_toughness_cards_are_modeled():
+    from tests.test_par210_player_references import DB
+    from mtg_analyzer.parser.oracle.gate import parse_oracle
+    for name in ("Mirkwood Meditator", "Angel's Tomb", "Cultivator of Blades", "Sudden Spoiling"):
+        card = DB.get_card(name)
+        assert card is not None and parse_oracle(card).modeled, name
