@@ -1096,6 +1096,11 @@ class GameSession:
                     raise GameRefusal("choice_not_your_pick", name=actor.name)
                 if decider != pc_owner and actor.id != decider:
                     raise GameRuleRefusal("choice_controlled_by_other", name=actor.name)
+                # RULE 117.1 / 608.2d (PAR-296): in a shared game a choice addressed to a player (the "unless it deals
+                # damage to you" punisher's victim, an opponent's optional rider) is theirs alone to answer; the choice
+                # list already offers it only to them, and posting it for them is refused here.
+                if self.interactive_priority and actor.id != decider:
+                    raise GameRefusal("choice_not_your_pick", name=actor.name)
 
         # RULE 117.1: with priority genuinely being passed around, only the
         # player holding it may take an action. `legal_actions` already

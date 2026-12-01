@@ -79,6 +79,9 @@ class AssignNoCombatDamageEffect(PreventCombatDamageDealtEffect):
 #: vocabulary `library.py`'s power-damage effect shares): the attacker's defender and the random-opponent picks.
 _DAMAGE_OTHER_SELECTORS: frozenset[str] = frozenset({
     "attacked_object", "random_opponent", "random_opponent_or_planeswalker",
+    # RULE 608.2d / 109.5: the player the body runs as -- the chooser of an "unless <player> has ~ deal N damage to
+    # them" punisher (`OptionalEffect` with ``acting="chooser"`` stamps `GameContext.acting_player_id`).
+    "acting_player",
 })
 
 
@@ -811,6 +814,14 @@ class DealDamageEffect(GameEffect):
             # "it deals 1 damage to **you**" (Mana Vault) — the source's own
             # controller, and only them.
             player = _controller_of(self.source, context)
+            if player is not None:
+                context.deal_damage(player, amount, self.source)
+            return
+        if self.selector == "acting_player":
+            # "...unless that player has ~ deal 2 damage to them." (Blazing Salvo): the damage lands on whoever chose
+            # it; a source that left play still deals it (RULE 113.7a / 608.2h last known information).
+            acting = context.acting_player_id or context.resolving_controller_id
+            player = context.state.player_by_id(acting) if acting is not None else None
             if player is not None:
                 context.deal_damage(player, amount, self.source)
             return

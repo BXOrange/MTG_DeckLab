@@ -604,6 +604,11 @@ class OptionalEffect(_CompositeEffect):
         specs: list[TargetSpec] = []
         for effect in _build(self.inner_specs, self.source):
             specs.extend(effect.target_specs)
+        if self.unless:
+            # RULE 601.2c: in "<effect> unless <player> has ~ deal N damage to them" the main effect is the else body,
+            # and its target is announced like any other (the chooser is that target's controller).
+            for effect in _build(self.else_specs, self.source):
+                specs.extend(effect.target_specs)
         return specs
 
     def __init__(
@@ -615,8 +620,12 @@ class OptionalEffect(_CompositeEffect):
         else_effects: Optional[list[Any]] = None,
         if_you_do_from: Optional[int] = None,
         acting: Optional[str] = None,
+        unless: bool = False,
     ) -> None:
         super().__init__(effects, source)
+        #: RULE 118.12 / 608.2d "unless" punisher: ``effects`` is what the chosen player does to avoid the main
+        #: effect and ``else_effects`` *is* the main effect (so its targets are announced with the ability).
+        self.unless = bool(unless)
         #: ``"chooser"``: the body is run *as* the player who is asked ("**Each opponent may** put a +1/+1 counter on each
         #: creature **they** control", the Tempt cycle) -- every "you" in it is that player (RULE 109.5), through
         #: `GameContext.acting_player_id`. ``None`` keeps the ability's own controller acting.
@@ -1256,6 +1265,7 @@ EffectRegistry.register(
         else_effects=p.get("else_effects"),
         if_you_do_from=p.get("if_you_do_from"),
         acting=p.get("acting"),
+        unless=bool(p.get("unless", False)),
     ),
 )
 EffectRegistry.register(
