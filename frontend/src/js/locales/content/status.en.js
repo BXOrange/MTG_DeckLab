@@ -649,7 +649,7 @@ export default [
               ['full', 'Private hand exile with conditional draw or taxed owner play permission; exact card visits and resumable choices'],
               ['full', 'Temporary control with combat-trigger/type riders and exact captured references for delayed combat control'],
               ['full', 'Private per-player hand choices for simultaneous battlefield entry, repeat rounds, and draw for opponents who pass'],
-              ['partial', 'Total oracle-parser coverage (77.1% · 27,320 / 35,444, PARSER_VERSION 1119)'],
+              ['partial', 'Total oracle-parser coverage (77.2% · 27,351 / 35,444, PARSER_VERSION 1120)'],
               ['partial', 'Of which Commander-legal (80.6% · 26,261 / 32,595) — the subset relevant to Goldfish/Deck-Analyzer; remainder by cause in scripts/commander_tail_report.py'],
               ['full', 'Edicts with X, half or a third per player; simultaneous sacrifices after APNAP choices, optional payments and consequences when sacrificing is impossible'],
               ['full', 'Interactive choice instead of automation: which object to tap/sacrifice/return'],

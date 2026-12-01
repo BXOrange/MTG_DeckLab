@@ -721,6 +721,7 @@ pump_self_subject
 grant_self_subject_kw
 lose_previous_subject_kw
 copy_that_spell
+copy_for_each
 copy_that_ability
 pump_group_subject
 pump_group_subject_x
@@ -834,6 +835,7 @@ goad_that_player
 mirror_produced_mana
 become_copy_of_target
 become_copy_of_previous_subject
+become_copy_group_of_previous_subject
 become_copy_of_sacrificed
 assimilate_linked
 assimilate_graveyard

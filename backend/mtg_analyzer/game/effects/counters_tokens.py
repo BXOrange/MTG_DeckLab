@@ -3579,7 +3579,7 @@ class CreateTokenEffect(GameEffect):
     """
 
     #: `attach_host` values (see ``__init__``).
-    _ATTACH_HOSTS = ("target", "source", "previous_subject")
+    _ATTACH_HOSTS = ("target", "source", "previous_subject", "iteration_item")
 
     _CREATORS = frozenset(
         {
@@ -3698,7 +3698,8 @@ class CreateTokenEffect(GameEffect):
         #: "Create a Wicked Role token attached to [up to one] target creature" (RULE 303.4f/303.4g, 111.10): an Aura
         #: token that enters already attached to a host chosen first. ``attach_host`` is ``"target"`` (this effect's own
         #: RULE 115 requirement, ``attach_target_kind``, optional for "up to one"), ``"source"`` ("attached to it" in an
-        #: enters trigger) or ``"previous_subject"`` ("attached to it / that creature" after an earlier pick). With no
+        #: enters trigger), ``"previous_subject"`` ("attached to it / that creature" after an earlier pick) or
+        #: ``"iteration_item"`` (the member a "for each …" pass is on). With no
         #: legal host nothing is created at all (303.4g: an Aura token that can't enchant anything "isn't created").
         self.attach_host = attach_host if attach_host in self._ATTACH_HOSTS else None
         if self.attach_host == "target":
@@ -3926,6 +3927,10 @@ class CreateTokenEffect(GameEffect):
             host = next((t for t in (targets or []) if t is not None), None)
         elif self.attach_host == "source":
             host = self.source
+        elif self.attach_host == "iteration_item":
+            # RULE 101.4 / 303.4f: "for each creature …, create a Role token attached to that creature" -- one pass per
+            # member, each token entering attached to the member that pass is on.
+            host = getattr(context, "iteration_item", None)
         else:
             host = next((t for t in (getattr(context, "previous_targets", None) or []) if t is not None), None)
         if host is None or getattr(host, "zone", None) != Zone.BATTLEFIELD:
@@ -5029,6 +5034,40 @@ class BecomeCopyOfTargetUntilEndOfTurnEffect(GameEffect):
         if len(objs) < 2 or objs[0] is None or objs[1] is None or objs[0] is objs[1]:
             return  # a target became illegal — nothing becomes a copy of nothing (RULE 608.2b)
         context.become_copy_until_end_of_turn(objs[0], objs[1], self.add_types or None)
+
+
+class BecomeCopyGroupUntilEndOfTurnEffect(GameEffect):
+    """"Each other creature [you control] becomes a copy of **that creature** until end of turn[, except it isn't
+    legendary]." (Augmenter Pugilist, Loki, Nanogene Conversion, Naga Fleshcrafter) -- the creature an EARLIER clause chose
+    (`GameContext.previous_targets`, RULE 608.2c) is copied by every other creature in scope (RULE 707.2; the copiable values
+    are read as the effect begins to apply). The group is captured when this instruction resolves, so a creature that
+    enters later is unaffected (RULE 611.2c); recipients are not targets and keep their own token status, counters and
+    attachments (RULE 707.2). ``scope`` is ``"you"`` (the resolving controller's creatures) or ``"all"``; the copied creature
+    itself is never in the group. The until-end-of-turn copy layer ends at cleanup (RULE 514.2), like every sibling.
+    """
+
+    SCOPES = ("you", "all")
+
+    def __init__(self, source: Optional["GameObject"] = None, scope: str = "you", not_legendary: bool = False) -> None:
+        super().__init__(source)
+        self.scope = scope if scope in self.SCOPES else "you"
+        self.not_legendary = bool(not_legendary)
+
+    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        from ...models.game.game_object import Zone
+
+        copied = next((t for t in (getattr(context, "previous_targets", None) or []) if t is not None), None)
+        controller = _controller_of(self.source, context)
+        if copied is None or controller is None or getattr(copied, "zone", None) != Zone.BATTLEFIELD:
+            return  # nothing to copy: the chosen creature is gone (RULE 608.2b)
+        context.recompute()  # RULE 613: an earlier clause (a counter, a type change) may have changed what is a creature
+        group = [
+            obj for obj in list(context.state.battlefield)
+            if obj is not copied and obj.is_creature
+            and (self.scope == "all" or obj.controller_id == controller.id)
+        ]
+        for obj in group:
+            context.become_copy_until_end_of_turn(obj, copied, not_legendary=self.not_legendary)
 
 
 class BecomeCopyPermanentEffect(_BecomeCopyBase):

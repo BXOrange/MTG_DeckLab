@@ -588,6 +588,11 @@ _NAMED_TERMS: dict[str, str] = {
     "the number of experience counters you have": "experience_counters_you_have",
     "the amount of {e} you have": "energy_counters_you_have",  # PAR-284 / RULE 107.14 (Razorfield Ripper)
     "the number of dilemmas you've faced this turn": "dilemmas_faced_this_turn",  # RULE 700.17
+    # PAR-297 / RULE 903.8: the commander tax's own tally (`Player.commander_casts`), summed over the controller's commanders.
+    "the number of times you've cast your commander from the command zone this game": "commander_casts_this_game",
+    "the number of times you've cast a commander from the command zone this game": "commander_casts_this_game",
+    # PAR-297 / RULE 121.1: the cards the player has drawn so far this turn (`GameState.cards_drawn_this_turn`).
+    "the number of cards you've drawn this turn": "cards_drawn_this_turn",
     "the number of opponents you attacked this turn": "opponents_attacked_this_turn",  # Battlefront
     # PAR-284 milestone 23 / RULE 506.1: the same distinct-defender count over one combat phase (Custodi Soulcaller).
     "the number of players you attacked this combat": "opponents_attacked_this_combat",

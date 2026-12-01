@@ -1516,6 +1516,12 @@ def count_selector(
             return 0
         lost = getattr(state, "life_lost_this_turn", None) or {}
         return int(lost.get(controller_id, 0) or 0)
+    if selector == "cards_drawn_this_turn":
+        # RULE 121.1: "...for each card you've drawn this turn" (Fists of Flame, Thundering Djinn, Elenda and Azor) -- the
+        # controller's own per-turn tally (`GameState.cards_drawn_this_turn`, reset each turn).
+        if controller_id is None:
+            return 0
+        return int((getattr(state, "cards_drawn_this_turn", None) or {}).get(controller_id, 0) or 0)
     if selector == "opponents_life_lost_this_turn":
         # "…where X is the total amount of life your opponents lost this turn." (Florian, Voldaren Scion; Rakdos, Lord of
         # Riots' "for each 1 life your opponents have lost this turn") — RULE 119.3, summed over every opponent.

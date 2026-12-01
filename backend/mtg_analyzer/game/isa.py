@@ -561,6 +561,7 @@ _ALIAS_TYPES: dict[str, str] = {
     "copy_for_duration": "copy_object",  # PAR-223: shared clock/recipient/template axes
     "become_copy_of_imprinted_until_eot": "copy_object",  # Dermotaxi — the copied object is the Imprint-exiled card
     "become_copy_of_target_until_eot": "copy_object",
+    "become_copy_group_until_eot": "copy_object",
     "become_prepared": "set_status",
     "become_unprepared": "set_status",  # RULE 723.3b
     "remove_from_combat": "set_status",  # RULE 506.4 — Observed Stasis

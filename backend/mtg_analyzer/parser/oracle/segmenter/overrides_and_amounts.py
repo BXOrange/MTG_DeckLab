@@ -578,6 +578,10 @@ _FOR_EACH_AMOUNTS: dict[str, dict[str, Any]] = {
     "time you've cast your commander from the command zone this game": {
         "kind": "count_selector", "selector": "commander_casts_this_game",
     },
+    # PAR-297 / RULE 121.1: "for each card you've drawn this turn" -- the per-turn draw tally (`cards_drawn_this_turn`).
+    "card you've drawn this turn": {"kind": "count_selector", "selector": "cards_drawn_this_turn"},
+    "cards you've drawn this turn": {"kind": "count_selector", "selector": "cards_drawn_this_turn"},
+    "the number of cards you've drawn this turn": {"kind": "count_selector", "selector": "cards_drawn_this_turn"},
     # RULE 705 (PAR-151): the flips of this resolution's coin-flip instruction, by result.
     "flip you win": {"kind": "coin_flips", "won": True},
     "flip you won": {"kind": "coin_flips", "won": True},

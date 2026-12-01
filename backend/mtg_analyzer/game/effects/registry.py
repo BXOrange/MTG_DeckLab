@@ -3530,6 +3530,13 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
+    # "Each other creature [you control] becomes a copy of that creature until end of turn." (Augmenter Pugilist, Loki)
+    "become_copy_group_until_eot",
+    lambda p: BecomeCopyGroupUntilEndOfTurnEffect(
+        scope=p.get("scope", "you"), not_legendary=bool(p.get("not_legendary", False)),
+    ),
+)
+EffectRegistry.register(
     # "{2}{U}: ~ becomes a copy of another target creature." (Shameless
     # Charlatan) — the *permanent* (non-reverting) sibling of the row above.
     "become_copy_permanent",

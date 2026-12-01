@@ -1046,7 +1046,7 @@ def token_keywords(text: str) -> Optional[list[str]]:
 #: `services/token_database.py`'s `data/tokens.json` actually defines with
 #: their own real abilities (a Treasure's mana ability, a Clue's sacrifice-
 #: to-draw, a Food's sacrifice-to-gain-life, a Blood's discard-and-draw).
-#: Deliberately **not** every name real cards print (Map/Gold/Incubator/
+#: Deliberately **not** every name real cards print (Gold/Incubator/
 #: Powerstone aren't in that JSON yet) — claiming one of those here would silently synthesize a
 #: blank token missing its real ability (`CreateTokenEffect.apply`'s
 #: fallback), the exact half-resolved outcome docs/09's fail-closed
@@ -1055,6 +1055,8 @@ def token_keywords(text: str) -> Optional[list[str]]:
 NAMED_TOKEN_WORDS: dict[str, str] = {
     "treasure": "Treasure", "clue": "Clue", "food": "Food", "blood": "Blood", "mutagen": "Mutagen",
     "powerstone": "Powerstone", "lander": "Lander", "junk": "Junk",
+    # RULE 111.10: Map (explores on sacrifice), Heartwood and Vibranium are predefined tokens too (PAR-297).
+    "map": "Map", "heartwood": "Heartwood", "vibranium": "Vibranium",
 }
 
 

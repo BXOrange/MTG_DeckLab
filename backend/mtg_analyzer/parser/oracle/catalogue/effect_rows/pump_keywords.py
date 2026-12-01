@@ -81,6 +81,31 @@ def _copy_that_spell(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec("copy_spell", params)]
 
 
+#: PAR-297: "When you cast this spell, **copy it for each time you've cast your commander from the command zone this
+#: game**[. You may choose new targets for the copies.]" (Empyrial Storm, Echo Storm, Fury Storm, Genesis Storm, Hatut,
+#: Skull Storm). RULE 702.40-style counting: the copy count is read when the trigger resolves, from the shared amount
+#: grammar's named selector (RULE 903.8's commander-cast tally), never from a number frozen at cast time. RULE 707.10:
+#: each copy is created on the stack, not cast, so no cast trigger fires for it; RULE 707.10c: the retargeting rider
+#: is optional, and without it every copy keeps the original's targets.
+_COPY_FOR_EACH_RE = compile_clause(
+    r"copy (?:that spell|it) for each (?P<phrase>[a-z' ]+?)"
+    r"(?:\.\s*(?P<retarget>you may choose new targets for the copies))?"
+)
+
+
+def _copy_for_each(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    # "for each time you've cast ..." is the plural count phrase "the number of times you've cast ..." (`count_phrase`).
+    selector = parse_amount_phrase(f"the number of {re.sub(r'^time ', 'times ', m.group('phrase'))}")
+    # Only a named selector can scale a copy count (`CopySpellEffect.count_selector`); anything else stays unclaimed.
+    if not isinstance(selector, str):
+        return None
+    return [EffectSpec("copy_spell", {
+        "spell_from_trigger_event": "instance_id",
+        "count_selector": selector,
+        "choose_new_targets": bool(m.group("retarget")),
+    })]
+
+
 #: PAR-244 (Rowan's Talent): "whenever you activate a loyalty ability of enchanted planeswalker, **copy that
 #: ability**. You may choose new targets for the copy." RULE 707.10: the copy is not activated (no
 #: `ACTIVATED_ABILITY` event, no loyalty cost paid, so it never counts against RULE 606.3's once-per-turn limit).
@@ -1661,6 +1686,7 @@ ROWS: list[EffectHandler] = [
         requires=ClauseReading(previous_subject=True),
     ),
     EffectHandler("copy_that_spell", _COPY_THAT_SPELL_RE, _copy_that_spell),
+    EffectHandler("copy_for_each", _COPY_FOR_EACH_RE, _copy_for_each),
     EffectHandler("copy_that_ability", _COPY_THAT_ABILITY_RE, _copy_that_ability),
     EffectHandler(
         "pump_group_subject",

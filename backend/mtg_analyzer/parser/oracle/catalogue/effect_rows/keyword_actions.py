@@ -1773,6 +1773,27 @@ _BECOME_COPY_SACRIFICED_RE = compile_clause(
 )
 
 
+#: PAR-297 / RULE 707.2: "each other creature [you control] becomes a copy of it / that creature until end of turn[, except
+#: it isn't legendary]" (Augmenter Pugilist, Nanogene Conversion, Naga Fleshcrafter) and Loki's "each creature you control
+#: other than the chosen creature becomes a copy of that creature ...". The copied creature is the one an earlier clause chose
+#: (`previous_subject`); it is never part of the group. Only the until-end-of-turn form is read (the permanent form, Infinite
+#: Reflection, has other riders), and the sole "except" this reads is the legendary one (RULE 707.9b exceptions it cannot
+#: model leave the clause unclaimed).
+_BECOME_COPY_GROUP_RE = compile_clause(
+    r"each (?:other creature(?P<you> you control)?|creature you control other than the chosen creature) "
+    r"becomes? a copy of (?:it|that creature) until end of turn"
+    r"(?:,? except (?:it|those creatures) (?:isn't|aren't) legendary)?"
+)
+
+
+def _become_copy_group(m: re.Match[str]) -> list[EffectSpec]:
+    text = m.group(0)
+    return [EffectSpec("become_copy_group_until_eot", {
+        "scope": "you" if m.group("you") or "other than the chosen" in text else "all",
+        "not_legendary": "legendary" in text,
+    })]
+
+
 def _become_copy_of_previous(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     extra = _become_copy_params(m)
     if extra is None:
@@ -2333,6 +2354,12 @@ ROWS: list[EffectHandler] = [
         "become_copy_of_previous_subject",
         _BECOME_COPY_PREVIOUS_RE,
         _become_copy_of_previous,
+        requires=ClauseReading(previous_subject=True),
+    ),
+    EffectHandler(
+        "become_copy_group_of_previous_subject",
+        _BECOME_COPY_GROUP_RE,
+        _become_copy_group,
         requires=ClauseReading(previous_subject=True),
     ),
     # The sacrificed creature is named outright (a cost's last-known object), so no previous-subject reading is needed.

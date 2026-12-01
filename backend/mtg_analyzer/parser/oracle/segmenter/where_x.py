@@ -1523,6 +1523,10 @@ def leading_for_each_object_specs(body: str, *, reading: ClauseReading = STANDAL
                 and spec.params.get("referent") in ("previous_subject", "previous_player")):
             effects.append({"type": spec.type, "params": {**spec.params, "referent": "iteration"}})
             continue
+        if spec.type == "create_token" and spec.params.get("attach_host") == "previous_subject":
+            # PAR-297 / RULE 303.4f: "create a Role token attached to that creature" -- the pass's own member is the host.
+            effects.append({"type": spec.type, "params": {**spec.params, "attach_host": "iteration_item"}})
+            continue
         if spec.params.get("referent") not in _ITERATION_REFERENTS or names_a_target(spec):
             return None
         entry: dict[str, Any] = {
