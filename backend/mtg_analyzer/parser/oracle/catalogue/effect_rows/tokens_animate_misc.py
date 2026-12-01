@@ -741,6 +741,29 @@ def _create_named_noncreature_token(m: re.Match[str]) -> Optional[list[EffectSpe
     return [EffectSpec("create_token", params)]
 
 
+#: PAR-297 / RULE 301.7 / 111.10: "create a 3/2 colorless Vehicle artifact token [named Zeppelin] with [flying and] crew 1" (Mu Yanling,
+#: Lita, Spaghetti Junction's first clause). A Vehicle token is an Artifact -- Vehicle whose N/N is its printed Vehicle power and
+#: toughness (`create_token`'s ``vehicle``, as Pia Nalaar's), not a creature until crewed; its Crew line (and any plain evasion keyword
+#: the same sentence grants) is the token's own oracle text. Only these keywords are read; any other ability stays unclaimed.
+_VEHICLE_TOKEN_KEYWORDS = ("flying", "trample", "haste", "vigilance", "reach", "menace")
+_CREATE_VEHICLE_TOKEN_RE = compile_clause(
+    r"create an? (?P<p>\d+)/(?P<t>\d+) colorless vehicle artifact token(?: named (?P<tname>[a-z][a-z' -]*?))?"
+    rf" with (?P<kws>(?:(?:{'|'.join(_VEHICLE_TOKEN_KEYWORDS)}) and )*)crew (?P<crew>\d+)"
+)
+
+
+def _create_vehicle_token(m: re.Match[str]) -> list[EffectSpec]:
+    words = re.findall(r"[a-z]+", m.group("kws") or "")
+    keywords = [w for w in words if w in _VEHICLE_TOKEN_KEYWORDS]
+    text_lines = [", ".join(w.capitalize() for w in keywords)] if keywords else []
+    return [EffectSpec("create_token", {
+        "count": 1, "power": int(m.group("p")), "toughness": int(m.group("t")), "colors": [], "subtypes": ["Vehicle"],
+        "keywords": [*keywords, "Crew"], "is_artifact": True, "vehicle": True,
+        "token_name": (m.group("tname") or "Vehicle").title(),
+        "oracle_text": "\n".join([*text_lines, f"Crew {m.group('crew')}"]),
+    })]
+
+
 #: The one land-token ability printed today: "{T}: Add one mana of any color." (RULE 605.1a). Whole-ability match,
 #: so any other body stays unclaimed; the mana model reads the canonical casing, not the normalized lower case.
 _LAND_TOKEN_ANY_COLOR_MANA_RE = re.compile(r"\{t\}: add (?:1|one) mana of any color\.?")
@@ -2564,6 +2587,7 @@ ROWS: list[EffectHandler] = [
         "create_named_noncreature_token", _CREATE_NAMED_NONCREATURE_TOKEN_RE, _create_named_noncreature_token,
     ),
     EffectHandler("create_name_first_token", _CREATE_NAME_FIRST_TOKEN_RE, _create_named_noncreature_token),
+    EffectHandler("create_vehicle_token", _CREATE_VEHICLE_TOKEN_RE, _create_vehicle_token),
     EffectHandler(
         "create_named_token_quoted_cda",
         _CREATE_NAMED_TOKEN_QUOTED_CDA_RE,

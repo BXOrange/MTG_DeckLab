@@ -838,6 +838,7 @@ mirror_produced_mana
 become_copy_of_target
 become_copy_of_np
 become_copy_of_np_it
+become_copy_pair
 become_copy_of_previous_subject
 become_copy_group_of_previous_subject
 become_copy_of_sacrificed
@@ -944,6 +945,7 @@ create_token
 create_named_land_token
 create_named_noncreature_token
 create_name_first_token
+create_vehicle_token
 create_named_token_quoted_cda
 create_named_legendary_token
 create_named_then_create_token_and_attach

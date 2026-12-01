@@ -1791,6 +1791,46 @@ def _become_copy_of_np(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("become_copy_until_eot" if m.group("eot") else "become_copy_permanent", params)]
 
 
+#: PAR-297 / RULE 707.2: the two-target exchange "target <thing> becomes a copy of [another | a second] target <thing>[ until end
+#: of turn | until your next turn][, except it isn't legendary]" (True Polymorph, Shuri, Shapesharer). The first target is the
+#: object that changes, the second the object copied; both are announced together (RULE 115.1). "another" makes the second
+#: target differ from the first (RULE 115.3); without it the same object may be chosen twice. No duration phrase is a copy with
+#: no duration (RULE 707.2). The only "except" read is the legendary / added-type one the effect models (RULE 707.9b).
+_BECOME_COPY_PAIR_NOUN = r"(?:artifact or creature|artifact|creature|[a-z-]+)"
+_BECOME_COPY_PAIR_RE = compile_clause(
+    rf"target (?P<s_noun>{_BECOME_COPY_PAIR_NOUN})(?P<s_you> you control)? becomes? a copy of "
+    rf"(?P<ref>another |a second )?target (?P<c_noun>artifact or creature|artifact|creature)(?P<c_you> you control)?"
+    r"(?P<dur> until end of turn| until your next turn)?(?:,? except (?P<tail>.+))?"
+)
+#: The effect params the two-target become-a-copy effect carries from an "except" tail; any other piece fails closed.
+_BECOME_COPY_PAIR_TAIL_KEYS = frozenset({"not_legendary", "add_types"})
+
+
+def _become_copy_pair(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    extra = _become_copy_params(m)
+    if extra is None or not set(extra) <= _BECOME_COPY_PAIR_TAIL_KEYS:
+        return None
+    subject_noun = m.group("s_noun")
+    if subject_noun in ("artifact or creature", "artifact", "creature"):
+        subject_kind, subject_filter = resolve_target_kind(f"target {subject_noun}{m.group('s_you') or ''}"), None
+    else:
+        # "target Shapeshifter": a creature of that subtype (vocabulary shared with the copy-token noun phrases).
+        subject_kind, subject_filter = ("creature_you_control" if m.group("s_you") else "creature"), copy_np_filter("", subject_noun)
+        if subject_filter is None:
+            return None
+    copy_kind = resolve_target_kind(f"target {m.group('c_noun')}{m.group('c_you') or ''}")
+    if subject_kind is None or copy_kind is None:
+        return None
+    params: dict = {"target_kind": subject_kind, "copy_target_kind": copy_kind, **extra}
+    if subject_filter:
+        params["creature_filter"] = subject_filter
+    if m.group("ref") == "another ":
+        params["distinct"] = True
+    if m.group("dur"):
+        params["duration"] = "your_next_turn" if "next turn" in m.group("dur") else "end_of_turn"
+    return [EffectSpec("become_copy_of_target", params)]
+
+
 #: "~ becomes a copy of **that creature / that card / it**[ until end of turn][, except …]" (Unstable Shapeshifter,
 #: Cemetery Puca, Vesuvan Drifter) — the copied object is not a target of this clause: the creature an earlier clause or
 #: the trigger's own subject named (`GameContext.previous_targets`, RULE 608.2c), read through the clause reading.
@@ -2389,6 +2429,7 @@ ROWS: list[EffectHandler] = [
         "become_copy_of_np_it", _BECOME_COPY_NP_IT_RE, _become_copy_of_np, requires=ClauseReading(self_subject=True),
         fallback_for=("become_copy_of_target",),
     ),
+    EffectHandler("become_copy_pair", _BECOME_COPY_PAIR_RE, _become_copy_pair),
     EffectHandler(
         "become_copy_of_previous_subject",
         _BECOME_COPY_PREVIOUS_RE,

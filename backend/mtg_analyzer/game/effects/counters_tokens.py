@@ -5006,15 +5006,25 @@ class BecomeCopyUntilEndOfTurnEffect(_BecomeCopyBase):
 
 class BecomeCopyOfTargetUntilEndOfTurnEffect(GameEffect):
     """"Target `<kind>` you control becomes a copy of **another** target `<kind>` you control until end of turn,
-    except it's an artifact in addition to its other types." (Saheeli, Sublime Artificer) — the two-target sibling of
+    except it's an artifact in addition to its other types." (Saheeli, Sublime Artificer) -- the two-target sibling of
     `BecomeCopyUntilEndOfTurnEffect` (whose copier is always the source): ``targets[0]`` becomes a copy of
-    ``targets[1]`` (RULE 707.2), reverted at cleanup (RULE 514.2) through the same `become_copy_until_end_of_turn`
-    snapshot. The two requirements are announced together via ``extra_target_specs`` (RULE 115.1, printed order).
+    ``targets[1]`` (RULE 707.2). The two requirements are announced together via ``extra_target_specs`` (RULE 115.1,
+    printed order).
+
+    PAR-297: the same two-target shape in its other printed forms. ``duration`` is ``"end_of_turn"`` (default; reverts at
+    cleanup, RULE 514.2), ``"your_next_turn"`` (Shapesharer; the shared continuous-effect clock, RULE 611.2b) or ``None``
+    (True Polymorph: no duration, so the copy effect lasts as long as the first target stays on the battlefield,
+    RULE 707.2). ``distinct`` is "**another** target" (RULE 115.3: the same object may otherwise be chosen once for each
+    instance of "target", which Shapesharer's rulings confirm). ``not_legendary`` is RULE 707.9b's "except it isn't legendary"
+    (Shuri). RULE 608.2b: if either target is illegal on resolution the effect does nothing (True Polymorph's and
+    Shapesharer's rulings), since the engine hands this effect only the targets still legal.
 
     With ``group_word``, each matching permanent the resolving controller
     controls copies the sole target instead. The group is captured at
     resolution, without targeting its members (Gwyndala, the Progeny).
     """
+
+    DURATIONS = ("end_of_turn", "your_next_turn", None)
 
     def __init__(
         self,
@@ -5023,13 +5033,40 @@ class BecomeCopyOfTargetUntilEndOfTurnEffect(GameEffect):
         copy_target_kind: str = "artifact_or_creature_you_control",
         add_types: Optional[list[str]] = None,
         group_word: Optional[str] = None,
+        duration: Optional[str] = "end_of_turn",
+        not_legendary: bool = False,
+        distinct: bool = True,
+        creature_filter: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
         self.group_word = group_word
-        self.target_spec = TargetSpec(kind=copy_target_kind if group_word else target_kind)
+        self.duration = duration if duration in self.DURATIONS else "end_of_turn"
+        self.not_legendary = bool(not_legendary)
+        self.target_spec = TargetSpec(
+            kind=copy_target_kind if group_word else target_kind,
+            creature_filter=None if group_word else (dict(creature_filter) if creature_filter else None),
+        )
         if not group_word:
-            self.extra_target_specs = (TargetSpec(kind=copy_target_kind, distinct_from_others=True),)
+            self.extra_target_specs = (TargetSpec(kind=copy_target_kind, distinct_from_others=bool(distinct)),)
         self.add_types = list(add_types or [])
+
+    def _become(self, context: GameContext, obj: Any, template: Any) -> None:
+        """Apply one copy with this effect's duration (RULE 707.2 / 611.2)."""
+        if self.duration == "end_of_turn":
+            context.become_copy_until_end_of_turn(obj, template, self.add_types or None, not_legendary=self.not_legendary)
+        elif self.duration is None:
+            context.become_copy(obj, template, self.add_types or None, not_legendary=self.not_legendary)
+        else:
+            from .. import copy_mechanics, durations
+
+            clock = durations.stamp(SimpleNamespace(), context, self.source, self.duration, None, obj)
+            copy_mechanics.become_copy(
+                obj, template, self.add_types or None, not_legendary=self.not_legendary, duration=self.duration,
+            )
+            obj._duration_copy_layers[-1].update(
+                duration=clock.duration, duration_data=clock.duration_data,
+                source_id=getattr(self.source, "instance_id", None), object_ids=clock.object_ids,
+            )
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         if self.group_word:
@@ -5043,12 +5080,15 @@ class BecomeCopyOfTargetUntilEndOfTurnEffect(GameEffect):
             copiers = [obj for obj in context.state.permanents_controlled_by(controller.id)
                        if continuous.matches_permanent_word(obj, self.group_word)]
             for obj in copiers:
-                context.become_copy_until_end_of_turn(obj, target, self.add_types or None)
+                self._become(context, obj, target)
             return
         objs = [t for t in (targets or [])]
-        if len(objs) < 2 or objs[0] is None or objs[1] is None or objs[0] is objs[1]:
+        if len(objs) < 2 or objs[0] is None or objs[1] is None:
             return  # a target became illegal — nothing becomes a copy of nothing (RULE 608.2b)
-        context.become_copy_until_end_of_turn(objs[0], objs[1], self.add_types or None)
+        if objs[0] is objs[1] and self.extra_target_specs[0].distinct_from_others:
+            return
+        self._become(context, objs[0], objs[1])
+        context.recompute()
 
 
 class BecomeCopyGroupUntilEndOfTurnEffect(GameEffect):

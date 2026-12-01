@@ -243,7 +243,7 @@ def test_pronoun_follow_up_binds_the_previous_target():
 @pytest.mark.parametrize('text', [
     'Target creature becomes a blorp with base power and toughness 2/2 until end of turn.',  # unknown type word
     'Target creature becomes blue and isn\'t an artifact until end of turn.',
-    'Target creature becomes a copy of target artifact.',
+    'Target creature becomes a copy of target land.',  # PAR-297: the two-target copy shape reads artifact/creature operands only
 ])
 def test_unrecognised_bodies_stay_unclaimed(text):
     assert parse_effect_body(text) is None

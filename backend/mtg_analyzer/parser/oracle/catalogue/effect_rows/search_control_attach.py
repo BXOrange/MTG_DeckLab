@@ -1951,6 +1951,7 @@ _TRIGGER_COPY_SPELL_RE = compile_clause(
 _TARGETED_STACK_COPY_RE = compile_clause(
     rf"copy (?:(?P<ability>target activated or triggered ability)(?P<ability_scope> you control)?|{SPELL_TARGET})"
     r"(?: (?P<copy_count>twice|x times|\d+ times))?\.?"
+    r"(?P<except>,? except it isn't legendary(?: if the spell is legendary)?)?"
     r"(?:\s*(?P<retarget>you may choose new targets for (?:the|that) cop(?:y|ies))\.?)?"
 )
 
@@ -1961,6 +1962,8 @@ def _targeted_stack_copy(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         "x" if count_text == "x times" else int(count_text.split()[0])
     )
     params = {"count": count, "choose_new_targets": bool(m.group("retarget"))}
+    if m.group("except"):
+        params["not_legendary"] = True  # RULE 707.9b: Double Major's exception is a no-op for a nonlegendary spell
     if m.group("ability"):
         params["target_kind"] = "ability_you_control" if m.group("ability_scope") else "ability"
         return [EffectSpec("copy_target_ability", params)]

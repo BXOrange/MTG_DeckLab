@@ -63,15 +63,23 @@ from .shared import (
 #: Raid-gated second ability) makes one more copy on top of whatever an unconditional sibling
 #: instance of this same trigger already grants — from this instance's own perspective that is
 #: just an ordinary single copy, same as no suffix at all.
+#: PAR-297: either rider may stand alone. "...except the copy isn't legendary" (The Sixth Doctor, Iron Man, Storm of
+#: Saruman) is RULE 707.9b: the exception is part of the copy's copiable values, so the token the copy spell becomes is
+#: nonlegendary too. A bare "copy it" with neither rider stays unclaimed: outside a cast trigger "it" has no spell.
 _COPY_THAT_SPELL_RE = compile_clause(
-    r"copy (?:that spell|it)(?: (?P<n>twice|x times|an additional time|\d+ times))?\.\s*"
-    r"you may choose new targets for the cop(?:y|ies)"
+    r"copy (?:that spell|it)(?: (?P<n>twice|x times|an additional time|\d+ times))?"
+    r"(?P<except>,? except (?:the copy|it) isn't legendary)?"
+    r"(?:\.\s*(?P<retarget>you may choose new targets for the cop(?:y|ies)))?"
 )
 
 
-def _copy_that_spell(m: re.Match[str]) -> list[EffectSpec]:
+def _copy_that_spell(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     word = m.group("n")
-    params: dict = {"spell_from_trigger_event": "instance_id", "choose_new_targets": True}
+    if not (m.group("except") or m.group("retarget")):
+        return None
+    params: dict = {"spell_from_trigger_event": "instance_id", "choose_new_targets": bool(m.group("retarget"))}
+    if m.group("except"):
+        params["not_legendary"] = True
     if word == "x times":
         params["count"] = "x"
     elif word not in (None, "an additional time"):

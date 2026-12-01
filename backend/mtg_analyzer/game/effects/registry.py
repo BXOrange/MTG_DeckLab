@@ -1091,6 +1091,7 @@ EffectRegistry.register(
         controller_from_target=bool(p.get("controller_from_target", False)),
         count_selector=p.get("count_selector"), count_from_trigger_event=p.get("count_from_trigger_event"),
         max_mana_value=p.get("max_mana_value"),
+        not_legendary=bool(p.get("not_legendary", False)),
     ),
 )
 EffectRegistry.register(
@@ -3529,6 +3530,18 @@ EffectRegistry.register(
         copy_target_kind=p.get("copy_target_kind", "artifact_or_creature_you_control"),
         add_types=p.get("add_types"),
         group_word=p.get("group_word"),
+    ),
+)
+EffectRegistry.register(
+    # PAR-297: "Target artifact or creature becomes a copy of another target artifact or creature." (True Polymorph, no
+    # duration), "...until your next turn" (Shapesharer), "...until end of turn, except it isn't legendary" (Shuri).
+    "become_copy_of_target",
+    lambda p: BecomeCopyOfTargetUntilEndOfTurnEffect(
+        target_kind=p.get("target_kind", "artifact_or_creature"),
+        copy_target_kind=p.get("copy_target_kind", "artifact_or_creature"),
+        add_types=p.get("add_types"), duration=p.get("duration"),
+        not_legendary=bool(p.get("not_legendary", False)), distinct=bool(p.get("distinct", False)),
+        creature_filter=p.get("creature_filter"),
     ),
 )
 EffectRegistry.register(

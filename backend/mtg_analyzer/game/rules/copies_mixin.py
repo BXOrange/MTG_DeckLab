@@ -383,6 +383,7 @@ class CopiesMixin:
         count: int = 1,
         new_targets: Optional[list[Any]] = None,
         *, choose_new_targets: bool = False, defer_choice: bool = False, from_recipe: bool = False,
+        not_legendary: bool = False,
     ) -> list[StackItem]:
         """Put ``count`` copies of the spell ``target`` onto the stack (RULE
         707.10 — Dualcaster Mage/Reiterate/Flare of Duplication "copy target
@@ -404,6 +405,11 @@ class CopiesMixin:
         then ceases to exist (its token `GameObject` is reaped by the RULE
         704.5d stranded-token SBA the moment the resolve path routes it off
         the stack).
+
+        ``not_legendary`` is the "...except the copy isn't legendary" clause (The
+        Sixth Doctor, Double Major): RULE 707.9b makes an exception part of the
+        copy's own copiable values, so the copy spell, and the token it becomes
+        on resolving (RULE 707.10 / 111.2), is not legendary.
         """
         from ..binding.core import bind_from_catalogue  # function-scoped: avoid cycle
 
@@ -418,7 +424,7 @@ class CopiesMixin:
         copies: list[StackItem] = []
         for _ in range(count):
             copy_obj = GameObject(
-                copiable.as_copy(), owner_id=controller_id, zone=Zone.STACK
+                copiable.as_copy(not_legendary=not_legendary), owner_id=controller_id, zone=Zone.STACK
             )
             # RULE 709.5b: even a copied right-half spell retains both Room halves.
             from ..rooms import has_doors

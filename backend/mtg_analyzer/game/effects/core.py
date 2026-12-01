@@ -623,9 +623,10 @@ class GameContext:
 
     def copy_spell(self, target: Any, controller_id: str, count: int = 1,
                    new_targets: Optional[list] = None, *, choose_new_targets: bool = False,
-                   defer_choice: bool = False):
+                   defer_choice: bool = False, not_legendary: bool = False):
         return self.engine.copy_spell(target, controller_id, count, new_targets,
-                                      choose_new_targets=choose_new_targets, defer_choice=defer_choice)
+                                      choose_new_targets=choose_new_targets, defer_choice=defer_choice,
+                                      not_legendary=not_legendary)
 
     def copy_self_spell(self, obj: "GameObject", controller_id: str, targets: Optional[list] = None,
                         *, choose_new_targets: bool = False):

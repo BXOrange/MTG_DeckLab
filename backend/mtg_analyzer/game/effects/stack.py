@@ -377,9 +377,12 @@ class CopySpellEffect(GameEffect):
         max_mana_value: Optional[int] = None,
         choose_new_targets: bool = False,
         spell_filter: Optional[dict[str, Any]] = None,
+        not_legendary: bool = False,
     ) -> None:
         super().__init__(source)
         self.choose_new_targets = bool(choose_new_targets)
+        #: "…except the copy isn't legendary" (The Sixth Doctor, Double Major, RULE 707.9b): passed to `copy_spell`.
+        self.not_legendary = bool(not_legendary)
         self.count = count
         #: "Copy target instant or sorcery spell with mana value 4 or less." (Expansion // Explosion)
         #: — the spell target's mana-value ceiling, folded into ``target_spec.spell_filter``.
@@ -447,9 +450,10 @@ class CopySpellEffect(GameEffect):
             if n > 0:
                 if recipe_id is not None:
                     context.engine.copy_spell(target, controller_id, n, choose_new_targets=self.choose_new_targets,
-                                              from_recipe=True)
+                                              from_recipe=True, not_legendary=self.not_legendary)
                 else:
-                    context.copy_spell(target, controller_id, n, choose_new_targets=self.choose_new_targets)
+                    context.copy_spell(target, controller_id, n, choose_new_targets=self.choose_new_targets,
+                                       not_legendary=self.not_legendary)
             return
         if not targets:
             return
@@ -485,7 +489,8 @@ class CopySpellEffect(GameEffect):
                 for _ in range(n):
                     context.copy_ability(item, controller_id, choose_new_targets=self.choose_new_targets, defer_choice=True)
             else:
-                context.copy_spell(target, controller_id, n, choose_new_targets=self.choose_new_targets, defer_choice=True)
+                context.copy_spell(target, controller_id, n, choose_new_targets=self.choose_new_targets, defer_choice=True,
+                                   not_legendary=self.not_legendary)
         context.engine._advance_copy_targets()
 
     def _copies(self, context: GameContext, controller_id: str) -> int:

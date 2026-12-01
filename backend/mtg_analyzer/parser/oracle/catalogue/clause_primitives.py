@@ -222,7 +222,9 @@ def split_keywords_with_parametric(
 #: same "differently-named keys" `CREATURE_TARGET_KINDS` documents, read here
 #: to answer "does this clause announce a target at all".
 TARGET_PARAM_KEYS: frozenset[str] = frozenset(
-    {"target_kind", "fighter_kind", "other_kind", "dealer_kind", "kinds"}
+    # PAR-297: ``copy_target_kind`` is the second slot of "target X becomes a copy of another target Y" (RULE 115.1), so the
+    # shared operand composer must not rewrite that clause into a one-slot group or a stand-in target.
+    {"target_kind", "fighter_kind", "other_kind", "dealer_kind", "kinds", "copy_target_kind"}
 )
 
 #: The `EffectSpec` param marking a clause whose target phrase says "another"/"other" (RULE 109.5, 115.1). The target
