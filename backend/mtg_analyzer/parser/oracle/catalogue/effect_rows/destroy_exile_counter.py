@@ -6,6 +6,7 @@ import re
 
 from typing import Optional
 from ..clause_hooks import match_clause, parse_effect_body
+from ..clause_primitives import split_keywords_with_parametric
 from ..object_phrase import conditional_object_specs
 from ..clause_reading import COUNTERED_REFERENT, ClauseReading
 from ..static_handlers import quoted_ability_grant_effects, static_effect_specs
@@ -654,11 +655,23 @@ def _counter(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: Effect`'s existing ``duration="end_of_turn"`` resolve-time shape
 #: instead of a standing layer-6 static.
 _GRANT_QUOTED_ABILITY_UNTIL_EOT_RE = compile_clause(
-    r"until end of turn, (?P<subject>target creature(?: " + CREATURE_FILTER_SUFFIX + r")?|[a-z ]+) gains? \"(?P<inner>.+)\""
+    r"until end of turn, (?P<subject>target creature(?: " + CREATURE_FILTER_SUFFIX + r")?|[a-z ]+) gains? (?:(?P<grant_kw>[a-z, ]+?) and )?\"(?P<inner>.+)\""
 )
 
 
 def _grant_quoted_ability_until_eot(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    # PAR-296: "gains <keyword(s)> and "<quoted ability>"" (Driven // Despair, Predators' Hour, Strength of Will, Vraska,
+    # Scheming Gorgon): the keywords ride along as one more static of the same RULE 611.2 grant, so they end together.
+    keywords: list[str] = []
+    if m.group("grant_kw"):
+        split = split_keywords_with_parametric(m.group("grant_kw"))
+        if split is None or split[1] or not split[0]:
+            return None
+        keywords = split[0]
+        # A pronoun / anaphoric subject ("it", "that creature", "those creatures") names an earlier clause's pick, which a
+        # lock-group grant would not carry (Grilka's Threaten rider reads `previous_subject`): leave it to that row.
+        if re.match(r"(?:it|they|them|that|those|this|~|enchanted|equipped)\b", m.group("subject"), re.I):
+            return None
 
     # "target creature with a +1/+1 counter on it gains …" (Simic Basilisk): the recipient is a RULE 115 target narrowed by
     # the shared quality filter.
@@ -668,8 +681,13 @@ def _grant_quoted_ability_until_eot(m: re.Match[str]) -> Optional[list[EffectSpe
             return None
     elif m.group("subject") != "target creature":
         grants = static_effect_specs(f'{m.group("subject")} have "{m.group("inner")}"')
-        if not grants or any(s.type not in {"grant_triggered_ability", "grant_activated_ability",
-                                           "grant_mana_ability"} for s in grants):
+        if grants and keywords:
+            flag_grants = static_effect_specs(f'{m.group("subject")} have {" and ".join(keywords)}')
+            grants = [*grants, *flag_grants] if flag_grants else None
+        allowed = {"grant_triggered_ability", "grant_activated_ability", "grant_mana_ability"}
+        if keywords:
+            allowed.add("grant_keyword")
+        if not grants or any(s.type not in allowed for s in grants):
             return None
         return [EffectSpec("grant_until", {
             "static": grants[0].to_dict(), "extra_statics": [s.to_dict() for s in grants[1:]],
@@ -680,6 +698,7 @@ def _grant_quoted_ability_until_eot(m: re.Match[str]) -> Optional[list[EffectSpe
         return None
     return [EffectSpec("grant_until", {
         "static": {"type": grant.type, "params": grant.params},
+        **({"extra_statics": [{"type": "grant_keyword", "params": {"keywords": keywords}}]} if keywords else {}),
         "duration": "end_of_turn",
         "target_kind": "creature",
         **({"creature_filter": creature_filter} if creature_filter else {}),

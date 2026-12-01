@@ -44,6 +44,13 @@ from .pronoun_stamping import IT_DEALS_RE, deals_damage, stamp_damage_dealer
 from .late import parse_effect_body
 from .late import register
 
+#: The recipients an "equal to <count>" damage clause may name: a target, a player, or (PAR-296: Thundercloud Shaman,
+#: Skyreaping, Call Forth the Tempest) a battlefield group "each [non-]<type> [with/without <keyword>] [<scope>]".
+_DAMAGE_RECIPIENT = (
+    r"(?:any target|target [a-z ]+?|each opponent|each player|that player"
+    r"|each (?:other )?(?:non-?[a-z]+ |[a-z]+ )?[a-z]+(?: with(?:out)? [a-z]+)?(?: (?:your opponents|an opponent|you) control)?)"
+)
+
 #: PAR-120: "`<effect with x>`, where X is the number of `<count phrase>`" and "`<you gain
 #: life | draw cards | ~ deals damage>` equal to the number of `<count phrase>`" — the
 #: effect parsed with a literal X (every X-capable handler already reads it) and the X
@@ -53,14 +60,14 @@ WHERE_X_RE = re.compile(
 )
 _EQUAL_TO_RE = re.compile(
     r"^(?P<verb>.+?)\s+(?:a number of )?(?P<noun>life|cards?|damage) equal to the number of (?P<phrase>.+?)"
-    r"(?P<tail>\s+to (?:any target|target [a-z ]+?|each opponent|each player|that player))?$",
+    rf"(?P<tail>\s+to {_DAMAGE_RECIPIENT})?$",
     re.IGNORECASE,
 )
 #: The same quantity with the recipient *before* "equal to": "~ deals damage to target creature equal to
 #: the number of lands you control." (Earth Tremor, Will of the Mardu, ~40 cards) — read as the
 #: `_EQUAL_TO_RE` spelling "~ deals X damage to target creature" with X bound to the count.
 _DAMAGE_TO_EQUAL_TO_RE = re.compile(
-    r"^(?P<verb>.+?)\s+(?P<noun>damage)(?P<tail>\s+to (?:any target|target [a-z ]+?|each opponent|each player|that player))"
+    rf"^(?P<verb>.+?)\s+(?P<noun>damage)(?P<tail>\s+to {_DAMAGE_RECIPIENT})"
     r" equal to the number of (?P<phrase>.+)$",
     re.IGNORECASE,
 )
@@ -68,9 +75,9 @@ _DAMAGE_TO_EQUAL_TO_RE = re.compile(
 #: Primal Hunter; ~25 cards) — an aggregate over a group rather than a count of it, read by
 #: `count_phrase.parse_amount_phrase`. The recipient may sit before "equal to" or after the term.
 _EQUAL_TO_AGGREGATE_RE = re.compile(
-    r"^(?P<verb>.+?)\s+(?:a number of )?(?P<noun>life|cards?|damage)(?P<pre>\s+to (?:any target|target [a-z ]+?|each opponent|each player|that player))?"
+    rf"^(?P<verb>.+?)\s+(?:a number of )?(?P<noun>life|cards?|damage)(?P<pre>\s+to {_DAMAGE_RECIPIENT})?"
     r" equal to (?P<phrase>[^.]+?)"
-    r"(?P<tail>\s+to (?:any target|target [a-z ]+?|each opponent|each player|that player))?$",
+    rf"(?P<tail>\s+to {_DAMAGE_RECIPIENT})?$",
     re.IGNORECASE,
 )
 

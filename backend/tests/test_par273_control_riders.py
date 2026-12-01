@@ -136,7 +136,6 @@ def test_khan_does_not_control_dead_or_returned_target(blink):
 
 @pytest.mark.parametrize('body', [
     'gain control of target creature until end of turn. untap it. until end of turn, it gains mystery, haste, and "whenever ~ attacks, draw a card."',
-    'gain control of target creature until end of turn. untap it. until end of turn, it gains vigilance and "whenever ~ attacks, draw a card."',
     'gain control of target creature until end of turn. untap it. until end of turn, it becomes a frobnicator in addition to its other types and gains haste',
     'exile a card from their hand',
     'at the beginning of the next combat this turn, gain control of that creature until end of turn. untap it. it gains haste until end of turn',
@@ -303,3 +302,14 @@ def test_forsaken_city_shared_hand_exile_untaps_only_after_accepted_pick(accept)
         assert first.zone == Zone.HAND
     else:
         assert source.tapped and chosen.zone == Zone.HAND and first.zone == Zone.HAND
+
+
+def test_stolen_creature_gains_a_flag_keyword_and_a_quoted_trigger_together():
+    # PAR-296: "gains <flag keyword> and "<trigger>"" is one grant on the stolen creature (was pinned fail-closed above).
+    specs = parse_effect_body(
+        'gain control of target creature until end of turn. untap it. until end of turn, it gains vigilance and '
+        '"whenever ~ attacks, draw a card."')
+    assert specs is not None
+    grant = specs[-1].params["effects"][0]["params"]
+    assert grant["extra_statics"][0]["params"]["keywords"] == ["vigilance"]
+    assert grant["static"]["type"] == "grant_triggered_ability"

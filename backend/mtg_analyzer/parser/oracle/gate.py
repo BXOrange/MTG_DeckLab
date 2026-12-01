@@ -46,7 +46,7 @@ from .catalogue.levels import (
 )
 from .catalogue.modal import (
     CONDITIONAL_MODAL_HEADER_RE, MODAL_HEADER_RE, OPTIONAL_TRIGGER_MODAL_HEADER_RE, conditional_modal_override,
-    collect_mode_bodies, split_modal_block, split_named_choice_block, split_spree_block,
+    collect_mode_bodies, split_modal_block, split_named_choice_block, split_spree_block, split_tiered_block,
 )
 from .catalogue.opening_hand import (
     opening_hand_battlefield_conditional_permission_line,
@@ -89,7 +89,7 @@ _ATTACH_KEYWORDS = frozenset({"equip", "fortify", "reconfigure"})
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1113"
+PARSER_VERSION = "1114"
 
 
 def parser_source_hash() -> str:
@@ -2296,6 +2296,31 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
             parser=provenance,
         ))
 
+    def _process_tiered_block(header: str, mode_costs: list[str], mode_bodies: list[str]) -> None:
+        nonlocal all_claimed
+        # RULE 702.183: Tiered is the Spree-shaped block with exactly one mode chosen; each mode carries its own
+        # additional cost (`modes["tiered"]`, priced by `GameEngine._modal_extra_cost`).
+        parsed = _parse_mode_options(mode_bodies)
+        if parsed is None:
+            all_claimed = False
+            unclaimed.append(header)
+            unclaimed.extend(f"• {c} — {b}" for c, b in zip(mode_costs, mode_bodies))
+            return
+        options, descriptions = parsed
+        effect_specs.append(AbilitySpec(
+            "spell_effect",
+            effects=[],
+            modes={
+                "choose": 1,
+                "tiered": True,
+                "options": options,
+                "descriptions": descriptions,
+                "mode_costs": mode_costs,
+            },
+            raw_text=header,
+            parser=provenance,
+        ))
+
     def _process_triggered_modal_block(
         header: str,
         trigger: dict[str, Any],
@@ -2666,6 +2691,12 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
             if spree_block is not None:
                 mode_costs, mode_bodies, next_i = spree_block
                 _process_spree_block(lines[i], mode_costs, mode_bodies)
+                i = next_i
+                continue
+            tiered_block = split_tiered_block(lines, i) if allow_spell_effect else None
+            if tiered_block is not None:
+                mode_costs, mode_bodies, next_i = tiered_block
+                _process_tiered_block(lines[i], mode_costs, mode_bodies)
                 i = next_i
                 continue
             block = split_modal_block(lines, i) if allow_spell_effect else None

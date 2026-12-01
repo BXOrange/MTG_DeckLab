@@ -34,6 +34,7 @@ from ..catalogue.flicker_sequences import (
 )
 from ..catalogue.dying_hosts import dying_host_return_specs
 from ..catalogue.amount_payments import amount_payment_specs
+from ..catalogue.destroy_riders import destroy_dies_rider_specs
 from ..catalogue.unless_damage import unless_damage_specs
 from ..catalogue.per_creature_payment import per_creature_payment_specs
 from ..catalogue.physical_properties import physical_fight_specs
@@ -236,6 +237,25 @@ _SACRIFICED_NOUN_RE = re.compile(r"\bthe sacrificed (?P<noun>creature|permanent|
 _EQUAL_TO_ITS_STAT_RE = re.compile(r"\bequal to its (?P<stat>power|toughness|mana value)\b")
 
 
+#: PAR-296 (Fry, Devout Decree, Noxious Grasp, Refute Destiny, Terminal Criticism), RULE 105.2 / 115.1: "target creature or
+#: planeswalker that's white or blue" is the adjective spelling "target white or blue creature or planeswalker" -- the
+#: colour qualifier applies to the whole object phrase, which the adjective grammar already reads (`color_any`).
+_THATS_COLOR_TARGET_RE = re.compile(
+    r"\btarget (?P<kind>creature or planeswalker|creature|planeswalker) that's (?P<c1>white|blue|black|red|green)"
+    r"(?: or (?P<c2>white|blue|black|red|green))?(?=[.,]|$)",
+    re.IGNORECASE,
+)
+
+
+def colour_adjective_target(body: str) -> str:
+    """``body`` with each "target <type> that's <colour>[ or <colour>]" respelled as "target <colour>[ or <colour>] <type>"."""
+    def respell(m: "re.Match[str]") -> str:
+        colours = " or ".join(c for c in (m.group("c1"), m.group("c2")) if c)
+        return f"target {colours} {m.group('kind')}"
+
+    return _THATS_COLOR_TARGET_RE.sub(respell, body)
+
+
 def name_sacrificed_object_pronoun(body: str) -> str:
     """Rewrite "equal to its <stat>" after an earlier "the sacrificed <noun>'s <stat>" to name the sacrificed object."""
     first = _SACRIFICED_NOUN_RE.search(body)
@@ -269,13 +289,16 @@ def _parse_effect_body_stamped(
 ) -> Optional[list[EffectSpec]]:
     """`_parse_effect_body_unstamped`, then PAR-175's created-pronoun pass over the finished spec list (so a row that
     emits a whole multi-sentence sequence is covered exactly like the sentence-by-sentence loop)."""
-    body = name_sacrificed_object_pronoun(body)
+    body = colour_adjective_target(name_sacrificed_object_pronoun(body))
     payment = amount_payment_specs(body, lambda clause: match_clause(clause, reading=reading))
     if payment is not None:
         return payment
     punisher = unless_damage_specs(body, lambda clause: parse_effect_body(clause, reading=reading))
     if punisher is not None:
         return punisher
+    dies_rider = destroy_dies_rider_specs(body, lambda clause, clause_reading: parse_effect_body(clause, reading=clause_reading))
+    if dies_rider is not None:
+        return dies_rider
     threshold_matched, specs = where_x_threshold_body(body, reading=reading.unattached())
     if specs is None and threshold_matched:
         return None  # a "where X is …" threshold the whole-body row declined: X is not the announced X

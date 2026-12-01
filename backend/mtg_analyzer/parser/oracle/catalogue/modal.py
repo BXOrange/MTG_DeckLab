@@ -282,3 +282,38 @@ def split_spree_block(
     if len(bodies) < 2:
         return None
     return costs, bodies, i
+
+
+#: RULE 702.183 **Tiered**'s header ("Tiered (Choose one additional cost.)" strips to a bare "tiered" line, like Spree's)
+#: and one mode line "• <name> — <cost> — <effect body>.": a plain "choose one" whose modes are individually priced
+#: (`AbilitySpec.modes["tiered"]` + ``mode_costs``). PAR-296 (Fire Magic, Thunder Magic, Ice Magic, Tifa's Limit Break).
+TIERED_HEADER_RE = re.compile(r"^tiered\s*$")
+TIERED_MODE_LINE_RE = re.compile(
+    r"^•\s*(?P<label>[^—{}]+?)\s*—\s*(?P<cost>(?:\{[^}]+\})+)\s*—\s*(?P<body>.+)$"
+)
+
+
+def split_tiered_block(
+    lines: list[str], start: int
+) -> Optional[tuple[list[str], list[str], int]]:
+    """If ``lines[start]`` is a bare Tiered header, collect its "• <name> — <cost> — <body>" mode lines.
+
+    Returns ``(mode_costs, mode_bodies, next_index)`` parallel in printed order, or ``None`` when ``lines[start]`` is not
+    a Tiered header or fewer than two priced mode lines follow (a Tiered card with a preamble line, like Vincent's Limit
+    Break, is not this shape and stays unclaimed).
+    """
+    if TIERED_HEADER_RE.match(lines[start].strip()) is None:
+        return None
+    costs: list[str] = []
+    bodies: list[str] = []
+    i = start + 1
+    while i < len(lines):
+        mode = TIERED_MODE_LINE_RE.match(lines[i].strip())
+        if mode is None:
+            break
+        costs.append(mode.group("cost"))
+        bodies.append(mode.group("body").strip())
+        i += 1
+    if len(bodies) < 2:
+        return None
+    return costs, bodies, i

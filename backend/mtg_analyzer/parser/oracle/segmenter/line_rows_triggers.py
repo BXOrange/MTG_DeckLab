@@ -744,16 +744,24 @@ def line_cycle_trig(ctx: LineContext) -> Optional[Segment]:
         # token`'s own docstring) — checked directly, here, rather than
         # through the ordinary HANDLERS table this body would otherwise go
         # through via `parse_effect_body`.
+        optional = False
         xx_token_match = CYCLING_XX_TOKEN_RE.fullmatch(body.strip().rstrip(".").strip())
         if xx_token_match is not None:
             effects = cycling_xx_token(xx_token_match)
         else:
+            # PAR-296 (Solar Blast, Slice and Dice, Deem Worthy), RULE 603.5: "you may have it deal N damage to <X>" --
+            # the causative spelling changes neither source nor effect; only the trigger becomes optional. Narrow to that
+            # spelling so the other "you may" bodies keep their own `optional` node.
+            optional = body.lower().startswith("you may have ")
+            if optional:
+                body, optional = peel_optional(body)
             effects = parse_effect_body(body, reading=ClauseReading(self_subject=True))
         if effects is None:
             return Segment(raw=raw)
         spec = AbilitySpec(
             "triggered",
             effects=effects,
+            optional=optional,
             trigger={"event": "CYCLED", "condition": {"subject": "self"}},
             raw_text=raw,
             parser=provenance,

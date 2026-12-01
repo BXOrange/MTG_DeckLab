@@ -239,18 +239,26 @@ def _damage_to_prev_subject_controller(m: re.Match[str]) -> list[EffectSpec]:
 #: sizes the damage (RULE 608.2h, read as it last existed) and its controller takes it. A `bind` carries the measured
 #: characteristic into the ordinary `previous_subject_controller` damage, the same shape "deals damage equal to that
 #: creature's power to any target" already uses.
-_PREV_STAT = r"(?:that creature'?s|the creature'?s|its) (?P<{name}>power|toughness)"
-_PREV_CONTROLLER = r"(?:that|the) creature'?s controller"
+#: PAR-296 (Essence Backlash, Viashino Heretic): the earlier clause's pick may also be a spell or an artifact / land /
+#: permanent, and the measure its mana value ("equal to that spell's power", "equal to the artifact's mana value"); the
+#: pick stays the one `previous_target` the amount reads (a countered spell's printed values are still its own).
+_PREV_NOUN = r"(?:creature|spell|artifact|land|permanent|planeswalker)"
+_PREV_STAT = rf"(?:that {_PREV_NOUN}'?s|the {_PREV_NOUN}'?s|its) (?P<{{name}}>power|toughness|mana value)"
+#: "its controller" is the dealer-role row's phrase (Backlash: "it deals damage equal to its power to its controller"), so it
+#: reads this row only after an explicitly named noun ("that spell's power to its controller", Essence Backlash).
+_PREV_STAT_NAMED = rf"(?:that {_PREV_NOUN}'?s|the {_PREV_NOUN}'?s) (?P<stat_named>power|toughness|mana value)"
+_PREV_CONTROLLER = rf"(?:that|the) {_PREV_NOUN}'?s controller"
 _DAMAGE_PREV_STAT_TO_CONTROLLER_RE = compile_clause(
     rf"{SELF_SUBJECT_PREFIX}deals? damage (?:to {_PREV_CONTROLLER} equal to {_PREV_STAT.format(name='stat')}"
-    rf"|equal to {_PREV_STAT.format(name='stat_first')} to {_PREV_CONTROLLER})"
+    rf"|equal to {_PREV_STAT.format(name='stat_first')} to {_PREV_CONTROLLER}"
+    rf"|equal to {_PREV_STAT_NAMED} to its controller)"
 )
 
 
 def _damage_prev_stat_to_controller(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec("bind", {
         "name": "n",
-        "amount": {"kind": "characteristic", "characteristic": m.group("stat") or m.group("stat_first"), "of": "previous_target", "minimum": 0},
+        "amount": {"kind": "characteristic", "characteristic": (m.group("stat") or m.group("stat_first") or m.group("stat_named")).replace(" ", "_"), "of": "previous_target", "minimum": 0},
         "effects": [EffectSpec("damage", {"amount": "$n", "recipient_subject": "previous_subject_controller"}).to_dict()],
     })]
 
