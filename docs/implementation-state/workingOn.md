@@ -47,3 +47,15 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## PAR-297 · Tokens and copies
+
+- **Started / last update:** 2026-12-01 / 2026-12-01
+- **Goal of this run:** Work the measured `P2 Spielsteine` and `P2 Kopie` packages cluster by cluster (largest card unlock per effort first), starting with the measured "create an x/x <token>, where x is ..." shape and the PAR-285 close items, reusing the PAR-294 token replacements.
+- **Done:** nothing yet.
+- **In progress:** nothing.
+- **Next step:** Re-measure "create an x/x <token>, where x is ..." (34 solo / 46 blocked at v1074) with `parser_probe.py blocked`, then sub-cluster both packages of the v1118 scan by head/body and SOLO count.
+- **Decisions:** Selected by the orchestrator: highest combined `only` count among open tickets at v1118 (199 + 55 = 254, ahead of PAR-299's 206).
+- **Baselines / artefacts:** v1118, 27,260 / 35,444 covered. v1118 scan (`find_fragments.py --all-cards --axes`, /private/tmp/claude-501/-Users-berndzacharias-Repositories-MTG-DeckLab/ec3b3e01-b7c8-4199-8268-bfea01cb0667/scratchpad/ff6/): `P2 Spielsteine` 383 / 353 / 199, `P2 Kopie` 214 / 203 / 55 (backlog text: 409 / 379 / 206 and 215 / 204 / 53 from an older scan).
+- **Known failures:** None. The config-file test needs the ignored local config path; runs use the bundled example there temporarily.
+- **Residue:** —
