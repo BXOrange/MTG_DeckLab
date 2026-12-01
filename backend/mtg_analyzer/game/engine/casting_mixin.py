@@ -1441,6 +1441,9 @@ class CastingMixin:
                 self.state, player, card, obj
             )):
                 return False
+            owed = self._free_cast_cost(player, obj)
+            if owed is not None and not player.mana_pool.can_pay(owed, life_available=player.life):
+                return False  # RULE 118.9d: cost increases are still owed on a free cast
         elif alt_cost:
             params = obj.parametric_keywords
             if "awaken" in params and not any(land.is_land for land in self.state.permanents_controlled_by(player.id)):
@@ -3209,6 +3212,11 @@ class CastingMixin:
                 if getattr(obj, "free_cast_condition", None) is None and not self.state.has_free_cast_permission(obj):
                     # A standing "once during each of your turns" free-cast grant is spent by this cast.
                     continuous.note_free_cast_permission_used(self.state, player, obj.card, obj)
+                owed = self._free_cast_cost(player, obj)
+                if owed is not None:
+                    life_spent = player.mana_pool.pay(owed, life_available=player.life)
+                    if life_spent:
+                        self.rules.lose_life(player, life_spent, cause="cost")
                 splice_payment = None
                 if replicate_mechanic.has_added_cost(obj):
                     splice_payment = splice.pay_added_mana(self.rules, player, obj,
@@ -3244,9 +3252,10 @@ class CastingMixin:
                 announced_alt_cost = sacrifice_payment[0] if sacrifice_payment is not None else (
                     getattr(obj, "alt_cast_cost", None)
                     or continuous.granted_alt_cast_cost_for(self.state, player, obj.card, obj))
+                alt_tax = self.commander_tax(player, obj)  # read before the card leaves the command zone
                 result = self.rules.cast_without_paying(player, obj, targets, target_groups, defer_cast_event=True)
                 self._alt_cast_announced_x = None
-                splice_payment = self._pay_alt_cast_cost(player, obj, announced_alt_cost)
+                splice_payment = self._pay_alt_cast_cost(player, obj, announced_alt_cost, alt_tax)
                 if self._alt_cast_announced_x is not None:
                     result.x = self._alt_cast_announced_x
                     self._alt_cast_announced_x = None
@@ -4023,16 +4032,35 @@ class CastingMixin:
             return self._can_cast_foretold(player, obj) or self._has_plot_permission(player, obj)
         return False
 
-    def _granted_alt_cost_adjusted(self, player, obj, cost):
-        """RULE 601.2f: a *granted* alternative cost (`continuous.granted_alt_cast_cost_for`) is still raised and lowered
-        by cost modifiers (commander tax, "spells cost {1} more"); a printed alternative cost keeps its older handling."""
-        if not getattr(cost, "granted", False):
+    def _granted_alt_cost_adjusted(self, player, obj, cost, printed=False, tax=None):
+        """RULE 601.2f / 118.9d: an alternative cost is still raised and lowered by cost modifiers (commander tax,
+        "spells cost {1} more"). Applies to a *granted* alternative cost (`continuous.granted_alt_cast_cost_for`) and,
+        with ``printed=True``, to ``obj``'s own printed one (Force of Will, a Trap, Fireblast: BUG-90). Payments that
+        already folded the modifiers in (Emerge, Offering, Splice/Replicate) are passed through untouched."""
+        if not (getattr(cost, "granted", False) or printed):
             return cost
-        adjusted = dataclasses.replace(cost, mana=self._adjust_cost(cost.mana, player, obj))
+        # RULE 903.8: the commander tax is an additional cost whatever the cost basis, added once here as the ordinary path does.
+        mana = self._adjust_cost(cost.mana, player, obj).increase_generic(
+            self.commander_tax(player, obj) if tax is None else tax)
+        adjusted = dataclasses.replace(cost, mana=mana)
         for carried in ("grant_key", "granted"):  # dynamic attributes `dataclasses.replace` does not copy
             if hasattr(cost, carried):
                 setattr(adjusted, carried, getattr(cost, carried))
         return adjusted
+
+    def _printed_alt_cost_pre_adjusted(self, obj, cost) -> bool:
+        """Whether ``cost`` is ``obj``'s own printed `alt_cast_cost` that no earlier step has already adjusted."""
+        return (cost is getattr(obj, "alt_cast_cost", None)
+                and not getattr(obj, "_splice_alternative", False)
+                and not getattr(obj, "_replicate_alternative", False))
+
+    def _free_cast_cost(self, player: Player, obj: GameObject) -> Optional["ManaCost"]:
+        """RULE 118.9d / 601.2f: what a cast "without paying its mana cost" still costs after cost increases (Thalia's
+        {1}); ``None`` when nothing is owed. Reductions cannot push a zero cost below zero (RULE 118.7)."""
+        if replicate_mechanic.has_added_cost(obj):
+            return None  # its added cost is priced and paid by the replicate branch
+        cost = self._adjust_cost(ManaCost.parse("{0}"), player, obj).increase_generic(self.commander_tax(player, obj))
+        return cost if cost.symbols else None
 
     def _can_pay_alt_cast_cost(
         self, player: Player, obj: GameObject, cost: Optional["ActivationCost"]
@@ -4046,7 +4074,8 @@ class CastingMixin:
         """
         if cost is None or cost.sacrifices_a_group:
             return False
-        cost = self._granted_alt_cost_adjusted(player, obj, self._dash_cost_adjusted(player, obj, cost))
+        printed = self._printed_alt_cost_pre_adjusted(obj, cost)
+        cost = self._granted_alt_cost_adjusted(player, obj, self._dash_cost_adjusted(player, obj, cost), printed)
         splice_alternative = (getattr(obj, "_splice_alternative", False)
                               or getattr(obj, "_replicate_alternative", False))
         if splice_alternative:
@@ -4118,13 +4147,15 @@ class CastingMixin:
         return able if others and len(able) == len(others) else []
 
     def _pay_alt_cast_cost(
-        self, player: Player, obj: GameObject, cost: Optional["ActivationCost"]
+        self, player: Player, obj: GameObject, cost: Optional["ActivationCost"], tax: Optional[int] = None,
     ) -> Optional[dict]:
         """Pay ``obj``'s RULE 118.9 alternative cost, assumed already
-        checked payable by `_can_pay_alt_cast_cost`."""
+        checked payable by `_can_pay_alt_cast_cost`. ``tax`` is the commander tax read before the spell left the
+        command zone (RULE 903.8); ``None`` reads it live."""
         if cost is None:
             return
-        cost = self._granted_alt_cost_adjusted(player, obj, self._dash_cost_adjusted(player, obj, cost))
+        printed = self._printed_alt_cost_pre_adjusted(obj, cost)
+        cost = self._granted_alt_cost_adjusted(player, obj, self._dash_cost_adjusted(player, obj, cost), printed, tax)
         splice_alternative = (getattr(obj, "_splice_alternative", False)
                               or getattr(obj, "_replicate_alternative", False))
         if splice_alternative:
