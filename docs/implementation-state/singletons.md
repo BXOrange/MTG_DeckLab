@@ -1129,6 +1129,153 @@ Each row was SOLO on the last `parser_probe.py blocked` sizing during PAR-293 (v
 | Yixlid Jailer | `cards in graveyards lose all abilities.` |
 | Zirilan of the Claw | `that dragon gains haste until end of turn.` |
 
+### Token and copy residue (PAR-297 close, PARSER_VERSION 1122)
+
+Cards open on `P2 Spielsteine` or `P2 Kopie` on the v1122 full-pool scan (`find_fragments.py --all-cards --axes`); no clause template, body or leading wording is shared by 3 or more only-cards with one referent (the five "create a token that's a copy of ..." only-cards name five different sources). The annotated rows are this ticket's named leftovers, some of which also have sentences in other packages. Re-check with `parser_probe.py blocked` before hand-authoring.
+
+| Card | Gap | Notes |
+| --- | --- | --- |
+| Brimaz, King of Oreskos | token "that's blocking that creature" | needs a blocking-entry primitive (RULE 509) |
+| Become Brutes, Twisted Sewer-Witch | Role created in a per-creature loop with a different body | Asinine Antics' loop landed in v1120; these differ in the loop body |
+| Garruk's Lost Wolf // Hey, Has Anyone Seen Garruk?, Questing Cosplayer, Ratatwotwo | Questing, Huntsman and Chef Roles | not predefined in CR 111.10, so no token text |
+| Chainer's Torment, Murgish Cemetery, Ooze Flux, Profane Transfusion, Quartzwood Crasher, Reign of the Pit, Rootwire Amalgam, Stitcher Geralf, Wurmquake | X/X token whose X definition is not read | half a life total, random 2-6, damage dealt, sacrificed power ... |
+| Show of Confidence, Storm of Forms, Thousand-Year Storm | storm-shaped copy counts | spells cast before this one this turn |
+| Arna Kennerüd, Skycaptain, Calix, Guided by Fate, Grub, Storied Matriarch // Grub, Notorious Auntie, Imperial Mask, Kylem All-Star, March of Progress, Mirror Match, Orvar, the All-Form, Shelob, Child of Ungoliant, The Dogronmaster, The Wizardly Barge, Vesuvan Duplimancy, Welcome to Mini-apolis | token copy with a distinct referent | each names its copy source differently; Welcome to Mini-apolis copies the cast spell and stays closed on purpose |
+| Deepfathom Echo, Infinite Reflection, Masterful Replication, Mindlink Mech, Mirror of the Forebears, Mirrorform, Mirrorweave, Permeating Mass, Sakashima's Will, The Everflowing Well // The Myriad Pools | "becomes a copy" leftovers | modal, group-onto-target, permanent-copy or chosen-source forms |
+| Jackal, Genius Geneticist, The Clone Saga | spell copy "isn't legendary" with another head | cast with mana value equal to power / delayed "when you next cast" |
+| Overlord of the Hauntwoods, Replicating Ring, Smoke Spirits' Aid, Spaghetti Junction, Toggo, Goblin Weaponsmith | named-token and Vehicle-token singletons | distinct token texts (Spaghetti Junction: annihilator Eldrazi token) |
+| Brackish Blunder, Deem Inferior, Fists of Flame, Inspired Fire, Proft's Eidetic Memory | cards-drawn-this-turn and other count riders | cost reducers, per-draw pumps, "if it was tapped" |
+
+#### Remaining cards open only on these packages (v1122 full-pool scan)
+
+153 cards had every open sentence in these two packages at v1122; 30 of them are annotated above, the other 123 follow with their open sentences. The 249 cards that also need another package are not listed.
+
+| Card | Open sentence(s) |
+| --- | --- |
+| A Girl and Her Dogs | `when ~ enters the battlefield and at the beginning of your upkeep, create a 1/1 white legendary dog creature token and name it.` |
+| Absorb Identity | `you may have shapeshifters you control become copies of that creature until end of turn.` |
+| Acorn Catapult | `that permanent's controller or that player creates a 1/1 green squirrel creature token.` |
+| Aeve, Progenitor Ooze | `~ isn't legendary if it's a token.` |
+| Ajani Unrelenting | `−3: ajani deals 4 damage to each creature except for tokens you control.` |
+| Amzu, Swarm's Hunger | `whenever 1 or more cards leave your graveyard, you may create a 1/1 black and green insect creature token, then put a number of +1/+1 counters on it equal to the greatest mana value among those cards.` |
+| Ant-Man's Army | `when ~ enters, create a food token or a treasure token.` |
+| Archmage of Echoes | `whenever you cast a faerie or wizard permanent spell, copy it.` |
+| Arzakon | `−3: create a black lotus token.` |
+| Basalt Golem | `if the player does, they create a 0/2 colorless wall artifact creature token with defender.` |
+| Berta, Wise Extrapolator | `{x}, {t}: create a 0/0 green and blue fractal creature token and put x +1/+1 counters on it.` |
+| Bestial Menace | `create a 1/1 green snake creature token, a 2/2 green wolf creature token, and a 3/3 green elephant creature token.` |
+| Bitterbloom Bearer | `at the beginning of your upkeep, you lose 1 life and create a 1/1 blue and black faerie creature token with flying.` |
+| CGI Fight Sequence | `at the beginning of your upkeep, sacrifice ~ unless you sacrifice a treasure token.` |
+| Cadric, Soul Kindler | `the "legend rule" doesn't apply to tokens you control.` |
+| Chrome Replicator | `when ~ enters, if you control 2 or more nonland, nontoken permanents with the same name as 1 another, create a 4/4 colorless construct artifact creature token.` |
+| Clavileño, First of the Blessed | `it gains "when ~ dies, draw a card and create a tapped 4/3 white and black vampire demon creature token with flying."` |
+| Coalborn Entity | `{2}{r}: ~ deals 1 damage to target creature token, player, or planeswalker.` |
+| Commander Sofia Daguerre | `that permanent's controller creates a junk token.` |
+| Cryptic Spires | `as you create your deck, circle 2 of the colors below.` |
+| Death Tyrant | `negative energy cone — whenever an attacking creature you control or a blocking creature an opponent controls dies, create a 2/2 black zombie creature token.` |
+| Diabolical Salvation | `create 4 4/4 red devil creature tokens with haste and "when ~ dies, create a colorless treasure artifact token with '{t}, sacrifice ~: add 1 mana of any color.'" sacrifice the devil tokens at the beginning of the next end step.` |
+| Disa the Restless | `whenever 1 or more creatures you control deal combat damage to a player, create a tarmogoyf token.` |
+| Doppelgang | `for each of x target permanents, create x tokens that are copies of that permanent.` |
+| Edward Kenway | `at the beginning of your end step, create a treasure token for each tapped assassin, pirate, and/or vehicle you control.` |
+| Elemental, My Dear | `investigate x times, then create an 0/0 blue ~ creature token.; put +1/+1 counters on that token equal to the number of clues you control.` |
+| Elspeth Tirel | `−5: destroy all other permanents except for lands and tokens.` |
+| Enkira, Hostile Scavenger | `when ~ enters, create 2 walker tokens.` |
+| Fae Offering | `at the beginning of each end step, if you've cast both a creature spell and a noncreature spell this turn, create a clue token, a food token, and a treasure token.` |
+| Falcon, Winged Wonder | `when ~ enters, create redwing, a legendary 1/1 blue bird scout creature token with flying and "whenever redwing attacks, surveil 1."` |
+| Feroz, Ulgrotha's Warden | `−7: create a ~'s ban token.` |
+| Finale of Glory | `if x is 10 or more, also create x 4/4 white angel creature tokens with flying and vigilance.` |
+| Flash Foliage | `create a 1/1 green saproling creature token that's blocking target creature attacking you.` |
+| Force of Rage | `sacrifice those tokens at the beginning of your next upkeep.` |
+| Fractal Anomaly | `create a 0/0 green and blue fractal creature token and put x +1/+1 counters on it, where x is the number of cards you've drawn this turn.` |
+| Fractal Tender | `at the beginning of each end step, if you put a counter on ~ this turn, create a 0/0 green and blue fractal creature token and put 3 +1/+1 counters on it.` |
+| Gelatinous Genesis | `create x x/x green ooze creature tokens.` |
+| Generated Horizons | `at the beginning of your upkeep, create a forest land token.` |
+| Genevieve, Conniving Dragon | `at the beginning of combat on your turn, roll the party die and create a number of treasure tokens equal to the result.` |
+| Gild | `create a gold token.` |
+| Godsire | `{t}: create an 8/8 beast creature token that's red, green, and white.` |
+| Greener Pastures | `at the beginning of each player's upkeep, if that player controls more lands than each other player, the player creates a 1/1 green saproling creature token.` |
+| Greensleeves | `+2: create a giant badger token.` |
+| Grip of Phyresis | `gain control of target equipment, then create a 0/0 black phyrexian germ creature token and attach that equipment to it.` |
+| Hivespine Wolverine | `~ fights target creature token.` |
+| Hollowhenge Overlord | `at the beginning of your upkeep, for each creature you control that's a wolf or a werewolf, create a 2/2 green wolf creature token.` |
+| Howlsquad Heavy | `that token attacks this combat if able.` |
+| Hydra Broodmaster | `when ~ becomes monstrous, create x x/x green hydra creature tokens.` |
+| Incubation // Incongruity | `that creature's controller creates a 3/3 green frog lizard creature token.` |
+| Ink-Treader Nephilim | `whenever a player casts an instant or sorcery spell, if that spell targets only ~, copy the spell for each other creature that spell could target.; each copy targets a different 1 of those creatures.` |
+| Ka-Zar of the Savage Land | `when ~ enters, create zabu, a legendary 2/2 green cat creature token with "landfall — whenever a land you control enters, put a +1/+1 counter on zabu."` |
+| Kav Landseeker | `at the beginning of the end step on your next turn, sacrifice that token.` |
+| King Darien XLVIII | `{3}{g}{w}: put a +1/+1 counter on king darien and create a 1/1 white soldier creature token.; sacrifice king darien: creature tokens you control gain hexproof and indestructible until end of turn.` |
+| King Macar, the Gold-Cursed | `if you do, create a gold token.` |
+| Kozilek's Unsealing | `whenever you cast a creature spell with mana value 4, 5, or 6, create 2 0/1 colorless eldrazi spawn creature tokens with "sacrifice ~: add {c}."` |
+| Launch the Fleet | `until end of turn, any number of target creatures each gain "whenever ~ attacks, create a 1/1 white soldier creature token that's tapped and attacking."` |
+| Leech Medic | `when ~ enters the battlefield, create a leeches token card and put it into your hand.` |
+| Lightning Coils | `at the beginning of your upkeep, if ~ has 5 or more charge counters on it, remove all of them from it and create that many 3/1 red elemental creature tokens with haste.` |
+| Lithoform Engine | `{4}, {t}: copy target permanent spell you control.` |
+| Madame Vastra | `whenever a creature dealt damage by ~ this turn dies, create a clue token and a food token.` |
+| Malevolent Witchkite | `when ~ enters, sacrifice any number of artifacts, enchantments, and/or tokens, then draw that many cards.` |
+| Mana Max, Afterburner | `whenever a player loses 1 or more unspent mana, each of that player's opponents creates a treasure token.` |
+| Mascot Exhibition | `create a 2/1 white and black inkling creature token with flying, a 3/2 red and white spirit creature token, and a 4/4 blue and red elemental creature token.` |
+| Mentor's Guidance | `when you cast this spell, copy it if you control a planeswalker, cleric, druid, shaman, warlock, or wizard.` |
+| Mercy Killing | `target creature's controller sacrifices it, then creates x 1/1 green and white elf warrior creature tokens, where x is that creature's power.` |
+| Mirror March | `for each flip you won, create a token that's a copy of that creature.; those tokens gain haste.` |
+| Mishra's Toy Workshop | `spend this mana only on spells and abilities that put tokens onto the battlefield.; use toys to represent the tokens.` |
+| Mogg Infestation | `for each creature that died this way, that player creates 2 1/1 red goblin creature tokens.` |
+| Molten Echoes | `that token gains haste.` |
+| Mutable Explorer | `when ~ enters, create a tapped mutavault token.` |
+| Myojin of Cryptic Dreams | `remove an indestructible counter from ~: copy target permanent spell you control 3 times.` |
+| Nivea, Beloved Battlemage | `{5}{w}{w}{w}, sacrifice ~: create an akroma, angel of wrath token.` |
+| Oath of the Grey Host | `i — you and target opponent each create a food token.` |
+| Ob Nixilis, the Adversary | `the copy isn't legendary and has starting loyalty x.` |
+| Parasitic Implant | `at the beginning of your upkeep, enchanted creature's controller sacrifices it and you create a 1/1 colorless phyrexian myr artifact creature token.` |
+| Phyrexian Cytoshaper | `incubator tokens you control have artifact evolve.` |
+| Pure Reflection | `then that player creates an x/x white reflection creature token, where x is the mana value of that spell.` |
+| Purphoros's Intervention | `create an x/1 red elemental creature token with trample and haste.` |
+| Ral and the Implicit Maze | `iii — create a spellgorger weird token.` |
+| Reckless Crew | `for each of those tokens, you may attach an equipment you control to it.` |
+| Reef Worm | `when ~ dies, create a 3/3 blue fish creature token with "when ~ dies, create a 6/6 blue whale creature token with 'when ~ dies, create a 9/9 blue kraken creature token.'"` |
+| Robot Chicken | `whenever you cast a spell, put a 0/1 colorless egg artifact creature token onto the battlefield.` |
+| Roxanne, Starfall Savant | `whenever you tap an artifact token for mana, add 1 mana of any type that artifact token produced.` |
+| Sage of the Skies | `when you cast this spell, if you've cast another spell this turn, copy this spell.` |
+| Sand Scout | `whenever 1 or more land cards are put into your graveyard from anywhere, create a 1/1 red, green, and white sand warrior creature token.` |
+| Somberwald Beastmaster | `when ~ enters, create a 2/2 green wolf creature token, a 3/3 green beast creature token, and a 4/4 green beast creature token.` |
+| Song of Eärendil | `ii — create a treasure token and a 2/2 blue bird creature token with flying.` |
+| Sorin, Grim Nemesis | `−9: create a number of 1/1 black vampire knight creature tokens with lifelink equal to the highest life total among all players.` |
+| Spiny Starfish | `at the beginning of each end step, if ~ regenerated this turn, create a 0/1 blue starfish creature token for each time it regenerated this turn.` |
+| Squirrel Dealer | `when ~ enters, ask a person outside the game "do you like squirrels?" if they do, create a 1/1 green squirrel creature token.` |
+| Sunder the Gateway | `incubate 2, then transform an incubator token you control.` |
+| Surprise Party | `when ~ enters, yell "surprise!" and put onto the battlefield any number of printed clown robot tokens that aren't touching each other, that you hid on the battlefield before you cast ~, and that weren't spotted by an opponent before you cast ~.` |
+| Symbol Status | `create a 1/1 colorless expansion-symbol creature token for each different expansion symbol among permanents you control.` |
+| Tatsumasa, the Dragon's Fang | `return ~ to the battlefield under its owner's control when that token dies.` |
+| Tax Taker | `whenever an opponent pays a tax from a spell or permanent you control, create a number of treasure tokens equal to the amount of mana they paid.` |
+| The Bear Force Pilot | `when ~ enters the battlefield, create a 0/0 colorless artifact vehicle token with flying, "~ gets +1/+1 for each bear you control," and crew 2.` |
+| The Coming of Galactus | `iv — create galactus, a legendary 16/16 black elder alien creature token with flying, trample, and "whenever galactus attacks, destroy target land."` |
+| The First Iroan Games | `iv — create a gold token.` |
+| The Ice Dancer | `whenever ~ deals combat damage to a player, create a gold token.` |
+| The Inspector Inspector | `other creatures you control enter the battlefield as a copy of thraben inspector.` |
+| The Keeper of Four Scythes | `when ~ enters, create 4 scythe tokens.` |
+| The Magic Bandit | `whenever you cast a spell or play a land you don't own, copy it.` |
+| The Rani | `that token has enchant creature and "enchanted creature gets +2/+2 and is goaded."` |
+| The Skullspore Nexus | `whenever 1 or more nontoken creatures you control die, create a green fungus dinosaur creature token with base power and toughness each equal to the total power of those creatures.` |
+| The Third Doctor | `when ~ enters, create your choice of a clue token, a food token, or a treasure token.` |
+| The Unbeatable Squirrel Girl | `do you like squirrels? — whenever ~ enters or attacks, create a 1/1 green squirrel creature token.` |
+| There and Back Again | `iii — create smaug, a legendary 6/6 red dragon creature token with flying, haste, and "when smaug dies, create 14 treasure tokens."` |
+| Thomil, the Destroyer | `−5: create a lord of the pit token.` |
+| Thran Spider | `when ~ enters, you and target opponent each create a tapped powerstone token.` |
+| Treasure Map // Treasure Cove | `then if there are 3 or more landmark counters on it, remove those counters, transform ~, and create 3 treasure tokens.` |
+| Trostani's Summoner | `when ~ enters, create a 2/2 white knight creature token with vigilance, a 3/3 green centaur creature token, and a 4/4 green rhino creature token with trample.` |
+| Urabrask's Forge | `at the beginning of combat on your turn, put an oil counter on ~, then create an x/1 red phyrexian horror creature token with trample and haste, where x is the number of oil counters on ~.` |
+| Urza's Factory | `{7}, {t}: create a 2/2 colorless assembly-worker artifact creature token.` |
+| Varchild's War-Riders | `cumulative upkeep—have an opponent create a 1/1 red survivor creature token.` |
+| Vraska, Swarm's Eminence | `−2: create a 1/1 black assassin creature token with deathtouch and "whenever ~ deals damage to a planeswalker, destroy that planeswalker."` |
+| Wanderwine Farewell | `then if you control a merfolk, create a 1/1 white and blue merfolk creature token for each permanent returned to its owner's hand this way.` |
+| Waste Land | `that land's controller creates a wastes token.` |
+| Wistful Puppeteer | `when ~ enters the battlefield, create an animated role attached to up to 1 target noncreature artifact you control.` |
+| Wizard from Beyond | `create a character` |
+| Worzel, the Protector | `0: create a 1/1 white cat creature token with "{t}: put a loyalty counter on each planeswalker you control."; −8: create 10 scryb sprites tokens.` |
+| Would You Have Done the Same? | `that creature's controller may create an arrest token attached to a creature you control.` |
+| Wurmcoil Broodmother | `when ~ dies, create a wurmcoil engine token and a wurmcoil larva token.` |
+| Zada, Hedron Grinder | `whenever you cast an instant or sorcery spell that targets only ~, copy that spell for each other creature you control that the spell could target.; each copy targets a different 1 of those creatures.` |
+
 ### Graveyard-return and zone-move residue (PAR-295 close, PARSER_VERSION 1118)
 
 Cards open on `P2 Friedhof` or `P2 Zonenwechsel` on the v1118 full-pool scan (`find_fragments.py --all-cards --axes`); no clause template or body is shared by 3 or more of the only-cards (a few five-word heads are, each with different bodies). The annotated rows are this ticket's named leftovers, some of which also have sentences in other packages. The 10 Un-set "gotcha" cards are parked in `DEFERRED.md`. Re-check with `parser_probe.py blocked` before hand-authoring.

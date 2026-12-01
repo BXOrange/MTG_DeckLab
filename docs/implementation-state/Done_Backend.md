@@ -1187,6 +1187,37 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
 - **Files:** `parser/oracle/catalogue/{static_rows/static_conditions.py,count_phrase.py}`, `parser/oracle/segmenter/{conditions,effect_body,where_x,trigger_heads,line_rows_abilities,cost_line_patterns,line_rows_costs}.py`, `parser/oracle/spec.py`, `game/{static_conditions,effect_conditions,condition_query,continuous}.py`, `game/effects/core.py`, cost sites in `game/engine/{activation,casting}_mixin.py`, `game/rules/{damage_death,copies}_mixin.py`, `models/game/game_object.py`; tests `tests/test_par283_condition_vocabulary.py` (~90, real-engine for Blot Out the Sky, Built to Last, Falkenrath Aristocrat, Hellish Sideswipe, Boomerang Basics, twelve Traps via `can_cast`, ...).
 - **Validation:** version-masked full-pool diffs per milestone: v924–925 +71 (10 shape-only), v926 +13, v927 +5, v928 +15, v929 +4 (Battle of Wits, Near-Death Experience, Queen Marchesa, Jerren); 0 lost throughout. Re-scan at v929: `P1-A Bedingungen` 609 / 581 / 210 (from 707 / 674 / 278). Complete suite including `--full-cache` at close: 24,040 passed, 4 skipped.
 
+### Tokens and copies (PAR-297, PARSER_VERSION 1119–1122, +132, 0 regressed)
+
+- **Token sizes and entries (v1119):** "create an X/X <token>, where X is ..." measures X once on resolution through the
+  shared where-X binder (RULE 608.2h; Miming Slime, Flesh Carver, Phyrexian Rebirth); "that's attacking" puts the token
+  into combat without declaring it, so no attack triggers (RULE 508.4); two different tokens in one create are two
+  creations for a doubler (Wurmcoil Engine).
+- **Role tokens (v1119, v1120):** the seven predefined Roles (RULE 111.10j-r) enter already attached to a host chosen
+  first; with no legal host (nothing chosen for "up to one", host gone, protection from enchantments) the token is not
+  created at all (RULE 303.4g), and a player keeps only their newest Role on a permanent (RULE 704.5z). A Role can be
+  created for each creature (Asinine Antics).
+- **Predefined and named tokens (v1120, v1121):** Map and Vibranium join the named tokens, so every named-token create
+  row reads them; named noncreature tokens carry their quoted abilities (RULE 113.1a), snow and a working equip.
+- **Copies (v1120–v1122):** "copy it for each time you've cast your commander" counts on resolution and the copies are
+  not cast (RULE 707.10); "each other creature becomes a copy of that creature until end of turn" captures its group on
+  resolution; token-copy exceptions (quoted abilities, keywords, "N/N <types> in addition") persist through a later copy
+  (RULE 707.9b); copies of the enchanted creature or of an exiled dying one use last known information; a self trigger's
+  "copy of it" names the source unless the body introduces another object first; "becomes a copy of <noun phrase>"
+  picks from a filtered pool; spell copies "except the copy isn't legendary" resolve into a nonlegendary permanent; and
+  "target creature becomes a copy of another target creature" exchanges with three durations (True Polymorph, Shuri).
+- **Count and Vehicle shapes:** "cards drawn this turn" is a shared count (Thundering Djinn); Vehicle tokens with crew
+  and evasion keywords (Mu Yanling).
+- **Known limit:** Roles attached at the same moment (a doubler) keep the newest timestamp instead of letting their
+  controller choose (Role ruling 2023-09-01 #3).
+- **Close:** `P2 Spielsteine` 383 / 353 / 199 → 270 / 248 / 114 and `P2 Kopie` 214 / 203 / 55 → 170 / 159 / 27 (v1118 →
+  v1122); no template, body or leading wording is shared by 3 or more remaining only-cards with one referent. Residue is
+  in `singletons.md` ("Token and copy residue (PAR-297 close)", named leftovers annotated, including the PAR-285 close
+  items still open: Brimaz's blocking token).
+- **Tests:** `tests/test_par297_tokens_and_copies.py`, `test_par297_predefined_tokens_and_commander_storm.py`,
+  `test_par297_copy_exceptions_and_named_tokens.py`, `test_par297_spell_copy_exception_and_pair_copies.py` through the
+  real cast, trigger and resolve paths with doublers and out-of-scope cases; full-cache tier at close.
+
 ### Graveyard returns and zone moves (PAR-295, PARSER_VERSION 1116–1118, +49, 0 regressed)
 
 - **Picks (v1116):** any union of card types in a graveyard pick is a generated target kind ("creature or enchantment
