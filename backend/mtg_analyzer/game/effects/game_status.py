@@ -842,8 +842,16 @@ class SelfGraveyardOrExileCastPermissionEffect(GameEffect):
         active_if: Optional[dict[str, Any]] = None,
         source: Optional["GameObject"] = None,
         enters_with_counter: Optional[str] = None,
+        additional_cost: Optional[str] = None,
+        exclusive: bool = False,
     ) -> None:
         super().__init__(source)
+        #: RULE 601.2b: "…by discarding a card in addition to paying its other costs" -- the imperative cost text charged
+        #: on top of the mana cost, only when the card is cast through this permission (never from hand).
+        self.additional_cost = str(additional_cost) if additional_cost else None
+        #: "…, but not from anywhere else" (Haakon): the permission's zones are the only ones the card may be cast from.
+        self.exclusive = bool(exclusive)
+        self._parsed_additional_cost = None
         #: "You may cast this card from your graveyard. If you do, it enters with a finality counter on it." (Storied
         #: Veteran) -- the counter kind stamped on the card when it is cast through this permission (RULE 122.1h).
         self.enters_with_counter = str(enters_with_counter) if enters_with_counter else None
@@ -853,6 +861,16 @@ class SelfGraveyardOrExileCastPermissionEffect(GameEffect):
         #: "…as long as you control a Zombie" / "…if you gained life this turn" — a `static_conditions` gate
         #: evaluated for the casting player when the card is offered (`GameEngine._self_graveyard_or_exile_cast_permission`).
         self.active_if = dict(active_if) if isinstance(active_if, dict) else None
+
+    def parsed_additional_cost(self):
+        """The `ActivationCost` of ``additional_cost`` (``None`` without one), parsed once."""
+        if self.additional_cost is None:
+            return None
+        if self._parsed_additional_cost is None:
+            from ..costs import parse_activation_cost
+
+            self._parsed_additional_cost = parse_activation_cost(self.additional_cost)
+        return self._parsed_additional_cost
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         return None

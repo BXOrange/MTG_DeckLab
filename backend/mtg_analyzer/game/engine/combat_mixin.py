@@ -1558,7 +1558,9 @@ class CombatMixin:
         Menace — a *group* requirement — is checked over the whole assignment
         in `declare_blockers`, not here.
         """
-        if combat.unblockable_by_landwalk(attacker, self._lands_controlled_by(player.id)):
+        if combat.unblockable_by_landwalk(
+            attacker, self._lands_controlled_by(player.id), combat.ignored_landwalk_slugs(self.state.battlefield)
+        ):
             return False
         if getattr(attacker, "temp_unblockable", False):
             # "Target creature can't be blocked this turn" (Rogue's Passage) —

@@ -4258,7 +4258,7 @@ def _apply_post_layer_combat_restrictions_and_goad(state: "GameState", abilities
         entry = {
             k: ability.params[k]
             for k in ("kind", "filter", "count", "condition", "defender_kind", "amount", "amount_per_counter",
-                      "amount_count_selector", "payment", "payment_filter")
+                      "amount_count_selector", "payment", "payment_filter", "landwalk")
             if ability.params.get(k) is not None
         }
         entry = resolve_source_relative_entry(entry, ability.source)  # Champion of Lambholt: "power less than ~'s"
@@ -7833,6 +7833,10 @@ def _describe_combat_restriction(entry: dict[str, Any]) -> str:
         return f"{verb} as though its power were {entry.get('count', 0)} greater"
     if kind == "unlimited_blocks":
         return "can block any number of creatures"
+    if kind == "landwalk_ignored":
+        return f"creatures with {entry.get('landwalk') or 'landwalk'} can be blocked as though they didn't have it"
+    if kind == "blocks_shadow_as_though_shadow":
+        return "can block creatures with shadow as though it had shadow"
     if kind == "must_block_target":
         return "must block a specific creature this turn if able"
     if kind == "must_block_if_able":

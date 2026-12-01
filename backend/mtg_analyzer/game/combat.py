@@ -588,6 +588,14 @@ COMBAT_RESTRICTIONS: frozenset[str] = frozenset(
         # any other "creatures with defender…" clause. `GameEngine._can_attack`
         # consults this alongside `has_defender` instead.
         "attacks_as_though_no_defender",
+        # RULE 509.1b + 702.28b: "~ can block creatures with shadow as though it had shadow" / "...as though they didn't
+        # have shadow" (Heartwood Dryad, Aetherflame Wall) -- the creature may also block shadow attackers while still
+        # blocking creatures without shadow; `can_block` reads it.
+        "blocks_shadow_as_though_shadow",
+        # RULE 509.1b + 702.14b: "creatures with <type>walk can be blocked as though they didn't have <type>walk" (Deadfall,
+        # Great Wall, Staff of the Ages) -- a global permission; ``landwalk`` names the keyword slug, absent for every
+        # landwalk ability. Stamped on the permanent that carries the text, read by `landwalk_ignored`.
+        "landwalk_ignored",
         # RULE 509.1a's resolve-time pairwise requirement — "target creature
         # blocks ~ this turn if able" (`GrantCombatRestrictionEffect`'s
         # ``restrict_to_source``, `filter={"instance_id": <the attacker>}`) —
@@ -1953,7 +1961,7 @@ def landwalk_subtypes(obj: "GameObject") -> frozenset[str]:
 
 
 def unblockable_by_landwalk(
-    attacker: "GameObject", defending_lands: "list[GameObject]"
+    attacker: "GameObject", defending_lands: "list[GameObject]", ignored: Optional[frozenset[str]] = frozenset()
 ) -> bool:
     """Whether ``attacker``'s landwalk makes it unblockable this combat (RULE 702.14b).
 
@@ -1961,8 +1969,10 @@ def unblockable_by_landwalk(
     at least one land of that type — then no creature that player controls may
     block it (checked by the engine, which supplies the defender's lands).
     """
+    if ignored is None:
+        return False  # every landwalk ability is ignored (Staff of the Ages)
     slugs = _landwalk_slugs(attacker)
-    for slug in slugs - {"landwalk"}:
+    for slug in slugs - {"landwalk"} - ignored:
         quality = slug[:-len("walk")]
         for land in defending_lands:
             remaining = quality
@@ -1975,6 +1985,18 @@ def unblockable_by_landwalk(
             if permitted and (remaining == "land" or land.has_subtype(remaining)):
                 return True
     return False
+
+
+def ignored_landwalk_slugs(battlefield: "list[GameObject]") -> Optional[frozenset[str]]:
+    """RULE 702.14b / 509.1b: the landwalk keyword slugs a permanent in ``battlefield`` says its bearers "can be blocked as
+    though they didn't have" (Deadfall's ``forestwalk``); ``None`` when one covers every landwalk ability (Staff of the Ages)."""
+    slugs: set[str] = set()
+    for perm in battlefield:
+        for entry in combat_restrictions(perm, "landwalk_ignored"):
+            if not entry.get("landwalk"):
+                return None
+            slugs.add(str(entry["landwalk"]))
+    return frozenset(slugs)
 
 
 def keyword_bars_blocking(blocker: "GameObject") -> bool:
@@ -2006,7 +2028,9 @@ def can_block(attacker: "GameObject", blocker: "GameObject") -> bool:
         return False
     # RULE 702.28b/c Shadow — runs both ways: a shadow creature is blocked
     # only by shadow, and a non-shadow creature can't block one with shadow.
-    if has_shadow(attacker) != has_shadow(blocker):
+    if has_shadow(attacker) != has_shadow(blocker) and not (
+        has_shadow(attacker) and combat_restrictions(blocker, "blocks_shadow_as_though_shadow")
+    ):
         return False
     # RULE 702.36b Fear — blocked only by artifact and/or black creatures.
     if has_fear(attacker) and not (

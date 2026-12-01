@@ -1566,6 +1566,9 @@ def line_spell_cost_static(ctx: LineContext) -> Optional[Segment]:
         if cost_static is not None and (
             all(spec.type == "cost_reduction" and spec.params.get("affects") == "self" for spec in cost_static)
             or all(spec.type == "grant_graveyard_to_library_replacement" for spec in cost_static)
+            # RULE 601.3 / 604.2: "You may cast this card from your graveyard" printed on an instant or sorcery
+            # (Their Number Is Legion) is its own standing permission, not a resolve-time effect.
+            or all(spec.type == "self_graveyard_or_exile_cast_permission" for spec in cost_static)
         ):
             spec = AbilitySpec("static", effects=cost_static, raw_text=raw, parser=provenance)
             return Segment(raw=raw, spec=spec, claimed=True)

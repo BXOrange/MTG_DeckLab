@@ -1059,6 +1059,8 @@ class CastingMixin:
         )
         if not in_castable_zone:
             return False
+        if self._self_permission_forbids_zone(obj):
+            return False
         if (
             obj in player.graveyard
             and obj.instance_id in self.state.temp_play_adventure_only
@@ -3057,6 +3059,9 @@ class CastingMixin:
                 if (obj in player.graveyard or obj in player.exile) and graveyard_keyword is None
                 and graveyard_grant is None else None
             )
+            # RULE 601.2b: the permission's own additional cost, read while the card is still in its zone.
+            obj.cast_permission_cost = (
+                own_permission.parsed_additional_cost() if own_permission is not None else None)
             cast_entry_counter = (
                 graveyard_grant.enters_with_counter if graveyard_grant is not None
                 else own_permission.enters_with_counter if own_permission is not None else None
@@ -3626,7 +3631,7 @@ class CastingMixin:
         exile_count = x if cost.exile_from_graveyard == EXILE_FROM_GRAVEYARD_X else cost.exile_from_graveyard
         if exile_count and len(
             self._graveyard_exile_cost_candidates(
-                player, exile_count, cost.exile_from_graveyard_filter
+                player, exile_count, cost.exile_from_graveyard_filter, exclude=obj
             )
         ) < exile_count:
             return False
@@ -4075,7 +4080,7 @@ class CastingMixin:
                     if o.card.is_land and o.has_supertype("basic")]
         return [o for o in self.state.permanents_controlled_by(player.id) if continuous.has_subtype(o, subtype)]
     def _graveyard_exile_cost_candidates(
-        self, player: Player, count: int, filter_word: Optional[str],
+        self, player: Player, count: int, filter_word: Optional[str], exclude: Optional[GameObject] = None,
     ) -> list[GameObject]:
         """Up to ``count`` cards from ``player``'s graveyard eligible to pay
         a RULE 601.2b "exile N [<type>] cards from your graveyard" cost
@@ -4088,6 +4093,8 @@ class CastingMixin:
         # ENG-51: an either-type filter ("instant_or_sorcery") — any half.
         words = filter_word.split("_or_") if filter_word else []
         for card_obj in player.graveyard:
+            if card_obj is exclude:
+                continue  # RULE 601.2b: a graveyard cast cannot exile the spell it is casting ("another")
             type_line = card_obj.card.type_line.lower()
             # RULE 702.73a: creature types include Changeling in graveyards,
             # as well as any current outside-battlefield subtype changes.

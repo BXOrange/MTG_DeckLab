@@ -159,9 +159,47 @@ _GRAVEYARD_SPELLS_RE = re.compile(
 #: standing permission; a condition outside the `static_conditions` vocabulary leaves the line unclaimed.
 _GRAVEYARD_SELF_RE = re.compile(
     r"you may cast (?:this card|~) from (?P<zone>your graveyard|exile)"
-    r"(?:\. if you do, it enters with a finality counter on it|(?: (?:as long as|if) (?P<cond>.+)))?",
+    r"(?:\. if you do, it enters with a finality counter on it"
+    r"|(?: by (?P<cost>.+?) in addition to paying its other costs)?"
+    r"(?P<exclusive>, but not from anywhere else)?"
+    r"(?: (?:as long as|if) (?P<cond>.+))?)",
     re.IGNORECASE,
 )
+#: RULE 601.2b/118.8: the additional costs a self cast permission may charge ("by discarding a card and paying 3 life in
+#: addition to paying its other costs", Dragon Man, Demonic Embrace, Helbrute, Quilled Greatwurm, Wickerfolk Indomitable).
+#: One gerund phrase per cost, joined by ", " / " and "; the closed vocabulary below is the only text that ever reaches
+#: `parse_activation_cost` (via the normalised imperative), so nothing else is read as a cost.
+_SELF_PERMISSION_COST_PIECES: tuple[tuple[re.Pattern, str], ...] = tuple(
+    (re.compile(pattern, re.IGNORECASE), template) for pattern, template in (
+        (r"paying (\d+) life", "pay {0} life"),
+        (r"discarding (an?|\d+) cards?", "discard {0} card"),
+        (r"sacrificing (an? (?:artifact or creature|creature|artifact|land))", "sacrifice {0}"),
+        (r"exiling another (creature|artifact|land|instant|sorcery) card from your graveyard",
+         "exile another {0} card from your graveyard"),
+        (r"removing (\d+) counters from among creatures you control", "remove {0} counters from among creatures you control"),
+    )
+)
+
+
+def _self_permission_additional_cost(phrase: str) -> Optional[str]:
+    """The imperative cost text (``"pay 3 life, discard 1 card"``) for a self-permission cost phrase, or ``None``."""
+    pieces = [piece.strip() for piece in re.split(r",\s*(?:and\s+)?|\s+and\s+", phrase.strip())]
+    imperatives: list[str] = []
+    for piece in pieces:
+        for pattern, template in _SELF_PERMISSION_COST_PIECES:
+            match = pattern.fullmatch(piece)
+            if match is None:
+                continue
+            arg = match.group(1).lower()
+            if template.startswith("discard"):
+                count = 1 if arg in ("a", "an") else int(arg)
+                imperatives.append(f"discard {count} card" + ("s" if count != 1 else ""))
+            else:
+                imperatives.append(template.format(arg))
+            break
+        else:
+            return None
+    return ", ".join(imperatives)
 
 
 def parse_graveyard_cast_permission(text: str) -> Optional[list[EffectSpec]]:
@@ -175,6 +213,14 @@ def parse_graveyard_cast_permission(text: str) -> Optional[list[EffectSpec]]:
             # RULE 122.1h: "if you do, it enters with a finality counter on it" (Storied Veteran) — the entry rider
             # of casting through this very permission.
             params["enters_with_counter"] = FINALITY_COUNTER
+        if own.group("cost"):
+            cost = _self_permission_additional_cost(own.group("cost"))
+            if cost is None:
+                return None
+            params["additional_cost"] = cost
+        if own.group("exclusive"):
+            # RULE 601.3: the permission is the only way this card is cast -- not from hand or any other zone.
+            params["exclusive"] = True
         if own.group("cond"):
             condition = static_condition(own.group("cond"))
             if condition is None:

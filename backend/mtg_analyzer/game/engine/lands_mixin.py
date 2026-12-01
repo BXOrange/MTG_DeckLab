@@ -406,6 +406,18 @@ class LandsMixin:
             or has_temporary_graveyard_play_permission(player, self.state)
             or has_targeted_graveyard_permission(player, self.state, obj)
         )
+    def _self_permission_forbids_zone(self, obj: GameObject) -> bool:
+        """RULE 601.3: "You may cast this card from your graveyard, but not from anywhere else." (Haakon, Stromgald
+        Scourge) -- true when ``obj`` carries such an exclusive self permission and sits in a zone it does not name."""
+        from ..effects.core import SelfGraveyardOrExileCastPermissionEffect
+
+        zone = obj.zone.value if obj.zone is not None else None
+        return any(
+            isinstance(effect, SelfGraveyardOrExileCastPermissionEffect) and effect.exclusive
+            and zone not in effect.zones
+            for effect in getattr(obj, "static_effects", None) or []
+        )
+
     def _self_graveyard_or_exile_cast_permission(self, obj: GameObject, player: Optional[Player] = None) -> bool:
         return self._self_cast_permission_effect(obj, player) is not None
 

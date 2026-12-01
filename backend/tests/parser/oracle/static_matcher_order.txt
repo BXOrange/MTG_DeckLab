@@ -126,6 +126,8 @@ self_grant
 attack_as_though_no_defender
 crew_saddle_power_bonus
 block_additional_n
+landwalk_ignored
+block_shadow
 attack_tax
 cant_attack_you
 attached_activation_ban

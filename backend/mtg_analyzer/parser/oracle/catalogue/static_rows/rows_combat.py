@@ -63,6 +63,41 @@ def static_crew_saddle_power_bonus(ctx: StaticContext) -> StaticResult:
             for kind in kinds]
 
 
+#: RULE 509.1b + 702.14b: "Creatures with forestwalk can be blocked as though they didn't have forestwalk." (Deadfall, Lord
+#: Magnus, Great Wall) and the type-less "Creatures with landwalk abilities can be blocked as though they didn't have those
+#: abilities." (Staff of the Ages) -- a global permission carried by the permanent that prints it.
+_LANDWALK_IGNORED_RE = re.compile(
+    r"creatures with (?:(?P<slug>(?:island|plains|swamp|mountain|forest)walk) can be blocked as though they didn'?t "
+    r"have (?P=slug)|landwalk abilities can be blocked as though they didn'?t have those abilities)",
+    re.IGNORECASE,
+)
+#: RULE 509.1b + 702.28b: "~ can block creatures with shadow as though it had shadow" / "...as though they didn't have shadow".
+_BLOCK_SHADOW_RE = re.compile(
+    rf"(?P<subject>~|{ATTACHED_SUBJECT_PATTERN}) can block creatures with shadow as though "
+    r"(?:it had|they didn'?t have) shadow",
+    re.IGNORECASE,
+)
+
+
+def static_landwalk_ignored(ctx: StaticContext) -> StaticResult:
+    m = _LANDWALK_IGNORED_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    params: dict = {"kind": "landwalk_ignored", "affects": "self"}
+    if m.group("slug"):
+        params["landwalk"] = m.group("slug").lower()
+    return [EffectSpec("combat_restriction", params)]
+
+
+def static_block_shadow(ctx: StaticContext) -> StaticResult:
+    m = _BLOCK_SHADOW_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    return [EffectSpec("combat_restriction", {
+        "kind": "blocks_shadow_as_though_shadow", "affects": combat_restriction_affects(m.group("subject")),
+    })]
+
+
 def static_block_additional_n(ctx: StaticContext) -> StaticResult:
     text = ctx.text
     m = BLOCK_ADDITIONAL_N_RE.fullmatch(text)

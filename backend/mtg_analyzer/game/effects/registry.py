@@ -3798,6 +3798,7 @@ EffectRegistry.register(
     "self_graveyard_or_exile_cast_permission",
     lambda p: SelfGraveyardOrExileCastPermissionEffect(
         zones=p.get("zones"), active_if=_top_library_gate(p), enters_with_counter=p.get("enters_with_counter"),
+        additional_cost=p.get("additional_cost"), exclusive=bool(p.get("exclusive", False)),
     ),
 )
 EffectRegistry.register(
@@ -5711,6 +5712,8 @@ EffectRegistry.register(
             **({"filter": dict(p["filter"])} if p.get("filter") else {}),
             **({"condition": dict(p["condition"])} if p.get("condition") else {}),
             **({"count": int(p["count"])} if p.get("count") is not None else {}),
+            # RULE 702.14b: the landwalk keyword slug a ``landwalk_ignored`` permission names.
+            **({"landwalk": str(p["landwalk"])} if p.get("landwalk") else {}),
             # PAR-290: the attacker/blocker cost kinds and the controller-scoped blocker bar.
             **({"amount": int(p["amount"])} if p.get("amount") is not None else {}),
             **({"amount_per_counter": str(p["amount_per_counter"])} if p.get("amount_per_counter") else {}),

@@ -479,6 +479,9 @@ class GameObject:
         #: Stamped at cast time and carried on its `ENTERS_BATTLEFIELD` event as ``cast_from_zone`` ("…or was cast
         #: from a graveyard", Kotis, Sibsig Champion).
         self.cast_from_zone: Optional[str] = None
+        #: RULE 601.2b: the additional cost the self cast permission this spell was cast through added (read while the
+        #: card was still in its graveyard/exile, since it is on the stack when the cost is paid); ``None`` otherwise.
+        self.cast_permission_cost = None
         #: Greatest creature power controlled by the caster when this spell
         #: was cast (Lifestream's Blessing); independent of later board changes.
         self.greatest_creature_power_as_cast: int = 0
@@ -1715,6 +1718,7 @@ class GameObject:
         self.sneak_defender = None
         self.convoked_by_ids = []
         self.cast_from_zone = None
+        self.cast_permission_cost = None
         self.greatest_creature_power_as_cast = 0
         self.granted_suspend_haste = False
         self.granted_suspend = False
@@ -1900,6 +1904,36 @@ class GameObject:
             return "\n".join(rooms.door_card(self.card, door).oracle_text or ""
                              for door in rooms.DOORS if door in self.unlocked_doors)
         return self.card.oracle_text or ""
+
+    # -- Additional cast cost ---------------------------------------------
+
+    @property
+    def additional_cast_cost(self):
+        """RULE 601.2b: the additional cost paid to cast this object -- its printed one, or the one its own self cast
+        permission adds ("cast this card from your graveyard by discarding a card in addition to paying its other costs":
+        in a graveyard/exile, and on the stack for the cast that used it, `GameObject.cast_permission_cost`). ``None`` when
+        there is none. Never charged for a cast from hand."""
+        printed = self.__dict__.get("_additional_cast_cost")
+        if printed is not None:
+            return printed
+        if self._zone == Zone.STACK:
+            return self.cast_permission_cost
+        if self._zone in (Zone.GRAVEYARD, Zone.EXILE):
+            return self.permission_additional_cost()
+        return None
+
+    @additional_cast_cost.setter
+    def additional_cast_cost(self, value) -> None:
+        self.__dict__["_additional_cast_cost"] = value
+
+    def permission_additional_cost(self):
+        """The `ActivationCost` this card's own self cast permission adds in its current zone, or ``None``."""
+        for effect in self.static_effects or ():
+            parsed = getattr(effect, "parsed_additional_cost", None)
+            zones = getattr(effect, "zones", None)
+            if parsed is not None and zones and self._zone.value in zones:
+                return parsed()
+        return None
 
     # -- Delegated characteristics (read from the printed card) ---------
 
