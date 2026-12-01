@@ -186,3 +186,35 @@ def test_parser_shape():
     assert spec.params["else_effects"][0]["type"] == "damage"
     # A main effect with no target for the named player to own stays unclaimed (fail closed).
     assert parse_effect_body("draw a card unless its controller has ~ deal 2 damage to them") is None
+
+
+# --- the dynamic amount: "... unless its controller has ~ deal damage to them equal to its power" (Combustion Man) --------
+
+
+def _combustion_man_attack():
+    eng, p1, p2 = _engine()
+    man = _put(eng, _card("Combustion Man"), "p1")
+    man.summoning_sick = False
+    victim = _put(eng, Card(id="rock", name="Rock", type_line="Artifact"), "p2")
+    eng.state.current_step = "declare_attackers"
+    eng.declare_attackers(p1, [{"attacker": man, "defender": p2}])
+    eng.rules.put_triggers_on_stack()
+    eng.rules.resolve_choice(str(victim.instance_id))
+    eng.rules.resolve_top_of_stack()
+    return eng, man, victim, p2
+
+
+def test_combustion_man_victim_takes_damage_equal_to_the_attackers_power_and_keeps_the_permanent():
+    assert parse_oracle(_card("Combustion Man")).modeled
+    eng, man, victim, p2 = _combustion_man_attack()
+    assert eng.state.pending_choice["player_id"] == "p2"  # the permanent's controller chooses
+    life = p2.life
+    eng.rules.resolve_choice("yes")
+    assert p2.life == life - man.power and victim in eng.state.battlefield
+
+
+def test_combustion_man_victim_declines_and_loses_the_permanent():
+    eng, man, victim, p2 = _combustion_man_attack()
+    life = p2.life
+    eng.rules.resolve_choice("decline")
+    assert p2.life == life and victim not in eng.state.battlefield

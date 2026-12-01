@@ -140,7 +140,7 @@ def _damage_spell_mv(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: target of this effect's own.
 _DAMAGE_TO_SUBJECT_CONTROLLER_RE = compile_clause(
     rf"{SELF_SUBJECT_PREFIX}(?:also )?deals? "
-    r"(?P<n>\d+|x) damage to (?:that|the) (?:creature|permanent|artifact|land|enchantment)'?s controller"
+    r"(?P<n>\d+|x) damage to (?:that|the) (?:creature|permanent|artifact|land|enchantment|spell)'?s controller"
 )
 
 
@@ -231,6 +231,27 @@ def _damage_to_attacked(m: re.Match[str]) -> list[EffectSpec]:
 def _damage_to_prev_subject_controller(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec("damage", {
         "amount": count_or_x_of(m.group("n")), "recipient_subject": "previous_subject_controller",
+    })]
+
+
+#: PAR-296 (Boros Fury-Shield, Agonizing Demise): "~ deals damage to that creature's controller equal to the creature's
+#: power" / "~ deals damage equal to that creature's power to the creature's controller" -- the earlier clause's pick
+#: sizes the damage (RULE 608.2h, read as it last existed) and its controller takes it. A `bind` carries the measured
+#: characteristic into the ordinary `previous_subject_controller` damage, the same shape "deals damage equal to that
+#: creature's power to any target" already uses.
+_PREV_STAT = r"(?:that creature'?s|the creature'?s|its) (?P<{name}>power|toughness)"
+_PREV_CONTROLLER = r"(?:that|the) creature'?s controller"
+_DAMAGE_PREV_STAT_TO_CONTROLLER_RE = compile_clause(
+    rf"{SELF_SUBJECT_PREFIX}deals? damage (?:to {_PREV_CONTROLLER} equal to {_PREV_STAT.format(name='stat')}"
+    rf"|equal to {_PREV_STAT.format(name='stat_first')} to {_PREV_CONTROLLER})"
+)
+
+
+def _damage_prev_stat_to_controller(m: re.Match[str]) -> list[EffectSpec]:
+    return [EffectSpec("bind", {
+        "name": "n",
+        "amount": {"kind": "characteristic", "characteristic": m.group("stat") or m.group("stat_first"), "of": "previous_target", "minimum": 0},
+        "effects": [EffectSpec("damage", {"amount": "$n", "recipient_subject": "previous_subject_controller"}).to_dict()],
     })]
 
 
@@ -1599,7 +1620,10 @@ def _damage_group(m: re.Match[str], *, that_player: str = "event_player") -> Opt
         if text.endswith(tail):
             text, blocking_source = text[: -len(tail)], True
             break
-    if any(word in text for word in ("target", "that player", "dealt damage", "blocking", "blocked")):
+    # A combat-state adjective ("each attacking creature and each blocking creature", Warpath) is a plain group noun;
+    # a trailing "blocking/blocked <something>" relation is not (its referent needs its own pronoun row).
+    if any(word in text for word in ("target", "that player", "dealt damage")) or re.search(
+            r"\bblock(?:ing|ed)\b(?! creatures?\b)", text):
         return None
     group = _damage_group_union(text)
     if group is None or group.get("zone") != "battlefield":
@@ -1689,6 +1713,25 @@ def _damage_compound_role(m: re.Match[str], reading: ClauseReading) -> Optional[
             reading=reading if reading.group_subject else reading.only(previous_subject=True),
         )
     if not second or len(second) != 1 or second[0].type != "damage":
+        return None
+    return [*first, *second]
+
+
+#: PAR-296: "~ deals N damage to target opponent and M damage to up to one target creature [or planeswalker]" (Rakdos
+#: Firewheeler, Burning Sun's Avatar) -- two packets, each announcing a requirement of its own (RULE 115.1, in printed
+#: order), the second "up to one" so it may be declined. Each half is read by the ordinary single-target damage rows.
+_DAMAGE_COMPOUND_TARGETS_RE = compile_clause(
+    rf"{SELF_SUBJECT_PREFIX}deals? (?P<first>\d+ damage to target .+?) "
+    r"and (?P<n2>\d+) damage to (?P<second>up to (?:one|1) target .+)"
+)
+
+
+def _damage_compound_targets(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    first = match_clause_once(f"~ deals {m.group('first')}", reading=reading.only())
+    second = match_clause_once(f"~ deals {m.group('n2')} damage to {m.group('second')}", reading=reading.only())
+    if not first or not second or len(first) != 1 or len(second) != 1:
+        return None
+    if first[0].type != "damage" or second[0].type != "damage" or not second[0].params.get("optional"):
         return None
     return [*first, *second]
 
@@ -2226,6 +2269,16 @@ ROWS: list[EffectHandler] = [
             "amount": int(m.group("n")), "target_kind": "creature_blocking_source",
         })],
     ),
+    # PAR-296 (Goblin Snowman): the blocker's own "~ deals N damage to target creature it's blocking" -- the same
+    # combat-assignment restriction as Tinder Wall's hand-authored `creature_source_is_blocking`, read from the
+    # blocker's `blocking` / `additional_blocking` ids.
+    EffectHandler(
+        "damage_creature_source_is_blocking",
+        compile_clause(rf"{SELF_SUBJECT_PREFIX}deals? (?P<n>\d+) damage to target creature it'?s blocking"),
+        lambda m: [EffectSpec("damage", {
+            "amount": int(m.group("n")), "target_kind": "creature_source_is_blocking",
+        })],
+    ),
     # "Whenever ~ is dealt damage, it deals **that much** damage to any
     # target." (Boros Reckoner and the wider reflection family). The amount
     # is antecedent-dependent, so the gate validates and resolves the
@@ -2292,6 +2345,13 @@ ROWS: list[EffectHandler] = [
         "damage_to_attacked_defender", _DAMAGE_TO_ATTACKED_RE, _damage_to_attacked,
         requires=ClauseReading(group_subject=True),
     ),
+    # PAR-296 (Scorch Spitter, Rakdos Roustabout): the source attacker's own "it deals N damage to the player or
+    # planeswalker it's attacking" -- `DealDamageEffect`'s ``attacked_object`` selector reads what it was declared against.
+    EffectHandler(
+        "damage_to_attacked_object_self", _DAMAGE_TO_ATTACKED_RE,
+        lambda m: [EffectSpec("damage", {"amount": int(m.group("n")), "selector": "attacked_object"})],
+        requires=ClauseReading(self_subject=True),
+    ),
     EffectHandler("attached_deals_that_much", _ATTACHED_DEALS_THAT_MUCH_RE, _attached_deals_that_much,
                   requires=ClauseReading(attached_subject=True)),
     EffectHandler("attached_it_deals_that_much", _ATTACHED_IT_DEALS_THAT_MUCH_RE, _attached_it_deals_that_much,
@@ -2310,6 +2370,10 @@ ROWS: list[EffectHandler] = [
     EffectHandler(
         "damage_to_prev_subject_controller",
         _DAMAGE_TO_SUBJECT_CONTROLLER_RE, _damage_to_prev_subject_controller,
+        requires=ClauseReading(previous_subject=True),
+    ),
+    EffectHandler(
+        "damage_prev_stat_to_controller", _DAMAGE_PREV_STAT_TO_CONTROLLER_RE, _damage_prev_stat_to_controller,
         requires=ClauseReading(previous_subject=True),
     ),
     EffectHandler(
@@ -2533,6 +2597,9 @@ ROWS: list[EffectHandler] = [
     # PAR-296: two damage packets to different recipients in one clause ("... and 2 damage to you").
     EffectHandler(
         "damage_compound_role", _DAMAGE_COMPOUND_ROLE_RE, _damage_compound_role, reading_aware=True,
+    ),
+    EffectHandler(
+        "damage_compound_targets", _DAMAGE_COMPOUND_TARGETS_RE, _damage_compound_targets, reading_aware=True,
     ),
     EffectHandler("damage_group", _DAMAGE_GROUP_RE, _damage_group),
     EffectHandler(

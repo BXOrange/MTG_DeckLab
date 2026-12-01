@@ -18,7 +18,7 @@ from ..spec import EffectSpec
 #: target; "that player" names the target player of the main effect (Skullscorch).
 _UNLESS_DAMAGE_RE = re.compile(
     r"^(?P<body>.+?) unless (?P<who>its controller|that (?:creature|permanent|land|artifact)'s controller|that player)"
-    r" has ~ deal (?P<n>\d+) damage to them\.?$",
+    r" has ~ deal (?:(?P<n>\d+) damage to them|damage to them equal to (?P<power>its power))\.?$",
     re.IGNORECASE | re.S,
 )
 
@@ -51,7 +51,11 @@ def unless_damage_specs(
         chooser = {"of": "target", "as": "controller"}
     else:
         return None
-    damage = EffectSpec("damage", {"amount": int(m.group("n")), "selector": "acting_player"})
+    if m.group("power"):
+        # PAR-296 (Combustion Man): the damage is the source's own power as the player takes it (RULE 608.2h).
+        damage = EffectSpec("damage_equal_to_power", {"target_kind": None, "recipient": "acting_player"})
+    else:
+        damage = EffectSpec("damage", {"amount": int(m.group("n")), "selector": "acting_player"})
     return [EffectSpec("optional", {
         "player": chooser, "acting": "chooser", "unless": True,
         "effects": [damage.to_dict()], "else_effects": [main[0].to_dict()],

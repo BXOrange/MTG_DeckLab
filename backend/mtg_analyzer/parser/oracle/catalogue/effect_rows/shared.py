@@ -1216,6 +1216,26 @@ def temporary_keyword_change(
 #: opts the effect into the shared `_MULTI_TARGET_QUANTIFIER`/`_multi_target_params` machinery destroy, tap and
 #: return already use. The effect classes read the count as `target_count` (pump, gain control, counter) or
 #: `count` (goad), the keys each factory in `EffectRegistry` already names.
+#: "up to X target creatures gain flying until end of turn, where X is the number of times ~ was kicked." (Voyager
+#: Drake) / "... where X is your devotion to black." (Mogis's Marauder): the dynamic count is read at announce time
+#: (`targeting.resolved_count`'s ``source_kicker_count`` / ``devotion_to_<colour>``).
+MULTI_TARGET_X_TAIL = (
+    r"(?:, where x is (?P<x_def>the number of times (?:~|it) was kicked"
+    r"|your devotion to (?P<x_devotion>white|blue|black|red|green)))?"
+)
+
+
+def multi_target_x_selector(m: re.Match[str]) -> Optional[str]:
+    """The ``count_selector`` a ", where X is ..." tail names; ``"source_x_paid"`` (the announced {X}) when the
+    clause carries no definition; ``None`` when it names one this table doesn't know."""
+    if m.groupdict().get("x_devotion"):
+        return f"devotion_to_{m.group('x_devotion').lower()}"
+    if m.groupdict().get("x_def"):
+        return "source_kicker_count"
+    return "source_x_paid"
+
+
+
 def renamed_target_count(params: dict) -> dict:
     """``_multi_target_params``' ``count``/``count_max`` -> the ``target_count``/``target_count_max`` keys of the
     pump/gain-control/counter factories (a bare ``count`` there is an amount, not a target count)."""

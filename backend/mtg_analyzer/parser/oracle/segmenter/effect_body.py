@@ -247,6 +247,15 @@ def name_sacrificed_object_pronoun(body: str) -> str:
     return body[: first.end()] + tail
 
 
+#: PAR-296: the optional bite with its reciprocal hit ("you may have it deal damage equal to its power to target creature
+#: defending player controls. If you do, that creature deals damage equal to its power to ~.").
+OPTIONAL_BITE_BACK_HIT_RE = re.compile(
+    r"you may have (?:it|~) deal damage equal to its power to (?P<target>target [^.]+?)\.\s*"
+    r"if you do, that creature deals damage equal to its power to (?:~|it)\.?",
+    re.I,
+)
+
+
 def parse_effect_body(
     body: str, *, reading: ClauseReading = STANDALONE,
 ) -> Optional[list[EffectSpec]]:
@@ -697,6 +706,17 @@ def _parse_effect_body_inner(
         if not before:
             return match_clause(body, reading=reading)
         return [EffectSpec("optional", {"effects": [s.to_dict() for s in before + after]})]
+    # PAR-296 (Cyclops Gladiator), RULE 608.2c: "you may have it deal damage equal to its power to <target>. If you do,
+    # that creature deals damage equal to its power to ~." -- choosing to do the bite is the "if you do", so both hits
+    # sit in one optional unit, read in the printed order (the second hit is the earlier pick's, sequentially).
+    optional_back_hit = OPTIONAL_BITE_BACK_HIT_RE.fullmatch(body)
+    if optional_back_hit is not None:
+        both = parse_effect_body(
+            f"~ deals damage equal to its power to {optional_back_hit.group('target')} and that creature deals "
+            "damage equal to its power to ~", reading=reading)
+        if both and len(both) == 2:
+            return [EffectSpec("optional", {"effects": [spec.to_dict() for spec in both]})]
+        return None
     # RULE 608.2c / 510.1e: "<effect> and ~ assigns no combat damage this turn" (Goblin Vandal, Rysorian Badger): the
     # trailing rider is the same self-subject clause the "you may X. If you do, ~ assigns no combat damage" form reads.
     # Both operands parse under the same reading; either failing leaves the clause unclaimed.

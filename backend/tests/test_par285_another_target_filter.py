@@ -131,11 +131,11 @@ def test_nontoken_artifact_scope_excludes_the_source():
     assert legal == {mine.instance_id}, (legal, theirs.instance_id)
 
 
-@pytest.mark.parametrize("name", ["Tandem Takedown"])
-def test_another_after_an_earlier_target_stays_unclaimed(name):
-    """"another target" after a target of the same ability also means "different from it" (RULE 115.3): not modelled
-    for a verb that carries two requirements of its own (Hidden Strings & co. are `test_par285_sequential_another_target`)."""
-    card = CardDatabase(DB_PATH).get_card(name)
+def test_another_after_an_earlier_target_is_distinct_for_a_bite():
+    """"another target" after a target of the same ability also means "different from it" (RULE 115.3). PAR-296 models
+    it for the one-sided bite (`distinct`: Tandem Takedown, Cosmic Hunger; engine tests in test_par296_bite_shapes.py);
+    a verb that carries two requirements of its own stays out of scope."""
+    card = CardDatabase(DB_PATH).get_card("Tandem Takedown")
     if card is None:
         pytest.skip("card cache not available")
-    assert parse_oracle(card).modeled is False
+    assert parse_oracle(card).modeled is True

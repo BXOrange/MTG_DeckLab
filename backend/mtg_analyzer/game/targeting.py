@@ -3358,12 +3358,21 @@ def partition_targets(
     """
     if targets is None or len(specs) < 2:
         return None
-    if len(targets) != sum(max(1, spec.count) for spec in specs):
-        return None
+    sizes = [max(1, spec.count) for spec in specs]
+    if len(targets) != sum(sizes):
+        # RULE 601.2c: exactly one requirement whose size is the announced X / kicker count ("... to each of X
+        # target creatures", Spinning Wheel Kick) takes whatever the fixed requirements leave over, so the flat
+        # list still has one unambiguous reading. Any other count mismatch (a declined optional slot) stays unknown.
+        variable = [i for i, spec in enumerate(specs) if spec.count_selector]
+        if len(variable) != 1 or any(spec.optional and not spec.count_selector for spec in specs):
+            return None
+        fixed = sum(size for i, size in enumerate(sizes) if i != variable[0])
+        sizes[variable[0]] = len(targets) - fixed
+        if not 0 <= sizes[variable[0]] <= specs[variable[0]].count:
+            return None
     groups: list[list[Any]] = []
     index = 0
-    for spec in specs:
-        take = max(1, spec.count)
+    for spec, take in zip(specs, sizes):
         groups.append(list(targets[index:index + take]))
         index += take
     return groups

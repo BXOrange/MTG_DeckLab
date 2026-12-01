@@ -48,7 +48,7 @@ def test_card_spec(name):
 
 @pytest.mark.parametrize("text", [
     "Prevent all combat damage that would be dealt by target creature with the best friends this turn.",
-    "Prevent all combat damage that would be dealt by target blocked artifact this turn.",
+    "Prevent all combat damage that would be dealt by target creature that blocked this turn.",
     "All damage that would be dealt to you this turn by target blocked creature is dealt to its controller or you instead.",
     "Prevent all combat damage that would be dealt by creatures other than target land this turn.",
 ])

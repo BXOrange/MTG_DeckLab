@@ -312,6 +312,8 @@ _TARGET_ROWS: list[tuple[str, str]] = [
     (r"target creature or planeswalker (?:an opponent controls|you don't control)",
      "creature_or_planeswalker_you_dont_control"),
     (r"target creature or planeswalker", "creature_or_planeswalker"),
+    # PAR-296 (Cosmic Hunger, Tandem Takedown): the three-permanent-type union a bite may hit (RULE 115.4 minus players).
+    (r"(?:(?:another|other) )?target creature, planeswalker,? or battle", "creature_planeswalker_or_battle"),
     (r"target attacking or blocking creature", "attacking_or_blocking_creature"),
     # PAR-152: "target attacking creature you control" (Fireflux Squad) — the state adjective is read back as a
     # filter (`resolve_target_creature_state_filter`), the scope is the controller's own pool.

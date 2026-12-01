@@ -794,7 +794,9 @@ class DealDamageEffect(GameEffect):
             if spec.get("kind") == "player":
                 victim = context.state.player_by_id(spec.get("id"))
             else:
-                victim = context.state.find_object(spec.get("id")) if spec.get("id") is not None else None
+                # RULE 506.3: a planeswalker/battle defender spec names the permanent as ``instance_id``.
+                object_id = spec.get("instance_id", spec.get("id"))
+                victim = context.state.find_object(object_id) if object_id is not None else None
             if victim is not None:
                 context.deal_damage(victim, amount, self.source)
             return

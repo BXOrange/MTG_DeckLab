@@ -51,11 +51,15 @@ from .shared import (
     MULTI_TARGET_DISTINCT_CONTROLLERS,
     multi_target_params,
     MULTI_TARGET_QUANTIFIER,
+    MULTI_TARGET_QUANTIFIER_X,
+    MULTI_TARGET_X_TAIL,
+    multi_target_x_selector,
     optional_param,
     PREVIOUS_SUBJECT,
     SACRIFICE_EDICT_WHAT_WORDS,
     SELECTOR_WORD_MAP,
     SELF_SUBJECT,
+    SINGULAR_GROUP_HEADS,
     TARGET_B,
     THEN,
 )
@@ -272,8 +276,11 @@ _DAMAGE_RECIPIENT_KINDS: frozenset[str] = frozenset(
         # (Bite Down, Domri's Ambush) — damage to a planeswalker removes
         # loyalty (RULE 120.3c) through the same `deal_damage`.
         "creature_or_planeswalker",
+        # PAR-296 (Cosmic Hunger, Tandem Takedown): "… to another target creature, planeswalker, or battle".
+        "creature_planeswalker_or_battle",
     }
 )
+_ANY_RECIPIENT_KIND = "any"
 _DEALS_POWER = r"deals? damage equal to (?P<twice>twice )?its (?P<stat>power|toughness) to"
 #: PAR-296: "twice its power" (Polliwallop, Thing Swing, Punishing Punch) doubles the measured characteristic.
 _TWICE_MULTIPLIER = 2
@@ -314,6 +321,8 @@ def _damage_equal_to_power(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         params["dealer_optional"] = True
     if target_is_optional(m, "_b"):
         params["optional"] = True
+    if m.group("target_b").lower().startswith("another "):
+        params["distinct"] = True  # RULE 109.5: "another target" is never the dealer (Cosmic Hunger)
     return [EffectSpec("damage_equal_to_power", params)]
 
 
@@ -378,7 +387,7 @@ def _damage_equal_to_power_selector(dealer_kind: Optional[str]):
 # target, Wave of Reckoning / Solar Blaze as an "each creature" mass form).
 # `damage_equal_to_power` with `to_self`; the "each" form is `each_creature`
 # selector + no dealer target, each creature reading its own power.
-_SELF_DAMAGE_POWER = r"deals? damage to itself equal to its power"
+_SELF_DAMAGE_POWER = r"deals? damage (?:to itself equal to its power|equal to its power to itself)"
 _POWER_DAMAGE_TO_SELF_TARGET_RE = compile_clause(rf"{TARGET} {_SELF_DAMAGE_POWER}")
 _POWER_DAMAGE_TO_SELF_EACH_RE = compile_clause(rf"each creature {_SELF_DAMAGE_POWER}")
 
@@ -471,7 +480,110 @@ def _damage_equal_to_power_group_dealer(m: re.Match[str]) -> Optional[list[Effec
         return None
     return [EffectSpec("damage_equal_to_power", {
         "dealer_group": "previous_targets", "target_kind": recipient[0], **_stat_param(m),
+        **({"distinct": True} if recipient[1] else {}),
     })]
+
+
+
+#: PAR-296: "<dealer> deals damage equal to its power to **each of** N other target creatures / X target creatures
+#: and/or planeswalkers / up to X targets, where X is the number of times it was kicked" (Betrayal at the Vault,
+#: Spinning Wheel Kick, Batroc the Leaper). The recipient tail is its own plural target phrase, so it is matched by a
+#: second pattern (`_EACH_OF_RECIPIENTS_RE`) after the dealer half; its "other" is the dealer-relative RULE 109.5 reading
+#: (`distinct`), never `multi_target_params`' source-excluding one, hence the renamed group.
+_EACH_OF_RECIPIENTS_RE = re.compile(
+    MULTI_TARGET_QUANTIFIER_X.replace("(?P<other>other )?", "(?P<other_dealer>other )?")
+    + rf"(?P<target>{MULTI_TARGET_ALT}|targets){MULTI_TARGET_X_TAIL}",
+    re.IGNORECASE,
+)
+#: RULE 115.4: a bare "targets" is "any target" for each pick.
+_BARE_TARGETS = "targets"
+_CREATURES_AND_PLANESWALKERS = "target creatures and/or planeswalkers"
+_DEALS_POWER_EACH_OF = r"deals? damage equal to (?P<twice>twice )?its (?P<stat>power|toughness) to each of (?P<tail>.+)"
+_POWER_DAMAGE_EACH_OF_TARGET_RE = compile_clause(rf"{TARGET} {_DEALS_POWER_EACH_OF}")
+_POWER_DAMAGE_EACH_OF_SELF_RE = compile_clause(rf"{re.escape(SELF)} {_DEALS_POWER_EACH_OF}")
+_POWER_DAMAGE_EACH_OF_PRONOUN_RE = compile_clause(rf"it {_DEALS_POWER_EACH_OF}")
+
+
+def _damage_equal_to_power_each_of(explicit_dealer: bool):
+    """The multi-recipient bite over a targeted (``explicit_dealer``), self or pronoun dealer."""
+
+    def build(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+        tail = _EACH_OF_RECIPIENTS_RE.fullmatch(m.group("tail"))
+        if tail is None:
+            return None
+        phrase = tail.group("target").lower()
+        # The shared plural table reads "creatures and/or planeswalkers" as the broader any-target pool; a bite's
+        # recipient keeps the printed pool (no players).
+        kind_override = (
+            _ANY_RECIPIENT_KIND if phrase == _BARE_TARGETS
+            else "creature_or_planeswalker" if phrase == _CREATURES_AND_PLANESWALKERS else None
+        )
+        params = multi_target_params(tail, kind_override=kind_override)
+        if params is None or not target_kind_allowed(params["target_kind"], _DAMAGE_RECIPIENT_KINDS):
+            return None
+        selector = multi_target_x_selector(tail) if params.get("count_selector") else None
+        if params.get("count_selector") and selector is None:
+            return None
+        out: dict = {
+            **_stat_param(m), "target_kind": params["target_kind"], "recipient_count": params["count"],
+            **({"recipient_count_max": params["count_max"]} if "count_max" in params else {}),
+            **({"recipient_count_selector": selector} if selector else {}),
+            **({"optional": True} if params.get("optional") else {}),
+        }
+        if explicit_dealer:
+            dealer = fight_kind(m.group("target"))
+            if dealer is None:
+                return None
+            out["dealer_kind"] = dealer
+            if target_is_optional(m):
+                out["dealer_optional"] = True
+            if tail.group("other_dealer"):
+                out["distinct"] = True
+        elif tail.group("other_dealer"):
+            return None  # "other" than the source is a different pool; fail closed
+        return [EffectSpec("damage_equal_to_power", out)]
+
+    return build
+
+
+#: PAR-296: "each <creature group> deals damage equal to its power to <recipient>" (Bartz and Boko, Nissa's Judgment,
+#: The Bears of Littjara, Sarkhan the Mad) -- RULE 120.1: every member of the group deals its own power, all at once, to
+#: one recipient: the clause's announced target (RULE 115.1) or the creature an earlier clause chose ("that creature").
+#: The group is read by the shared noun-phrase grammar and must be creatures on the battlefield.
+_GROUP_DEALS_POWER = rf"each (?P<group>.+?) {_DEALS_POWER}"
+_POWER_DAMAGE_GROUP_TARGET_RE = compile_clause(rf"{_GROUP_DEALS_POWER} {TARGET}")
+_POWER_DAMAGE_GROUP_PREVIOUS_RE = compile_clause(rf"{_GROUP_DEALS_POWER} (?P<prev>that creature|that permanent)")
+_GROUP_DEALER_RECIPIENT_KINDS = frozenset({"creature_you_dont_control", "creature", "player_or_planeswalker", "opponent"})
+
+
+def _damage_equal_to_power_group_each(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    group = parse_count_phrase(SINGULAR_GROUP_HEADS.sub(r"\1s", m.group("group")))
+    if (group is None or group.get("zone") != "battlefield" or (group.get("filter") or {}).get("card_type") != "creature"
+            and "subtype" not in (group.get("filter") or {})):
+        return None
+    params: dict = {"dealer_group": group, **_stat_param(m)}
+    if m.groupdict().get("prev"):
+        params.update({"target_kind": None, "recipient": "previous_target"})
+        return [EffectSpec("damage_equal_to_power", params)]
+    recipient = _power_recipient(m.group("target"))
+    if recipient is None or recipient not in _GROUP_DEALER_RECIPIENT_KINDS or target_is_optional(m):
+        return None
+    return [EffectSpec("damage_equal_to_power", {**params, "target_kind": recipient})]
+
+
+#: PAR-296 (Chocobo Kick): "<bite>. If this spell was kicked, the creature you control deals twice that much damage
+#: instead." -- RULE 702.33's override rider on the one-sided bite, kept as the same effect with a kicked multiplier.
+_KICKED_TWICE_BITE_RE = compile_clause(
+    rf"(?P<bite>{TARGET} {_DEALS_POWER} {TARGET_B})\. if this spell was kicked, "
+    r"(?:the|that) creature you control deals twice that much damage instead"
+)
+
+
+def _kicked_twice_bite(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    bite = parse_effect_body(m.group("bite"), reading=reading)
+    if not bite or len(bite) != 1 or bite[0].type != "damage_equal_to_power" or bite[0].params.get("amount_multiplier"):
+        return None
+    return [EffectSpec("damage_equal_to_power", {**bite[0].params, "amount_multiplier_if_kicked": _TWICE_MULTIPLIER})]
 
 
 #: Dealer pools a plural "each deal damage" clause may name (creatures only: damage is dealt by their power).
@@ -605,6 +717,22 @@ _POWER_DAMAGE_ROW_SPECS: list[tuple[str, "re.Pattern[str]", Any, dict]] = [
         "damage_equal_to_power_self_role", _POWER_DAMAGE_SELF_ROLE_RE,
         _damage_equal_to_power_role(None, frozenset({"ability_controller"})), {},
     ),
+    (
+        "damage_equal_to_power_each_of", _POWER_DAMAGE_EACH_OF_TARGET_RE, _damage_equal_to_power_each_of(True), {},
+    ),
+    (
+        "damage_equal_to_power_each_of_self", _POWER_DAMAGE_EACH_OF_SELF_RE, _damage_equal_to_power_each_of(False), {},
+    ),
+    (
+        "damage_equal_to_power_each_of_pronoun", _POWER_DAMAGE_EACH_OF_PRONOUN_RE,
+        _damage_equal_to_power_each_of(False), {"requires": ClauseReading(self_subject=True)},
+    ),
+    ("damage_equal_to_power_group_each", _POWER_DAMAGE_GROUP_TARGET_RE, _damage_equal_to_power_group_each, {}),
+    (
+        "damage_equal_to_power_group_each_previous", _POWER_DAMAGE_GROUP_PREVIOUS_RE,
+        _damage_equal_to_power_group_each, {"requires": ClauseReading(previous_subject=True)},
+    ),
+    ("damage_equal_to_power_kicked_twice", _KICKED_TWICE_BITE_RE, _kicked_twice_bite, {"reading_aware": True}),
     ("damage_equal_to_power_multi_dealer", _POWER_DAMAGE_MULTI_DEALER_RE, _damage_equal_to_power_multi_dealer, {}),
     (
         "damage_equal_to_power_group_dealer", _POWER_DAMAGE_GROUP_DEALER_RE, _damage_equal_to_power_group_dealer,

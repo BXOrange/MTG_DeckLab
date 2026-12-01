@@ -73,6 +73,8 @@ FLAG_WORDS: dict[str, dict[str, Any]] = {
     "nonsnow": {"without_snow": True},
     "attacking": {"attacking": True},
     "blocking": {"blocking": True},
+    # RULE 506.4 / 509.1h (PAR-296, Warpath): an attacking creature a blocker has been declared for (`blocked` filter).
+    "blocked": {"blocked": True},
     # RULE 701.15b / 708.2: a designation and a status (PAR-119).
     "goaded": {"goaded": True},
     # PAR-207: attachment-derived adjectives -- RULE 700.9 "modified" (a counter, an Equipment or an Aura its

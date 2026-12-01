@@ -3552,7 +3552,9 @@ class FightEffect(GameEffect):
 #: Which dealer characteristic sizes a "deals damage equal to its <characteristic>" clause.
 _DEALER_AMOUNT_CHARACTERISTICS: frozenset[str] = frozenset({"power", "toughness"})
 #: Role-named single recipients `DamageEqualToPowerEffect` resolves without a target (RULE 115.1).
-_DEALER_IMPLICIT_RECIPIENTS: frozenset[str] = frozenset({"dealer_controller", "ability_controller", "source"})
+_DEALER_IMPLICIT_RECIPIENTS: frozenset[str] = frozenset(
+    {"dealer_controller", "ability_controller", "source", "previous_target", "acting_player"}
+)
 #: Mass recipients relative to the dealer, resolved by `DamageEqualToPowerEffect._selected_recipients` only
 #: ("each other creature" — every creature but the dealer, RULE 109.5).
 _DEALER_RELATIVE_SELECTORS: frozenset[str] = frozenset(
@@ -3596,8 +3598,23 @@ class DamageEqualToPowerEffect(GameEffect):
         dealer_count: int = 1,
         dealer_count_max: Optional[int] = None,
         amount_multiplier: int = 1,
+        recipient_count: int = 1,
+        recipient_count_max: Optional[int] = None,
+        recipient_count_selector: Optional[str] = None,
+        amount_multiplier_if_kicked: Optional[int] = None,
     ) -> None:
         super().__init__(source)
+        #: "If this spell was kicked, the creature you control deals **twice that much** damage instead." (Chocobo
+        #: Kick) — RULE 702.33: the factor replaces ``amount_multiplier`` while the spell was kicked.
+        self.amount_multiplier_if_kicked = int(amount_multiplier_if_kicked) if amount_multiplier_if_kicked else None
+        #: "deals damage equal to its power to **each of** N / X / up to X target(s)" (Betrayal at the Vault, Spinning
+        #: Wheel Kick, Batroc the Leaper) — RULE 115.1a / 601.2c: one requirement announcing several recipients, each
+        #: dealt the dealer's full amount at once (RULE 120.1). ``recipient_count_selector`` reads the announced X /
+        #: kicker count (`targeting.resolved_count`); ``optional`` makes the group "up to".
+        self.distinct = bool(distinct)
+        self.recipient_count = max(1, int(recipient_count))
+        self.recipient_count_max = int(recipient_count_max) if recipient_count_max else None
+        self.recipient_count_selector = recipient_count_selector
         #: "deals damage equal to **twice** its power" (Polliwallop, Thing Swing) — the measured characteristic
         #: times this factor, measured once as the damage is dealt (RULE 608.2h).
         self.amount_multiplier = max(1, int(amount_multiplier))
@@ -3643,7 +3660,10 @@ class DamageEqualToPowerEffect(GameEffect):
         # A previous-group dealer ("they each deal damage equal to their power to target creature …", Coordinated
         # Clobbering) still announces its own single recipient; the untargeted-recipient forms never do.
         if (not to_self and self.selector is None and self.recipient is None and target_kind is not None):
-            specs.append(TargetSpec(kind=target_kind, optional=optional, distinct_from_others=distinct))
+            specs.append(TargetSpec(
+                kind=target_kind, optional=optional, distinct_from_others=distinct, count=self.recipient_count,
+                count_max=self.recipient_count_max, count_selector=self.recipient_count_selector,
+            ))
         if specs:
             self.target_spec = specs[0]
             self.extra_target_specs = tuple(specs[1:])
@@ -3699,10 +3719,21 @@ class DamageEqualToPowerEffect(GameEffect):
                 for recipient in self._selected_recipients(context, dealer):
                     context.deal_damage(recipient, amount, dealer)
             return
+        if self._multi_recipient:
+            # RULE 120.1: one source dealing its amount to several recipients does so simultaneously. RULE 608.2b: a
+            # recipient that left the battlefield takes none, the rest still do (Betrayal at the Vault ruling).
+            with context.engine.damage_batch():
+                for recipient in dict.fromkeys(r for r in chosen if r is not None):
+                    if hasattr(recipient, "instance_id") and recipient not in context.state.permanents():
+                        continue
+                    if recipient is dealer and self.distinct:
+                        continue  # RULE 109.5: "other" targets are never the dealer
+                    context.deal_damage(recipient, amount, dealer)
+            return
         recipient = next(chosen, None)
         if recipient is None:
             return
-        if recipient is dealer and self.dealer_kind == "previous_target":
+        if recipient is dealer and (self.distinct or self.dealer_kind == "previous_target"):
             # The same flat-list guard `FightEffect` makes: a declined "up to
             # one" would otherwise leave this clause reading the previous
             # clause's pick as its own recipient, damaging it with itself.
@@ -3732,6 +3763,10 @@ class DamageEqualToPowerEffect(GameEffect):
         if self.target_spec is not None:
             # The clause's own announced recipient (its only pick); a declined/illegal one deals nothing.
             recipient = next(iter(targets or []), None)
+        elif self.recipient == "previous_target":
+            # RULE 608.2c: "that creature" is the object an earlier clause of this resolution chose.
+            previous = getattr(context, "previous_targets", None) or []
+            recipient = previous[0] if previous else None
         else:
             recipient = self.source
         if recipient is None:
@@ -3775,14 +3810,27 @@ class DamageEqualToPowerEffect(GameEffect):
                 if getattr(dealer, "instance_id", None) in legal and amount > 0 and dealer is not recipient:
                     context.deal_damage(recipient, amount, dealer)
 
+    @property
+    def _multi_recipient(self) -> bool:
+        """Whether the recipient requirement announces more than one pick ("each of N / up to X targets")."""
+        return self.recipient_count > 1 or bool(self.recipient_count_max or self.recipient_count_selector)
+
     def _measure(self, dealer: Any) -> int:
         """The dealer's characteristic as it last existed (RULE 608.2h), scaled by ``amount_multiplier``."""
-        return (getattr(dealer, self.characteristic, None) or 0) * self.amount_multiplier
+        factor = self.amount_multiplier
+        if self.amount_multiplier_if_kicked and (getattr(self.source, "kicker_count", 0) or 0) > 0:
+            factor = self.amount_multiplier_if_kicked
+        return (getattr(dealer, self.characteristic, None) or 0) * factor
 
     def _implied_recipient(self, context: GameContext, dealer: Any) -> Optional[Any]:
         """The single recipient a role phrase names (see ``recipient``); None when it is gone."""
         if self.recipient == "ability_controller":
             return _controller_of(self.source, context)
+        if self.recipient == "acting_player":
+            # "...unless its controller has ~ deal damage to them equal to its power" (Combustion Man): the player
+            # the `unless` chooser body runs as (`GameContext.acting_player_id`).
+            acting = context.acting_player_id or context.resolving_controller_id
+            return context.state.player_by_id(acting) if acting is not None else None
         if self.recipient == "source":
             # RULE 608.2b: a source that left the battlefield takes no damage.
             return self.source if self.source in context.state.permanents() else None

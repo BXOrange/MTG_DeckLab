@@ -2343,6 +2343,10 @@ EffectRegistry.register(
         dealer_count=int(p.get("dealer_count", 1) or 1),
         dealer_count_max=p.get("dealer_count_max"),
         amount_multiplier=int(p.get("amount_multiplier", 1) or 1),
+        recipient_count=int(p.get("recipient_count", 1) or 1),
+        recipient_count_max=p.get("recipient_count_max"),
+        recipient_count_selector=p.get("recipient_count_selector"),
+        amount_multiplier_if_kicked=p.get("amount_multiplier_if_kicked"),
     ),
 )
 EffectRegistry.register(

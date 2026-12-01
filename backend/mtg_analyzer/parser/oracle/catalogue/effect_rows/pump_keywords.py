@@ -24,6 +24,8 @@ from ...normalize import SELF
 from ..named_groups import OF_ANY, OF_OPPONENTS, OF_YOU, battlefield_group
 from ...spec import EffectSpec, GROUP_SUBJECT_KEY_SENTINEL
 from .shared import (
+    MULTI_TARGET_X_TAIL,
+    multi_target_x_selector,
     ANY_NUMBER_TARGET_CAP,
     BIA_KEYWORD_LIST,
     compile_clause,
@@ -1396,25 +1398,6 @@ def _lockdown(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     ]
 
 
-#: "up to X target creatures gain flying until end of turn, where X is the number of times ~ was kicked." (Voyager
-#: Drake) / "... where X is your devotion to black." (Mogis's Marauder): the dynamic count is read at announce time
-#: (`targeting.resolved_count`'s ``source_kicker_count`` / ``devotion_to_<colour>``).
-_MULTI_TARGET_X_TAIL = (
-    r"(?:, where x is (?P<x_def>the number of times ~ was kicked"
-    r"|your devotion to (?P<x_devotion>white|blue|black|red|green)))?"
-)
-
-
-def _multi_target_x_selector(m: re.Match[str]) -> Optional[str]:
-    """The ``count_selector`` a ", where X is ..." tail names; ``"source_x_paid"`` (the announced {X}) when the
-    clause carries no definition; ``None`` when it names one this table doesn't know."""
-    if m.groupdict().get("x_devotion"):
-        return f"devotion_to_{m.group('x_devotion').lower()}"
-    if m.groupdict().get("x_def"):
-        return "source_kicker_count"
-    return "source_x_paid"
-
-
 def _multi_target_pump_params(m: re.Match[str]) -> Optional[dict]:
     params = multi_target_params(m)
     if params is None:
@@ -1423,7 +1406,7 @@ def _multi_target_pump_params(m: re.Match[str]) -> Optional[dict]:
         params["any_number"] = True
         params["count"] = 1
     if params.get("count_selector"):
-        selector = _multi_target_x_selector(m)
+        selector = multi_target_x_selector(m)
         if selector is None:
             return None
         params["count_selector"] = selector
@@ -1435,7 +1418,7 @@ def _multi_target_pump_params(m: re.Match[str]) -> Optional[dict]:
 #: `pump_keyword`, over `PumpEffect`'s ``target_count``/``count_selector``.
 _PUMP_KEYWORD_MULTI_RE = compile_clause(
     rf"{MULTI_TARGET_QUANTIFIER_X}(?:other )?(?P<target>{MULTI_TARGET_ALT}) (?:each )?gains? "
-    rf"(?P<kw>[a-z0-9, ]+?) until end of turn{_MULTI_TARGET_X_TAIL}"
+    rf"(?P<kw>[a-z0-9, ]+?) until end of turn{MULTI_TARGET_X_TAIL}"
 )
 
 

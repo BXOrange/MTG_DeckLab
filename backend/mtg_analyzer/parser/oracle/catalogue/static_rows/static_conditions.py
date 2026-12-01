@@ -475,6 +475,7 @@ _REFERENT_TYPE_RE = re.compile(
     r"an? (?P<words>[a-z]+(?: [a-z]+){0,3})",
     re.I,
 )
+_REFERENT_BASIC_RE = re.compile(rf"that (?:{_REFERENT_NOUNS}) (?:was|is) (?P<word>nonbasic|basic)", re.I)
 #: The condition sub-grammar: (regex over the condition text, builder). Only
 #: shapes whose `static_conditions` kind exists — anything else leaves the
 #: whole clause unclaimed (fail-closed), which is why this list is ordered
@@ -707,6 +708,10 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
      lambda m: {"kind": "source_untapped"}),
     (re.compile(r"(?:~|it)(?:'s| is| remains) tapped", re.I),
      lambda m: {"kind": "source_tapped"}),
+    # PAR-296 (Durkwood Tracker, Stalking Yeti): "if ~ is on the battlefield, it deals ..." -- RULE 400.7: the ability
+    # does nothing once its source has left, unlike the last-known-information bite a bare "it deals" makes.
+    (re.compile(r"(?:~|it)(?:'s| is) on the battlefield", re.I),
+     lambda m: {"kind": "source_on_battlefield"}),
     (re.compile(r"(?:~|it)(?:'s| is) monstrous", re.I),
      lambda m: {"kind": "source_monstrous"}),
     # MEC-79 / RULE 701.64b — the Marvel Infinity Stones' `∞` ability is
@@ -1166,6 +1171,8 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     # creature", "a legendary enchantment") or disjunction ("a creature or planeswalker card"), for "it" and for
     # "that creature/permanent/card/spell/land/artifact".
     (_REFERENT_TYPE_RE, lambda m: _referent_type_condition(m)),
+    # PAR-296: "that land was nonbasic" -- the supertype-negation adjective takes no article, unlike the rows above.
+    (_REFERENT_BASIC_RE, lambda m: _referent_word_condition(m.group("word").lower())),
 ]
 
 
@@ -1214,6 +1221,14 @@ def _referent_word_condition(word: str) -> Optional[dict]:
             for spell_type in ("instant", "sorcery")]}}
     if word == "legendary":
         return {"kind": "is_legendary", "of": "previous_target"}
+    # PAR-296 (Molten Rain, Choking Sands, Icequake), RULE 205.4a: the basic / snow supertypes, read off the card's
+    # printed type line (`is_basic`, `is_supertype`), which survives the object having left the battlefield.
+    if word == "basic":
+        return {"kind": "is_basic", "of": "previous_target"}
+    if word == "nonbasic":
+        return {"kind": "not", "condition": {"kind": "is_basic", "of": "previous_target"}}
+    if word == "snow":
+        return {"kind": "is_supertype", "of": "previous_target", "card_type": "snow"}
     if word == "token":
         return {"kind": "is_token", "of": "previous_target"}
     if word in SUBTYPES:
