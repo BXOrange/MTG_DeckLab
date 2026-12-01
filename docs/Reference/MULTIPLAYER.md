@@ -67,6 +67,10 @@ Solo vs. bots. Files: `services/lobby.py`, `api/multiplayer.py`,
 - Only the priority holder may act, enforced in `_dispatch` (not just filtered from
   `legal_actions`) — except RULE 509.1a declare-blockers, which the defender takes
   while the attacker holds priority; "no blocks" is an empty `assignments` list.
+- A pending choice is answered only by its decider (the named player, or the player
+  controlling them, RULE 724): `_dispatch` refuses `choose`/`decline` from any other
+  seat with `choice_not_your_pick`, so a spell's controller cannot answer an
+  "unless ... has ~ deal N damage to them" punisher for its victim (RULE 608.2d).
 
 - The shared board stages editable attacker picks locally. Confirmation sends
   `declare_attackers` with `declarations: [{instance_id, defender,

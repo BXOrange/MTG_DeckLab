@@ -1187,6 +1187,36 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
 - **Files:** `parser/oracle/catalogue/{static_rows/static_conditions.py,count_phrase.py}`, `parser/oracle/segmenter/{conditions,effect_body,where_x,trigger_heads,line_rows_abilities,cost_line_patterns,line_rows_costs}.py`, `parser/oracle/spec.py`, `game/{static_conditions,effect_conditions,condition_query,continuous}.py`, `game/effects/core.py`, cost sites in `game/engine/{activation,casting}_mixin.py`, `game/rules/{damage_death,copies}_mixin.py`, `models/game/game_object.py`; tests `tests/test_par283_condition_vocabulary.py` (~90, real-engine for Blot Out the Sky, Built to Last, Falkenrath Aristocrat, Hellish Sideswipe, Boomerang Basics, twelve Traps via `can_cast`, ...).
 - **Validation:** version-masked full-pool diffs per milestone: v924–925 +71 (10 shape-only), v926 +13, v927 +5, v928 +15, v929 +4 (Battle of Wits, Near-Death Experience, Queen Marchesa, Jerren); 0 lost throughout. Re-scan at v929: `P1-A Bedingungen` 609 / 581 / 210 (from 707 / 674 / 278). Complete suite including `--full-cache` at close: 24,040 passed, 4 skipped.
 
+### Damage (PAR-296, PARSER_VERSION 1111–1115, +93, 0 regressed)
+
+- **Targets and packets (v1111):** bare "each of N / up to N / X targets" is any-target damage (RULE 115.4; Chandra the
+  Firebrand, Crackle with Power); "N damage to <X> and M damage to you / its controller" announces only the first
+  target and "its controller" is the targeted creature's (Forge Devil, Neonate's Rush); "each A and each B" over
+  damageable types hits a dual-typed object once (Hour of Devastation); Aura recipients and "target creature blocking
+  it" (Fatal Attraction, Flowstone Salamander).
+- **Punishers (v1112):** "<effect> unless <player> has ~ deal N damage to them" composes the existing `optional` node
+  with an `unless` flag; the target's controller or the target player chooses on resolution (RULE 608.2d), and taking
+  the damage skips the main effect even if the damage is prevented (Lava Blister, Molten Influence, Blazing Salvo).
+  In a multiplayer session only the choice's decider may answer it (`choice_not_your_pick`, MULTIPLAYER.md).
+- **Bites (v1111, v1113):** "damage equal to [twice] its power" to several targets (the flat target list splits
+  around the one X-sized requirement, RULE 601.2c; Spinning Wheel Kick), "another target" distinct from the dealer
+  (RULE 115.3; Tandem Takedown), a sequential back-hit while ~ is on the battlefield (Stalking Yeti, Cyclops
+  Gladiator), group dealers (Nissa's Judgment). The attacked-object selector now finds a planeswalker or battle by
+  instance id, so Myr Battlesphere-style damage reaches it.
+- **Riders and grants (v1113, v1114):** nonbasic/snow-land riders (Molten Rain), kicked doubling (Chocobo Kick), "that
+  spell's controller" (Essence Backlash), "if it dies this way" gated on the destroy tally (Kaervek's Purge), cycling
+  "you may have it deal" (Solar Blast), Tiered damage modes (Fire Magic), group damage "equal to <count>" measured
+  once (RULE 608.2h; Thundercloud Shaman), colour-qualified creature-or-planeswalker targets (Fry), and "gains
+  <keywords> and "<quoted trigger>"" until end of turn with a locked group (RULE 611.2c; Driven // Despair).
+- **Close:** `P2 Schaden` fell from 369 / 354 / 223 (v1110) to 288 / 280 / 154 (v1114); no template or body is shared
+  by 3 or more remaining only-cards. 171 cards open only on damage sentences are in `singletons.md` ("Damage residue
+  (PAR-296 close)"), 34 annotated with their gap. The closing full-cache bind check caught a v1114 claim that did not
+  bind (Touch of Vitae: a quoted "Activate only once." reached `grant_effects` as a marker); v1115 folds it into a
+  `once_per_game` param on `grant_activated_ability` (RULE 602.5b).
+- **Tests:** `tests/test_par296_*.py` (damage shapes, unless damage, bite shapes, rider shapes), each through the real
+  cast and resolve path with in- and out-of-scope cases, including the multiplayer choice refusal and undo; full-cache
+  tier at close.
+
 ### Replacement effects (PAR-294, PARSER_VERSION 1103–1110, +95, 0 regressed)
 
 - **Damage (v1103, v1109, v1110):** one open damage-modifier grammar (`catalogue/damage_modifier_statics.py`) reads

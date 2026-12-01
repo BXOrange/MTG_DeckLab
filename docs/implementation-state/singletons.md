@@ -1129,6 +1129,169 @@ Each row was SOLO on the last `parser_probe.py blocked` sizing during PAR-293 (v
 | Yixlid Jailer | `cards in graveyards lose all abilities.` |
 | Zirilan of the Claw | `that dragon gains haste until end of turn.` |
 
+### Damage residue (PAR-296 close, PARSER_VERSION 1114)
+
+Every card here had all its open sentences in `P2 Schaden` on the v1114 full-pool scan (`find_fragments.py --all-cards --axes`); no clause template or body is shared by 3 or more of them (only generic trigger and cost heads are). Re-check with `parser_probe.py blocked` before hand-authoring. The 109 cards that also need another package are not listed; their damage sentence goes with whichever work finishes the card.
+
+| Card | Gap | Notes |
+| --- | --- | --- |
+| Well Done | rarity condition on the damage | no rarity predicate |
+| Flame-Kin War Scout, Heated Argument | "you may exile / sacrifice ... if you do, ~ deals N damage" | the optional producer is not parsed even without the damage |
+| Boros Fury-Shield | "if {R} was spent" after a prevention | spent-mana condition |
+| Unforge | damage sized by the destroyed Equipment's host |  |
+| Huatli, Dinosaur Knight, Markov Retribution | subtype-filtered dealers | dealer filter on `damage_equal_to_power` |
+| Dead Reckoning, Fiery Encore, Hellhole Rats, Vengeful Rebirth | "that card's mana value" after a discard / return / put-on-top | pronoun amount resolved against the producing clause |
+| Rhystic Lightning, Seizures, Soul Barrier | rhystic "unless they pay" damage | `each_player_pay_or` with the event player |
+| Parallectric Feedback, Refuse // Cooperate | "target spell's controller" damage in a non-counter spell |  |
+| Sizzling Barrage | "creature that blocked this turn" target filter |  |
+| Vraska, Scheming Gorgon | granted "is dealt damage" / "that player loses the game" effects |  |
+| Barbarian Bully, Pia's Revolution | other "unless ... has ~ deal N damage" forms | separate target-opponent chooser / any player may take it / reflexive "that much" |
+| Bellowing Fiend, Combo Attack, Compel Brutality, Fathom Fleet Swordjack, Fire and Brimstone, Friendly Rivalry, Goblin Barrage, Graceful Takedown, Huntmaster of the Fells // Ravager of the Fells, Mage Slayer, Magma Burst, Moonlight Hunt, Soul of Shandalar, Steadfast Armasaur | single bite / dealer shapes | each needs its own dealer, recipient or kicker kind |
+
+#### Remaining cards open only on this package (v1114 full-pool scan)
+
+171 cards had every open sentence in `P2 Schaden` at v1114 (the scan's `only` column says 154: 17 of these also carry a `P1-D` trigger or cost-head tag on the same sentence). 34 are annotated above; the other 137 follow with their open sentences.
+
+| Card | Open sentence(s) |
+| --- | --- |
+| Admiral Beckett Brass | `at the beginning of your end step, gain control of target nonland permanent controlled by a player who was dealt combat damage by 3 or more pirates this turn.` |
+| Aegar, the Freezing Flame | `whenever a creature or planeswalker an opponent controls is dealt excess damage, if a giant, wizard, or spell you controlled dealt damage to it this turn, draw a card.` |
+| Aggravate | `each creature dealt damage this way attacks this turn if able.` |
+| Ajani Vengeant | `−2: ajani deals 3 damage to any target and you gain 3 life.` |
+| All Will Be One | `whenever you put 1 or more counters on a permanent or player, ~ deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls.` |
+| Alpha Brawl | `target creature an opponent controls deals damage equal to its power to each other creature that player controls, then each of those creatures deals damage equal to its power to that creature.` |
+| Ancient Adamantoise | `damage isn't removed from ~ during cleanup steps.` |
+| Angrath, Minotaur Pirate | `~ deals damage to that player equal to their total power.` |
+| Antagonism | `at the beginning of each player's end step, ~ deals 2 damage to that player unless 1 of their opponents was dealt damage this turn.` |
+| Artifact Possession | `whenever enchanted artifact becomes tapped or a player activates an ability of enchanted artifact without {t} in its activation cost, ~ deals 2 damage to that artifact's controller.` |
+| Aura Barbs | `each enchantment deals 2 damage to its controller, then each aura attached to a creature deals 2 damage to the creature it's attached to.` |
+| Ayara, Widow of the Realm // Ayara, Furnace Queen | `{t}, sacrifice another creature or artifact: ~ deals x damage to target opponent or battle and you gain x life, where x is the sacrificed permanent's mana value.` |
+| Beastie Beatdown | `the creature you control deals damage equal to its power to the creature an opponent controls.` |
+| Blast of Genius | `~ deals damage equal to the discarded card's mana value to that permanent or player.` |
+| Blood Frenzy | `cast this spell only before the combat damage step.` |
+| Bolg of the North | `when you do, ~ deals damage equal to that creature's power to another target creature.` |
+| Bonecrusher Giant // Stomp | `whenever ~ becomes the target of a spell, ~ deals 2 damage to that spell's controller.` |
+| Brigid, Hero of Kinsbaile | `{t}: ~ deals 2 damage to each attacking or blocking creature target player controls.` |
+| Brine Hag | `when ~ dies, the base power and toughness of each creature that dealt damage to it this turn become 0/2.` |
+| Call Forth the Tempest | `~ deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn.` |
+| Captain Rex Nebula | `until end of turn, it becomes a vehicle artifact with base power and toughness each equal to its mana value, and it gains crew 2 and "crash land — whenever ~ deals damage, roll a 6-sided die.; if the result is equal to ~'s mana value, sacrifice ~, then it deals that much damage to any target."` |
+| Carnage, Crimson Chaos | `it gains "~ attacks each combat if able" and "when ~ deals combat damage to a player, sacrifice it."` |
+| Case of the Burning Masks | `to solve — 3 or more sources you controlled dealt damage this turn.` |
+| Cathedral Membrane | `when ~ dies during combat, it deals 6 damage to each creature it blocked this combat.` |
+| Caught in the Crossfire | `~ deals 2 damage to each non-outlaw creature.` |
+| Chandra Ablaze | `if a red card is discarded this way, chandra deals 4 damage to any target.` |
+| Cone of Flame | `~ deals 1 damage to any target, 2 damage to another target, and 3 damage to a third target.` |
+| Contest of Claws | `if excess damage was dealt this way, discover x, where x is that excess damage.` |
+| Covert Technician | `whenever ~ deals combat damage to a player, you may put an artifact card with mana value less than or equal to that damage from your hand onto the battlefield.` |
+| Cragganwick Cremator | `if you discard a creature card this way, ~ deals damage equal to that card's power to target player or planeswalker.` |
+| Creature Bond | `when enchanted creature dies, ~ deals damage equal to that creature's toughness to the creature's controller.` |
+| Curse Artifact | `at the beginning of the upkeep of enchanted artifact's controller, ~ deals 2 damage to that player unless they sacrifice that artifact.` |
+| Curse of Thirst | `at the beginning of enchanted player's upkeep, ~ deals damage to that player equal to the number of curses attached to them.` |
+| Curse of the Pierced Heart | `at the beginning of enchanted player's upkeep, ~ deals 1 damage to that player or a planeswalker that player controls.` |
+| Death-Rattle Oni | `when ~ enters, destroy all other creatures that were dealt damage this turn.` |
+| Dizzying Gaze | `{r}: enchanted creature deals 1 damage to target creature with flying.` |
+| Dwarven Catapult | `~ deals x damage divided evenly, rounded down, among all creatures target opponent controls.` |
+| Earthbind | `when ~ enters, if enchanted creature has flying, ~ deals 2 damage to that creature and ~ gains "enchanted creature loses flying."` |
+| Elder Spawn | `at the beginning of your upkeep, unless you sacrifice an island, sacrifice ~ and it deals 6 damage to you.` |
+| Ellie, Vengeful Hunter | `pay 2 life, sacrifice another creature: ~ deals 2 damage to target player and gains indestructible until end of turn.` |
+| Enslave | `at the beginning of your upkeep, enchanted creature deals 1 damage to its owner.` |
+| Erg Raiders | `at the beginning of your end step, if ~ didn't attack this turn, it deals 2 damage to you unless it came under your control this turn.` |
+| Errant Minion | `prevent x of that damage, where x is the amount of mana that player paid this way.` |
+| Fear, Fire, Foes! | `~ deals x damage to target creature and 1 damage to each other creature with the same controller.` |
+| Fiery Bombardment | `{2}, sacrifice a creature: ~ deals damage to any target equal to the number of red mana symbols in the sacrificed creature's mana cost.` |
+| Fireball | `~ deals x damage divided evenly, rounded down, among any number of targets.` |
+| Flame Sweep | `~ deals 2 damage to each creature except for creatures you control with flying.` |
+| Flameblade Angel | `whenever a source an opponent controls deals damage to you or a permanent you control, you may have ~ deal 1 damage to that source's controller.` |
+| Floodgate | `when ~ leaves the battlefield, it deals damage to each nonblue creature without flying equal to half the number of islands you control, rounded down.` |
+| Furystoke Giant | `when ~ enters, other creatures you control gain "{t}: ~ deals 2 damage to any target" until end of turn.` |
+| Ghyrson Starn, Kelermorph | `whenever another source you control deals exactly 1 damage to a permanent or player, ~ deals 2 damage to that permanent or player.` |
+| Goblin Lyre | `if you lose the flip, ~ deals damage to you equal to the number of creatures that opponent or that planeswalker's controller controls.` |
+| Goblin Tinkerer | `that artifact deals damage equal to its mana value to ~.` |
+| Green Dragon | `poison breath — when ~ enters, until end of turn, whenever a creature an opponent controls is dealt damage, destroy it.` |
+| Grim Contest | `each of those creatures deals damage equal to its toughness to the other.` |
+| Hail Storm | `~ deals 2 damage to each attacking creature and 1 damage to you and each creature you control.` |
+| Harsh Justice | `this turn, whenever an attacking creature deals combat damage to you, it deals that much damage to its controller.` |
+| Haunting Wind | `whenever an artifact becomes tapped or a player activates an artifact's ability without {t} in its activation cost, ~ deals 1 damage to that artifact's controller.` |
+| Hellfire | `~ deals x plus 3 damage to you, where x is the number of creatures that died this way.` |
+| Heretic's Punishment | `~ deals damage to that permanent or player equal to the greatest mana value among the milled cards.` |
+| Hidetsugu Consumes All // Vessel of the All-Consuming | `whenever ~ deals damage to a player, if it has dealt 10 or more damage to that player this turn, they lose the game.` |
+| Ian the Reckless | `whenever ~ attacks, if it's modified, you may have it deal damage equal to its power to you and any target.` |
+| Imskir Iron-Eater | `{3}{r}, sacrifice an artifact: imskir deals damage equal to the sacrificed artifact's mana value to any target.` |
+| Jagged Poppet | `whenever ~ deals combat damage to a player, if you have no cards in hand, that player discards cards equal to the damage.` |
+| Jeska and Kamahl | `{t}: ~ deals 2 damage to target opponent, battle, or planeswalker.` |
+| Judge Unworthy | `~ deals damage equal to that card's mana value to that creature.` |
+| Just Desserts | `~ deals π damage to target creature.` |
+| Justice | `whenever a red creature or spell deals damage, ~ deals that much damage to that creature's or spell's controller.` |
+| Knollspine Dragon | `when ~ enters, you may discard your hand and draw cards equal to the damage dealt to target opponent this turn.` |
+| Kratos, God of War | `at the beginning of each player's end step, ~ deals damage to that player equal to the number of creatures that player controls that didn't attack this turn.` |
+| Lava Storm | `~ deals 2 damage to each attacking creature or ~ deals 2 damage to each blocking creature.` |
+| Let the Galaxy Burn | `~ deals x plus 2 damage to each creature that didn't enter this turn.` |
+| Lightmine Field | `whenever 1 or more creatures attack, ~ deals damage to each of those creatures equal to the number of attacking creatures.` |
+| Maarika, Brutal Gladiator | `whenever ~ deals damage to a creature, if that creature was dealt excess damage this turn, that creature's controller sacrifices a noncreature, nonland permanent.` |
+| Manticore | `tail spikes — when ~ enters, destroy target creature an opponent controls that was dealt damage this turn.` |
+| Mask of the Schemer | `whenever equipped creature deals combat damage to a player, it connives x, where x is the amount of damage it dealt to that player.` |
+| Mega Flare | `~ deals damage equal to the greatest power among creatures you control to each of the chosen creatures.` |
+| Meglonoth | `whenever ~ blocks a creature, ~ deals damage to that creature's controller equal to ~'s power.` |
+| Monsoon | `at the beginning of each player's end step, tap all untapped islands that player controls and ~ deals x damage to the player, where x is the number of islands tapped this way.` |
+| Nahiri's Wrath | `~ deals damage equal to the total mana value of the discarded cards to each of up to x target creatures and/or planeswalkers.` |
+| Needle Drop | `~ deals 1 damage to any target that was dealt damage this turn.` |
+| Nicol Bolas, God-Pharaoh | `−4: ~ deals 7 damage to target opponent, creature an opponent controls, or planeswalker an opponent controls.` |
+| Nimble Trapfinder | `at the beginning of combat on your turn, if you have a full party, creatures you control gain "whenever ~ deals combat damage to a player, draw a card" until end of turn.` |
+| Omniclown Colossus // Pie-roclasm | `~ deals π damage to each non-clown creature.` |
+| Onakke Javelineer | `{t}: ~ deals 2 damage to target player or battle.` |
+| Orcish Mine | `when the last ore counter is removed from ~, destroy enchanted land and ~ deals 2 damage to that land's controller.` |
+| Overclocked Electromancer | `whenever ~ deals combat damage to a creature, if that creature was dealt excess damage this turn, you get x {e}, where x is that excess damage.` |
+| Power Leak | `prevent x of that damage, where x is the amount of mana that player paid this way.` |
+| Punctuate | `~ deals damage to target creature equal to half the number of punctuation marks in that creature's text box.` |
+| Quenchable Fire | `it deals an additional 3 damage to that player or planeswalker at the beginning of your next upkeep step unless that player or that planeswalker's controller pays {u} before that step.` |
+| Questing Beast | `whenever ~ deals combat damage to an opponent, it deals that much damage to target planeswalker that player controls.` |
+| Rage Forger | `whenever a creature you control with a +1/+1 counter on it attacks, you may have that creature deal 1 damage to target player or planeswalker.` |
+| Rampaging Raptor | `whenever ~ deals combat damage to an opponent, it deals that much damage to target planeswalker that player controls or battle that player protects.` |
+| Redcap Melee | `if a nonred permanent is dealt damage this way, you sacrifice a land.` |
+| Requiem Monolith | `{t}: until end of turn, target creature gains "whenever ~ is dealt damage, you draw that many cards and lose that much life." that creature's controller may have ~ deal 1 damage to it.` |
+| Reveka, Wizard Savant | `{t}: ~ deals 2 damage to any target and doesn't untap during your next untap step.` |
+| Riddle of Lightning | `~ deals damage equal to that card's mana value to that permanent or player.` |
+| Royal Decree | `whenever a swamp, mountain, black permanent, or red permanent becomes tapped, ~ deals 1 damage to that permanent's controller.` |
+| Rumbling Aftershocks | `whenever you cast a kicked spell, you may have ~ deal damage to any target equal to the number of times that spell was kicked.` |
+| Sarkhan the Masterless | `whenever a creature attacks you or a planeswalker you control, each dragon you control deals 1 damage to that creature.` |
+| Sarkhan's Unsealing | `whenever you cast a creature spell with power 4, 5, or 6, ~ deals 4 damage to any target.` |
+| Sauté | `~ deals 3½ damage to any target.` |
+| Season's Beatings | `each creature target player controls deals damage equal to its power to another random creature that player controls.` |
+| Self-Destruct | `target creature you control deals x damage to any other target and x damage to itself, where x is its power.` |
+| Selfless Exorcist | `that card deals damage equal to its power to ~.` |
+| Sentinel Tower | `whenever an instant or sorcery spell is cast during your turn, ~ deals damage to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn.` |
+| Sidequest: Play Blitzball // World Champion, Celestial Weapon | `at the end of combat on your turn, if a player was dealt 6 or more combat damage this turn, transform ~, then attach it to a creature you control.` |
+| Skullcage | `at the beginning of each opponent's upkeep, ~ deals 2 damage to that player unless they have exactly 3 or exactly 4 cards in hand.` |
+| Slight Malfunction | `when you do, ~ deals 1 damage to each of up to x target creatures, where x is the result.` |
+| Sonic Shrieker | `if a player is dealt damage this way, they discard a card.` |
+| Soul Drainer | `remove all commander damage that commander dealt to you.` |
+| Sparkhunter Masticore | `{1}: ~ deals 1 damage to target planeswalker.` |
+| Spiteful Sliver | `sliver creatures you control have "whenever ~ is dealt damage, it deals that much damage to target player or planeswalker."` |
+| Splintering Wind | `it has flying and "cumulative upkeep {g}." when it leaves the battlefield, it deals 1 damage to you and each creature you control.` |
+| Stack of Paperwork | `combat damage uses the stack.` |
+| Stench of Evil | `for each land destroyed this way, ~ deals 1 damage to that land's controller unless they pay {2}.` |
+| Structural Assault | `destroy all artifacts, then ~ deals damage to each creature equal to the number of artifacts that were put into graveyards from the battlefield this turn.` |
+| Summon: Primal Odin | `ii — ~ gains "whenever ~ deals combat damage to a player, that player loses the game."` |
+| Superior Numbers | `~ deals damage to target creature equal to the number of creatures you control in excess of the number of creatures target opponent controls.` |
+| Terminal Velocity | `that permanent gains haste, "when ~ leaves the battlefield, it deals damage equal to its mana value to each creature," and "at the beginning of your end step, sacrifice ~."` |
+| Tetsuko Umezawa, Pursuer | `whenever a creature an opponent controls with power or toughness 1 or less blocks, ~ deals 1 damage to that creature's controller.` |
+| The Ultimate Nightmare of Wizards of the Coast® Customer Service | `~ deals x damage to each of y target creatures and z target players or planeswalkers.` |
+| Thundering Djinn | `whenever ~ attacks, it deals damage to any target equal to the number of cards you've drawn this turn.` |
+| Trailblazer's Torch | `whenever equipped creature becomes blocked, it deals 2 damage to each creature blocking it.` |
+| Triumphant Chomp | `~ deals damage to target creature equal to 2 or the greatest power among dinosaurs you control, whichever is greater.` |
+| Urborg Stalker | `at the beginning of each player's upkeep, if that player controls a nonblack, nonland permanent, ~ deals 1 damage to that player.` |
+| Vigorous Charge | `whenever that creature deals combat damage this turn, if this spell was kicked, you gain life equal to that damage.` |
+| Volatile Arsonist // Dire-Strain Anarchist | `whenever ~ attacks, it deals 1 damage to each of up to 1 target creature, up to 1 target player, and/or up to 1 target planeswalker.` |
+| Volcanic Vision | `~ deals damage equal to that card's mana value to each creature your opponents control.` |
+| Voracious Dragon | `when ~ enters, it deals damage to any target equal to twice the number of goblins it devoured.` |
+| Vorpal Sword | `{5}{b}{b}{b}: until end of turn, ~ gains "whenever equipped creature deals combat damage to a player, that player loses the game."` |
+| Warriors' Lesson | `until end of turn, up to 2 target creatures you control each gain "whenever ~ deals combat damage to a player, draw a card."` |
+| Weight of Spires | `~ deals damage to target creature equal to the number of nonbasic lands that creature's controller controls.` |
+| Wet Willie of the Damned | `~ deals 2½ damage to any target and you gain 2½ life.` |
+| Whipkeeper | `{t}: ~ deals damage to target creature equal to the damage already dealt to it this turn.` |
+| Widespread Brutality | `amass zombies 2, then the army you amassed deals damage equal to its power to each non-army creature.` |
+| Winter Blast | `~ deals 2 damage to each of those creatures with flying.` |
+
 ### Replacement-effect residue (PAR-294 close, PARSER_VERSION 1110)
 
 Every card here had all its open sentences in `P2 Ersatzeffekte (would/instead)` on the v1110 full-pool scan (`find_fragments.py --all-cards --axes`); no clause template is shared by 3 or more of them, and the largest shared heads are 3 to 10 cards with different bodies. Re-check with `parser_probe.py blocked` before hand-authoring. The 211 cards that also need another package are not listed; their replacement sentence goes with whichever work finishes the card.
