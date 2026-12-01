@@ -399,6 +399,9 @@ class ActivationCost:
     #: activated ability's, so it's never consulted by `_can_pay_
     #: activation_cost`/`_pay_activation_cost`.
     exile_hand_card_color: Optional[str] = None
+    #: PAR-299 (the Shoal cycle): "exile a `<color>` card **with mana value X** from your hand" -- the exiled card's
+    #: mana value becomes the spell's X (RULE 107.3), read by `GameEngine._cast_alt_x`.
+    exile_hand_card_mana_value_x: bool = False
     #: PAR-19: "…exile 2 `<color>` cards from your hand rather than pay this
     #: spell's mana cost." (Soul Spike/Sunscour/Allosaurus Rider-shaped) —
     #: ``(count, WUBRG letter)``, the counted sibling of
@@ -1083,6 +1086,7 @@ class ActivationCost:
             "return_pick_count": self.return_pick_count,
             "sacrifice_filter": dict(self.sacrifice_filter) if self.sacrifice_filter else None,
             "exile_hand_card_color": self.exile_hand_card_color,
+            "mana_value_x": self.exile_hand_card_mana_value_x,
             "exile_hand_card_color_count": (
                 list(self.exile_hand_card_color_count) if self.exile_hand_card_color_count else None
             ),
@@ -1332,6 +1336,7 @@ def parse_activation_cost(
         parsed.sacrifice_filter = dict(cost["sacrifice_filter"])
     if cost.get("exile_hand_card_color"):
         parsed.exile_hand_card_color = str(cost["exile_hand_card_color"])
+        parsed.exile_hand_card_mana_value_x = bool(cost.get("mana_value_x"))
     if cost.get("exile_hand_card_color_count"):
         count, color = cost["exile_hand_card_color_count"]
         parsed.exile_hand_card_color_count = (int(count), str(color))

@@ -57,9 +57,10 @@ def test_unlocked_doors_among_rooms_you_control_are_counted_by_designation():
 
 def test_a_rooms_coverage_reads_both_halves():
     db = CardDatabase(DB_PATH)
-    # Charred Foyer's front half (an upkeep exile-and-play trigger) parses on its own; its back half does not.
-    foyer = db.get_card("Charred Foyer // Warped Space")
-    assert not parse_oracle(foyer).modeled
+    # PAR-299 made Warped Space's "once each turn, you may pay {0} rather than ..." parseable, so Charred Foyer is no
+    # longer the example of a Room with one unparsed half: Dollmaker's Shop // Porcelain Gallery is.
+    assert parse_oracle(db.get_card("Charred Foyer // Warped Space")).modeled
+    assert not parse_oracle(db.get_card("Dollmaker's Shop // Porcelain Gallery")).modeled
     # Grand Entryway // Elegant Rotunda: both halves are ordinary door triggers.
     assert parse_oracle(db.get_card("Grand Entryway // Elegant Rotunda")).modeled
 
@@ -69,11 +70,11 @@ def test_a_room_counts_as_authored_only_when_every_half_is_covered(monkeypatch):
 
     db = CardDatabase(DB_PATH)
     assert is_authored_card(db.get_card("Experimental Lab // Staff Room"))  # both halves hand-authored
-    foyer = db.get_card("Charred Foyer // Warped Space")
-    assert is_authored_card(foyer)  # both halves hand-authored too
+    foyer = db.get_card("Dollmaker's Shop // Porcelain Gallery")
+    assert is_authored_card(foyer)  # both halves hand-authored too (the parser covers neither completely)
     # Every real Room now has both halves registered, so withdraw one registration: the front half alone
     # (registered) cannot make the Room authored while the back half parses to nothing.
     registered = core.is_registered
-    monkeypatch.setattr(core, "is_registered", lambda name: registered(name) and "Warped Space" not in name)
+    monkeypatch.setattr(core, "is_registered", lambda name: registered(name) and "Porcelain Gallery" not in name)
     assert not is_authored_card(foyer)
     assert not is_authored_card(db.get_card("Forest"))

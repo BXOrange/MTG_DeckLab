@@ -427,6 +427,8 @@ def parsed_alt_cost(name):
     ("Delraich", {"sacrifice_count": [3, "black_creature"]}),
     ("Demon of Death's Gate", {"sacrifice_count": [3, "black_creature"], "pay_life": 6}),
     ("Salvage Titan", {"sacrifice_count": [3, "artifact"]}),
+    # PAR-299: "Eldrazi Spawn" is the one two-word subtype the counted-sacrifice row reads.
+    ("Hand of Emrakul", {"sacrifice_count": [4, "eldrazi spawn"]}),
 ])
 def test_parser_claims_the_widened_alt_cost_rows(name, alt_cost):
     modeled, alts = parsed_alt_cost(name)
@@ -434,8 +436,8 @@ def test_parser_claims_the_widened_alt_cost_rows(name, alt_cost):
 
 
 def test_parser_still_leaves_non_matching_alt_costs_unclaimed():
-    # "Eldrazi Spawn" is a two-word subtype: not a one-word type phrase, so Hand of Emrakul stays unclaimed.
-    modeled, alts = parsed_alt_cost("Hand of Emrakul")
+    # "Discard an Island card and another card" is outside every alt-cost row, so Foil stays unclaimed.
+    modeled, alts = parsed_alt_cost("Foil")
     assert not modeled and alts == []
 
 

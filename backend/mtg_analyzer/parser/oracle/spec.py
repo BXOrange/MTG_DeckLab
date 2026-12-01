@@ -520,6 +520,8 @@ ALLOWED_ALT_COST_KEYS: frozenset[str] = frozenset(
         # `<land type>` card…") — see `game/costs.py`'s `ActivationCost.
         # exile_hand_card_color_count`/``discard_land_type``.
         "exile_hand_card_color_count", "discard_land_type",
+        # PAR-299 (Blazing/Nourishing/Sickening Shoal): the exiled card's mana value is the spell's X (RULE 107.3).
+        "mana_value_x",
         # PAR-19: "Spend only mana produced by Treasures to cast it this
         # way." (Security Rhox) — scopes the ``mana`` key above to one
         # `game/mana_abilities.MANA_SOURCE_KINDS` bucket. Not itself a

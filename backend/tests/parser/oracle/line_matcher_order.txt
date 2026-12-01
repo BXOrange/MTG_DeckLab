@@ -47,6 +47,7 @@ alt_cost_pay_mana_if_condition
 alt_cost_pay_mana
 alt_cost_sacrifice_if_control_land
 alt_cost_tap_creature_if_control_land
+alt_cost_pay_mana_and_tap
 alt_cost_pay_mana_and_return_land
 alt_cost_sacrifice_count
 alt_cost_exile_hand_color_count

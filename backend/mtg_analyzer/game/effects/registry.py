@@ -3792,6 +3792,8 @@ EffectRegistry.register(
         enters_tapped=bool(p.get("enters_tapped", False)),  # Edgar
         enters_with_counter=p.get("enters_with_counter"),  # Overflow Submatrix
         outside_game=bool(p.get("outside_game", False)),
+        max_mana_value_counter=p.get("max_mana_value_counter"),  # Arcade Gannon
+        only_your_turn=bool(p.get("only_your_turn", False)),  # Maestros Ascendancy, Arcade Gannon
     ),
 )
 EffectRegistry.register(
@@ -6045,6 +6047,10 @@ EffectRegistry.register(
         params={
             "creature_only": bool(p.get("creature_only", False)),
             "max_mana_value": p.get("max_mana_value"),
+            # The spells it covers as `card_query` criteria (Vision: noncreature or Robot) and the "during each of YOUR
+            # turns" restriction (Vision, Zaffai and the Tempests).
+            "spell_criteria": dict(p.get("spell_criteria") or {}),
+            "only_your_turn": bool(p.get("only_your_turn", False)),
             # "**Any player** may cast …" (Aluren) rather than the usual
             # "you may …" scoping every other permission static in this
             # family defaults to — skips the granting permanent's own
@@ -6084,6 +6090,16 @@ EffectRegistry.register(
             "from_hand": bool(p.get("from_hand", False)),
             "from_exile": bool(p.get("from_exile", False)),
             "zero_mana": bool(p.get("zero_mana", False)),
+            # "You may pay {W}{U}{B}{R}{G} / {1} rather than pay the mana cost for <spells> you cast." (Jodah, Runeforge Champion)
+            "mana_cost": str(p.get("mana_cost") or ""),
+            # "…pay {X} …, where X is that spell's mana value" (Kentaro): the generic mana equal to the spell's mana value.
+            "mana_cost_is_mv": bool(p.get("mana_cost_is_mv", False)),
+            # The spells it covers, as `card_query` criteria (Zombie creature, Rune, colorless); empty = any spell.
+            "spell_criteria": dict(p.get("spell_criteria") or {}),
+            # "…with mana value X or less, where X is the number of <kind> counters on ~" (As Foretold).
+            "max_mana_value_counter": str(p.get("max_mana_value_counter") or ""),
+            # "Once during each of your turns" (Dragon's Smile): unlike "once each turn", only on the controller's own turn.
+            "only_your_turn": bool(p.get("only_your_turn", False)),
             "permanent_only": bool(p.get("permanent_only", False)),
             "creature_only": bool(p.get("creature_only", False)),
             "max_mana_value": p.get("max_mana_value"),

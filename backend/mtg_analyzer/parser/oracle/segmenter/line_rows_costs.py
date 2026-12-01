@@ -37,6 +37,7 @@ from .cost_line_patterns import (
     ALT_COST_SACRIFICE_IF_CONTROL_LAND_RE,
     ALT_COST_SACRIFICE_NONTOKEN_COLOR_CREATURE_RE,
     ALT_COST_SACRIFICE_TYPE_RE,
+    ALT_COST_PAY_MANA_AND_TAP_RE,
     ALT_COST_TAP_CREATURE_IF_CONTROL_LAND_RE,
     BEFORE_BLOCKERS_CAST_ONLY_RE,
     CAST_MANA_SOURCE_RESTRICTION_RE,
@@ -80,7 +81,7 @@ def line_alt_cost_exile_hand_color(ctx: LineContext) -> Optional[Segment]:
         spec = AbilitySpec(
             "spell_effect",
             effects=[],
-            alt_cost={"exile_hand_card_color": color},
+            alt_cost={"exile_hand_card_color": color, **({"mana_value_x": True} if pitch.group("mv_x") else {})},
             raw_text=raw,
             parser=provenance,
         )
@@ -298,6 +299,21 @@ def line_alt_cost_tap_creature_if_control_land(ctx: LineContext) -> Optional[Seg
         )
         return Segment(raw=raw, spec=spec, claimed=True)
     return None
+
+
+def line_alt_cost_pay_mana_and_tap(ctx: LineContext) -> Optional[Segment]:
+    raw = ctx.raw
+    pay_and_tap = ALT_COST_PAY_MANA_AND_TAP_RE.match(raw)
+    if pay_and_tap is None:
+        return None
+    spec = AbilitySpec(
+        "spell_effect",
+        effects=[],
+        alt_cost={"mana": pay_and_tap.group("mana").upper(), "tap_others": [1, pay_and_tap.group("type").lower()]},
+        raw_text=raw,
+        parser=ctx.provenance,
+    )
+    return Segment(raw=raw, spec=spec, claimed=True)
 
 
 def line_alt_cost_pay_mana_and_return_land(ctx: LineContext) -> Optional[Segment]:

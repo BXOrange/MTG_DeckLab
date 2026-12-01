@@ -81,6 +81,7 @@ linked_exile_permission
 top_library_permission
 top_library
 graveyard_cast
+granted_alt_cast_cost
 graveyard_land_play_permission
 look_at_top_any_time
 not_a_creature

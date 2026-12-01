@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 from ..casting_window import parse_linked_play
+from ..alt_cost_grant import parse_granted_alt_cast_cost, parse_granted_free_cast
 from ..library_permission import parse_graveyard_cast_permission, parse_top_library_permission
 from ...spec import EffectSpec
 from .anthem_patterns import CARD_TYPE_WORDS
@@ -222,6 +223,13 @@ def static_graveyard_cast(ctx: StaticContext) -> StaticResult:
     graveyard_cast = parse_graveyard_cast_permission(text)
     if graveyard_cast is not None:
         return claim(graveyard_cast)
+    return None
+
+
+def static_granted_alt_cast_cost(ctx: StaticContext) -> StaticResult:
+    granted = parse_granted_alt_cast_cost(ctx.text) or parse_granted_free_cast(ctx.text)  # PAR-299
+    if granted is not None:
+        return claim(granted)
     return None
 
 

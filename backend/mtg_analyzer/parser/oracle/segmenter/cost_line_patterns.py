@@ -519,7 +519,9 @@ STRIVE_LINE_RE = re.compile(
 #: same shape's first oracle-text route). Same standalone-line treatment as
 #: every other `alt_cost`/`free_cast_condition` row above.
 ALT_COST_EXILE_HAND_COLOR_RE = re.compile(
-    rf"^you may exile an? (?P<color>{COLOR_WORD_ALT}) card from your hand "
+    # PAR-299 (the Shoal cycle): "…card **with mana value X** from your hand" -- X of the spell is that card's mana value
+    # (RULE 107.3), so the pick also announces X.
+    rf"^you may exile an? (?P<color>{COLOR_WORD_ALT}) card(?P<mv_x> with mana value x)? from your hand "
     r"rather than pay this spell'?s mana cost\.?\s*$",
     re.IGNORECASE,
 )
@@ -648,6 +650,13 @@ ALT_COST_TAP_CREATURE_IF_CONTROL_LAND_RE = re.compile(
     r"rather than pay this spell'?s mana cost\.?\s*$",
     re.IGNORECASE,
 )
+#: PAR-299 (Zahid, Djinn of the Lamp): "You may pay `<cost>` and tap an untapped `<type>` you control rather than pay this
+#: spell's mana cost." -- ``mana`` plus ``tap_others`` in one `alt_cost` dict (both independently checked and paid already).
+ALT_COST_PAY_MANA_AND_TAP_RE = re.compile(
+    r"^you may pay (?P<mana>(?:\{[^{}]+\})+) and tap an untapped (?P<type>[a-z]+) you control "
+    r"rather than pay this spell'?s mana cost\.?\s*$",
+    re.IGNORECASE,
+)
 #: "You may pay `<cost>` and return a basic land you control to its owner's
 #: hand rather than pay this spell's mana cost." (the Borderpost cycle) —
 #: ``mana``+``return_to_hand_count`` combined in one `alt_cost` dict; both
@@ -666,7 +675,7 @@ ALT_COST_PAY_MANA_AND_RETURN_BASIC_LAND_RE = re.compile(
 ALT_COST_SACRIFICE_COUNT_RE = re.compile(
     # An optional colour word before the type ("three black creatures", Delraich) is the cost's permanent phrase
     # `<colour>_<type>` (`continuous.matches_permanent_word`); an optional "pay N life and" leads Demon of Death's Gate.
-    rf"^you may (?:pay (?P<life>\d+) life and )?sacrifice (?P<n>\d+) (?P<color>(?:{COLOR_WORD_ALT}) )?(?P<subtype>[a-z]+)s "
+    rf"^you may (?:pay (?P<life>\d+) life and )?sacrifice (?P<n>\d+) (?P<color>(?:{COLOR_WORD_ALT}) )?(?P<subtype>eldrazi spawn|[a-z]+?)s? "
     r"rather than pay this spell'?s mana cost\.?\s*$",
     re.IGNORECASE,
 )

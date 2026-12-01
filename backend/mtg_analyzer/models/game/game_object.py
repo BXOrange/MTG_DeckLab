@@ -1916,10 +1916,11 @@ class GameObject:
         printed = self.__dict__.get("_additional_cast_cost")
         if printed is not None:
             return printed
-        if self._zone == Zone.STACK:
+        # The stash is written by the engine (`CastingMixin._stamp_own_permission_cost`) only when this card's *own*
+        # permission is the one the cast uses; a cast through another permission (Muldrotha, Lurrus, flashback)
+        # leaves it empty (RULE 601.2b / 601.3).
+        if self._zone in (Zone.STACK, Zone.GRAVEYARD, Zone.EXILE):
             return self.cast_permission_cost
-        if self._zone in (Zone.GRAVEYARD, Zone.EXILE):
-            return self.permission_additional_cost()
         return None
 
     @additional_cast_cost.setter
@@ -1958,6 +1959,8 @@ class GameObject:
             # RULE 400.7: the spell-specific graveyard replacement ends on departure.
             self.cast_graveyard_exile_replacement = False
             self.cast_exile_instead_of_leaving_stack = False
+            if value != Zone.STACK:
+                self.cast_permission_cost = None  # RULE 400.7: the stash belongs to one cast, which ends with the stack.
             # RULE 400.7 / 702.185b: Warp designation belongs to this exile visit.
             self.warped_card = False
             self.plotted_card = False  # RULE 702.170: the designation belongs to this exile visit too.

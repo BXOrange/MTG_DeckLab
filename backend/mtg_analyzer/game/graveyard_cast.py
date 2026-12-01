@@ -103,6 +103,8 @@ def active_graveyard_cast_grants(player: "Player", state: "GameState") -> list[G
                     continue
             elif effect.once_per_turn and not effect.per_permanent_type and getattr(obj, "graveyard_casts_this_turn", 0):
                 continue
+            if effect.only_your_turn and state.active_player.id != player.id:
+                continue
             if effect.expires_turn is not None and effect.expires_turn != state.internal_turn.number:
                 continue
             if effect.active_if is not None:
@@ -154,6 +156,9 @@ def graveyard_cast_grant_for(
         if effect.instant_sorcery_only and not (card.is_instant or card.is_sorcery):
             continue
         if effect.max_mana_value is not None and card.converted_mana_cost > effect.max_mana_value:
+            continue
+        if effect.max_mana_value_counter and card.converted_mana_cost > int(
+                getattr(effect.source, "counters", {}).get(effect.max_mana_value_counter, 0)):
             continue
         if effect.spell_criteria and not card_query.matches(card, effect.spell_criteria):
             continue

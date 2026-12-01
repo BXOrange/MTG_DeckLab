@@ -765,9 +765,17 @@ class GraveyardCastPermissionEffect(GameEffect):
         enters_tapped: bool = False,
         enters_with_counter: Optional[str] = None,
         outside_game: bool = False,
+        max_mana_value_counter: Optional[str] = None,
+        only_your_turn: bool = False,
     ) -> None:
         super().__init__(source)
         self.outside_game = bool(outside_game)
+        #: "…with mana value less than or equal to the number of quest counters on ~." (Arcade Gannon): the cap is the
+        #: count of this counter kind on the granting permanent, read live.
+        self.max_mana_value_counter = str(max_mana_value_counter) if max_mana_value_counter else None
+        #: "Once during each of YOUR turns" (Maestros Ascendancy, Arcade Gannon): unlike "once each turn", never on an
+        #: opponent's turn.
+        self.only_your_turn = bool(only_your_turn)
         #: "If you cast a spell this way, that artifact creature enters with a finality counter on it." (Overflow
         #: Submatrix) -- the counter kind stamped on the spell as it is cast through this grant (RULE 122.1h/614.1c).
         self.enters_with_counter = str(enters_with_counter) if enters_with_counter else None

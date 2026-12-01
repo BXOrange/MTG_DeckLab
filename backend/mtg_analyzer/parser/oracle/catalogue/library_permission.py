@@ -45,7 +45,7 @@ _KEYWORD_NAMES = {
 }
 
 
-def _spell_criteria(phrase: str) -> Optional[dict]:
+def spell_criteria(phrase: str) -> Optional[dict]:
     """"creature", "cleric, rogue, warrior, and wizard", "instant and sorcery", "spells with flash or flying",
     "creature spells with power 2 or less" → a criteria dict; ``None`` when any part is outside the
     vocabulary. ``phrase`` is the text between "cast" and "spells"/"spell" (empty = any spell)."""
@@ -128,7 +128,7 @@ def parse_top_library_permission(text: str) -> Optional[list[EffectSpec]]:
             part for part in (cast.group("kind") or "", f"with {cast.group('with')}" if cast.group("with") else "")
             if part
         )
-        criteria = _spell_criteria(phrase)
+        criteria = spell_criteria(phrase)
         if criteria is None:
             return None
         params["cast_spells"] = True
@@ -150,7 +150,12 @@ def parse_top_library_permission(text: str) -> Optional[list[EffectSpec]]:
 #: graveyard sibling of the top-of-library permission above, onto `GraveyardCastPermissionEffect`.
 _GRAVEYARD_SPELLS_RE = re.compile(
     r"(?P<once>once during each of your turns, )?you may cast (?:an? )?(?P<kind>.*?) spells? "
-    r"from your graveyard(?P<rider>\. if a spell cast this way would be put into your graveyard, exile it instead)?"
+    r"from your graveyard"
+    # Arcade Gannon: the mana value cap is a counter count on the permanent.
+    r"(?: with mana value less than or equal to the number of (?P<cap>[a-z]+) counters on ~)?"
+    # Maestros Ascendancy: RULE 601.2b the sacrifice is an additional cost of every cast through the grant.
+    r"(?: by sacrificing (?P<sac>an? (?:creature|artifact|land|permanent)) in addition to paying its other costs)?"
+    r"(?P<rider>\. if a spell cast this way would be put into your graveyard, exile it instead)?"
     r"(?P<counter>\. if you cast a spell this way, that [a-z ]+ enters with a finality counter on it)?",
     re.IGNORECASE,
 )
@@ -231,10 +236,16 @@ def parse_graveyard_cast_permission(text: str) -> Optional[list[EffectSpec]]:
     if spells is None:
         return None
     kind = (spells.group("kind") or "").strip()
-    criteria = _spell_criteria(kind)
+    criteria = spell_criteria(kind)
     if criteria is None or (not criteria and not spells.group("once")):
         return None
     params = {"permanent_only": False, "once_per_turn": bool(spells.group("once"))}
+    if spells.group("once"):
+        params["only_your_turn"] = True
+    if spells.group("cap"):
+        params["max_mana_value_counter"] = spells.group("cap")
+    if spells.group("sac"):
+        params["sacrifice_type"] = spells.group("sac").split(" ", 1)[1]
     if criteria:
         params["spell_criteria"] = criteria
     if spells.group("counter"):

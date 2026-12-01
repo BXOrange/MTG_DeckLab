@@ -129,3 +129,42 @@ def test_life_and_exile_another_graveyard_card_are_paid():
     eng.cast_spell(p1, obj)
     eng.resolve_until_stable()
     assert p1.life == 17 and other in p1.exile and obj in eng.state.battlefield
+
+
+# --- RULE 601.2b / 601.3: the extra cost belongs to the cast that uses the card's own permission only -------------
+
+def _grant_yawgmoth(eng, p1):
+    p1.graveyard_play_permission_until_turn = eng.state.internal_turn.number
+
+
+def test_other_graveyard_permission_pays_no_extra_cost():
+    eng, p1, obj = _setup(DISCARD_ONE)
+    _grant_yawgmoth(eng, p1)                      # Yawgmoth's Will-style grant: not this card's own permission
+    assert eng.can_cast(p1, obj)                  # no card to discard, yet castable through the other permission
+    assert obj.additional_cast_cost is None
+    eng.cast_spell(p1, obj)
+    eng.resolve_until_stable()
+    assert obj in eng.state.battlefield
+
+
+def test_own_permission_still_pays_when_no_other_applies():
+    eng, p1, obj = _setup(DISCARD_ONE)
+    assert not eng.can_cast(p1, obj)
+    assert obj.additional_cast_cost is not None   # the stash names the extra discard
+    fodder = _fodder(p1)
+    eng.cast_spell(p1, obj)
+    eng.resolve_until_stable()
+    assert fodder in p1.graveyard
+
+
+def test_cast_permission_cost_survives_the_state_clone():
+    eng, p1, obj = _setup(DISCARD_ONE)
+    _fodder(p1)
+    eng.cast_spell(p1, obj)                       # the spell now waits on the stack, its stash set by the cast
+    assert obj.zone == Zone.STACK and obj.cast_permission_cost is not None
+    clone = eng.state.clone()                     # what GameSession's undo snapshots
+    [twin] = [o for item in clone.stack for o in (getattr(item, "source", None), getattr(item, "obj", None), item)
+              if getattr(o, "instance_id", None) == obj.instance_id][:1]
+    assert twin.cast_permission_cost is not None and twin.additional_cast_cost is not None
+    eng.resolve_until_stable()
+    assert obj.cast_permission_cost is None       # RULE 400.7: the stash ends with the stack

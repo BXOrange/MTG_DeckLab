@@ -119,6 +119,16 @@ def _announced_pip_payment(obj, payments, undecided=()):
                 setattr(obj, key, value)
 
 
+def _stamp_cast_permission_cost(cast):
+    """RULE 601.2b / 601.3: before anything reads ``obj.additional_cast_cost``, record on a graveyard/exile card whether
+    this cast uses the card's *own* self permission (its extra cost then applies) or another one."""
+    @wraps(cast)
+    def stamp(self, player, obj, *args, **kwargs):
+        self._stamp_own_permission_cost(player, obj, face=kwargs.get("face", "front"))
+        return cast(self, player, obj, *args, **kwargs)
+    return stamp
+
+
 def _announce_sacrifice_count(cast):
     """RULE 601.2b / 601.2f: while a cast is announced, the permanents the caster picked for an "any number of" sacrifice
     are known before the total cost is locked, so a spell's own "costs {N} less for each <permanent> sacrificed this
@@ -828,6 +838,47 @@ class CastingMixin:
         cost = parse_activation_cost(obj.card.mana_cost_string or "{0}")
         cost.exile_from_graveyard = int(grant.get("exile_from_graveyard", 0) or 0)
         return cost
+
+    def _other_cast_permission_applies(self, player, obj, face="front") -> bool:
+        """Whether ``obj``, in a graveyard or exile, is castable through a permission other than its own self permission
+        (flashback/escape, Muldrotha/Lurrus-style grants, Yawgmoth's Will, foretell, plot, warp, a temporary play grant).
+        The player may always pick that one, and it carries none of the self permission's extra cost (RULE 601.2b)."""
+        cast_face = self._face_card(obj, face)
+        if obj in player.graveyard:
+            return bool(
+                self._graveyard_cast_keyword(obj) is not None or self._castable_from_graveyard(obj)
+                or self._graveyard_cast_permission(player, obj, cast_face)
+                or temporary_graveyard_pool_grant(player, self.state, obj) is not None
+                or self._has_resolution_play_permission(player, obj)
+                or self._has_temp_play_permission(obj, player, face=face)
+                or has_targeted_graveyard_permission(player, self.state, obj)
+            )
+        if obj in player.exile:
+            return bool(
+                self._castable_from_exile(obj) or self._can_cast_foretold(player, obj)
+                or self._has_plot_permission(player, obj) or self._has_warp_permission(player, obj)
+                or self._has_resolution_play_permission(player, obj)
+                or self._has_temp_play_permission(obj, player, face=face)
+                or self._has_conditional_exile_permission(obj, player, face=face, land=False)
+            )
+        return False
+
+    def _stamp_own_permission_cost(self, player, obj, face="front") -> None:
+        """RULE 601.2b: set `GameObject.cast_permission_cost` -- the extra cost of the card's own graveyard/exile cast
+        permission -- only when no other permission covers the cast. Only a card sitting in a graveyard or exile is
+        (re)stamped; one on the stack keeps the stash its cast wrote."""
+        if obj.zone not in (Zone.GRAVEYARD, Zone.EXILE) or getattr(self, "_stamping_permission_cost", False):
+            return
+        # Some permission probes call `can_cast` themselves; the guard keeps that inner call from re-stamping.
+        self._stamping_permission_cost = True
+        try:
+            other = self._other_cast_permission_applies(player, obj, face)
+        finally:
+            self._stamping_permission_cost = False
+        own = None if other else self._self_cast_permission_effect(obj, player)
+        obj.cast_permission_cost = own.parsed_additional_cost() if own is not None else None
+
+    @_stamp_cast_permission_cost
     @splice.with_splice
     @replicate_mechanic.with_replicate
     def can_cast(
@@ -1413,6 +1464,11 @@ class CastingMixin:
                 alt_cast_condition, obj, self.state
             ):
                 return False
+            if getattr(alt_cast_cost, "granted", False) and self._printed_alternative_cast_applies(player, obj, card):
+                return False  # RULE 118.9a: flashback / escape / foretell / plot is itself the spell's one alternative cost
+            if (x and not alt_cast_cost.mana.has_variable and self.rules.mana_cost_of(card).has_variable
+                    and getattr(alt_cast_cost, "granted", False)):
+                return False  # RULE 107.3b: an alternative cost without X fixes the spell's X at zero (Jodah ruling)
             if not self._can_pay_alt_cast_cost(player, obj, alt_cast_cost):
                 return False
         elif (self.state.has_free_cast_permission(obj)
@@ -1556,7 +1612,8 @@ class CastingMixin:
                 or self._graveyard_cast_keyword(obj) is not None
                 or has_temporary_graveyard_play_permission(player, self.state)
                 or has_targeted_graveyard_permission(player, self.state, obj)
-                or self._self_graveyard_or_exile_cast_permission(obj, player)):
+                or (self._self_graveyard_or_exile_cast_permission(obj, player)
+                    and not self._other_cast_permission_applies(player, obj))):
             return None
         return graveyard_cast_grant_for(player, self.state, obj.characteristic_card())
 
@@ -2173,6 +2230,7 @@ class CastingMixin:
         return 0
     @assist.announce
     @harmonize.choose_payment
+    @_stamp_cast_permission_cost
     @choose_additional_cost
     @choose_alt_cost_payment
     @physical_properties.preflight
@@ -3057,11 +3115,10 @@ class CastingMixin:
             own_permission = (
                 self._self_cast_permission_effect(obj, player)
                 if (obj in player.graveyard or obj in player.exile) and graveyard_keyword is None
-                and graveyard_grant is None else None
+                and graveyard_grant is None and not self._other_cast_permission_applies(player, obj) else None
             )
-            # RULE 601.2b: the permission's own additional cost, read while the card is still in its zone.
-            obj.cast_permission_cost = (
-                own_permission.parsed_additional_cost() if own_permission is not None else None)
+            # RULE 601.2b: the permission's own additional cost is `GameObject.cast_permission_cost`, stamped on entry
+            # (`_stamp_own_permission_cost`) and kept while the spell is on the stack.
             cast_entry_counter = (
                 graveyard_grant.enters_with_counter if graveyard_grant is not None
                 else own_permission.enters_with_counter if own_permission is not None else None
@@ -3186,7 +3243,11 @@ class CastingMixin:
                     getattr(obj, "alt_cast_cost", None)
                     or continuous.granted_alt_cast_cost_for(self.state, player, obj.card, obj))
                 result = self.rules.cast_without_paying(player, obj, targets, target_groups, defer_cast_event=True)
+                self._alt_cast_announced_x = None
                 splice_payment = self._pay_alt_cast_cost(player, obj, announced_alt_cost)
+                if self._alt_cast_announced_x is not None:
+                    result.x = self._alt_cast_announced_x
+                    self._alt_cast_announced_x = None
                 if splice_payment is not None:
                     splice.record_payment(result, splice_payment)
                 if sacrifice_payment is not None:
@@ -3950,6 +4011,27 @@ class CastingMixin:
             return cost
         return dataclasses.replace(cost, mana=self._keyword_cost_adjusted(cost.mana, "dash", player, obj))
 
+    def _printed_alternative_cast_applies(self, player, obj, card) -> bool:
+        """Whether ``obj`` is cast from its graveyard/exile only through a keyword that is itself an alternative cost
+        (flashback, escape, foretell, plot), so a granted alternative cost cannot be added (RULE 118.9a)."""
+        if obj in player.graveyard:
+            return (self._graveyard_cast_keyword(obj) is not None
+                    and not self._graveyard_cast_permission(player, obj, card))
+        if obj in player.exile:
+            return self._can_cast_foretold(player, obj) or self._has_plot_permission(player, obj)
+        return False
+
+    def _granted_alt_cost_adjusted(self, player, obj, cost):
+        """RULE 601.2f: a *granted* alternative cost (`continuous.granted_alt_cast_cost_for`) is still raised and lowered
+        by cost modifiers (commander tax, "spells cost {1} more"); a printed alternative cost keeps its older handling."""
+        if not getattr(cost, "granted", False):
+            return cost
+        adjusted = dataclasses.replace(cost, mana=self._adjust_cost(cost.mana, player, obj))
+        for carried in ("grant_key", "granted"):  # dynamic attributes `dataclasses.replace` does not copy
+            if hasattr(cost, carried):
+                setattr(adjusted, carried, getattr(cost, carried))
+        return adjusted
+
     def _can_pay_alt_cast_cost(
         self, player: Player, obj: GameObject, cost: Optional["ActivationCost"]
     ) -> bool:
@@ -3962,7 +4044,7 @@ class CastingMixin:
         """
         if cost is None or cost.sacrifices_a_group:
             return False
-        cost = self._dash_cost_adjusted(player, obj, cost)
+        cost = self._granted_alt_cost_adjusted(player, obj, self._dash_cost_adjusted(player, obj, cost))
         splice_alternative = (getattr(obj, "_splice_alternative", False)
                               or getattr(obj, "_replicate_alternative", False))
         if splice_alternative:
@@ -4025,7 +4107,7 @@ class CastingMixin:
         checked payable by `_can_pay_alt_cast_cost`."""
         if cost is None:
             return
-        cost = self._dash_cost_adjusted(player, obj, cost)
+        cost = self._granted_alt_cost_adjusted(player, obj, self._dash_cost_adjusted(player, obj, cost))
         splice_alternative = (getattr(obj, "_splice_alternative", False)
                               or getattr(obj, "_replicate_alternative", False))
         if splice_alternative:
@@ -4062,6 +4144,9 @@ class CastingMixin:
             self.rules.put_into_graveyard(victim)
         # ENG-69: the pitched / discarded cards and the tapped permanents are the caster's announced picks too.
         for victim in paid[alt_payment.EXILE_HAND] + paid[alt_payment.EXILE_HAND_COUNT]:
+            if cost.exile_hand_card_mana_value_x:
+                # RULE 107.3 (the Shoal cycle): the exiled card's mana value is the spell's X, announced with the cost.
+                self._alt_cast_announced_x = victim.mana_value
             self.rules.exile(victim)  # RULE 118.9: the pitched card is exiled (public there)
         for victim in paid[alt_payment.DISCARD_LAND]:
             self.rules.discard_specific(victim, cause=obj)

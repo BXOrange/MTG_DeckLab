@@ -90,7 +90,8 @@ def test_graveyard_shapes():
     )
     assert spec.type == "graveyard_cast_permission" and spec.params == {
         "permanent_only": False, "once_per_turn": True, "spell_criteria": {"type": ["instant", "sorcery"]},
-        "exile_if_would_be_put_into_graveyard": True,
+        # PAR-299: "once during each of YOUR turns" is also turn-scoped, unlike "once each turn".
+        "only_your_turn": True, "exile_if_would_be_put_into_graveyard": True,
     }
     [own] = parse_graveyard_cast_permission("you may cast this card from your graveyard as long as you control a zombie.")
     assert own.type == "self_graveyard_or_exile_cast_permission" and own.params["zones"] == ["graveyard"]

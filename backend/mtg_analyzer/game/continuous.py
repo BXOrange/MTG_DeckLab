@@ -86,7 +86,7 @@ from ..parser.oracle.catalogue.sacrifice_clause import (
 from .creature_types import CREATURE_SUBTYPES
 from ..models.cards.subtype_types import SUBTYPES_BY_CARD_TYPE
 from ..models.cards.card_colors import effective_colors
-from ..models.cards.card_query import name_matches, PERMANENT_CARD_TYPES
+from ..models.cards.card_query import name_matches, matches as card_matches_criteria, PERMANENT_CARD_TYPES
 from .rooms import unlocked_door_names
 from .source_relative_filter import resolve_source_relative_entry
 from .effects.core import (
@@ -7186,6 +7186,12 @@ def _active_free_cast_permission(
             continue
         if ability.params.get("once_per_turn") and _once_per_turn_spent(state, "free_cast", ability):
             continue
+        # "Once during each of your turns, you may cast <kind> spells from your hand without paying …" (Vision, Zaffai).
+        if ability.params.get("only_your_turn") and state.active_player.id != player.id:
+            continue
+        criteria = ability.params.get("spell_criteria")
+        if criteria and not card_matches_criteria(card, criteria):
+            continue
         max_mv = ability.params.get("max_mana_value")
         if max_mv is not None and getattr(card, "converted_mana_cost", 0) > max_mv:
             continue
@@ -7200,14 +7206,19 @@ def _active_free_cast_permission(
 def _once_per_turn_spent(state: "GameState", kind: str, ability: Any) -> bool:
     """Whether a "once during each of your turns" standing grant (``kind``, its source) was used this turn."""
     used = getattr(state, "once_per_turn_grants_used", None) or {}
-    return used.get((kind, getattr(ability.source, "instance_id", None))) == state.internal_turn.number
+    return used.get(_once_per_turn_key(kind, ability.source)) == state.internal_turn.number
+
+
+def _once_per_turn_key(kind: str, source: Any) -> tuple:
+    """RULE 400.7: the allowance belongs to one object, so a source that changed zones is a new object with a fresh one."""
+    return (kind, getattr(source, "instance_id", None), getattr(source, "zone_incarnation", 0))
 
 
 def note_free_cast_permission_used(state: "GameState", player: "Player", card: Any, obj: Any = None) -> None:
     """Spend the "once during each of your turns" standing free-cast grant covering this cast, if there is one."""
     ability = _active_free_cast_permission(state, player, card, obj)
     if ability is not None and ability.params.get("once_per_turn"):
-        state.once_per_turn_grants_used[("free_cast", ability.source.instance_id)] = state.internal_turn.number
+        state.once_per_turn_grants_used[_once_per_turn_key("free_cast", ability.source)] = state.internal_turn.number
 
 
 def has_standing_free_cast_permission(
@@ -7277,13 +7288,22 @@ def granted_alt_cast_cost_for(
         card_type = str(ability.params.get("card_type") or "").lower()
         if card_type and not getattr(card, f"is_{card_type}", False):
             continue
-        # "…cast a spell **from your hand**" (Access Maze): the spell's own zone, when the caller knows it.
+        # "…for zombie creature / Rune / colorless spells you cast" (Rooftop Storm, Runeforge Champion, Darksteel Monolith).
+        criteria = ability.params.get("spell_criteria")
+        if criteria and not card_matches_criteria(card, criteria):
+            continue
+        # "…a spell you cast with mana value X or less, where X is the number of time counters on ~" (As Foretold).
+        counter_kind = ability.params.get("max_mana_value_counter")
+        if counter_kind and getattr(card, "converted_mana_cost", 0) > int(ability.source.counters.get(str(counter_kind), 0)):
+            continue
+        if ability.params.get("only_your_turn") and state.active_player.id != player.id:
+            continue
+        # "…a spell you cast **from your hand**" (Access Maze): the spell's own zone, when the caller knows it.
         if ability.params.get("from_hand") and obj is not None and getattr(obj, "zone", None) != "hand":
             continue
         if ability.params.get("from_exile") and (obj is None or getattr(obj, "zone", None) != "exile"):
             continue
-        grant_key = (("alt_cost", ability.source.instance_id, ability.source.zone_incarnation)
-                     if ability.params.get("from_exile") else ("alt_cost", ability.source.instance_id))
+        grant_key = _once_per_turn_key("alt_cost", ability.source)
         if (ability.params.get("once_per_turn")
                 and state.once_per_turn_grants_used.get(grant_key) == state.internal_turn.number):
             continue
@@ -7291,6 +7311,12 @@ def granted_alt_cast_cost_for(
         energy = int(ability.params.get("pay_energy") or 0)
         if ability.params.get("zero_mana"):
             cost = parse_activation_cost({"mana": "{0}"})
+        elif ability.params.get("mana_cost"):
+            # "You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast." (Jodah, Fist of Suns).
+            cost = parse_activation_cost({"mana": str(ability.params["mana_cost"])})
+        elif ability.params.get("mana_cost_is_mv"):
+            # "…pay {X} rather than pay the mana cost for Samurai spells you cast, where X is that spell's mana value" (Kentaro).
+            cost = parse_activation_cost({"mana": "{%d}" % int(getattr(card, "converted_mana_cost", 0) or 0)})
         elif ability.params.get("pay_life_equal_mv"):
             # "…by paying life equal to its mana value rather than paying its mana cost" (Demon of Fate's Design).
             cost = parse_activation_cost({"pay_life": int(getattr(card, "converted_mana_cost", 0) or 0)})
@@ -7301,6 +7327,7 @@ def granted_alt_cast_cost_for(
             cost = parse_activation_cost({"collect_evidence": n} if n > 0 else {"pay_energy": energy})
         if ability.params.get("once_per_turn"):
             cost.grant_key = grant_key
+        cost.granted = True  # RULE 601.2f: cost increases and reductions still apply to a granted alternative cost
         return cost
     return None
 
