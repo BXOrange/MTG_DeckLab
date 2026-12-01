@@ -334,3 +334,58 @@ def test_legate_with_its_gate_open_costs_no_mana_and_resolves():
     engine.cast_spell(player, spell, alt_cost=True)
     engine.resolve_until_stable()
     assert spell.zone == Zone.GRAVEYARD and player.mana_pool.total() == 0
+
+
+# --- "Exile the top X cards of <library>" fills the "exiled this way" pool (RULE 608.2c) -------------------------------
+# Rulings: Culmination of Studies exiles all X cards before any listed action; a blue-and-red card counts for both lines;
+# Oona's colour is chosen on resolution and its tokens enter under your control.
+
+def _stock_library(engine, names, player="p1"):
+    for name in names:
+        card(engine, name, player=player, zone=Zone.LIBRARY)
+
+
+def test_culmination_of_studies_counts_what_it_exiled_by_land_and_colour():
+    engine = game()
+    player, opponent = engine.state.player_by_id("p1"), engine.state.player_by_id("p2")
+    main_phase(engine)
+    _stock_library(engine, ["Forest", "Counterspell", "Lightning Bolt", "Island", "Opt", "Izzet Charm"])
+    spell = card(engine, "Culmination of Studies", zone=Zone.HAND)
+    player.mana_pool.add_many({"C": 6, "U": 1, "R": 1})
+    hand, life = len(player.hand), opponent.life
+    engine.cast_spell(player, spell, x=6)
+    engine.resolve_until_stable()
+    assert len(player.exile) == 6
+    assert sum(1 for o in engine.state.battlefield if o.name == "Treasure") == 2          # Forest, Island
+    assert len(player.hand) - hand == -1 + 3                                              # Counterspell, Opt, Izzet Charm
+    assert life - opponent.life == 2                                                       # Lightning Bolt, Izzet Charm
+
+
+def test_culmination_of_studies_with_x_zero_exiles_nothing_and_counts_nothing():
+    engine = game()
+    player, opponent = engine.state.player_by_id("p1"), engine.state.player_by_id("p2")
+    main_phase(engine)
+    _stock_library(engine, ["Forest", "Lightning Bolt"])
+    spell = card(engine, "Culmination of Studies", zone=Zone.HAND)
+    player.mana_pool.add_many({"U": 1, "R": 1})
+    engine.cast_spell(player, spell, x=0)
+    engine.resolve_until_stable()
+    assert not player.exile and opponent.life == 20
+    assert not any(o.name == "Treasure" for o in engine.state.battlefield)
+
+
+def test_oona_makes_a_token_per_exiled_card_of_the_chosen_colour():
+    engine = game()
+    player = engine.state.player_by_id("p1")
+    main_phase(engine)
+    oona = card(engine, "Oona, Queen of the Fae")
+    _stock_library(engine, ["Forest", "Lightning Bolt", "Counterspell", "Opt"], player="p2")
+    player.mana_pool.add_many({"B": 1, "C": 3})
+    index = next(i for i, a in enumerate(oona.activated_abilities) if a.cost.mana.has_variable)
+    engine.activate_ability(player, oona, index, x=3, targets=[engine.state.player_by_id("p2")])
+    engine.resolve_until_stable()
+    engine.resolve_pending_choice("U")                    # the colour is chosen on resolution
+    engine.resolve_until_stable()
+    assert len(engine.state.player_by_id("p2").exile) == 3
+    tokens = [o for o in engine.state.battlefield if o.name == "Faerie Rogue" and o.controller_id == "p1"]
+    assert len(tokens) == 2                                                                # Counterspell, Opt

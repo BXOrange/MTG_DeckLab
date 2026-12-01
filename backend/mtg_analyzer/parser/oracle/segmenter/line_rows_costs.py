@@ -237,6 +237,11 @@ def line_free_cast_if_condition(ctx: LineContext) -> Optional[Segment]:
     m = FREE_CAST_IF_CONDITION_RE.match(ctx.raw)
     if m is None:
         return None
+    # The closed `free_cast_condition` rows (Deadly Rollick's commander gate, the other-colour and Submerge gates) keep
+    # the lines they already own; this generic row only reads what they decline.
+    if (FREE_CAST_IF_COMMANDER_RE.match(ctx.raw) or FREE_CAST_IF_ANOTHER_COLOR_RE.match(ctx.raw)
+            or FREE_CAST_IF_OPPONENT_FOREST_YOU_ISLAND_RE.match(ctx.raw)):
+        return None
     cond_text = re.sub(
         rf"\b(?!\d){NUMBER_WORD_PATTERN}\b", lambda w: str(number_value(w.group(0).lower())), m.group("cond"),
         flags=re.I,

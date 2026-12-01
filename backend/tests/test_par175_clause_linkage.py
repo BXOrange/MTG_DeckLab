@@ -756,10 +756,22 @@ def test_the_this_way_pool_condition_reads_the_same_typed_handle():
 
 
 _POOL_PRODUCERS = {
-    "exiled": {"exile", "exile_target_graveyard", "optional"},
+    "exiled": {"exile", "exile_target_graveyard", "exile_top_of_library", "optional"},  # PAR-299: a library exile fills `exiled_objects` too (Culmination of Studies)
     "destroyed": {"destroy", "optional"},
     "milled": {"mill", "optional"},
 }
+
+
+def _flatten_seq(effects):
+    """A ``seq`` wrapper only sequences its children (the choose-then-act shape of "choose a color. ..." tails, Oona), so
+    its steps stand in the same order as if they were written at the top level."""
+    flat = []
+    for effect in effects:
+        if effect.get("type") == "seq":
+            flat += _flatten_seq(effect.get("params", {}).get("effects") or [])
+        else:
+            flat.append(effect)
+    return flat
 
 
 def _bound_count_cast(oracle, setup, targets=()):
@@ -869,7 +881,7 @@ def test_every_typed_this_way_amount_follows_a_clause_that_fills_its_pool():
         if not result.modeled:
             continue
         for spec in result.specs:
-            effects = [e.to_dict() for e in spec.effects]
+            effects = _flatten_seq([e.to_dict() for e in spec.effects])
             for index, effect in enumerate(effects):
                 for pool in uses_pool(effect):
                     if pool in _POOL_PRODUCERS and not any(
