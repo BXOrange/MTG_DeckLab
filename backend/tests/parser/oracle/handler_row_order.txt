@@ -963,6 +963,7 @@ damage_attacking_or_blocking_twice_party
 look_top_put_three_party
 dig_top_choose
 reveal_top_branch
+look_top_may_put
 damage_target_and_controller_party
 damage_target_party
 burakos_attack_party

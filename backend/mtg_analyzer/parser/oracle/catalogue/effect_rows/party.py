@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from typing import Optional
-from ..dig import THAT_MANY_COUNT, parse_dig, parse_reveal_top_branch
+from ..dig import THAT_MANY_COUNT, parse_dig, parse_look_top_may_put, parse_reveal_top_branch
 from ..subgrammars import resolve_target_kind, SELF_SUBJECT_PREFIX, TARGET
 from ...spec import EffectSpec
 from ..clause_hooks import match_clause
@@ -371,6 +371,10 @@ ROWS: list[EffectHandler] = [
     EffectHandler(
         "reveal_top_branch", compile_clause(r"(?:you may )?reveal the top card of your library\..+"),
         lambda m: parse_reveal_top_branch(m.group(0)),
+    ),
+    EffectHandler(
+        "look_top_may_put", compile_clause(r"look at the top card of your library\..+"),
+        lambda m: parse_look_top_may_put(m.group(0)),
     ),
     EffectHandler(
         "damage_target_and_controller_party",

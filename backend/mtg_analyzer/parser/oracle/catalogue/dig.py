@@ -321,6 +321,30 @@ def parse_reveal_top_branch(text: str) -> Optional[list[EffectSpec]]:
     return [EffectSpec("inspect_top_choose", params)]
 
 
+#: PAR-295 (RULE 701.20, 401.5): "Look at the top card of your library. If it's a `<kind>` card, you may put it onto the battlefield
+#: [tapped]." (Into the Wilds, Mobile Homestead, Raiders' Karve): a one-card look whose hit is optional. Nothing is
+#: revealed and a declined or missed card simply stays on top (``decline_leaves_untouched``), so no "otherwise" tail is read
+#: -- a routed miss would also reroute a declined hit.
+_LOOK_TOP_MAY_PUT_RE = re.compile(
+    r"look at the top card of your library\.\s+if it'?s an? (?P<crit>[a-z' -]+?) card, "
+    r"you may put it (?P<dest>onto the battlefield(?: tapped)?)\.?"
+)
+
+
+def parse_look_top_may_put(text: str) -> Optional[list[EffectSpec]]:
+    """The `inspect_top_choose` spec for a one-card look with an optional hit, else ``None``."""
+    m = _LOOK_TOP_MAY_PUT_RE.fullmatch(text.strip())
+    if m is None:
+        return None
+    criteria = parse_criteria(f'{m.group("crit")} card')
+    if not criteria:
+        return None
+    return [EffectSpec("inspect_top_choose", {
+        "count": 1, "action": _ACTION_BY_DEST[m.group("dest")], "max_picks": 1, "optional": True,
+        "criteria": criteria, "rest_destination": "library_top", "decline_leaves_untouched": True,
+    })]
+
+
 #: PAR-292 M19: the free-cast pick, "you may cast a [<type>] spell [with mana value <cap>] from among them without paying
 #: its mana cost" (RULE 608.2g, 118.9): the dig's action is a cast during this resolution, not a move.
 _CAST_PICK_RE = re.compile(

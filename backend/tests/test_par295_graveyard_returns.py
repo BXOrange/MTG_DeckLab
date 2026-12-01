@@ -197,3 +197,168 @@ def test_deaths_oasis_untargeted_pick_is_strictly_lesser():
     options = _pending_ids(eng)
     assert {cheap.instance_id, cheaper.instance_id} <= options
     assert not options & {dear.instance_id, ring.instance_id, dying.instance_id}
+
+
+# --- PAR-295 run 3: Aura / Equipment returned from a graveyard attached to a host (RULE 303.4i / 301.5c) ---------------
+
+ATTACHED_CARDS = ["Magnetic Snuffler", "Hakim, Loreweaver", "Mantle of the Ancients", "Eagle's Rescue", "Gryff's Boon"]
+
+
+@pytest.mark.parametrize("name", ATTACHED_CARDS)
+def test_attached_return_cards_are_modeled(name):
+    assert parse_oracle(_real(name)).modeled is True
+
+
+def _attach(eng, aura_or_equip, host):
+    aura_or_equip.attached_to = host.instance_id
+    return aura_or_equip
+
+
+def test_equipment_returns_attached_to_the_source():
+    eng = _engine()
+    snuffler = _put(eng, _real("Magnetic Snuffler"), "p1")
+    gear = _put(eng, _real("Bonesplitter"), "p1", Zone.GRAVEYARD)
+    other = _put(eng, _real("Pacifism"), "p1", Zone.GRAVEYARD)  # an Aura is no Equipment pick
+    effect = build_effects(_effects("Magnetic Snuffler", "return_from_graveyard"), snuffler)[0]
+    assert _offered(eng, effect) == {gear.instance_id}
+    effect.apply(GameContext(eng.state, eng.rules), [gear])
+    assert gear.zone == Zone.BATTLEFIELD and gear.attached_to == snuffler.instance_id
+    assert other.zone == Zone.GRAVEYARD
+
+
+def test_aura_that_cannot_enchant_the_host_stays_in_the_graveyard():
+    eng = _engine()
+    hakim = _put(eng, _real("Hakim, Loreweaver"), "p1")
+    land_aura = _put(eng, _real("Wild Growth"), "p1", Zone.GRAVEYARD)  # Enchant land: Hakim is a creature
+    good = _put(eng, _real("Pacifism"), "p1", Zone.GRAVEYARD)
+    effect = build_effects(_effects("Hakim, Loreweaver", "return_from_graveyard"), hakim)[0]
+    effect.apply(GameContext(eng.state, eng.rules), [land_aura])
+    assert land_aura.zone == Zone.GRAVEYARD  # RULE 303.4i
+    effect = build_effects(_effects("Hakim, Loreweaver", "return_from_graveyard"), hakim)[0]
+    effect.apply(GameContext(eng.state, eng.rules), [good])
+    assert good.zone == Zone.BATTLEFIELD and good.attached_to == hakim.instance_id
+
+
+def test_hakim_is_gated_on_upkeep_and_not_being_enchanted():
+    spec = parse_oracle(_real("Hakim, Loreweaver")).specs[1]
+    marker = next(e for e in spec.effects if e.type == "activation_condition_marker")
+    assert marker.params["condition"] == {"kind": "all", "conditions": [
+        {"kind": "your_upkeep"}, {"kind": "not", "condition": {"kind": "source_enchanted"}}]}
+
+
+def test_mass_attached_return_enters_on_the_enchanted_creature():
+    eng = _engine()
+    host = _put(eng, _card("Host", "Creature — Bear"), "p1")
+    mantle = _put(eng, _real("Mantle of the Ancients"), "p1")
+    _attach(eng, mantle, host)
+    aura = _put(eng, _real("Pacifism"), "p1", Zone.GRAVEYARD)
+    gear = _put(eng, _real("Bonesplitter"), "p1", Zone.GRAVEYARD)
+    land_aura = _put(eng, _real("Wild Growth"), "p1", Zone.GRAVEYARD)
+    effect = build_effects(_effects("Mantle of the Ancients", "return_from_graveyard"), mantle)[0]
+    effect.apply(GameContext(eng.state, eng.rules), [aura, gear, land_aura])
+    assert aura.zone == Zone.BATTLEFIELD and aura.attached_to == host.instance_id
+    assert gear.zone == Zone.BATTLEFIELD and gear.attached_to == host.instance_id
+    assert land_aura.zone == Zone.GRAVEYARD  # cannot enchant a creature (RULE 303.4i)
+
+
+def test_self_return_attached_to_target_creature_with_power_cap():
+    spec = next(e for a in parse_oracle(_real("Eagle's Rescue")).specs for e in a.effects
+                if e.type == "return_self_from_graveyard")
+    assert spec.params["host_target"] == {"kind": "creature_you_control", "creature_filter": {"max_power": 1}}
+    eng = _engine()
+    rescue = _put(eng, _real("Gryff's Boon"), "p1", Zone.GRAVEYARD)
+    host = _put(eng, _card("Host", "Creature — Bear"), "p1")
+    effect = build_effects([next(e for a in parse_oracle(_real("Gryff's Boon")).specs for e in a.effects
+                                 if e.type == "return_self_from_graveyard")], rescue)[0]
+    assert effect.target_spec is not None and effect.target_spec.kind == "creature"
+    effect.apply(GameContext(eng.state, eng.rules), [host])
+    assert rescue.zone == Zone.BATTLEFIELD and rescue.attached_to == host.instance_id
+
+
+def test_self_return_with_an_unenchantable_host_stays():
+    eng = _engine()
+    boon = _put(eng, _real("Gryff's Boon"), "p1", Zone.GRAVEYARD)
+    land = _put(eng, _card("Forest", "Basic Land — Forest"), "p1")
+    effect = build_effects([next(e for a in parse_oracle(_real("Gryff's Boon")).specs for e in a.effects
+                                 if e.type == "return_self_from_graveyard")], boon)[0]
+    effect.apply(GameContext(eng.state, eng.rules), [land])
+    assert boon.zone == Zone.GRAVEYARD
+
+
+def test_not_enchanted_condition_rows():
+    from mtg_analyzer.parser.oracle.catalogue.effect_rows.costs_mana_limits import activation_condition_dict
+    assert activation_condition_dict("~ isn't enchanted") == {"kind": "not", "condition": {"kind": "source_enchanted"}}
+    assert activation_condition_dict("~ isn't equipped") == {"kind": "not", "condition": {"kind": "source_equipped"}}
+
+
+# --- PAR-295 run 3: "two target creature cards that share a creature type" (RULE 205.3m / 601.2c / 608.2b) -----------
+
+@pytest.mark.parametrize("name", ["Raise the Draugr", "Return from Extinction", "Unbury"])
+def test_share_a_creature_type_pairs_are_modeled(name):
+    assert parse_oracle(_real(name)).modeled is True
+
+
+def _shared_pair_effect(eng, src):
+    modes = parse_oracle(_real("Raise the Draugr")).specs[0].modes["options"]
+    return build_effects(modes[1], src)[0]
+
+
+def test_pair_must_share_a_creature_type_at_target_choice_and_resolution():
+    from mtg_analyzer.game.targeting import target_group_within_budget
+
+    eng = _engine()
+    src = _put(eng, _real("Raise the Draugr"), "p1", Zone.GRAVEYARD)
+    elf = _gy(eng, "p1", "Elf A", "Creature — Elf Warrior")
+    warrior = _gy(eng, "p1", "Elf B", "Creature — Human Warrior")
+    cat = _gy(eng, "p1", "Cat", "Creature — Cat")
+    effect = _shared_pair_effect(eng, src)
+    spec = effect.target_spec
+    assert spec.count == 2 and spec.shared_creature_type is True
+    assert target_group_within_budget(spec, [elf, warrior]) is True
+    assert target_group_within_budget(spec, [elf, cat]) is False  # no common type
+    effect.apply(GameContext(eng.state, eng.rules), [elf, warrior])
+    assert elf.zone == warrior.zone == Zone.HAND
+    assert cat.zone == Zone.GRAVEYARD
+
+
+def test_single_mode_has_no_shared_type_constraint():
+    modes = parse_oracle(_real("Raise the Draugr")).specs[0].modes["options"]
+    assert "shared_creature_type" not in modes[0][0].params
+
+
+# --- PAR-295 run 3: "look at the top card ... if it's a land card, you may put it onto the battlefield [tapped]" ---------
+
+LOOK_TOP_CARDS = ["Into the Wilds", "Mobile Homestead", "Raiders' Karve"]
+
+
+@pytest.mark.parametrize("name", LOOK_TOP_CARDS)
+def test_look_top_may_put_cards_are_modeled(name):
+    assert parse_oracle(_real(name)).modeled is True
+
+
+def test_look_top_land_is_put_onto_the_battlefield_tapped_when_taken():
+    from tests.test_par144_dig_family import _answer, _card as dig_card, _cast, _engine as dig_engine, _names, _stock
+
+    text = "Look at the top card of your library. If it's a land card, you may put it onto the battlefield tapped."
+    eng, p1 = dig_engine()
+    _stock(p1, dig_card("Forest", "Basic Land — Forest", cost="", cmc=0), dig_card("Bear"))
+    _cast(eng, p1, text)
+    _answer(eng, {"Forest"})
+    forest = next(o for o in eng.state.battlefield if o.name == "Forest")
+    assert forest.tapped is True
+
+
+def test_look_top_land_declined_or_nonland_stays_on_top():
+    from tests.test_par144_dig_family import _answer, _card as dig_card, _cast, _engine as dig_engine, _names, _stock
+
+    text = "Look at the top card of your library. If it's a land card, you may put it onto the battlefield."
+    eng, p1 = dig_engine()
+    _stock(p1, dig_card("Forest", "Basic Land — Forest", cost="", cmc=0), dig_card("Bear"))
+    _cast(eng, p1, text)
+    _answer(eng, set())  # decline
+    assert _names(p1.library)[-1] == "Forest" and not any(o.name == "Forest" for o in eng.state.battlefield)
+    eng, p1 = dig_engine()
+    _stock(p1, dig_card("Bear"), dig_card("Forest", "Basic Land — Forest", cost="", cmc=0))
+    _cast(eng, p1, text)
+    assert eng.state.pending_choice is None  # a non-land top card offers nothing
+    assert _names(p1.library)[-1] == "Bear"

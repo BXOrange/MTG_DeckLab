@@ -1367,8 +1367,17 @@ class ReturnSelfFromGraveyardToBattlefieldEffect(GameEffect):
         attach_to_previous: bool = False,
         face_choice: bool = False,
         attach_to_trigger_subject: bool = False,
+        host_target: Optional[dict[str, Any]] = None,
     ):
         super().__init__(source)
+        #: "…to the battlefield attached to **target creature [you control] [with power 1 or less]**" (Eagle's Rescue,
+        #: Gryff's Boon): ``{"kind", "creature_filter"?}`` -- a RULE 115 target chosen when the ability is activated.
+        #: It is not RULE 303.4f's choose-on-entry: the effect names the host, so an Aura that can't enchant it
+        #: stays in the graveyard (RULE 303.4i).
+        self.host_target = dict(host_target) if host_target else None
+        if self.host_target:
+            self.target_spec = TargetSpec(
+                kind=self.host_target["kind"], creature_filter=self.host_target.get("creature_filter"))
         #: "…to the battlefield attached to that creature" (Dragon Breath, Smoke Shroud) — the host is the
         #: object named by the firing trigger event, resolved when this resolves.
         self.attach_to_trigger_subject = bool(attach_to_trigger_subject)
@@ -1391,6 +1400,11 @@ class ReturnSelfFromGraveyardToBattlefieldEffect(GameEffect):
         if self.source is None or self.source.zone != Zone.GRAVEYARD:
             return
         host = None
+        if self.host_target:
+            host = targets[0] if targets else None
+            if (host is None or host.zone != Zone.BATTLEFIELD
+                    or not context.engine._attachment_legal(self.source, host, False)):
+                return  # RULE 303.4i: an invalid or un-enchantable host leaves the Aura in the graveyard.
         if self.attach_to_previous:
             host = self.target
             if (host is None or host.zone != Zone.BATTLEFIELD

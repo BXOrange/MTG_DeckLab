@@ -655,6 +655,12 @@ def _milled_into_exile(obj: Any) -> bool:
     return obj.zone == Zone.EXILE and obj.milled_exile_incarnation == obj.zone_incarnation
 
 
+#: `ReturnFromGraveyardEffect.attach_host` values: the ability's own source / the permanent its source enchants.
+ATTACH_HOST_SOURCE = "source"
+ATTACH_HOST_ENCHANTED = "enchanted"
+ATTACH_HOSTS = (ATTACH_HOST_SOURCE, ATTACH_HOST_ENCHANTED)
+
+
 class ReturnFromGraveyardEffect(GameEffect):
     """Return/put a target card from a graveyard onto the battlefield or to
     a hand (RULE 701.3, the Regrowth/Reanimate/Deathrite-adjacent recursion
@@ -726,6 +732,8 @@ class ReturnFromGraveyardEffect(GameEffect):
         else_destination: Optional[str] = None,
         pick_mode: Optional[str] = None,
         attach_to_previous: bool = False,
+        attach_host: Optional[str] = None,
+        shared_creature_type: bool = False,
         distinct_mana_values: bool = False,
         per_player: Optional[str] = None,
         expected_incarnation: Optional[int] = None,
@@ -753,9 +761,17 @@ class ReturnFromGraveyardEffect(GameEffect):
         #: (Unfinished Business) — each returned card enters attached to the creature an earlier clause chose
         #: (`GameContext.previous_targets`); one that can't legally be attached there stays in the graveyard.
         self.attach_to_previous = bool(attach_to_previous)
+        #: "…return target Aura card from your graveyard to the battlefield **attached to ~**" (Hakim, Magnetic Snuffler) /
+        #: "…attached to **enchanted creature**" (Mantle of the Ancients): the host is named by the ability's own source,
+        #: read when this resolves (RULE 303.4i / 301.5c, `_entry_host`). One of `ATTACH_HOSTS`.
+        self.attach_host = attach_host if attach_host in ATTACH_HOSTS else None
         #: "…any number of target creature cards that each have a different mana value X or less" (Agadeem's Awakening) --
         #: the group constraint lives on `TargetSpec.distinct_mana_values` (validated with the other RULE 601.2c group limits).
         self.distinct_mana_values = bool(distinct_mana_values)
+        #: "…return two target creature cards **that share a creature type** from your graveyard to your hand" (Raise the
+        #: Draugr): the cross-target relation lives on `TargetSpec.shared_creature_type` (RULE 205.3m / 601.2c, rechecked on
+        #: resolution by RULE 608.2b through `targeting.target_group_within_budget`).
+        self.shared_creature_type = bool(shared_creature_type)
         #: "return two creature cards **at random** from your graveyard to the battlefield" (Moldgraf Monstrosity) /
         #: "choose a card at random in your graveyard" (Deadbridge Chant) — RULE 706's untargeted random pick: this
         #: many cards (fewer if the graveyard has fewer) matching ``target_kind`` in the controller's graveyard are
@@ -898,6 +914,7 @@ class ReturnFromGraveyardEffect(GameEffect):
             TargetSpec(
                 kind=target_kind, optional=optional, count=count, count_max=count_max, any_number=any_number, total_power_max=total_power_max,
                 total_mana_value_max=total_mana_value_max, distinct_mana_values=distinct_mana_values,
+                shared_creature_type=shared_creature_type,
                 per_player=per_player,
                 subtype=subtype, max_mana_value=max_mana_value,
                 # "…creature card with mana value X…" (Isareth the Awakener, PAR-139): an exact match,
@@ -967,6 +984,10 @@ class ReturnFromGraveyardEffect(GameEffect):
             player = _controller_of(self.source, context)
             controller_id = player.id if player is not None else None
         attach_to = None
+        if self.attach_host and self.destination == "battlefield":
+            allowed, attach_to = self._entry_host(context, target)
+            if not allowed:
+                return  # RULE 303.4i: an Aura that can't legally enchant that host stays in the graveyard
         if self.attach_to_previous and self.destination == "battlefield":
             previous = list(context.previous_targets or [])
             host = previous[0] if previous else None
@@ -1012,6 +1033,25 @@ class ReturnFromGraveyardEffect(GameEffect):
             if player is not None:
                 context.lose_life(player, int(mv))
 
+    def _named_host(self, context: GameContext) -> Optional[Any]:
+        """The permanent `attach_host` names, when it is on the battlefield: the source itself, or what it enchants."""
+        source = self.source
+        if source is None or source.zone != Zone.BATTLEFIELD:
+            return None
+        if self.attach_host == ATTACH_HOST_SOURCE:
+            return source
+        host = context.state.find_object(source.attached_to) if source.attached_to else None
+        return host if host is not None and host.zone == Zone.BATTLEFIELD else None
+
+    def _entry_host(self, context: GameContext, card: Any) -> tuple[bool, Optional[Any]]:
+        """``(may_enter, host)`` for one returned card (RULE 303.4i / 301.5c): an Aura enters only attached to a host it
+        can legally enchant; an Equipment with no legal host enters unattached."""
+        host = self._named_host(context)
+        legal = host is not None and context.engine._attachment_legal(card, host, check_control=False)
+        if legal:
+            return True, host
+        return context.engine._attachment_kind(card) != "enchant", None
+
     def _return_battlefield_batch(self, context, chosen):
         from .. import continuous
         from .battlefield_batches import GRAVEYARD_OR_EXILE, start_zone_return_batch
@@ -1035,6 +1075,16 @@ class ReturnFromGraveyardEffect(GameEffect):
                 return
             cards = [obj for obj in cards if context.engine._attachment_legal(obj, host, check_control=False)]
             options['attach_to'] = (host.instance_id, host.zone_incarnation)
+        elif self.attach_host:
+            host = self._named_host(context)
+            if host is not None:
+                # RULE 303.4i: an Aura that can't legally enchant the host stays put; RULE 301.5c: an Equipment that
+                # can't equip it still enters, and the state-based action leaves it unattached.
+                cards = [obj for obj in cards if context.engine._attachment_kind(obj) != 'enchant'
+                         or context.engine._attachment_legal(obj, host, check_control=False)]
+                options['attach_to'] = (host.instance_id, host.zone_incarnation)
+            else:
+                cards = [obj for obj in cards if context.engine._attachment_kind(obj) != 'enchant']
         after = []
         if self.haste:
             after.append(GrantUntilEffect(static={'type': 'grant_keyword', 'params': {'keywords': ['haste']}},

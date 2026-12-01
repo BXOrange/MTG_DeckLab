@@ -742,6 +742,11 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
      lambda m: {"kind": "source_equipped"}),
     (re.compile(r"(?:~|it)(?:'s| is) enchanted", re.I),
      lambda m: {"kind": "source_enchanted"}),
+    # PAR-295: "only if ~ isn't enchanted" (Hakim, Loreweaver) -- the negation of the same RULE 303.4 attachment test.
+    (re.compile(r"(?:~|it)(?: isn't|'s not| is not) enchanted", re.I),
+     lambda m: {"kind": "not", "condition": {"kind": "source_enchanted"}}),
+    (re.compile(r"(?:~|it)(?: isn't|'s not| is not) equipped", re.I),
+     lambda m: {"kind": "not", "condition": {"kind": "source_equipped"}}),
     # PAR-289: "as long as ~ is enchanted by exactly one Aura" / "...by three or more Auras" (Timber Paladin) and "two or
     # more Equipment are attached to it" (Balan, Brass Knuckles): the count of Auras / Equipment attached to the
     # subject (RULE 303.4 / 301.5), the existing ``source_enchanted`` / ``source_equipped`` kinds with their bounds.

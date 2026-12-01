@@ -2090,6 +2090,8 @@ EffectRegistry.register(
         else_destination=p.get("else_destination"),
         pick_mode=p.get("pick_mode"),
         attach_to_previous=bool(p.get("attach_to_previous", False)),
+        attach_host=p.get("attach_host"),
+        shared_creature_type=bool(p.get("shared_creature_type", False)),
         distinct_mana_values=bool(p.get("distinct_mana_values", False)),
     ),
 )
@@ -4084,6 +4086,7 @@ EffectRegistry.register(
         attach_to_previous=bool(p.get("attach_to_previous", False)),
         face_choice=bool(p.get("face_choice", False)),
         attach_to_trigger_subject=bool(p.get("attach_to_trigger_subject", False)),
+        host_target=p.get("host_target"),
     ),
 )
 EffectRegistry.register(

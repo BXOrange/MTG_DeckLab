@@ -886,6 +886,8 @@ _UNION_TYPE_WORD = "(?:" + "|".join(GRAVEYARD_UNION_CARD_TYPES) + ")"
 GRAVEYARD_TYPE_UNION = rf"{_UNION_TYPE_WORD}(?:, {_UNION_TYPE_WORD})*,? (?:and/or|or|and) {_UNION_TYPE_WORD}"
 GRAVEYARD_TYPE_WORD = (
     rf"{GRAVEYARD_TYPE_UNION}|"
+    # PAR-295: "Aura and/or Equipment card" / "Aura or Equipment card" -- the attachment pair, a card of either subtype.
+    r"aura (?:and/or|or) equipment|"
     r"equipment, instant, or sorcery|noncreature, nonland|noncreature artifact|noncreature|"  # PAR-163 (Thor; Practiced Scrollsmith)
     # PAR-162: the battle unions and the Zombie subtype named on a "put ... on top of your library" card.
     r"instant, sorcery, or battle|creature (?:or|and) planeswalker|creature or battle|creature or vehicle|zombie|"
@@ -927,6 +929,8 @@ def graveyard_target_kind(type_word: Optional[str], scope_word: str) -> Optional
         "artifact or enchantment": "artifact_or_enchantment",
         "artifact or creature": "artifact_or_creature",
         "equipment, instant, or sorcery": "equipment_instant_or_sorcery",
+        "aura and/or equipment": "aura_or_equipment",
+        "aura or equipment": "aura_or_equipment",
         "noncreature, nonland": "noncreature_nonland",
         # PAR-285: "noncreature artifact card" (Salvaging Station): `targeting._GRAVEYARD_TYPE_FILTERS`.
         "noncreature artifact": "noncreature_artifact",

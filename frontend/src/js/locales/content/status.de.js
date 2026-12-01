@@ -649,7 +649,7 @@ export default [
               ['full', 'Privates Handkarten-Exil mit bedingtem Kartenziehen oder besteuerter Spiel-Erlaubnis für den Besitzer; genaue Zonenbesuche und fortsetzbare Auswahl'],
               ['full', 'Temporärer Kontrollwechsel mit Kampftriggern/Typänderung und genauen Objektreferenzen für verzögerten Kontrollwechsel'],
               ['full', 'Verdeckte Handkartenauswahl je Spieler für gleichzeitigen Eintritt, wiederholte Runden und Kartenziehen für Gegner, die keine Karte ins Spiel legen'],
-              ['partial', 'Gesamtabdeckung Oracle-Parser (76,9 % · 27.249 / 35.444, PARSER_VERSION 1117)'],
+              ['partial', 'Gesamtabdeckung Oracle-Parser (76,9 % · 27.260 / 35.444, PARSER_VERSION 1118)'],
               ['partial', 'Davon Commander-legal (80,6 % · 26.261 / 32.595) — die für Goldfisch/Deck-Analyzer relevante Teilmenge; Restliste nach Fehlerursache in scripts/commander_tail_report.py'],
               ['full', 'Opferanweisungen mit X, Hälfte oder Drittel je Spieler; gemeinsame Opfer nach APNAP-Auswahl, optionale Zahlungen und Folgen bei unmöglichem Opfern'],
               ['full', 'Interaktive Auswahl statt Automatik: welches Objekt tappen/opfern/zurücknehmen'],

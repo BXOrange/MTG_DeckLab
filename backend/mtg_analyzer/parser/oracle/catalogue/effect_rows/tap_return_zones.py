@@ -974,6 +974,11 @@ _GRAVEYARD_SUBTYPE_SLOT = (
 #: PAR-295: `TargetSpec.max_mana_value` sentinel (mirrors `targeting.TRIGGER_MANA_VALUE_LESS_THAN_BOUND`; the parser
 #: never imports `game/`).
 _TRIGGER_MV_LESS_THAN = "trigger_mana_value_less_than"
+#: PAR-295 (RULE 303.4i / 301.5c): the host a returned Aura / Equipment enters attached to -- the ability's own source
+#: ("attached to ~", Hakim, Magnetic Snuffler) or what that source enchants ("attached to enchanted creature", Mantle of the
+#: Ancients). `ReturnFromGraveyardEffect.attach_host` reads it at resolution.
+ATTACHED_HOST_SLOT = r"(?P<attached> attached to (?P<host>~|enchanted creature))?"
+_ATTACH_HOST_PARAM = {"~": "source", "enchanted creature": "enchanted"}
 _RETURN_FROM_GRAVEYARD_RE = compile_clause(
     rf"(?P<verb>return|put) (?P<up_to_one>{UP_TO_ONE}){_GRAVEYARD_OTHER}target (?:(?P<nonleg>nonlegendary) )?"
     # PAR-165: one leading adjective -- a colour ("black card", Xiahou Dun) or "legendary" ("legendary creature card", Loyal Retainers).
@@ -1004,6 +1009,8 @@ _RETURN_FROM_GRAVEYARD_RE = compile_clause(
     # "with 2 +1/+1 counters on it").
         # "with an additional +1/+1 counter on it" (Prison Break) is the same counter: it adds to what the card enters with.
     rf"(?: with (?P<ewc_n>a|an|\d+)(?: additional)? (?P<ewc_kind>-1/-1|\+1/\+1|corpse|finality|{'|'.join(KEYWORD_COUNTER_KINDS)}) counters? on it)?"
+    # PAR-295: "...attached to ~" / "...attached to enchanted creature" (Hakim, Magnetic Snuffler): RULE 303.4i / 301.5c.
+    rf"{ATTACHED_HOST_SLOT}"
 )
 #: PAR-295: "return to your hand target artifact card in your graveyard with lesser mana value" (Scrap Trawler) -- the
 #: destination-first word order of the same pick; `_return_from_graveyard` reads the shared group names.
@@ -1155,7 +1162,19 @@ def _return_from_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         if destination != "battlefield":
             return None  # an enters-with rider is meaningless returning to hand
         params["extra_counters"] = {"kind": m.group("ewc_kind"), "count": count_of(m.group("ewc_n"))}
+    if not _stamp_attach_host(m, params, destination):
+        return None
     return [EffectSpec("return_from_graveyard", params)]
+
+
+def _stamp_attach_host(m: re.Match[str], params: dict, destination: str) -> bool:
+    """PAR-295: the "attached to <host>" tail -> ``attach_host``; ``False`` when it cannot read (hand / tapped / counters)."""
+    if not m.groupdict().get("attached"):
+        return True
+    if destination != "battlefield" or params.get("tapped") or params.get("extra_counters"):
+        return False
+    params["attach_host"] = _ATTACH_HOST_PARAM[m.group("host")]
+    return True
 
 
 #: "return up to two target creature cards from your graveyard to your
@@ -1166,12 +1185,15 @@ def _return_from_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 _RETURN_FROM_GRAVEYARD_MULTI_RE = compile_clause(
     rf"return {MULTI_TARGET_QUANTIFIER}{_GRAVEYARD_OTHER}target "
     rf"(?:(?P<type>{GRAVEYARD_TYPE_WORD}) |(?P<subtype>[a-z-]+) creature )?cards "
+    # PAR-295 (RULE 205.3m / 601.2c): "...that share a creature type" -- a relation among the picks (Raise the Draugr).
+    r"(?P<shared>that share a creature type )?"
     rf"(?:(?:each )?with mana value (?P<mv>\d+) or less |with power (?P<pw>\d+) or less |with total "
     rf"(?P<measure>mana value|power) (?P<budget>\d+) or less )?from "
     rf"(?P<scope>{GRAVEYARD_SCOPE_WORD}) graveyards? to "
     r"(?P<dest>the battlefield|your hand|their owners'? hands|their hand)"
     # PAR-285: "...to the battlefield tapped" (Vengeful Regrowth, Pull Through the Weft): RULE 110.5b, every returned card.
     r"(?P<tapped> tapped)?"
+    rf"{ATTACHED_HOST_SLOT}"
 )
 
 
@@ -1216,6 +1238,10 @@ def _return_from_graveyard_multi_target(m: re.Match[str]) -> Optional[list[Effec
         params['creature_filter'] = {'max_power': int(m.group('pw'))}
     if subtype:
         params['subtype'] = subtype.capitalize()
+    if m.group('shared'):
+        params['shared_creature_type'] = True
+    if not _stamp_attach_host(m, params, destination):
+        return None
     return [EffectSpec('return_from_graveyard', params)]
 
 

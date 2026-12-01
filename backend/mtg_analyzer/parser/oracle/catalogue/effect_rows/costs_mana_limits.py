@@ -2141,6 +2141,9 @@ _RETURN_SELF_FROM_GRAVEYARD_RE = compile_clause(
     # "…attached to that creature" (Dragon Breath cycle, Smoke Shroud, PAR-193): the host is the
     # creature whose entering fired the trigger.
     r"(?P<attached> attached to that creature)?"
+    # PAR-295: "...attached to target creature [you control] [with power N or less]" (Eagle's Rescue, Gryff's Boon): a
+    # RULE 115 target chosen on activation, `ReturnSelfFromGraveyardToBattlefieldEffect.host_target`.
+    r"(?P<host> attached to target creature(?P<host_you> you control)?(?: with power (?P<host_pw>\d+) or less)?)?"
     r"|(?P<hand>your hand))"
 )
 
@@ -2155,6 +2158,12 @@ def _return_self_from_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         if m.group("tapped") or m.group("atk") or m.group("ewc_kind"):
             return None
         params["attach_to_trigger_subject"] = True
+    if m.group("host"):
+        if m.group("tapped") or m.group("atk") or m.group("ewc_kind"):
+            return None
+        params["host_target"] = {"kind": "creature_you_control" if m.group("host_you") else "creature"}
+        if m.group("host_pw") is not None:
+            params["host_target"]["creature_filter"] = {"max_power": int(m.group("host_pw"))}  # RULE 208.1
     if m.group("atk"):
         params["attacking"] = True
     if m.group("ewc_kind"):
