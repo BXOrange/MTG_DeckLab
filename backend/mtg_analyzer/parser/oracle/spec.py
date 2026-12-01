@@ -30,6 +30,12 @@ from ...models.cards.creature_types import CREATURE_SUBTYPES
 #: Mirrors the effect hierarchy in game/effects/core.py plus "keyword".
 #: MEC-118, RULE 115.1 / 601.2c: the ``target_chooser`` param value for "target `<X>` of an opponent's choice".
 TARGET_CHOOSER_OPPONENT = "opponent"
+#: PAR-295 (RULE 205.2a): a graveyard pick naming a union of card types ("creature or enchantment card") is the target kind
+#: ``<scope>_types_<a>_<b>...`` over these words in alphabetical order; `game/targeting.py` generates a filter per subset.
+UNION_KIND_PREFIX = "types_"
+#: ``creature_filter["arrived_in_graveyard_this_turn"]`` value for "put there from anywhere this turn" (any origin zone).
+ARRIVAL_ANYWHERE = "any"
+GRAVEYARD_UNION_CARD_TYPES = ("artifact", "battle", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery")
 
 ALLOWED_ABILITY_KINDS: frozenset[str] = frozenset(
     {"spell_effect", "triggered", "activated", "static", "replacement",

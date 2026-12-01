@@ -20,6 +20,7 @@ here without a cycle.
 
 from __future__ import annotations
 
+import itertools
 import re
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Optional, Union
@@ -29,7 +30,7 @@ from ..models.game.game_state import GameState
 from ..models.game.player import Player
 from ..models.cards import card_query
 from ..models.cards.card_query import is_nonland_permanent_card, is_permanent_card
-from ..parser.oracle.spec import TARGET_CHOOSER_OPPONENT
+from ..parser.oracle.spec import GRAVEYARD_UNION_CARD_TYPES, TARGET_CHOOSER_OPPONENT, UNION_KIND_PREFIX
 from . import combat
 from .hexproof_from_quality import blocked_by_scoped_hexproof
 
@@ -156,6 +157,41 @@ _GRAVEYARD_TYPE_FILTERS: dict[str, Any] = {
     # "return target non-Doctor permanent card from your graveyard to your hand" (Dr. Leonard "Bones" McCoy).
     "non_doctor_permanent": lambda o: is_permanent_card(o.card) and not o.has_subtype("doctor"),
 }
+#: PAR-295 (RULE 205.2a): a graveyard pick naming any union of card types ("creature or enchantment card", "artifact,
+#: enchantment, or planeswalker card", "instant and/or sorcery cards") is one generated kind per subset of the card types,
+#: ``types_<a>_<b>...`` in alphabetical order; a card matches when it has any listed type. The parser builds the suffix
+#: with `spec.UNION_KIND_PREFIX` + the sorted type words.
+#: Card types a graveyard union may list, with the German stem the pick's label is built from.
+_GRAVEYARD_UNION_TYPES: dict[str, tuple[str, Any]] = {
+    "artifact": ("Artefakt", lambda o: bool(o.is_artifact)),
+    "battle": ("Schlacht", lambda o: bool(o.is_battle)),
+    "creature": ("Kreaturen", lambda o: o.is_creature),
+    "enchantment": ("Verzauberungs", lambda o: bool(o.is_enchantment)),
+    "instant": ("Spontanzauber", lambda o: bool(o.is_instant)),
+    "land": ("Land", lambda o: o.is_land),
+    "planeswalker": ("Planeswalker", lambda o: o.is_planeswalker),
+    "sorcery": ("Hexerei", lambda o: bool(o.is_sorcery)),
+}
+assert tuple(_GRAVEYARD_UNION_TYPES) == GRAVEYARD_UNION_CARD_TYPES  # the parser's vocabulary is this table's keys
+#: A union names at least two types (one type is its own kind).
+_GRAVEYARD_UNION_MIN_TYPES = 2
+
+
+def _union_filter(words: tuple[str, ...]) -> Any:
+    predicates = [_GRAVEYARD_UNION_TYPES[w][1] for w in words]
+    return lambda o: any(p(o) for p in predicates)
+
+
+def _union_label(words: tuple[str, ...]) -> str:
+    stems = [_GRAVEYARD_UNION_TYPES[w][0] for w in words]
+    return f"{'-, '.join(stems[:-1])}- oder {stems[-1]}karte"
+
+
+_GRAVEYARD_UNION_LABELS: dict[str, str] = {}
+for _size in range(_GRAVEYARD_UNION_MIN_TYPES, len(_GRAVEYARD_UNION_TYPES) + 1):
+    for _words in itertools.combinations(sorted(_GRAVEYARD_UNION_TYPES), _size):
+        _GRAVEYARD_TYPE_FILTERS[UNION_KIND_PREFIX + "_".join(_words)] = _union_filter(_words)
+        _GRAVEYARD_UNION_LABELS[UNION_KIND_PREFIX + "_".join(_words)] = _union_label(_words)
 #: Every ``{prefix}_{suffix}`` combination — the full graveyard-target kind
 #: vocabulary (docs/09's Regrowth/Reanimate/Deathrite Shaman/Virtue of
 #: Persistence family). ``graveyard_creature`` keeps its pre-existing bare
@@ -564,6 +600,7 @@ _GRAVEYARD_TYPE_LABELS: dict[str, str] = {
     "noncreature_nonland": "Nichtkreatur-Nichtlandkarte",
     "noncreature_artifact": "Nichtkreatur-Artefaktkarte",
     "card_with_cycling": "Karte mit Cycling",
+    **_GRAVEYARD_UNION_LABELS,
 }
 #: German "whose graveyard" phrase per `_GRAVEYARD_SCOPE_PREFIXES` scope.
 _GRAVEYARD_SCOPE_LABELS: dict[str, str] = {

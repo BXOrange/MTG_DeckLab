@@ -1264,7 +1264,7 @@ class ReturnFromGraveyardEffect(GameEffect):
             else:
                 players = list(context.state.living_players())
             kind = self._kind or "graveyard_creature"
-            from .. import continuous  # function-scoped: continuous imports the effects package
+            from .. import combat, continuous  # function-scoped: continuous imports the effects package
 
             with context.state.simultaneous():
                 for player in players:
@@ -1279,6 +1279,7 @@ class ReturnFromGraveyardEffect(GameEffect):
                              and (not self._mass_subtype_any
                                   or any(continuous.has_subtype(o, str(sub)) for sub in self._mass_subtype_any))
                              and (not isinstance(ceiling, int) or o.mana_value <= ceiling)
+                             and combat.matches_object_filter(o, self.creature_filter, state=context.state)
                              and (not self._mass_subtype
                                   or str(self._mass_subtype).lower() in o.card.type_line.lower().split()
                                   or continuous.has_subtype(o, str(self._mass_subtype)))]

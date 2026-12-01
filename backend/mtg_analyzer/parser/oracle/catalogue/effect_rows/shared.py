@@ -31,7 +31,7 @@ from ..subgrammars import (
 )
 from ...normalize import SELF
 from ..named_groups import OF_ANY, OF_OPPONENTS, OF_YOU, battlefield_group
-from ...spec import EffectSpec, GROUP_SUBJECT_KEY_SENTINEL
+from ...spec import EffectSpec, GRAVEYARD_UNION_CARD_TYPES, GROUP_SUBJECT_KEY_SENTINEL, UNION_KIND_PREFIX
 from ..clause_hooks import match_clause_once
 
 
@@ -879,7 +879,13 @@ UNLESS_COST = (
 #: exclusively creature subtypes in paper Magic, so no separate creature-
 #: subtype vocabulary is needed here either). Tried before the bare
 #: "permanent" alternative so it isn't swallowed by it.
+#: PAR-295 (RULE 205.2a): "creature or enchantment", "artifact, enchantment, or planeswalker", "instant and/or sorcery" --
+#: two or more card-type words joined by commas and one "or" / "and" / "and/or"; `graveyard_target_kind` folds it to a
+#: ``types_<a>_<b>`` kind unless an older hand-named union kind already covers the same words.
+_UNION_TYPE_WORD = "(?:" + "|".join(GRAVEYARD_UNION_CARD_TYPES) + ")"
+GRAVEYARD_TYPE_UNION = rf"{_UNION_TYPE_WORD}(?:, {_UNION_TYPE_WORD})*,? (?:and/or|or|and) {_UNION_TYPE_WORD}"
 GRAVEYARD_TYPE_WORD = (
+    rf"{GRAVEYARD_TYPE_UNION}|"
     r"equipment, instant, or sorcery|noncreature, nonland|noncreature artifact|noncreature|"  # PAR-163 (Thor; Practiced Scrollsmith)
     # PAR-162: the battle unions and the Zombie subtype named on a "put ... on top of your library" card.
     r"instant, sorcery, or battle|creature (?:or|and) planeswalker|creature or battle|creature or vehicle|zombie|"
@@ -942,8 +948,20 @@ def graveyard_target_kind(type_word: Optional[str], scope_word: str) -> Optional
         "nonland": "nonland_card",
         "historic": "historic_card",
         "legendary creature": "legendary_creature",
-    }.get((type_word or "").strip().lower(), (type_word or "").strip().lower() or "card")
+    }.get((type_word or "").strip().lower())
+    if type_key is None:
+        type_key = _union_type_key(type_word) or (type_word or "").strip().lower() or "card"
     return f"{scope_key}_{type_key}"
+
+
+def _union_type_key(type_word: Optional[str]) -> Optional[str]:
+    """PAR-295: a card-type union phrase -> its ``types_<a>_<b>`` suffix (sorted, deduplicated), ``None`` otherwise."""
+    if not type_word or not re.fullmatch(GRAVEYARD_TYPE_UNION, type_word.strip().lower()):
+        return None
+    words = sorted(set(re.findall(_UNION_TYPE_WORD, type_word.lower())))
+    if len(words) < 2:
+        return None
+    return UNION_KIND_PREFIX + "_".join(words)
 
 
 #: PAR-167: the targeted graveyard casting window, one grammar over its independent axes -- origin graveyard

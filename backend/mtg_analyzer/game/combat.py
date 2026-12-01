@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from ..models.cards.card_query import name_matches
 from .attack_scope import attacks_opponent_of
+from ..parser.oracle.spec import ARRIVAL_ANYWHERE
 from ..parser.oracle.catalogue.levels import leveler_base_text
 from ..parser.oracle.catalogue.station import station_base_text
 from ..parser.oracle.catalogue.static_rows.keyword_flags import flag_keywords_and_ward
@@ -668,6 +669,9 @@ _FILTER_KEYS: frozenset[str] = frozenset(
         "controlled_by_monarch",
         # "each creature dealt damage this turn" (Inflame) — RULE 514.2: marked damage persists to cleanup.
         "damaged_this_turn", "dealt_damage_this_turn", "died_this_turn", "attacking_you",
+        # PAR-295 (RULE 400.7 / 603.6c): "cards ... that were put there from the battlefield this turn" -- a card now in a
+        # graveyard whose arrival this turn came from the battlefield (``"battlefield"``) or from anywhere (``"any"``).
+        "arrived_in_graveyard_this_turn",
         "even_mana_value",
         # RULE 700.9 "modified creatures you control" (PAR-134).
         "modified",
@@ -838,6 +842,7 @@ def _matches_group_filter(obj: "GameObject", filt: "dict[str, Any]", reference: 
 
 #: `exact_mana_value` sentinel: the mana value of the creature the resolving ability's cost sacrificed.
 SACRIFICED_COST_MANA_VALUE = "sacrificed_cost"
+
 
 
 def matches_object_filter(
@@ -1092,6 +1097,17 @@ def matches_object_filter(
             for e in state.events_this_turn()
         )
         if bool(died) != bool(filt["died_this_turn"]):
+            return False
+    if "arrived_in_graveyard_this_turn" in filt:
+        # RULE 400.7: the arrival is tied to this visit of the card (`zone_incarnation`), so an earlier copy of the
+        # same object that left the graveyard and came back is judged by its newest arrival.
+        origin = filt["arrived_in_graveyard_this_turn"]
+        if state is None or not any(
+            e.type == "PUT_INTO_GRAVEYARD" and e.get("instance_id") == obj.instance_id
+            and e.get("zone_incarnation") == obj.zone_incarnation
+            and (origin == ARRIVAL_ANYWHERE or e.get("from_zone") == origin)
+            for e in state.events_this_turn()
+        ):
             return False
     if "dealt_damage_this_turn" in filt:
         # RULE 400.7 / 109.5: changing zones forgets prior damage; changing

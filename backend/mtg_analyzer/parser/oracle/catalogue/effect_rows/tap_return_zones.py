@@ -29,7 +29,7 @@ from ..subgrammars import (
 from ..subtype_vocabulary import SUBTYPES
 from ...normalize import SELF
 from ..named_groups import OF_ANY, OF_YOU, battlefield_group
-from ...spec import EffectSpec
+from ...spec import ARRIVAL_ANYWHERE, EffectSpec
 from ..clause_hooks import match_clause
 from .shared import (
     ANY_NUMBER_TARGET_CAP,
@@ -1144,7 +1144,7 @@ def _return_from_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 _RETURN_FROM_GRAVEYARD_MULTI_RE = compile_clause(
     rf"return {MULTI_TARGET_QUANTIFIER}{_GRAVEYARD_OTHER}target "
     rf"(?:(?P<type>{GRAVEYARD_TYPE_WORD}) |(?P<subtype>[a-z-]+) creature )?cards "
-    rf"(?:(?:each )?with mana value (?P<mv>\d+) or less |with total "
+    rf"(?:(?:each )?with mana value (?P<mv>\d+) or less |with power (?P<pw>\d+) or less |with total "
     rf"(?P<measure>mana value|power) (?P<budget>\d+) or less )?from "
     rf"(?P<scope>{GRAVEYARD_SCOPE_WORD}) graveyards? to "
     r"(?P<dest>the battlefield|your hand|their owners'? hands|their hand)"
@@ -1189,6 +1189,9 @@ def _return_from_graveyard_multi_target(m: re.Match[str]) -> Optional[list[Effec
         params['max_mana_value'] = int(m.group('mv'))
     if m.group('budget') is not None:
         params['total_mana_value_max' if m.group('measure') == 'mana value' else 'total_power_max'] = int(m.group('budget'))
+    if m.group('pw') is not None:
+        # RULE 208.1: a graveyard card's power is its printed power (`combat.matches_object_filter`'s ``max_power``).
+        params['creature_filter'] = {'max_power': int(m.group('pw'))}
     if subtype:
         params['subtype'] = subtype.capitalize()
     return [EffectSpec('return_from_graveyard', params)]
@@ -1495,7 +1498,7 @@ _MASS_RETURN_GRAVEYARD_RE = compile_clause(
     rf"(?:all|each) (?P<other>other )?(?:(?P<sub>[a-z]+(?:(?:, (?:and |or )?| and/or | and | or )[a-z]+)*) )??"
     rf"(?:(?P<type>{GRAVEYARD_TYPE_WORD}) )?cards?"
     # PAR-215: "…with mana value 2 or less" / "…with mana value X or less" (Raise the Past, Ascend from Avernus).
-    r"(?: with mana value (?:(?P<mv>\d+)|(?P<mvx>x)) or less)? from "
+    r"(?: with (?:mana value (?:(?P<mv>\d+)|(?P<mvx>x))|power (?P<pw>\d+)) or less)? from "
     r"(?:their|your|its owner'?s|(?P<all>all)) graveyards? to "
     r"(?P<dest>the battlefield|their hand|your hand)(?P<tapped> tapped)?"
     # "…from all graveyards to the battlefield under their owners' control" (Open the Vaults): every player's own cards.
@@ -1533,6 +1536,61 @@ def _mass_return_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         params["max_mana_value"] = int(m.group("mv"))
     elif m.group("mvx"):
         params["max_mana_value"] = "x"
+    if m.group("pw") is not None:
+        params["creature_filter"] = {"max_power": int(m.group("pw"))}
+    return [EffectSpec("return_from_graveyard", params)]
+
+
+#: PAR-295 (RULE 115.1, 601.2c): "return [up to one] target <type> card and [up to one] target <type> card from your graveyard
+#: to your hand" (Pull from the Deep, Crop Sigil, Restoration Specialist): two independent graveyard picks, one
+#: `return_from_graveyard` per pick (each its own target group), the shared destination on both.
+_RETURN_GRAVEYARD_PAIR_RE = compile_clause(
+    rf"return (?P<up1>{UP_TO_ONE})target (?P<t1>{GRAVEYARD_TYPE_WORD}) card and (?P<up2>{UP_TO_ONE})target "
+    rf"(?P<t2>{GRAVEYARD_TYPE_WORD}) card from your graveyard to (?P<dest>your hand|the battlefield)"
+)
+
+
+def _return_graveyard_pair(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    destination = "battlefield" if m.group("dest") == "the battlefield" else "hand"
+    specs = []
+    for type_key, up_key in (("t1", "up1"), ("t2", "up2")):
+        kind = graveyard_target_kind(m.group(type_key), "your")
+        if kind is None:
+            return None
+        params: dict = {"target_kind": kind, "destination": destination}
+        if m.group(up_key):
+            params["optional"] = True
+        specs.append(EffectSpec("return_from_graveyard", params))
+    return specs
+
+
+#: PAR-295 (RULE 400.7, 603.6c): "return to your hand all creature cards in your graveyard that were put there from the
+#: battlefield this turn" (Gleancrawler, No Rest for the Wicked, Twilight Shepherd), "...to the battlefield [tapped] all
+#: artifact, creature, enchantment, and land cards in your graveyard that were put there from the battlefield this turn"
+#: (Gerrard's Hourglass Pendant, Faith's Reward), "...from anywhere this turn" (Garna) and Fell Shepherd's "that were put
+#: into your graveyard from the battlefield this turn". The mass mode of `return_from_graveyard` with the arrival filter
+#: `combat`'s ``arrived_in_graveyard_this_turn`` (the turn's PUT_INTO_GRAVEYARD events, newest visit of the card only).
+_MASS_RETURN_ARRIVED_RE = compile_clause(
+    r"return to (?P<dest>your hand|the battlefield)(?P<tapped> tapped)? all "
+    rf"(?:(?P<type>{GRAVEYARD_TYPE_WORD}) )?cards "
+    r"(?:in your graveyard that were put there from (?P<from>the battlefield|anywhere)"
+    r"|that were put into your graveyard from (?P<from2>the battlefield)) this turn"
+)
+
+
+def _mass_return_arrived(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    kind = graveyard_target_kind(m.group("type"), "your")
+    if kind is None or (m.group("tapped") and m.group("dest") != "the battlefield"):
+        return None
+    origin = m.group("from") or m.group("from2")
+    params: dict = {
+        "target_kind": kind,
+        "destination": "battlefield" if m.group("dest") == "the battlefield" else "hand",
+        "players": "you",
+        "creature_filter": {"arrived_in_graveyard_this_turn": "battlefield" if origin == "the battlefield" else ARRIVAL_ANYWHERE},
+    }
+    if m.group("tapped"):
+        params["tapped"] = True
     return [EffectSpec("return_from_graveyard", params)]
 
 
@@ -2246,6 +2304,8 @@ ROWS: list[EffectHandler] = [
         _MASS_RETURN_GRAVEYARD_RE,
         _mass_return_graveyard,
     ),
+    EffectHandler("return_graveyard_pair", _RETURN_GRAVEYARD_PAIR_RE, _return_graveyard_pair),
+    EffectHandler("mass_return_graveyard_arrived", _MASS_RETURN_ARRIVED_RE, _mass_return_arrived),
     EffectHandler(
         "put_all_creatures_all_graveyards", _PUT_ALL_CREATURES_ALL_GRAVEYARDS_RE, _put_all_creatures_all_graveyards,
     ),
