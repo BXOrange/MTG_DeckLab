@@ -47,3 +47,15 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## PAR-299 · Cast permissions and alternative costs
+
+- **Started / last update:** 2026-12-01 / 2026-12-01
+- **Goal of this run:** Work the measured `P2 Zauber-Erlaubnis und Alternativkosten` package cluster by cluster (largest card unlock per effort first), including the named residue in the backlog text (Trap tallies, prowl paid flag, graveyard casts with extra costs, cast-from-exile permissions).
+- **Done:** nothing yet.
+- **In progress:** nothing.
+- **Next step:** Sub-cluster the package's only-cards in the v1122 scan by head and body, rank by SOLO count, confirm the top shapes with `parser_probe.py blocked`, record them under Baselines, then build the largest.
+- **Decisions:** Selected by the orchestrator: highest `only` count among open tickets at v1122 (206, ahead of PAR-300's 192).
+- **Baselines / artefacts:** v1122, 27,392 / 35,444 covered (fresh parse). v1122 scan (`find_fragments.py --all-cards --axes`, /private/tmp/claude-501/-Users-berndzacharias-Repositories-MTG-DeckLab/ec3b3e01-b7c8-4199-8268-bfea01cb0667/scratchpad/ff9/): `P2 Zauber-Erlaubnis und Alternativkosten` 577 / 557 / 206 (backlog text: 618 / 595 / 193 from an older scan).
+- **Known failures:** None. The config-file test needs the ignored local config path; runs use the bundled example there temporarily.
+- **Residue:** —
