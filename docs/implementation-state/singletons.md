@@ -1129,6 +1129,232 @@ Each row was SOLO on the last `parser_probe.py blocked` sizing during PAR-293 (v
 | Yixlid Jailer | `cards in graveyards lose all abilities.` |
 | Zirilan of the Claw | `that dragon gains haste until end of turn.` |
 
+### Graveyard-return and zone-move residue (PAR-295 close, PARSER_VERSION 1118)
+
+Cards open on `P2 Friedhof` or `P2 Zonenwechsel` on the v1118 full-pool scan (`find_fragments.py --all-cards --axes`); no clause template or body is shared by 3 or more of the only-cards (a few five-word heads are, each with different bodies). The annotated rows are this ticket's named leftovers, some of which also have sentences in other packages. The 10 Un-set "gotcha" cards are parked in `DEFERRED.md`. Re-check with `parser_probe.py blocked` before hand-authoring.
+
+| Card | Gap | Notes |
+| --- | --- | --- |
+| Bloodfeather Phoenix, Can't Stay Away, Carnage, Crimson Chaos, Court of Ardenvale, Dreams of the Dead, Geth, Lord of the Vault, Kheru Lich Lord, Llanowar Greenwidow, Moira and Teshar, Recommission, Return Triumphant, Scrounge for Eternity | rider sentence on the returned object (gains an ability, Role or lander token, counter, exile-instead, monarch alternative) | each rider is its own shape; the return itself parses |
+| Auriok Survivors, Cass, Hand of Vengeance, Necrotic Plague, One Last Job, Reins of the Vinesteed, Retether, Storm Herald | Aura / Equipment returned attached, single forms | chosen or type-sharing host on a dies trigger, "if you do, you may attach it", mass Aura return, Spree |
+| Paradoxical Outcome, Revival Experiment | PAR-284 close items: zone-move producers feeding a "this way" tally | multi-target battlefield bounce (also Wanderwine Farewell, Selective Snare) / "for each permanent type" |
+| Fecund Greenshell | look at the top card, put a land onto the battlefield, otherwise into your hand | a declined hit must stay on top |
+| Jailbreak | "lesser mana value" against a permanent that entered | the v1117 bound reads a dying creature |
+
+#### Remaining cards open only on these packages (v1118 full-pool scan)
+
+211 cards (excluding the parked Un-set ones) had every open sentence in these two packages at v1118; 4 of them are annotated above, the other 207 follow with their open sentences. The 247 cards that also need another package are not listed.
+
+| Card | Open sentence(s) |
+| --- | --- |
+| "Rumors of My Death . . ." | `{3}{b}, exile a permanent you control with a league of dastardly doom watermark: return a permanent card with a league of dastardly doom watermark from your graveyard to the battlefield.` |
+| Aether Rift | `if you discard a creature card this way, return it from your graveyard to the battlefield unless any player pays 5 life.` |
+| Aether Tradewinds | `return target permanent you control and target permanent you don't control to their owners' hands.` |
+| Agadeem Occultist | `{t}: put target creature card from an opponent's graveyard onto the battlefield under your control if its mana value is less than or equal to the number of allies you control.` |
+| Aid the Fallen | `return target planeswalker card from your graveyard to your hand.` |
+| Air-Cult Elemental | `whirlwind — when ~ enters, return up to 1 other target creature to its owner's hand.` |
+| All Suns' Dawn | `for each color, return up to 1 target card of that color from your graveyard to your hand.` |
+| All-Seeing Arbiter | `whenever you discard a card, target creature an opponent controls gets -x/-0 until your next turn, where x is the number of different mana values among cards in your graveyard.` |
+| Altar of the Lost | `spend this mana only to cast spells with flashback from a graveyard.` |
+| Angelic Renewal | `if you do, return that card to the battlefield.` |
+| Astelli Reclaimer | `when ~ enters, return target noncreature, nonland permanent card with mana value x or less from your graveyard to the battlefield, where x is the amount of mana spent to cast ~.` |
+| Back in Town | `return x target outlaw creature cards from your graveyard to the battlefield.` |
+| Barrowin of Clan Undurr | `whenever ~ attacks, return up to 1 creature card with mana value 3 or less from your graveyard to the battlefield if you've completed a dungeon.` |
+| Behold the Sinister Six! | `return up to 6 target creature cards with different names from your graveyard to the battlefield.` |
+| Belbe's Portal | `{3}, {t}: you may put a creature card of the chosen type from your hand onto the battlefield.` |
+| Blood for Bones | `return a creature card from your graveyard to the battlefield, then return another creature card from your graveyard to your hand.` |
+| Blood on the Snow | `then return a creature or planeswalker card with mana value x or less from your graveyard to the battlefield, where x is the amount of {s} spent to cast this spell.` |
+| Body Launderer | `when ~ dies, return another target non-rogue creature card with equal or lesser power from your graveyard to the battlefield.` |
+| Bone Rattler | `when you do, create 4 reassembling skeleton token cards and put them into your graveyard.` |
+| Bruna, Light of Alabaster | `whenever ~ attacks or blocks, you may attach to it any number of auras on the battlefield and you may put onto the battlefield attached to it any number of aura cards that could enchant it from your graveyard and/or hand.` |
+| Brutal Expulsion | `return target spell or creature to its owner's hand.` |
+| Builder's Talent | `when this class becomes level 3, return target noncreature, nonland permanent card from your graveyard to the battlefield.` |
+| Chivalrous Chevalier | `when ~ enters, return a creature you control to its owner's hand unless you compliment an opponent.` |
+| Churning Eddy | `return target creature and target land to their owners' hands.` |
+| Cid, Timeless Artificer | `artifact creatures and heroes you control get +1/+1 for each artificer you control and each artificer card in your graveyard.` |
+| Colfenor, the Last Yew | `whenever ~ or another creature you control dies, return up to 1 other target creature card with lesser toughness from your graveyard to your hand.` |
+| Commit // Memory | `put target spell or nonland permanent into its owner's library second from the top.` |
+| Corpse Cur | `when ~ enters, you may return target creature card with infect from your graveyard to your hand.` |
+| Council of Echoes | `when ~ enters, if there are 4 or more permanent cards in your graveyard, return up to 1 target nonland permanent other than ~ to its owner's hand.` |
+| Countryside Crusher | `if it's a land card, put it into your graveyard and repeat this process.` |
+| Criminal Past | `commander creatures you own have menace and "~ gets +x/+0, where x is the number of creature cards in your graveyard."` |
+| Cruel Ultimatum | `you return a creature card from your graveyard to your hand, draw 3 cards, then gain 5 life.` |
+| Cryptic Gateway | `tap 2 untapped creatures you control: you may put a creature card from your hand that shares a creature type with each creature tapped this way onto the battlefield.` |
+| Crystal Dragon // Rob the Hoard | `return target artifact, enchantment, or legendary card from your graveyard to your hand.` |
+| Cyclone Summoner | `when ~ enters, if you cast it from your hand, return all permanents to their owners' hands except for giants, wizards, and lands.` |
+| Damage Control Crew | `repair — return target card with mana value 4 or greater from your graveyard to your hand.` |
+| Danitha, Benalia's Hope | `when ~ enters, you may put an aura or equipment card from your hand or graveyard onto the battlefield attached to ~.` |
+| Dark Dabbling | `if there are 2 or more instant and/or sorcery cards in your graveyard, also regenerate each other creature you control.` |
+| Dark Matter Manipulator | `~ gets +2/+0 for every 7 cards in your graveyard.` |
+| Deadly Plot | `return target zombie creature card from your graveyard to the battlefield tapped.` |
+| Death Spark | `at the beginning of your upkeep, if this card is in your graveyard with a creature card directly above it, you may pay {1}.; if you do, return this card to your hand.` |
+| Death Wish | `you may put a card you own from outside the game into your hand.` |
+| Demigod of Revenge | `when you cast this spell, return all cards named ~ from your graveyard to the battlefield.` |
+| Desperate Plea | `return target creature card from your graveyard to the battlefield if its power is less than or equal to the sacrificed creature's power.` |
+| Devoted Sultai | `when ~ enters, you may return target card from your graveyard with mana value x or less to your hand where x is your devotion to sultai.` |
+| Diligent Farmhand | `if this card is in a graveyard, effects from spells named muscle burst count it as a card named muscle burst.` |
+| Double Header | `when ~ enters, you may return target permanent with a 2-word name to its owner's hand.` |
+| Drafna's Restoration | `put any number of target artifact cards from target player's graveyard on top of their library in any order.` |
+| Dragon Arch | `{2}, {t}: you may put a multicolored creature card from your hand onto the battlefield.` |
+| Echoing Return | `return target creature card and all other cards with the same name as that card from your graveyard to your hand.` |
+| Eerie Ultimatum | `return any number of permanent cards with different names from your graveyard to the battlefield.` |
+| Elbrus, the Binding Blade // Withengar Unbound | `when equipped creature deals combat damage to a player, unattach ~, then transform it.` |
+| Engulf the Shore | `return to their owners' hands all creatures with toughness less than or equal to the number of islands you control.` |
+| Enlightened Confidant | `if you put a card with mana value less than or equal to the amount of life you gained this turn into your graveyard this way, put that card into your hand.` |
+| Enslaved Horror | `when ~ enters, each other player may return a creature card from their graveyard to the battlefield.` |
+| Everquill Phoenix | `whenever ~ mutates, create a red artifact token named feather with "{1}, sacrifice ~: return target phoenix card from your graveyard to the battlefield tapped."` |
+| Experimental Overload | `create an x/x blue and red weird creature token, where x is the number of instant and sorcery cards in your graveyard.; then you may return an instant or sorcery card from your graveyard to your hand.` |
+| Extract from Darkness | `then you put a creature card from a graveyard onto the battlefield under your control.` |
+| Failure // Comply | `return target spell to its owner's hand.` |
+| Fiendish Panda | `when ~ dies, return another target non-bear creature card with mana value less than or equal to ~'s power from your graveyard to the battlefield.` |
+| Fix What's Broken | `return each artifact and creature card with mana value x from your graveyard to the battlefield.` |
+| Flame-Wreathed Phoenix | `when ~ enters, if tribute wasn't paid, it gains haste and "when ~ dies, return it to its owner's hand."` |
+| Fraction Jackson | `{g}, {t}: return target card with a ½ on it from your graveyard to your hand.` |
+| From the Rubble | `at the beginning of your end step, return target creature card of the chosen type from your graveyard to the battlefield with a finality counter on it.` |
+| Gaea's Touch | `{0}: you may put a basic forest card from your hand onto the battlefield.` |
+| Game Preserve | `if all cards revealed this way are creature cards, put those cards onto the battlefield under their owners' control.` |
+| Garland, Knight of Cornelia // Chaos, the Endless | `{3}{b}{b}{r}{r}: return this card from your graveyard to the battlefield transformed.` |
+| Ghalta, Stampede Tyrant | `when ~ enters, put any number of creature cards from your hand onto the battlefield.` |
+| Ghost Ark | `whenever ~ becomes crewed, each artifact creature card in your graveyard gains unearth {3} until end of turn.` |
+| Gigapede | `if you do, return this card to your hand.` |
+| Grasping Tentacles | `you may put an artifact card from that player's graveyard onto the battlefield under your control.` |
+| Grenzo, Dungeon Warden | `{2}: put the bottom card of your library into your graveyard.; if it's a creature card with power less than or equal to ~'s power, put it onto the battlefield.` |
+| Grim Captain's Call | `return a pirate card from your graveyard to your hand, then do the same for vampire, dinosaur, and merfolk.` |
+| Groffskithur | `whenever ~ becomes blocked, you may return target card named ~ from your graveyard to your hand.` |
+| Halimar Tidecaller | `when ~ enters, you may return target card with awaken from your graveyard to your hand.` |
+| Happily Ever After | `at the beginning of your upkeep, if there are 5 colors among permanents you control, there are 6 or more card types among permanents you control and/or cards in your graveyard, and your life total is greater than or equal to your starting life total, you win the game.` |
+| Happy Hogan, Bodyguard | `when ~ enters, the owner of target creature an opponent controls puts it into their library second from the top or on the bottom.` |
+| Harness Infinity | `exchange your hand and graveyard.` |
+| Harvest Wurm | `when ~ enters, sacrifice it unless you return a basic land card from your graveyard to your hand.` |
+| Heliod, the Radiant Dawn // Heliod, the Warped Eclipse | `when ~ enters, return target enchantment card that isn't a god from your graveyard to your hand.` |
+| Herald of the Forgotten | `when ~ enters, if you cast it, return any number of target permanent cards with cycling abilities from your graveyard to the battlefield.` |
+| Hourglass of the Lost | `{t}, remove x time counters from ~ and exile it: return each nonland permanent card with mana value x from your graveyard to the battlefield.` |
+| Hurkyl's Recall | `return all artifacts target player owns to their hand.` |
+| Immortal Servitude | `return each creature card with mana value x from your graveyard to the battlefield.` |
+| Iname, Life Aspect | `if you do, return any number of target spirit cards from your graveyard to your hand.` |
+| Infernal Caretaker | `when ~ is turned face up, return all zombie cards from all graveyards to their owners' hands.` |
+| Invoke Justice | `return target permanent card from your graveyard to the battlefield, then distribute 4 +1/+1 counters among any number of creatures and/or vehicles target player controls.` |
+| Jeskai Revelation | `return target spell or permanent to its owner's hand.` |
+| Kirri, Talented Sprout | `at the beginning of each of your postcombat main phases, return target plant, treefolk, or land card from your graveyard to your hand.` |
+| Kytheon's Tactics | `if there are 2 or more instant and/or sorcery cards in your graveyard, those creatures also gain vigilance until end of turn.` |
+| Laboratory Drudge | `at the beginning of each end step, draw a card if you've cast a spell from a graveyard or activated an ability of a card in a graveyard this turn.` |
+| Labro Bot | `when ~ enters, return target host card or card with augment from your graveyard to your hand.` |
+| Leave // Chance | `return any number of target permanents you own to your hand.` |
+| Leaves from the Vine | `iii — draw a card if there's a creature or lesson card in your graveyard.` |
+| Leyline Dowser | `you may put an instant or sorcery card milled this way into your hand.` |
+| Lively Dirge | `return up to 2 creature cards with total mana value 4 or less from your graveyard to the battlefield.` |
+| March of the Drowned | `return 2 target pirate cards from your graveyard to your hand.` |
+| Master's Councillors | `~ gets +2/+0 for each graveyard with 7 or more cards in it.` |
+| Mastermind's Acquisition | `put a card you own from outside the game into your hand.` |
+| Michelangelo, Improviser | `whenever ~ deals combat damage to a player, you may put a creature card and/or a land card from your hand onto the battlefield.` |
+| Michelangelo, On the Scene | `when ~ dies, return this card to your hand.` |
+| Microscope | `{t}: target permanent card in a graveyard becomes a 0/0 black germ creature in addition to its other colors and types until end of turn.` |
+| Mirko, Obsessive Theorist | `at the beginning of your end step, you may return target creature card with power less than ~'s from your graveyard to the battlefield with a finality counter on it.` |
+| Misinformation | `put up to 3 target cards from an opponent's graveyard on top of their library in any order.` |
+| Moira, Urborg Haunt | `whenever ~ deals combat damage to a player, return to the battlefield target creature card in your graveyard that was put there from the battlefield this turn.` |
+| Moment of Glory | `if this spell was cast from a graveyard, also put a +1/+1 counter on each other creature you control.` |
+| Mudflat Village | `{1}{b}, {t}, sacrifice ~: return target bat, lizard, rat, or squirrel card from your graveyard to your hand.` |
+| Murasa Sproutling | `when ~ enters, if it was kicked, return target card with a kicker ability from your graveyard to your hand.` |
+| Myojin of Life's Web | `remove a divinity counter from ~: put any number of creature cards from your hand onto the battlefield.` |
+| Nether Shadow | `at the beginning of your upkeep, if this card is in your graveyard with 3 or more creature cards above it, you may put this card onto the battlefield.` |
+| Nether Spirit | `at the beginning of your upkeep, if this card is the only creature card in your graveyard, you may return this card to the battlefield.` |
+| Neyam Shai Murad | `whenever ~ deals combat damage to a player, you may have that player return target permanent card from their graveyard to their hand.; if you do, that player chooses a permanent card in your graveyard, then you put it onto the battlefield under your control.` |
+| Nimbus Champion | `whenever ~ attacks, you may return target creature to its owner's hand if that creature's power is less than or equal to the number of warriors your team controls.` |
+| Noetic Scales | `at the beginning of each player's upkeep, return to its owner's hand each creature that player controls with power greater than the number of cards in their hand.` |
+| Nomad Mythmaker | `{w}, {t}: put target aura card from a graveyard onto the battlefield under your control attached to a creature you control.` |
+| North Wind Avatar | `when ~ enters, if you cast it, you may put a card you own from outside the game into your hand.` |
+| Nulltread Gargantuan | `when ~ enters, put a creature you control on top of its owner's library.` |
+| Obelisk of Undoing | `{6}, {t}: return target permanent you both own and control to your hand.` |
+| Obscura Interceptor | `when it connives this way, return up to 1 target spell to its owner's hand.` |
+| Odunos River Trawler | `when ~ enters, return target enchantment creature card from your graveyard to your hand.; {w}, sacrifice ~: return target enchantment creature card from your graveyard to your hand.` |
+| Omnivorous Flytrap | `then if there are 6 or more card types among cards in your graveyard, double the number of +1/+1 counters on those creatures.` |
+| Otrimi, the Ever-Playful | `whenever ~ deals combat damage to a player, return target creature card with mutate from your graveyard to your hand.` |
+| Pair o' Dice Lost | `return any number of cards with total mana value x or less from your graveyard to your hand, where x is the total of those results.` |
+| Paranormal Analyst | `whenever you manifest dread, put a card you put into your graveyard this way into your hand.` |
+| Pardic Firecat | `if this card is in a graveyard, effects from spells named flame burst count it as a card named flame burst.` |
+| Park Re-Entry | `return up to 2 target creature cards that each have a hat and/or mana value 3 or less from your graveyard to the battlefield.` |
+| Pitchstone Wall | `if you do, return the discarded card from your graveyard to your hand.` |
+| Plague Reaver | `return ~ to the battlefield under that player's control at the beginning of their next upkeep.` |
+| Planar Birth | `return all basic land cards from all graveyards to the battlefield tapped under their owners' control.` |
+| Prized Amalgam | `whenever a creature enters, if it entered from your graveyard or you cast it from your graveyard, return this card from your graveyard to the battlefield tapped at the beginning of the next end step.` |
+| Profaner of the Dead | `when ~ exploits a creature, return to their owners' hands all creatures your opponents control with toughness less than the exploited creature's toughness.` |
+| Pulse of the Hunter Maze | `then, if you have more poison counters than that player, return ~ to its owner's hand.` |
+| Purphoros, Bronze-Blooded | `{2}{r}: you may put a red creature card or an artifact creature card from your hand onto the battlefield.` |
+| Ragamuffin Raptor | `when ~ enters, return up to 1 target creature or food card from your graveyard to your hand.` |
+| Rakalite | `return ~ to its owner's hand at the beginning of the next end step.` |
+| Rambling Possum | `then you may return any number of creatures that saddled it this turn to their owner's hand.` |
+| Rat King, Verminister | `{t}, sacrifice 3 rats: return target creature card and all other cards with the same name as that card from your graveyard to the battlefield tapped.` |
+| Ratchet, Field Medic // Ratchet, Rescue Racer | `when you do, return target artifact card with mana value less than or equal to the amount of life you gained this turn from your graveyard to the battlefield tapped.` |
+| Recursive Recruitment | `if this spell was cast from a graveyard, put a +1/+1 counter on each of them for every 3 cards in your graveyard.` |
+| Redshift, Rocketeer Chief | `exhaust — {10}{r}{g}: put any number of permanent cards from your hand onto the battlefield.` |
+| Returned Pastcaller | `when ~ enters, return target spirit, instant, or sorcery card from your graveyard to your hand.` |
+| Revivify | `roll a d20 and add the number of creature cards in your graveyard that were put there from the battlefield this turn.; 1 \| return all creature cards in your graveyard that were put there from the battlefield this turn to your hand; 15 \| return those cards from your graveyard to the battlefield` |
+| Rise // Fall | `return target creature card from a graveyard and target creature on the battlefield to their owners' hands.` |
+| Rise from the Nether | `create a 3/1 black mindless-1 creature token for each noncreature, nonland card in your graveyard.` |
+| Rise from the Wreck | `return up to 1 target creature card, up to 1 target mount card, up to 1 target vehicle card, and up to 1 target creature card with no abilities from your graveyard to your hand.` |
+| Rise of the Witch-king | `if you sacrificed a creature this way, you may return another permanent card from your graveyard to the battlefield.` |
+| Rite of Undoing | `return target nonland permanent you control and target nonland permanent you don't control to their owners' hands.` |
+| Road of Return | `put your commander into your hand from the command zone.` |
+| Rogues' Gallery | `for each color, return up to 1 target creature card of that color from your graveyard to your hand.` |
+| Roiling Terrain | `destroy target land, then ~ deals damage to that land's controller equal to the number of land cards in that player's graveyard.` |
+| Sacred Excavation | `return up to 2 target cards with cycling from your graveyard to your hand.` |
+| Sacred Ground | `whenever a spell or ability an opponent controls causes a land to be put into your graveyard from the battlefield, return that card to the battlefield.` |
+| Saffi Eriksdotter | `sacrifice ~: when target creature is put into your graveyard this turn, return that card to the battlefield.` |
+| Sanctum of Eternity | `{2}, {t}: return target commander you own from the battlefield to your hand.` |
+| Sandman, Shifting Scoundrel | `{3}{g}{g}: return this card and target land card from your graveyard to the battlefield tapped.` |
+| Saving Grasp | `return target creature you own to your hand.` |
+| Seasons Past | `return any number of cards with different mana values from your graveyard to your hand.` |
+| Seed Guardian | `when ~ dies, create an x/x green elemental creature token, where x is the number of creature cards in your graveyard.` |
+| Seedship Broodtender | `{3}{b}{g}, sacrifice ~: return target creature or spacecraft card from your graveyard to the battlefield.` |
+| Sefris of the Hidden Ways | `create undead — whenever you complete a dungeon, return target creature card from your graveyard to the battlefield.` |
+| Shadow of the Grave | `return to your hand all cards in your graveyard that you cycled or discarded this turn.` |
+| Shapeshifter's Marrow | `if it's a creature card, the player puts the card into their graveyard and ~ becomes a copy of that card.` |
+| Shirei, Shizo's Caretaker | `whenever a creature with power 1 or less is put into your graveyard from the battlefield, you may return that card to the battlefield at the beginning of the next end step if ~ is still on the battlefield.` |
+| Silvan Reveler | `if you discard a land card this way, put it from your graveyard onto the battlefield tapped.` |
+| Six | `during your turn, nonland permanent cards in your graveyard have retrace.` |
+| Slinn Voda, the Rising Deep | `when ~ enters, if it was kicked, return all creatures to their owners' hands except for merfolk, krakens, leviathans, octopuses, and serpents.` |
+| Soul Strings | `return 2 target creature cards from your graveyard to your hand unless any player pays {x}.` |
+| Soulquake | `return all creatures on the battlefield and all creature cards in graveyards to their owners' hands.` |
+| Spatula of the Ages | `{4}, {t}, sacrifice ~: you may put a silver-bordered or acorn permanent card from your hand onto the battlefield.` |
+| Spellscorn Coven // Take It Back | `return target spell to its owner's hand.` |
+| Split the Party | `return half the creatures they control to their owner's hand, rounded up.` |
+| Spoils of Evil | `for each artifact or creature card in target opponent's graveyard, add {c} and you gain 1 life.` |
+| Squirming Emergence | `return to the battlefield target nonland permanent card in your graveyard with mana value less than or equal to the number of permanent cards in your graveyard.` |
+| Starfall Invocation | `if the gift was promised, return a creature card put into your graveyard this way to the battlefield under your control.` |
+| Startled Awake // Persistent Nightmare | `{3}{u}{u}: put this card from your graveyard onto the battlefield transformed.` |
+| Storrev, Devkarin Lich | `whenever ~ deals combat damage to a player or planeswalker, return to your hand target creature or planeswalker card in your graveyard that wasn't put there this combat.` |
+| Sunflare Shaman | `{1}{r}, {t}: ~ deals x damage to any target and x damage to itself, where x is the number of elemental cards in your graveyard.` |
+| Survivors' Bond | `return target non-human creature card from your graveyard to your hand.` |
+| Swallowed by Leviathan | `surveil 2, then counter the chosen spell unless its controller pays {1} for each card in your graveyard.` |
+| Taskmaster, Mercenary Mimic | `at the beginning of your first main phase, until your next turn, ~ becomes a copy of up to 1 target creature on the battlefield or creature card in a graveyard, except its name is ~ and it's a legendary human mercenary villain creature.` |
+| Tato Farmer | `{t}: put target land card in a graveyard that was milled this turn onto the battlefield tapped under your control.` |
+| Temporal Cleansing | `the owner of target nonland permanent puts it into their library second from the top or on the bottom.` |
+| Thawing Glaciers | `return ~ to its owner's hand at the beginning of the next cleanup step.` |
+| The Horizon Seeker | `~ gets +1/+1 for each different named keyword and ability word among permanents you control and instant or sorcery cards in your graveyard.` |
+| The Mouth of Sauron | `then amass orcs x, where x is the number of instant and sorcery cards in that player's graveyard.` |
+| The Necrobloom | `land cards in your graveyard have dredge 2.` |
+| Thranduil, the Elvenking | `~ has all activated abilities of all elf cards in your graveyard.` |
+| Thwart the Grave | `return target creature card and up to 1 target cleric, rogue, warrior, or wizard creature card from your graveyard to the battlefield.` |
+| Tragic Lesson | `then discard a card unless you return a land you control to its owner's hand.` |
+| Traveling Plague | `when enchanted creature leaves the battlefield, that creature's controller returns ~ from its owner's graveyard to the battlefield.` |
+| Tuktuk Scrapper | `if that artifact is put into a graveyard this way, ~ deals damage to that artifact's controller equal to the number of allies you control.` |
+| Twilight Diviner | `whenever 1 or more other creatures you control enter, if they entered or were cast from a graveyard, create a token that's a copy of 1 of them.` |
+| Uncle's Musings | `return up to x permanent cards from your graveyard to your hand, where x is the number of colors of mana spent to cast this spell.` |
+| Undiscovered Paradise | `during your next untap step, as you untap your permanents, return ~ to its owner's hand.` |
+| Unseal the Necropolis | `then you return up to 2 creature cards from your graveyard to your hand.` |
+| Venser's Diffusion | `return target nonland permanent or suspended card to its owner's hand.` |
+| Venser, Shaper Savant | `when ~ enters, return target spell or permanent to its owner's hand.` |
+| Vile Manifestation | `~ gets +1/+0 for each card with cycling in your graveyard.` |
+| Vincent Valentine // Galian Beast | `when ~ dies, return it to the battlefield tapped.` |
+| Vivid Revival | `return up to 3 target multicolored cards from your graveyard to your hand.` |
+| Vulpine Harvester | `whenever 1 or more phyrexians you control attack, return target artifact card from your graveyard to the battlefield if its mana value is less than or equal to their total power.` |
+| Wall of Tombstones | `at the beginning of your upkeep, ~'s base toughness becomes equal to 1 plus the number of creature cards in your graveyard.` |
+| Whelming Wave | `return all creatures to their owners' hands except for krakens, leviathans, octopuses, and serpents.` |
+| Wizard Mentor | `{t}: return ~ and target creature you control to their owner's hand.` |
+| Wumpus Aberration | `when you cast this spell, if {c} wasn't spent to cast it, target opponent may put a creature card from their hand onto the battlefield.` |
+| Zero Point Ballad | `if x is 6 or more, return a creature card put into a graveyard this way to the battlefield under your control.` |
+| Zodiac Dragon | `when ~ is put into your graveyard from the battlefield, you may return it to your hand.` |
+
 ### Damage residue (PAR-296 close, PARSER_VERSION 1114)
 
 Every card here had all its open sentences in `P2 Schaden` on the v1114 full-pool scan (`find_fragments.py --all-cards --axes`); no clause template or body is shared by 3 or more of them (only generic trigger and cost heads are). Re-check with `parser_probe.py blocked` before hand-authoring. The 109 cards that also need another package are not listed; their damage sentence goes with whichever work finishes the card.

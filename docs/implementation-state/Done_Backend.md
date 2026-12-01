@@ -1187,6 +1187,32 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
 - **Files:** `parser/oracle/catalogue/{static_rows/static_conditions.py,count_phrase.py}`, `parser/oracle/segmenter/{conditions,effect_body,where_x,trigger_heads,line_rows_abilities,cost_line_patterns,line_rows_costs}.py`, `parser/oracle/spec.py`, `game/{static_conditions,effect_conditions,condition_query,continuous}.py`, `game/effects/core.py`, cost sites in `game/engine/{activation,casting}_mixin.py`, `game/rules/{damage_death,copies}_mixin.py`, `models/game/game_object.py`; tests `tests/test_par283_condition_vocabulary.py` (~90, real-engine for Blot Out the Sky, Built to Last, Falkenrath Aristocrat, Hellish Sideswipe, Boomerang Basics, twelve Traps via `can_cast`, ...).
 - **Validation:** version-masked full-pool diffs per milestone: v924–925 +71 (10 shape-only), v926 +13, v927 +5, v928 +15, v929 +4 (Battle of Wits, Near-Death Experience, Queen Marchesa, Jerren); 0 lost throughout. Re-scan at v929: `P1-A Bedingungen` 609 / 581 / 210 (from 707 / 674 / 278). Complete suite including `--full-cache` at close: 24,040 passed, 4 skipped.
 
+### Graveyard returns and zone moves (PAR-295, PARSER_VERSION 1116–1118, +49, 0 regressed)
+
+- **Picks (v1116):** any union of card types in a graveyard pick is a generated target kind ("creature or enchantment
+  card"; Neva, Archenemy's Charm, Triumphant Reckoning); "return target A card and target B card" is two picks (Pull
+  from the Deep); "with power N or less" caps multi-target and mass returns (Reveillark). The named "mana value N or
+  less" shape already parsed: its cards wait on the sentence around the return.
+- **This turn's arrivals (v1116):** "cards that were put there from the battlefield / from anywhere this turn" is an
+  `arrived_in_graveyard_this_turn` filter on this visit of the card (RULE 400.7), now honoured by mass returns
+  (Gleancrawler, No Rest for the Wicked).
+- **Relative to the creature that died (v1117):** "with lesser mana value" reads the firing event's last-known mana
+  value as a strict ceiling (RULE 608.2h, 113.7a; Havi, Scrap Trawler, Death's Oasis).
+- **Attached and shared (v1118):** an Aura or Equipment returned "attached to ~ / enchanted creature / target creature"
+  enters only onto a host it can legally enchant, and an Equipment with no legal host enters unattached (RULE 303.4i,
+  301.5c; Hakim, Magnetic Snuffler, Eagle's Rescue); "that share a creature type" pairs are checked on choice and on
+  resolution (Raise the Draugr); a one-card "look at the top card, if it's a land you may put it onto the
+  battlefield" leaves a miss on top (Into the Wilds).
+- **Known limits:** Mantle of the Ancients reads "enchanted creature" from the Aura on the battlefield, not its
+  last-known host if it left before the trigger resolved; Raise the Draugr's last-known-types ruling is approximated
+  by the live recheck.
+- **Close:** `P2 Friedhof` 341 / 334 / 190 → 293 / 286 / 145 and `P2 Zonenwechsel` 219 / 205 / 69 → 209 / 196 / 65
+  (v1114 → v1118); no template or body is shared by 3 or more remaining only-cards. Residue is in `singletons.md`
+  ("Graveyard-return and zone-move residue (PAR-295 close)", named leftovers annotated, including the PAR-284 close
+  items Paradoxical Outcome and Revival Experiment); the Un-set "gotcha" returns are parked in `DEFERRED.md`.
+- **Tests:** `tests/test_par295_graveyard_returns.py` (55) through the real destroy, sacrifice, trigger and resolve
+  paths with in- and out-of-scope picks; full-cache tier at close.
+
 ### Damage (PAR-296, PARSER_VERSION 1111–1115, +93, 0 regressed)
 
 - **Targets and packets (v1111):** bare "each of N / up to N / X targets" is any-target damage (RULE 115.4; Chandra the

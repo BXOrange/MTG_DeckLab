@@ -55,6 +55,7 @@ it had lived in `BACKLOG.md`.
   The Roaring Toeclaws ("becomes untapped, put +1/+1 counters on it equal to its power").
   Small modifiers on Un-set cards stay parked too (PAR-288 close, v1003): Squidnapper (`ransom` payment
   alternative); Auntie Ant keeps its existing `singletons.md` row.
+  "Gotcha" returns on Un-set cards stay parked too (PAR-295 close, v1118): Cardpecker, Creature Guy, Deal Damage, Kill! Destroy!, Laughing Hyena, Name Dropping, Number Crunch, Spell Counter, Stop That, Touch and Go.
 - **Joke variant cards (BUG-69).** Silver-border planar cards ("That's Enough Slices", type line
   Phenome-nom; "sAnS mERcY", pLAnE — sECreT LaIR) are excluded from the planar, scheme and Vanguard
   catalogue by type line (`services/variant_card_database.py`), owner decision 2026-11-24. Parked, not planned.
