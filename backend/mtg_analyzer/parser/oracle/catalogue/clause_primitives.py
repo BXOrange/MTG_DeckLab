@@ -372,7 +372,9 @@ PLACEMENT_WITH_RIDERS: frozenset[str] = frozenset(
 
 #: "…put N +1/+1 counters on **it**." ending a clause whose predecessor chose
 #: or created an object.
-COUNTERS_ON_IT_RE = re.compile(r"\bcounters? on it\.?$", re.IGNORECASE)
+#: PAR-300: an optional trailing "if it's a creature" (Teyo, "Put a +1/+1 counter on it if it's a creature") still names
+#: the same "it"; the gate itself rides the spec's `condition` (the segmenter peels it), never this text.
+COUNTERS_ON_IT_RE = re.compile(r"\bcounters? on it(?: if it'?s an? [a-z]+)?\.?$", re.IGNORECASE)
 
 
 #: The `add_counters` params that already say where the counters go.

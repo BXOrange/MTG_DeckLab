@@ -267,6 +267,31 @@ def name_sacrificed_object_pronoun(body: str) -> str:
     return body[: first.end()] + tail
 
 
+#: PAR-300, RULE 122.1 / 608.2c: "then if there are N or more <kind> counters on ~, remove them [all] [and <more>]" -- the
+#: pronoun is the counters the condition just counted, i.e. every counter of that same kind on the same object. Respelled as
+#: the explicit "remove all <kind> counters from ~" (`remove_all_named_counters_self`) so the row reads it without a
+#: referent; only a source-scoped count ("it"/"~") is respelled, never a count on another object. The gate is carried by
+#: each conditioned instruction and re-read as that instruction resolves, so the removal is moved *last* ("transform it,
+#: then remove all ...") -- placed first it would empty the count its own siblings test. "you may remove them" keeps the
+#: whole clause optional, which the reordering cannot express, so it stays unclaimed.
+_COUNTER_GATE_REMOVE_RE = re.compile(
+    r"(?P<gate>if (?:there are|it has|~ has) (?:a|an|\d+) or more (?P<kind>\+1/\+1|[a-z]+) counters? on (?:it|~), )"
+    r"remove (?:them all|those counters|them|all of them)(?P<tail>(?:,| and) [^.]*)?(?=\.|$)",
+    re.IGNORECASE,
+)
+
+
+def name_counted_counters_referent(body: str) -> str:
+    """Rewrite "remove them" after a source-scoped "N or more <kind> counters on it" gate to name the counters."""
+    def respell(m: "re.Match[str]") -> str:
+        removal = f"remove all {m.group('kind')} counters from ~"
+        tail = (m.group("tail") or "").lstrip(", ")
+        tail = re.sub(r"^and ", "", tail)
+        return f"{m.group('gate')}{tail}, then {removal}" if tail else f"{m.group('gate')}{removal}"
+
+    return _COUNTER_GATE_REMOVE_RE.sub(respell, body)
+
+
 #: PAR-296: the optional bite with its reciprocal hit ("you may have it deal damage equal to its power to target creature
 #: defending player controls. If you do, that creature deals damage equal to its power to ~.").
 OPTIONAL_BITE_BACK_HIT_RE = re.compile(
@@ -289,7 +314,7 @@ def _parse_effect_body_stamped(
 ) -> Optional[list[EffectSpec]]:
     """`_parse_effect_body_unstamped`, then PAR-175's created-pronoun pass over the finished spec list (so a row that
     emits a whole multi-sentence sequence is covered exactly like the sentence-by-sentence loop)."""
-    body = colour_adjective_target(name_sacrificed_object_pronoun(body))
+    body = colour_adjective_target(name_counted_counters_referent(name_sacrificed_object_pronoun(body)))
     payment = amount_payment_specs(body, lambda clause: match_clause(clause, reading=reading))
     if payment is not None:
         return payment

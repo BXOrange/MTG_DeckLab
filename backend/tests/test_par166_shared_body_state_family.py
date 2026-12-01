@@ -196,7 +196,12 @@ def test_loyalty_counter_on_self_parses_but_a_pronoun_referent_does_not_claim():
     other = _card("Teyo", "Creature — Wizard",
                   "When ~ enters, target permanent you control gains hexproof until end of turn. "
                   "Put a loyalty counter on it if it's a planeswalker.")
-    assert parse_oracle(other).coverage == UNMODELED
+    # PAR-300: the gated "it" is now stamped on the chosen permanent (`previous_subject`), so the clause is claimed
+    # rather than read as a self counter; the engine behaviour is pinned in test_par300_counters.py.
+    result = parse_oracle(other)
+    assert result.coverage == MODELED
+    adds = [e for s in result.specs for e in s.effects if e.type == "add_counters"]
+    assert adds and all(e.params.get("previous_subject") for e in adds)
 
 
 def test_loyalty_counter_trigger_adds_to_the_source():

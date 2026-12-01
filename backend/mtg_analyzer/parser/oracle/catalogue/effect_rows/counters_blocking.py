@@ -8,7 +8,7 @@ from ..clause_reading import CREATED, ClauseReading
 from ..combat_phrase import combat_tail
 from typing import Optional
 from ..clause_primitives import split_keywords_with_parametric
-from ..count_phrase import parse_count_phrase
+from ..count_phrase import parse_amount_phrase, parse_count_phrase
 from ..named_groups import OF_ANY, OF_OPPONENTS, OF_YOU, battlefield_group
 from ..duration_phrase import FIXED_DURATIONS, FIXED_DURATION_PATTERN
 from ..counters import counter_choice_list, parse_counter_choice_items
@@ -300,6 +300,39 @@ def _add_counters_devotion(m: re.Match[str], reading: ClauseReading) -> Optional
         return None
     params: dict = {"amount_from_count_selector": dsel, "kind": counter_sign(m.group("ckind"))}
     return _add_counters_target_params(m, params, reading, include_optional=False)
+#: PAR-300: "put a number of +1/+1 counters on ~ equal to <amount>" / "put x +1/+1 counters on ~, where x is <amount>" --
+#: the counters placed are *measured* (RULE 608.2h: read when the effect resolves) by the shared amount vocabulary
+#: (`count_phrase.parse_amount_phrase`: devotion, a counter tally, a life total, a count of permanents, the sacrificed
+#: cost's power ...) rather than only the devotion/"number of" readings `_ADD_COUNTERS_DEVOTION_RE` kept. The two
+#: spellings are kept paired ("a number of ... equal to" / "x ... where x is"); an amount the vocabulary does not know
+#: leaves the clause unclaimed rather than placing a guessed number.
+_ADD_COUNTERS_MEASURED_RE = compile_clause(
+    rf"put (?:(?P<x>x)|a number of) (?P<ckind>{_PT_COUNTER_TOKEN}|{NAMED_COUNTER_KIND}) counters? on "
+    rf"(?:{TARGET}|(?P<selfref>{SELF_SUBJECT}))(?:, where x is | equal to )(?P<amount>.+)"
+)
+
+
+_EFFECT_PRODUCED_AMOUNT_PREFIXES = ("cost_referent_exiled_", "cost_referent_discarded_")
+
+
+def _add_counters_measured(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    spelled_where = ", where x is " in m.group(0)
+    if bool(m.group("x")) != spelled_where:
+        return None  # "put x ... equal to" / "put a number of ..., where x is" are not printed shapes
+    amount = parse_amount_phrase(m.group("amount"))
+    if amount is None:
+        return None
+    if isinstance(amount, str) and amount.startswith(_EFFECT_PRODUCED_AMOUNT_PREFIXES):
+        # "where X is the power of the card you exiled": an earlier instruction of this same effect produced the
+        # object, which the "this way" pool pass (`respell_effect_produced_referents`) reads -- not this row's job.
+        return None
+    token = m.group("ckind")
+    kind, multiplier = _counter_kind_and_multiplier(token) if token[0] in "+-−" else (token, 1)
+    if multiplier != 1:
+        return None  # a symmetric "+2/+2" counter is not one +1/+1 counter; no measured spelling is printed
+    return _add_counters_target_params(m, {"amount_from_count_selector": amount, "kind": kind}, reading)
+
+
 #: `COUNT_X` (not the plain `COUNT`) so an {X}-costed activated ability's
 #: own "put X charge counters on ~" (Blast Zone, Ventifact Bottle — PAR-47)
 #: is recognized too: the "x" token becomes `EffectSpec`'s literal ``"x"``
@@ -332,9 +365,18 @@ _ADD_PT_COUNTER_GROUP_RE = compile_clause(
 )
 
 
+#: "<group> target player controls" / "<group> target opponent controls" -- the player scope of a mass counter group.
+_TARGET_PLAYER_GROUP_TAIL_RE = re.compile(r"(?P<head>.+?) target (?P<who>player|opponent) controls")
+
+
 def _add_counter_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 
     phrase = m.group("group")
+    # RULE 115 / 122.1: "each creature target player controls" -- the group is written for "you" and evaluated for
+    # the player the spell targets (`AddCountersEffect.group_player`), a target the group itself announces.
+    scoped = _TARGET_PLAYER_GROUP_TAIL_RE.fullmatch(phrase)
+    if scoped is not None:
+        phrase = f"{scoped.group('head')} you control"
     group = parse_count_phrase(phrase)
     if group is None or group.get("zone") != "battlefield" or "target" in phrase:
         return None
@@ -348,6 +390,10 @@ def _add_counter_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     params: dict = {"count": count_or_x_of(m.group("n")), "kind": kind, "group": group}
     if m.group("other"):
         params["group_other"] = True
+    if scoped is not None:
+        if m.group("other"):
+            return None  # "each other creature target player controls" has no printed card; the exclusion is not modeled
+        params["group_player"] = scoped.group("who")
     return [EffectSpec("add_counters", params)]
 
 
@@ -675,15 +721,22 @@ def _add_counters_multi_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: `_divided_damage`'s relationship to `_damage_each_multi_target`
 #: (`AddCountersEffect.divided`).
 _DISTRIBUTE_COUNTERS_RE = compile_clause(
-    r"distribute (?P<n>\d+) (?P<ckind>\+1/\+1|-1/-1|−1/−1) counters among any number "
-    r"of target creatures(?P<yc> you control)?"
+    r"distribute (?P<n>\d+|x) (?P<ckind>\+1/\+1|-1/-1|−1/−1) counters among any number "
+    r"of (?P<other>other )?target creatures(?P<yc> you control)?"
 )
 
 
-def _distribute_counters(m: re.Match[str]) -> list[EffectSpec]:
-    kind = "creature_you_control" if m.groupdict().get("yc") else "creature"
+def _distribute_counters(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    # PAR-300: "x" is the announced {X} (RULE 107.3: the pool is the spell's / ability's own X, read as it resolves);
+    # "other" leaves the source out of the picks (RULE 109.1) and exists only beside "you control" on a printed card.
+    if m.group("other") and not m.groupdict().get("yc"):
+        return None
+    if m.group("other"):
+        kind = "other_creature_you_control"
+    else:
+        kind = "creature_you_control" if m.groupdict().get("yc") else "creature"
     return [EffectSpec("add_counters", {
-        "count": int(m.group("n")), "kind": counter_sign(m.group("ckind")), "target_kind": kind,
+        "count": count_or_x_of(m.group("n")), "kind": counter_sign(m.group("ckind")), "target_kind": kind,
         "target_count": ANY_NUMBER_TARGET_CAP, "optional": True, "divided": True,
     })]
 
@@ -1348,6 +1401,10 @@ ROWS: list[EffectHandler] = [
     # row below since "x" never matches that row's `{COUNT}` (digit/"a"/"an"
     # only).
     EffectHandler("add_counters_devotion", _ADD_COUNTERS_DEVOTION_RE, _add_counters_devotion, reading_aware=True),
+    # The devotion row keeps the readings it always had; the measured row only takes what that row's narrower amount
+    # grammar declined (so no card changes meaning).
+    EffectHandler("add_counters_measured", _ADD_COUNTERS_MEASURED_RE, _add_counters_measured, reading_aware=True,
+                  fallback_for=("add_counters_devotion",)),
     # "put a +1/+1 counter on target suspected creature you control" (PAR-29)
     # — tried before the plain `add_counters` row below, whose `TARGET`
     # alternation has no "suspected" adjective row.

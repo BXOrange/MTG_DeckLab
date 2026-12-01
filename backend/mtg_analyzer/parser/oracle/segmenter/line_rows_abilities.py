@@ -150,6 +150,11 @@ from .pronoun_stamping import (
 )
 from .late import segment_line_unsplit
 
+#: The attached-permanent phrases an Aura / Equipment body can name its host by (RULE 303.4, 301.5).
+PHASE_BODY_NAMES_HOST_RE = re.compile(r"\b(?:equipped|enchanted|fortified) (?:creature|permanent|land|artifact)\b")
+#: A pronoun gate in such a body ("... if it's green", "... unless it attacked").
+PHASE_BODY_PRONOUN_GATE_RE = re.compile(r"\b(?:if|unless) it\b")
+
 #: PAR-287: the noun form of "that player" under an opponent-damage head (Zhang Liao, Fungal Shambler).
 THAT_OPPONENT_RE = re.compile(r"\bthat opponent\b")
 
@@ -608,7 +613,12 @@ def line_phase_trigger(ctx: LineContext) -> Optional[Segment]:
                 body = gate.group("rest").strip()
         phase_reading = ClauseReading(
             self_subject=phase_self_subject,
-            attached_subject=relation == "attached_permanent",
+            # PAR-300 / RULE 303.4, 301.5: a step trigger of an Aura / Equipment whose body names its host ("put a +1/+1
+            # counter on equipped creature if it's blue", the Ring cycle) reads the body's "it" as that host. Only a body
+            # with a pronoun gate does: the reading also turns a source-acting row ("~ deals 4 damage to enchanted
+            # creature") into a refusal, which a body without any "it" must keep reading as before.
+            attached_subject=relation == "attached_permanent" or (
+                PHASE_BODY_NAMES_HOST_RE.search(body) is not None and PHASE_BODY_PRONOUN_GATE_RE.search(body) is not None),
         )
         if relation is None:
             them_damage = PHASE_DAMAGE_TO_THEM_RE.match(body)

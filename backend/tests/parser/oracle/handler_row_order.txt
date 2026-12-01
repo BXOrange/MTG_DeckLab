@@ -586,6 +586,7 @@ move_counters_from_self
 move_counters_onto_self
 defender_attack_this_turn
 add_counters_devotion
+add_counters_measured
 add_counters_suspected_target
 add_counters_ring_bearer
 incremental_counters
