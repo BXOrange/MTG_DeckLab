@@ -1187,6 +1187,36 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
 - **Files:** `parser/oracle/catalogue/{static_rows/static_conditions.py,count_phrase.py}`, `parser/oracle/segmenter/{conditions,effect_body,where_x,trigger_heads,line_rows_abilities,cost_line_patterns,line_rows_costs}.py`, `parser/oracle/spec.py`, `game/{static_conditions,effect_conditions,condition_query,continuous}.py`, `game/effects/core.py`, cost sites in `game/engine/{activation,casting}_mixin.py`, `game/rules/{damage_death,copies}_mixin.py`, `models/game/game_object.py`; tests `tests/test_par283_condition_vocabulary.py` (~90, real-engine for Blot Out the Sky, Built to Last, Falkenrath Aristocrat, Hellish Sideswipe, Boomerang Basics, twelve Traps via `can_cast`, ...).
 - **Validation:** version-masked full-pool diffs per milestone: v924–925 +71 (10 shape-only), v926 +13, v927 +5, v928 +15, v929 +4 (Battle of Wits, Near-Death Experience, Queen Marchesa, Jerren); 0 lost throughout. Re-scan at v929: `P1-A Bedingungen` 609 / 581 / 210 (from 707 / 674 / 278). Complete suite including `--full-cache` at close: 24,040 passed, 4 skipped.
 
+### Cast permissions and alternative costs (PAR-299, PARSER_VERSION 1123–1127, +83, 0 regressed)
+
+- **Graveyard self-casts (v1123, v1124):** "you may cast this card from your graveyard by <cost> in addition to paying
+  its other costs" adds that cost only to a cast through that permission, never through another one (Muldrotha, Yawgmoth's
+  Will) or from hand (RULE 601.2b, 601.3); "but not from anywhere else" is exclusive.
+- **Granted alternative costs (v1124, v1126):** "you may pay X rather than pay the mana cost for <spells> you cast" takes
+  cost modifiers (RULE 601.2f), can't combine with another alternative cost (RULE 118.9a) and fixes X at 0; standing and
+  once-per-turn free casts take spell filters, own-turn limits and a fresh allowance for a new object (RULE 400.7); the
+  Shoals set X to the pitched card's mana value; "have <players> gain N life" is an alternative cost that a player who
+  can't gain life makes unpayable (Invigorate).
+- **Life payment and zero costs (v1125):** "pay life equal to its mana value rather than pay its mana cost" extends the
+  Bolas's Citadel payment to exile play windows (RULE 119.4); "pay {0} rather than pay the equip / cycling / power-up
+  cost of the first such ability each turn" is a zero-setting reduction; "if <condition>, you may cast this spell without
+  paying its mana cost" (the Legates) and the Ravenous / Summoning Trap tallies are conditional free casts; the
+  commander, another-color and Submerge forms keep their older `free_cast_condition` path (v1127).
+- **Permissions (v1123, v1126):** landwalk ignored and shadow blocking as combat restrictions (RULE 509.1b, 702.28b);
+  "any player may activate this ability but only during <step>" appears in the other player's legal actions and is paid
+  by the activator; "during any turn you attacked with <X>, you may play that card" reads the declared-attacker history
+  (RULE 508.1a); "can be targeted as though they didn't have hexproof" lifts every hexproof form for the holder's spells
+  only, never shroud or protection (RULE 702.11, 609.4); hideaway payoffs and unlimited free casts (Omniscience).
+- **Known limits:** printed alternative costs ignore cost increases (filed as BUG-90); Invigorate's "an opponent" picks
+  the first opponent able to gain life instead of an announced choice; a card with its own graveyard permission and
+  another one uses the other without offering the choice.
+- **Close:** `P2 Zauber-Erlaubnis und Alternativkosten` 577 / 557 / 206 → 483 / 467 / 131 (v1122 → v1126); no template,
+  body or wording family is shared by 3 or more remaining only-cards with one shared primitive. Residue is in
+  `singletons.md` ("Cast-permission and alternative-cost residue (PAR-299 close)", named leftovers annotated, including
+  Cobra Trap, Refraction Trap, Winged Portent, Kaervek, Lara Croft and Massimo; Earwig Squad and Notorious Throng parse).
+- **Tests:** the `tests/test_par299_*.py` files through the real cast, activate and combat paths with out-of-scope cases;
+  full-cache tier at close.
+
 ### Tokens and copies (PAR-297, PARSER_VERSION 1119–1122, +132, 0 regressed)
 
 - **Token sizes and entries (v1119):** "create an X/X <token>, where X is ..." measures X once on resolution through the

@@ -1129,6 +1129,121 @@ Each row was SOLO on the last `parser_probe.py blocked` sizing during PAR-293 (v
 | Yixlid Jailer | `cards in graveyards lose all abilities.` |
 | Zirilan of the Claw | `that dragon gains haste until end of turn.` |
 
+### Cast-permission and alternative-cost residue (PAR-299 close, PARSER_VERSION 1126)
+
+Cards open on `P2 Zauber-Erlaubnis und Alternativkosten` on the v1126 full-pool scan (`find_fragments.py --all-cards --axes`); no template, body or wording family is shared by 3 or more only-cards with one shared primitive. The annotated rows are this ticket's named leftovers, some of which also have sentences in other packages. Re-check with `parser_probe.py blocked` before hand-authoring.
+
+| Card | Gap | Notes |
+| --- | --- | --- |
+| Mana Cache | any-player activation of a mana ability | the mana-payment planner can't reach another player's permanents (RULE 605) |
+| Omnipresence | free cast bounded by a dynamic mana value | the standing free cast only takes fixed bounds |
+| Wiretapping | trigger head "first card you draw during each of your draw steps" | the payoff parses since v1126 |
+| Anrakyr the Traveller, Bismuth Mindrender, Eye of Duskmantle, Gwenom, Remorseless, Primal Prayers, Valgavoth, Terror Eater | life-payment cast rider on another window | each window is different (surveilled this turn, opponent's library, ...) |
+| Forge Anew, Thick-Skinned Goblin | "rather than pay <kind> cost" for echo / instant-speed equip | cost kinds outside the v1125 zero-cost reduction |
+| Disrupting Shoal, Foil, Heartless Conscription, Land Grant, Null Summoner, Remodel, Shining Shoal, Spinning Darkness, Stalwart Valkyrie, Tinybones, the Pickpocket | alternative-cost and spend-mana singles | share-an-artist condition, pitch two cards, reveal no lands, creature died this turn; the Shoals' effects stay open |
+| Cobra Trap, Kaervek, the Punisher, Lara Croft, Tomb Raider, Massimo, the Magician, Refraction Trap, Winged Portent | named backlog leftovers | Cobra Trap needs the destroying source's controller on DESTROY; Refraction Trap's body; Winged Portent's cleave bracket; Kaervek / Lara Croft / Massimo singletons |
+| Brokkos, Apex of Forever, Demilich, Detective's Phoenix, Ebondeath, Dracolich, Eelectrocute, Glimpse the Cosmos, Risen Executioner, Scourge of Nel Toth, Sproutback Trudge, Squee, Dubious Monarch, Timeline Culler, Undead Sprinter, Worldheart Phoenix | self graveyard-cast with a distinct rider | mutate / bestow / warp use, alternative-cost permission, died-this-turn and die-roll conditions, scaled cost |
+| Backstreet Bruiser, Dragon Hunter, Expedition Lookout, Novice Knight, Street Savvy, Surveillance Phantasm, The Pride of Hull Clade | "as though" combat permissions with a distinct condition | P/T compound, block Dragons as though reach, four different defender conditions |
+| Counterlash, Fiend of the Shadows, Five-Finger Discount, Grolnok, the Omnivore, Haldan, Avid Arcanist, Nathan Drake, Treasure Hunter, Norin, Swift Survivalist, Oath of Nissa, Reinterpret, Silent-Blade Oni, Zask, Skittering Swarmlord | play/cast permissions over distinct pools and predicates | no two share an antecedent |
+
+#### Remaining cards open only on this package (v1126 full-pool scan)
+
+132 cards had every open sentence in this package at v1126; 41 of them are annotated above, the other 91 follow with their open sentences. The 335 cards that also need another package are not listed.
+
+| Card | Open sentence(s) |
+| --- | --- |
+| Abstruse Appropriation | `you may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color to cast that spell.` |
+| Autumn Willow | `{g}: until end of turn, ~ can be the target of spells and abilities controlled by target player as though it didn't have shroud.` |
+| Bin Chicken | `you may treat food tokens as though they were junk tokens and vice versa.` |
+| Biomancer's Familiar | `{t}: the next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it.` |
+| Brazen Cannonade | `until end of combat on your next turn, you may play that card.` |
+| Case of the Locked Hothouse | `solved — you may look at the top card of your library any time, and you may play lands and cast creature and enchantment spells from the top of your library.` |
+| Caves of Chaos Adventurer | `if you've completed a dungeon, you may play that card this turn without paying its mana cost.; otherwise, you may play that card this turn.` |
+| Cemetery Illuminator | `once each turn, you may cast a spell from the top of your library if it shares a card type with a card exiled with ~.` |
+| Chandra, Dressed to Kill | `you may cast red spells from among them this turn.` |
+| Chandra, Flame's Catalyst | `until end of turn, you may cast spells from your hand without paying their mana costs.` |
+| Chandra, Hope's Beacon | `until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards.` |
+| Coram, the Undertaker | `during each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn.` |
+| Counterpoint | `you may cast a creature, instant, sorcery, or planeswalker spell from your graveyard with mana value less than or equal to that spell's mana value without paying its mana cost.` |
+| Daredevil, Man Without Fear | `you may play that card this turn.` |
+| Dawnhand Dissident | `during your turn, you may cast creature spells from among cards you own exiled with ~ by removing 3 counters from among creatures you control in addition to paying their other costs.` |
+| Detention Vortex | `only your opponents may activate this ability and only as a sorcery.` |
+| Dream Halls | `rather than pay the mana cost for a spell, its controller may discard a card that shares a color with that spell.` |
+| Elkin Bottle | `until the beginning of your next upkeep, you may play that card.` |
+| Elvish Refueler | `during your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though they haven't been activated.` |
+| Falco Spara, Pactweaver | `you may cast spells from the top of your library by removing a counter from a creature you control in addition to paying their other costs.` |
+| Form of the Mulldrifter | `you may cast creature cards from your hand as though they were the card mulldrifter.` |
+| Founding the Third Path | `i — you may cast an instant or sorcery spell with mana value 1 or 2 from your hand without paying its mana cost.` |
+| Frenzied Saddlebrute | `all creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste.` |
+| Frontier Explorer | `{3}, {t}: until end of turn, you may play 1 basic plains card from outside the game.` |
+| Galvanoth | `you may cast it without paying its mana cost if it's an instant or sorcery spell.` |
+| Geode Golem | `whenever ~ deals combat damage to a player, you may cast your commander from the command zone without paying its mana cost.` |
+| Giant Ox | `~ crews vehicles using its toughness rather than its power.` |
+| Harness the Storm | `whenever you cast an instant or sorcery spell from your hand, you may cast target card with the same name as that spell from your graveyard.` |
+| Heart of Kiran | `you may remove a loyalty counter from a planeswalker you control rather than pay ~'s crew cost.` |
+| Htbr, Racetrack Referee | `players can't cast spells by paying alternative costs or without paying their mana costs.` |
+| Indomitable Might | `enchanted creature's controller may have it assign its combat damage as though it weren't blocked.` |
+| Instill Energy | `enchanted creature can attack as though it had haste.` |
+| Interface Ace | `~ saddles mounts and crews vehicles using its toughness rather than its power.` |
+| Ixhel, Scion of Atraxa | `you may look at and play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast those spells.` |
+| Jace's Machinations | `you may activate loyalty abilities of jace planeswalkers you control on any player's turn any time you could cast an instant until end of turn.` |
+| Kagha, Shadow Archdruid | `once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn.` |
+| Kaho, Minamo Historian | `{x}, {t}: you may cast a spell with mana value x from among cards exiled with ~ without paying its mana cost.` |
+| Leonin Shikari | `you may activate equip abilities any time you could cast an instant.` |
+| Liesa, Shroud of Dusk | `rather than pay {2} for each previous time you've cast this spell from the command zone this game, pay 2 life that many times.` |
+| Lila, Hospitality Hostess | `you may cast common spells from the top of your library.` |
+| Loot, the Anomaly | `if ~'s power is negative, it assigns combat damage as though its power were positive.` |
+| Malcolm, Alluring Scoundrel | `if there are 4 or more chorus counters on ~, you may cast the discarded card without paying its mana cost.` |
+| Maralen, Fae Ascendant | `once each turn, you may cast a spell with mana value less than or equal to the number of elves and faeries you control from among cards exiled with ~ this turn without paying its mana cost.` |
+| Marshland Bloodcaster | `{1}{b}, {t}: rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value.` |
+| Masako the Humorless | `tapped creatures you control can block as though they were untapped.` |
+| Memory Vessel | `until your next turn, players may play cards they exiled this way, and they can't play cards from their hand.` |
+| Mindclaw Shaman | `you may cast an instant or sorcery spell from among those cards without paying its mana cost.` |
+| Mindleech Mass | `if you do, you may cast a spell from among those cards without paying its mana cost.` |
+| Monk Class | `for as long as it remains exiled, it has "you may cast this card from exile as long as you've cast another spell this turn."` |
+| Narod, the Beige Flower | `each creature assigns combat damage equal to its mana value rather than its power.` |
+| Nivix, Aerie of the Firemind | `until your next turn, you may cast it if it's an instant or sorcery spell.` |
+| North Star | `{4}, {t}: for 1 spell this turn, you may spend mana as though it were mana of any type to pay that spell's mana cost.` |
+| Oath of Teferi | `you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once.` |
+| Once Upon a Time | `if this spell is the first spell you've cast this game, you may cast it without paying its mana cost.` |
+| Outmaneuver | `x target blocked creatures assign their combat damage this turn as though they weren't blocked.` |
+| Panglacial Wurm | `while you're searching your library, you may cast this card from your library.` |
+| Phyrexian Unlife | `as long as you have 0 or less life, all damage is dealt to you as though its source had infect.` |
+| Planetarium of Wan Shi Tong | `you may cast that card without paying its mana cost.` |
+| Playtest Wish | `you may play a playtest card you own from outside the game this turn, and mana of any type can be spent to cast it.` |
+| Possibility Technician | `for as long as that card remains exiled, you may play it if you control a kavu.` |
+| Predatory Focus | `you may have creatures you control assign their combat damage this turn as though they weren't blocked.` |
+| Prison Barricade | `if ~ was kicked, it enters with a +1/+1 counter on it and with "~ can attack as though it didn't have defender."` |
+| Radha, Heart of Keld | `you may look at the top card of your library any time, and you may play lands from the top of your library.` |
+| Raphael, Most Attitude | `whenever ~ attacks, until end of turn, you may play a card exiled with ~.` |
+| Rat in the Hat | `{t}, sacrifice ~: until end of turn, you may cast target creature card that has a hat from your graveyard.` |
+| Raul, Trouble Shooter | `once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn.` |
+| Release to the Wind | `for as long as that card remains exiled, its owner may cast it without paying its mana cost.` |
+| Ring Out | `whenever an opponent casts a spell named sol ring, if ~ is in your library, you may search you library for ~, and cast it without paying its mana cost targeting that sol ring, then shuffle.` |
+| Serpent's Soul-Jar | `{t}, pay 2 life: until end of turn, you may cast a creature spell from among cards exiled with ~.` |
+| Shadow of the Enemy | `you may cast spells from among those cards for as long as they remain exiled, and mana of any type can be spent to cast them.` |
+| Siege Behemoth | `as long as ~ is attacking, for each creature you control, you may have that creature assign its combat damage as though it weren't blocked.` |
+| Skyclave Shade | `whenever a land you control enters, if this card is in your graveyard and it's your turn, you may cast it from your graveyard this turn.` |
+| Spawnsire of Ulamog | `{20}: cast any number of eldrazi spells from among cards you own outside the game without paying their mana costs.` |
+| Sunglasses of Urza | `you may spend white mana as though it were red mana.` |
+| Superior Foes of Spider-Man | `if you do, you may play that card until you exile another card with ~.` |
+| Tapestry Warden | `each creature you control with toughness greater than its power stations permanents using its toughness rather than its power.` |
+| The Belligerent | `until end of turn, you may look at the top card of your library any time, and you may play lands and cast spells from the top of your library.` |
+| The Colossal Dreadmaw | `you may cast creature cards from your hand as though they were the card colossal dreadmaw.` |
+| The Face of Boe | `{t}: you may cast a spell with suspend from your hand.; if you do, pay its suspend cost rather than its mana cost.` |
+| The Lunar Whale | `as long as ~ attacked this turn, you may play the top card of your library.` |
+| The Multiplayer Nitpickers | `treat your effects that scale off of "players" or "opponents" as though there were 1 more.` |
+| Triple Triad | `until end of turn, you may play the card you own exiled this way and each other card exiled this way with lesser mana value than it without paying their mana costs.` |
+| Twinning Glass | `{1}, {t}: you may cast a spell from your hand without paying its mana cost if it has the same name as a spell that was cast this turn.` |
+| Unstable Amulet | `you may play it until you exile another card with ~.` |
+| Urza Assembles the Titans | `iii — you may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once.` |
+| Weftwalking | `the first spell each player casts during each of their turns may be cast without paying its mana cost.` |
+| West Coast Expansion | `if x is 5 or more, you may cast a hero spell from your hand without paying its mana cost.` |
+| Whispersteel Dagger | `whenever equipped creature deals combat damage to a player, you may cast a creature spell from that player's graveyard this turn, and you may spend mana as though it were mana of any color to cast that spell.` |
+| Wish | `you may play a card you own from outside the game this turn.` |
+| Xanathar, Guild Kingpin | `until end of turn, that player can't cast spells, you may look at the top card of their library any time, you may play the top card of their library, and you may spend mana as though it were mana of any color to cast spells this way.` |
+| Zilortha, Strength Incarnate | `lethal damage dealt to creatures you control is determined by their power rather than their toughness.` |
+
 ### Token and copy residue (PAR-297 close, PARSER_VERSION 1122)
 
 Cards open on `P2 Spielsteine` or `P2 Kopie` on the v1122 full-pool scan (`find_fragments.py --all-cards --axes`); no clause template, body or leading wording is shared by 3 or more only-cards with one referent (the five "create a token that's a copy of ..." only-cards name five different sources). The annotated rows are this ticket's named leftovers, some of which also have sentences in other packages. Re-check with `parser_probe.py blocked` before hand-authoring.
