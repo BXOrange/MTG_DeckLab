@@ -116,6 +116,7 @@ from .static_rows.rows_attached_transform import (
 )
 from .static_rows.rows_cost_tax import (
     static_ability_cost_modifier,
+    static_pay_zero_activation_cost,
     static_activation_cost_reduction_type,
     static_activation_prohibition,
     static_activation_prohibition_opponents,
@@ -345,6 +346,7 @@ STATIC_MATCHERS: tuple[Union[StaticMatcher, StaticRewrite], ...] = (
     StaticMatcher("equip_self_discount", static_equip_self_discount),
     StaticMatcher("activation_cost_reduction_type", static_activation_cost_reduction_type),
     StaticMatcher("ability_cost_modifier", static_ability_cost_modifier),
+    StaticMatcher("pay_zero_activation_cost", static_pay_zero_activation_cost),
     StaticMatcher("keyword_cost_modifier", static_keyword_cost_modifier),
     StaticMatcher("additional_activation_cost", static_additional_activation_cost),
     StaticMatcher("self_cost_reduction_where_x", static_self_cost_reduction_where_x),

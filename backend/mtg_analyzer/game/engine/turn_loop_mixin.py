@@ -1385,6 +1385,7 @@ class TurnLoopMixin:
             # A standing exile permission (Arvinox: "…spend mana as though it were mana of any color") outlives the turn.
             if iid in self.state.temp_play_permissions or iid in self.state.exile_cast_condition
         }
+        self.state.life_payment_permission &= set(self.state.temp_play_permissions)
         self.state.free_cast_instance_ids = {
             iid for iid in self.state.free_cast_instance_ids
             if iid in self.state.temp_play_permissions

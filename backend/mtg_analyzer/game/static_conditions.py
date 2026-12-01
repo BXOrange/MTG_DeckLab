@@ -451,6 +451,8 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "opponent_cast_matching_spell_this_turn",  # + optional ``colors`` (WUBRG) and ``spell_types`` (card-type words)
         "opponent_permanents_entered_this_turn",  # + ``min`` (1), optional ``card_type`` / ``color``: one opponent's entries
         "opponent_searched_library_this_turn",  # RULE 701.23: a LIBRARY_SEARCHED event by an opponent
+        "opponent_cards_to_graveyard_this_turn",  # + ``min``: one opponent's graveyard took that many cards (Ravenous Trap)
+        "own_spell_countered_by_opponent_this_turn",  # + ``spell_types``: your spell countered by an opponent's (Summoning Trap)
         "creatures_attacking_matching",  # + ``min`` / ``max``, optional ``colors`` / ``keyword`` (any controller's attackers)
         "damaged_by_creatures_this_turn",  # + ``min`` (1): distinct creature sources that dealt this controller damage
         "another_spell_cast_this_turn",  # + ``color`` or ``spell_type``
@@ -1834,6 +1836,34 @@ def condition_holds(
 
         return any(
             e.type == EventType.LIBRARY_SEARCHED and e.get("player_id") not in (None, controller_id)
+            for e in state.events_this_turn()
+        )
+    if kind == "opponent_cards_to_graveyard_this_turn":
+        # RULE 603.6c: a card (not a token, RULE 111.7) put into one opponent's graveyard from anywhere this turn.
+        from ..models.game.events import EventType  # function-scoped: models must not import game at load
+
+        # A mill reports its cards as one CARDS_MILLED batch rather than per-card arrivals, so both are read by card.
+        arrived: dict[Any, set[Any]] = {}
+        for e in state.events_this_turn():
+            if e.type == EventType.PUT_INTO_GRAVEYARD and not e.get("is_token"):
+                arrivals = [(e.get("owner_id"), e.get("instance_id"))]
+            elif e.type == EventType.CARDS_MILLED:
+                arrivals = [(c.get("owner_id"), c.get("instance_id")) for c in e.get("cards") or []]
+            else:
+                continue
+            for owner, instance_id in arrivals:
+                if owner not in (None, controller_id):
+                    arrived.setdefault(owner, set()).add(instance_id)
+        return any(len(ids) >= int(condition.get("min", 1) or 1) for ids in arrived.values())
+    if kind == "own_spell_countered_by_opponent_this_turn":
+        # RULE 701.5a: the countered spell was this player's, the spell or ability that countered it an opponent's.
+        from ..models.game.events import EventType  # function-scoped: models must not import game at load
+
+        wanted = {str(t).lower() for t in condition.get("spell_types") or []}
+        return any(
+            e.type == EventType.SPELL_COUNTERED and e.get("spell_controller_id") == controller_id
+            and e.get("player_id") not in (None, controller_id)
+            and (not wanted or wanted & {str(t).lower() for t in e.get("spell_types") or []})
             for e in state.events_this_turn()
         )
     if kind == "creatures_attacking_matching":

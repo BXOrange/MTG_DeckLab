@@ -463,6 +463,21 @@ class LandsMixin:
             return False, None
         return True, self._sacrifice_candidate(player, obj, what, chosen_id=chosen_id)
 
+    def _cast_pays_life(self, player: Player, obj: GameObject, card: Optional["Card"] = None) -> bool:
+        """Whether casting ``obj`` right now pays life equal to its mana value instead of its mana cost (RULE 118.9):
+        a Bolas's Citadel-shaped top-of-library grant, or an exiled card whose temporary play window carries the rider
+        "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" (Inside
+        Information, Xander's Pact, Nashi)."""
+        if self._top_library_life_payment(player, obj, card):
+            return True
+        state = self.state
+        return (
+            obj.instance_id in state.life_payment_permission
+            and obj.zone == Zone.EXILE
+            and state.temp_play_permission_player.get(obj.instance_id) == player.id
+            and obj.instance_id in state.temp_play_permissions
+        )
+
     def _top_library_life_payment(
         self, player: Player, obj: GameObject, card: Optional["Card"] = None
     ) -> bool:

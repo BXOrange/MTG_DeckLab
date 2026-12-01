@@ -2802,6 +2802,8 @@ class ActivationMixin:
                 is_loyalty_ability=bool(ability.cost.is_loyalty),
                 is_exhaust_ability=getattr(ability, "keyword_label", None) == "exhaust",
                 is_powerup_ability=getattr(ability, "keyword_label", None) == "power-up",
+                # RULE 702.29 / 702.6: told apart for "the first card you cycle / equip ability you activate each turn".
+                is_cycling_ability=bool(ability.cost.is_cycling), attach_kind=getattr(ability.cost, "attach_kind", None),
                 # RULE 702.142 / 702.128 / 702.129: the keyword the ability was printed as ("whenever you activate a
                 # boast ability", "an eternalize or embalm ability"); ``None`` for an ability with no keyword label.
                 ability_keyword=getattr(ability.cost, "ability_keyword", None),

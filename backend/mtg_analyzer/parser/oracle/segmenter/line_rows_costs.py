@@ -26,6 +26,7 @@ from .cost_line_patterns import (
     ALT_COST_PAY_MANA_AND_RETURN_BASIC_LAND_RE,
     ALT_COST_PAY_MANA_IF_ATTACKING_RE,
     ALT_COST_PAY_MANA_IF_CONDITION_RE,
+    FREE_CAST_IF_CONDITION_RE,
     ALT_COST_PAY_MANA_TRAILING_IF_RE,
     ALT_COST_SACRIFICE_IF_YOUR_TURN_RE,
     ALT_COST_PAY_MANA_IF_TREASURE_RE,
@@ -213,6 +214,25 @@ def line_alt_cost_pay_mana_if_condition(ctx: LineContext) -> Optional[Segment]:
         parser=ctx.provenance,
     )
     return Segment(raw=raw, spec=spec, claimed=True)
+
+
+def line_free_cast_if_condition(ctx: LineContext) -> Optional[Segment]:
+    """PAR-299: "If <shared-vocabulary condition>, you may cast this spell without paying its mana cost." -> the same
+    `alt_cost` ``{0}`` + ``condition`` spec the Trap cycle uses; an unreadable condition leaves the line unclaimed."""
+    m = FREE_CAST_IF_CONDITION_RE.match(ctx.raw)
+    if m is None:
+        return None
+    cond_text = re.sub(
+        rf"\b(?!\d){NUMBER_WORD_PATTERN}\b", lambda w: str(number_value(w.group(0).lower())), m.group("cond"),
+        flags=re.I,
+    )
+    condition = static_condition(cond_text)
+    if condition is None:
+        return None
+    spec = AbilitySpec(
+        "spell_effect", effects=[], alt_cost={"mana": "{0}", "condition": condition}, raw_text=ctx.raw, parser=ctx.provenance,
+    )
+    return Segment(raw=ctx.raw, spec=spec, claimed=True)
 
 
 def line_alt_cost_sacrifice_if_your_turn(ctx: LineContext) -> Optional[Segment]:

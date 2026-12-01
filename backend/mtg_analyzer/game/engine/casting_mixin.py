@@ -1418,7 +1418,7 @@ class CastingMixin:
                 return False
         if (replicate_mechanic.has_added_cost(obj) and not assume_mana_available
                 and (free or self.state.has_free_cast_permission(obj)
-                     or self._top_library_life_payment(player, obj, card))):
+                     or self._cast_pays_life(player, obj, card))):
             splice_total = self.effective_cast_cost(player, obj, x, targets=targets)
             if not player.mana_pool.can_pay(splice_total, **splice.payment_options(self.state, player, obj, splice_total)):
                 return False
@@ -1477,12 +1477,14 @@ class CastingMixin:
             # (`RulesEngine.grant_free_cast_window_from_exile`) — already
             # armed for this specific instance, no mana check needed.
             pass
-        elif self._top_library_life_payment(player, obj, card):
+        elif self._cast_pays_life(player, obj, card):
             # Bolas's Citadel-shaped: casting this way pays life equal to
             # the spell's mana value instead of its mana cost — mandatory,
             # not optional, so no mana-pool check applies at all here.
             if player.life < card.converted_mana_cost:
                 return False
+            if x and self.rules.mana_cost_of(card).has_variable:
+                return False  # RULE 107.3b: an alternative cost without X fixes the spell's X at zero
         elif not assume_mana_available:
             cost = self.effective_cast_cost(
                 player, obj, x, face=face, mode=mode, kicked=kicked, kicker_x=kicker_x, buyback=buyback,
@@ -1974,7 +1976,7 @@ class CastingMixin:
         elif replicate_mechanic.has_added_cost(obj) and (
             getattr(obj, "_splice_free_mana", False) or getattr(obj, "_replicate_free_mana", False)
             or self.state.has_free_cast_permission(obj)
-            or self._top_library_life_payment(player, obj, card)
+            or self._cast_pays_life(player, obj, card)
         ):
             cost = ManaCost()  # RULE 118.9d: waive the mana cost, not additional payments.
         elif self._has_resolution_play_permission(player, obj) and self.state.resolution_play_choice.get("free", True):
@@ -3259,7 +3261,7 @@ class CastingMixin:
                     # cost gains haste and is bounced at the next end step —
                     # consumed at resolution, next to `cast_via_evoke`.
                     obj.cast_via_dash = True
-            elif self._top_library_life_payment(player, obj):
+            elif self._cast_pays_life(player, obj):
                 # Bolas's Citadel-shaped: no mana leaves the pool — the
                 # spell goes on the stack for free, then its controller
                 # pays life equal to its mana value as the cost instead

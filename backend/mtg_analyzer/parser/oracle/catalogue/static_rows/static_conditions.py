@@ -1146,6 +1146,12 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     (_OPP_ENTERED_RE, lambda m: _opponent_entered_condition(m)),
     (re.compile(r"an opponent searched their library this turn", re.I), lambda m: {"kind": "opponent_searched_library_this_turn"}),
     (re.compile(r"an opponent gained life this turn", re.I), lambda m: {"kind": "gained_life_this_turn", "scope": "opponents"}),
+    # Ravenous Trap (RULE 603.6c "put into a graveyard from anywhere"): one opponent's graveyard took N or more cards.
+    (re.compile(rf"an opponent had (?P<n>{_COUNT_WORD}) or more cards put into their graveyard from anywhere this turn", re.I),
+     lambda m: {"kind": "opponent_cards_to_graveyard_this_turn", "min": _count_value(m.group("n"))}),
+    # Summoning Trap (RULE 701.5a): a creature spell you cast was countered by a spell or ability an opponent controlled.
+    (re.compile(r"a creature spell you cast this turn was countered by a spell or ability an opponent controlled", re.I),
+     lambda m: {"kind": "own_spell_countered_by_opponent_this_turn", "spell_types": ["creature"]}),
     (
         re.compile(rf"an opponent drew (?P<n>{_COUNT_WORD}) or more cards this turn", re.I),
         lambda m: {"kind": "drawn_cards_at_least", "amount": _count_value(m.group("n")), "scope": "opponents"},

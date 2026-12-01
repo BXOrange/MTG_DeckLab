@@ -52,6 +52,7 @@ equip_activation_discount
 equip_self_discount
 activation_cost_reduction_type
 ability_cost_modifier
+pay_zero_activation_cost
 keyword_cost_modifier
 additional_activation_cost
 self_cost_reduction_where_x

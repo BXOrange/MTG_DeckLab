@@ -800,6 +800,12 @@ class GameState:
         #: exile).
         self.mana_wildcard_permission: dict[int, str] = {}
 
+        #: RULE 118.9 "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost"
+        #: (Inside Information, Xander's Pact, Nashi, Moon Sage's Scion): the exiled cards whose temporary play window
+        #: carries that alternative cost. Set by `RulesEngine._grant_temp_play_permission`, pruned in lockstep with
+        #: `temp_play_permissions` at cleanup and when the card changes zones (RULE 400.7).
+        self.life_payment_permission: set[int] = set()
+
         #: RULE 702.88b Rebound's free-cast window: instance ids currently
         #: allowed to be cast *without paying their mana cost* — a sibling
         #: marker to `temp_play_permissions` rather than a cost override
@@ -2290,6 +2296,7 @@ class GameState:
             "temp_play_permission_source": dict(self.temp_play_permission_source),
             "temp_play_permission_player": dict(self.temp_play_permission_player),
             "mana_wildcard_permission": dict(self.mana_wildcard_permission),
+            "life_payment_permission": sorted(self.life_payment_permission),
             "free_cast_instance_ids": sorted(self.free_cast_instance_ids),
             "free_cast_permission_visits": dict(self.free_cast_permission_visits),
             "temp_graveyard_pool_permissions": list(self.temp_graveyard_pool_permissions),

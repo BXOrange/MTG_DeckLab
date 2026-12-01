@@ -114,9 +114,12 @@ def test_where_x_defined_mid_body_binds_the_count():
         "exile the top x cards of your library, where x is the number of creatures you control. "
         "you may play those cards this turn."
     )
+    # PAR-299: "exile the top X cards" is now an exile clause of its own, so the plain impulse pair (exile + casting
+    # window, as in the PAR-169 variants above) reads the bound count.
     assert [s.type for s in specs] == ["bind"]
     assert specs[0].params["effects"] == [
-        {"type": "impulsive_draw", "params": {"count": "$n", "same_turn_only": True}}
+        {"type": "exile_top_of_library", "params": {**_EXILE_TOP, "count": "$n"}},
+        {"type": "cast_window_exiled_pool", "params": {"same_turn_only": True}},
     ]
 
 
@@ -154,3 +157,15 @@ def test_next_turn_window_is_not_marked_same_turn_only():
     a = next(o for o in p1.exile if o.name == "A")
     assert a.instance_id in eng.state.temp_play_permissions
     assert a.instance_id not in eng.state.temp_play_permission_same_turn_only
+
+
+def test_where_x_count_exiles_that_many_cards_and_grants_the_window():
+    eng, p1 = _engine()
+    _stock(p1, "A", "B", "C", "D")
+    for n in range(2):  # two creatures: X = 2
+        body = GameObject(_card(f"Body {n}", "Creature", cost="", cmc=0, is_creature=True, power=1, toughness=1),
+                          owner_id="p1", zone=Zone.BATTLEFIELD)
+        eng.state.add_to_battlefield(body)
+    _cast(eng, p1, "Exile the top X cards of your library, where X is the number of creatures you control. "
+                   "You may play those cards this turn.")
+    assert _playable(eng, p1) == ["A", "B"]

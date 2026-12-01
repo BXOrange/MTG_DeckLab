@@ -67,8 +67,14 @@ _WILD_TAIL = (
     r"(?:that|those) spells?|mana of any (?P<wild_what2>color|type) can be spent to cast (?:(?:that|those) spells?|it|them)))"
 )
 
+#: RULE 118.9: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" -- the
+#: alternative cost a temporary play window can carry (Inside Information, Xander's Pact, Nashi).
+LIFE_PAYMENT_RIDER = (
+    r"if you cast a spell this way, pay life equal to (?:its|that spell's) mana value rather than pay(?:ing)? its mana cost"
+)
+
 _CAST_PAIR_RE = re.compile(
-    r"(?P<exile>(?:exile|mill|reveal|target (?:player|opponent) mills|each opponent mills) [^.]+?)(?:\.\s+|, then (?:you may )?)"
+    r"(?P<exile>(?:exile|mill|reveal|target (?:player|opponent) mills|each opponent (?:mills|exiles)) [^.]+?)(?:\.\s+|, then (?:you may )?)"
     # PAR-214: "If it's a Goblin or an artifact card, you may play it this turn." -- for a one-card pool the condition
     # on the card is the pool's filter (nothing else is in the pool to be told apart from it).
     r"(?:if (?:it(?:'s| is)|that card is) (?:an? )?(?P<cond>[^,.]+?)(?: card)?, )?"
@@ -84,6 +90,8 @@ _CAST_PAIR_RE = re.compile(
     rf"(?P<post> (?:{_WINDOW}))?"
     r"(?P<free> without paying (?:its|their) mana costs?)?"
     rf"(?:{_WILD_TAIL})?"
+    # RULE 118.9 (Inside Information, Xander's Pact): the rider substitutes life equal to the spell's mana value.
+    rf"(?:\.\s+(?P<life>{LIFE_PAYMENT_RIDER}))?"
     # PAR-325 (Radiant Scrollwielder, Storm of Memories): RULE 614.1 "If [a|that] spell [cast this way] would be put into
     # [a|your] graveyard, exile it instead." -- the replacement belongs to the one spell the window lets be cast.
     r"(?:\.\s+(?P<instead>if (?:a|that) spell(?: cast this way)? would be put into (?:a|your) graveyard, exile it instead))?"
@@ -222,6 +230,12 @@ def parse_exile_cast_window(
         params["face_down_pool"] = True  # the window names the cards that very exile turned face down (RULE 406.3)
     if card_filter:
         params["card_filter"] = card_filter
+    if m.group("life"):
+        # A windowed grant only: a resolution-local offer has no per-card permission to carry the alternative cost, and
+        # the rider replaces the mana cost, which "without paying" / "instead" riders already settle differently.
+        if params.get("resolution_local") or free or m.group("instead") or is_mill or is_reveal:
+            return None
+        params["life_payment"] = True
     if free:
         params["free"] = True
     if wild:

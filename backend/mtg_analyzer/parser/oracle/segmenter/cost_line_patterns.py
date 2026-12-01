@@ -615,6 +615,13 @@ ALT_COST_PAY_MANA_IF_CONDITION_RE = re.compile(
     re.IGNORECASE,
 )
 
+#: PAR-299: "If <shared-vocabulary condition>, you may cast this spell without paying its mana cost." (the Legate cycle:
+#: Cho-Arrim Legate, Massacre, Mogg Salvage, Sivvi's Ruse ...) -- the Trap shape above with the cost waived: RULE 118.9 treats
+#: "without paying its mana cost" and paying {0} alike, and X is 0 either way (RULE 107.3b).
+FREE_CAST_IF_CONDITION_RE = re.compile(
+    r"^if (?P<cond>.+?), you may cast this spell without paying its mana cost\.?\s*$", re.IGNORECASE,
+)
+
 #: PAR-283: "If it's your turn, you may sacrifice a Mountain rather than pay this spell's mana cost." (Mine Collapse):
 #: `ALT_COST_SACRIFICE_IF_CONTROL_LAND_RE`'s sibling with the turn gate (`free_cast_condition`'s ``your_turn`` key).
 ALT_COST_SACRIFICE_IF_YOUR_TURN_RE = re.compile(

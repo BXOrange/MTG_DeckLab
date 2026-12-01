@@ -2678,6 +2678,7 @@ class SearchMixin:
         source_name: Optional[str],
         same_turn_only: bool,
         mana_wildcard: Optional[str],
+        life_payment: bool = False,
     ) -> None:
         """Shared bookkeeping for a "you may play/cast this exiled card"
         grant (RULE 601.3b analogue) — factored out since both
@@ -2698,6 +2699,7 @@ class SearchMixin:
             self.state.temp_play_permission_standing.discard(obj.instance_id)
             self.state.temp_play_permission_same_turn_only.discard(obj.instance_id)
             self.state.temp_play_spells_only.discard(obj.instance_id)
+            self.state.life_payment_permission.discard(obj.instance_id)
         self.state.temp_play_permissions[obj.instance_id] = self.state.internal_turn.number
         self.state.temp_play_permission_visits[obj.instance_id] = obj.zone_incarnation
         self.state.temp_play_permission_filters.pop(obj.instance_id, None)
@@ -2708,6 +2710,10 @@ class SearchMixin:
             self.state.temp_play_permission_source[obj.instance_id] = source_name
         if mana_wildcard:
             self.state.mana_wildcard_permission[obj.instance_id] = mana_wildcard
+        # RULE 118.9: a one-of-many pick (Nashi) is flagged when the batch is exiled, the pick's own grant keeps it.
+        if life_payment:
+            self.state.life_payment_permission.add(obj.instance_id)
+
     def exile_with_play_permission(
         self,
         player: Player,

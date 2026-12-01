@@ -492,9 +492,13 @@ class ImpulsiveDrawEffect(GameEffect):
         standing: bool = False,
         card_filter: Optional[dict[str, Any]] = None,
         duration: Optional[str] = None, condition: Optional[dict] = None,
+        life_payment: bool = False,
     ) -> None:
         super().__init__(source)
         self.duration, self.condition = duration, condition
+        #: RULE 118.9 rider "If you cast a spell this way, pay life equal to its mana value rather than pay its mana
+        #: cost" (Nashi, Moon Sage's Scion): flags every exiled card (`GameState.life_payment_permission`).
+        self.life_payment = bool(life_payment)
         #: "Look at the top X cards of your library. Exile one of those cards and put the rest on the bottom of your library
         #: in a random order. You may play the exiled card this turn." (Florian, Voldaren Scion) — with ``choose_one``, the
         #: cards not picked go back to the bottom at random instead of staying exiled.
@@ -555,6 +559,8 @@ class ImpulsiveDrawEffect(GameEffect):
             ))
         if self.only_spells:
             context.state.temp_play_spells_only.update(o.instance_id for o in exiled)
+        if self.life_payment:
+            context.state.life_payment_permission.update(o.instance_id for o in exiled)
         for obj in exiled:
             if self.standing:
                 context.state.temp_play_permission_standing.add(obj.instance_id)
@@ -645,9 +651,12 @@ class CastWindowFromExiledPoolEffect(GameEffect):
         linked: bool = False, own_only: bool = False, only_lands: bool = False, source: Optional["GameObject"] = None,
         duration: Optional[str] = None, condition: Optional[dict] = None, exile_instead: bool = False,
         from_previous: bool = False, max_casts: Optional[int] = None, rest_to_bottom: bool = False,
-        face_down_pool: bool = False,
+        face_down_pool: bool = False, life_payment: bool = False,
     ) -> None:
         super().__init__(source)
+        #: RULE 118.9 rider "If you cast a spell this way, pay life equal to its mana value rather than pay its mana
+        #: cost" (Inside Information, Xander's Pact); only on a windowed (not resolution-local) grant.
+        self.life_payment = bool(life_payment)
         #: PAR-292 M26 (Rev, Extract Power): the preceding clause exiled these cards face down (RULE 406.3), so they are
         #: exactly the pool the window names; any other exile skips face-down cards.
         self.face_down_pool = bool(face_down_pool)
@@ -767,6 +776,8 @@ class CastWindowFromExiledPoolEffect(GameEffect):
                 context.state.temp_play_permission_filters[obj.instance_id] = dict(self.card_filter)
             if self.free:
                 context.state.grant_free_cast_permission(obj)
+            if self.life_payment:
+                context.state.life_payment_permission.add(obj.instance_id)
             if self.exile_instead:
                 obj.exile_after_free_cast = True  # dropped again if the window lapses uncast (permission sweep)
 

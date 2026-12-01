@@ -5681,11 +5681,24 @@ def _ability_is_of_kind(cost: Any, kind: str) -> bool:
         return False
     if kind == "cycling":
         return bool(getattr(cost, "is_cycling", False))
+    if kind == "equip":  # RULE 702.6
+        return getattr(cost, "attach_kind", None) == "equip"
     if kind == "loyalty":
         return bool(getattr(cost, "is_loyalty", False))
     if kind in _KEYWORD_ABILITY_KINDS:
         return getattr(cost, "ability_keyword", None) == kind
     return False
+
+
+def _activation_event_is_of_kind(event: Any, kind: str) -> bool:
+    """`_ability_is_of_kind` for an ``ACTIVATED_ABILITY`` event already fired (the activation's own cost is gone by then)."""
+    if kind == "cycling":
+        return bool(event.get("is_cycling_ability"))
+    if kind == "equip":
+        return event.get("attach_kind") == "equip"
+    if kind == "power-up":
+        return bool(event.get("is_powerup_ability"))
+    return event.get("ability_keyword") == kind
 
 
 def _source_in_group(state: "GameState", ability: StaticAbility, source: "GameObject", group: dict[str, Any]) -> bool:
@@ -5867,6 +5880,15 @@ def activation_cost_changes(
                 continue
             gate = ability.params.get("active_if")
             if gate and not static_conditions.condition_holds(gate, state, ability.source, source_controller):
+                continue
+            if ability.params.get("first_each_turn") and any(
+                e.type == "ACTIVATED_ABILITY" and e.get("player_id") == (activating_player_id or source.controller_id)
+                and _activation_event_is_of_kind(e, str(ability.params.get("ability_kind")))
+                for e in state.events_this_turn()
+            ):
+                continue  # RULE 118.9: only the first such activation this turn may pay {0} instead
+            if ability.params.get("set_to_zero"):
+                tally(_SET_COST_TO_ZERO_REDUCTION)
                 continue
             tally(_cost_static_amount(ability, state, source_controller))
             floor = max(floor, int(ability.params.get("min_total", 0)))

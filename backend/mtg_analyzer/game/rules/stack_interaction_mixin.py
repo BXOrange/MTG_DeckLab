@@ -517,6 +517,7 @@ class StackInteractionMixin:
             EventType.SPELL_COUNTERED, player_id=countered_by or self.context.resolving_controller_id,
             controller_id=countered_by or self.context.resolving_controller_id, spell=item.description,
             spell_controller_id=getattr(item.obj, "controller_id", None),
+            spell_types=sorted(getattr(item.obj, "type_words", None) or []),  # "a creature spell you cast was countered"
         ))
         if library_choice and item.obj is not None and not item.obj.is_token:
             chooser_id = countered_by or self.context.resolving_controller_id

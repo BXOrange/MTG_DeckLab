@@ -436,6 +436,32 @@ def static_ability_cost_modifier(ctx: StaticContext) -> StaticResult:
     return [EffectSpec("cost_reduction", params)]
 
 
+# RULE 118.9: "You may pay {0} rather than pay the <equip|cycling|power-up> cost of the first <kind> ability you activate
+# [each turn | during each of your turns]" (Bruenor Battlehammer, Forge Anew, Kili the Resourceful, Gavi, Nest Warden,
+# Advancing the Spirit) and "... rather than pay cycling costs" (New Perspectives). Paying {0} is never worse than the
+# printed cost, so it reads as a scoped activation modifier that sets that cost to zero (`first_each_turn` bounds it to the
+# first such activation this turn); an "as long as" lead-in is the shared conditional-static wrapper, not part of this row.
+_PAY_ZERO_ACTIVATION_RE = re.compile(
+    r"you may pay \{0\} rather than pay (?:the (?P<kind>equip|cycling|power-up) cost of the first "
+    r"(?:(?P<ability>equip|power-up) ability|card) you (?:activate|cycle)(?P<when> each turn| during each of your turns)"
+    r"|(?P<all>cycling) costs)\.?",
+    re.IGNORECASE,
+)
+
+
+def static_pay_zero_activation_cost(ctx: StaticContext) -> StaticResult:
+    m = _PAY_ZERO_ACTIVATION_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    kind = (m.group("kind") or m.group("all")).lower()
+    params: dict[str, Any] = {"scope": "activation", "ability_kind": kind, "activator": "you", "generic": 1, "set_to_zero": True}
+    if m.group("when"):
+        params["first_each_turn"] = True
+        if "your turns" in m.group("when"):
+            params["active_if"] = {"kind": "your_turn"}
+    return [EffectSpec("cost_reduction", params)]
+
+
 # MEC-138 (RULE 601.2f / 602.2b): "activated abilities of <group> cost an additional \"sacrifice a <type>\" to activate"
 # (Brutal Suppression) and "mana abilities of ~ cost an additional N life to activate" (Thran Portal): a non-mana cost
 # added to the matching abilities. The activator pays it, like any other part of the cost.

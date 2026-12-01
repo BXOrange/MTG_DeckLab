@@ -8,6 +8,7 @@ import re
 
 from typing import Any, Optional
 from ..casting_window import (
+    LIFE_PAYMENT_RIDER,
     parse_dig_cast_free,
     parse_exile_cast_window,
     parse_linked_play,
@@ -624,7 +625,7 @@ def _choose_land_of_each_type(m: re.Match[str]) -> list[EffectSpec]:
 _LIBRARY_EXILE_RE = compile_clause(
     r"(?:(?P<who>that player|each player|each opponent|target player|target opponent) exiles|exile) (?:(?P<all>all cards)|all but the (?P<keep_edge>top|bottom) "
     r"(?:(?P<keep_n>\d+) cards?|(?P<keep_one>card))|the (?P<edge>top|bottom) "
-    r"(?:(?P<n>\d+) cards?|(?P<one>card))) (?:of|from) "
+    r"(?:(?P<n>\d+|x) cards?|(?P<one>card))) (?:of|from) "
     r"(?P<owner>your|their|that player'?s|target player'?s|target opponent'?s|each player'?s|each opponent'?s) library"
     r"(?P<face_down> face down)?"
 )
@@ -668,7 +669,8 @@ def _library_exile(m: re.Match[str], reading) -> Optional[list[EffectSpec]]:
         params["keep_bottom"] = int(m.group("keep_n") or (1 if m.group("keep_one") else 0))
         params["position"] = "bottom" if m.group("keep_edge") == "top" else "top"
     else:
-        params.update(count=int(m.group("n") or 1), position=m.group("edge"))
+        # RULE 107.3: "the top X cards" is the announced X, substituted at resolution (`RulesEngine._substitute_x`).
+        params.update(count=count_or_x_of(m.group("n")) if m.group("n") else 1, position=m.group("edge"))
     return [EffectSpec("exile_top_of_library", params)]
 
 
@@ -706,6 +708,7 @@ _EXILE_TOP_PLAY_RE = compile_clause(
     # PAR-163 (Lidless Gaze): RULE 605.1a spend permission on those spells, "any color" / "any type".
     r"(?P<wild>,? and (?:you may spend mana as though it were mana of any (?P<wild_what>color|type) to cast those spells"
     r"|mana of any (?P<wild_what2>color|type) can be spent to cast those spells))?"
+    rf"(?:\. (?P<life>{LIFE_PAYMENT_RIDER}))?"  # RULE 118.9 (Nashi)
 )
 
 
@@ -720,8 +723,8 @@ def _exile_top_play(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     singular = what in ("it", "that card")
     if singular and not choose_one and count != 1:
         return None
-    if m.group("each") and (singular or choose_one):
-        return None  # one card per library: a lone "that card" names no particular one
+    if m.group("each") and (singular or choose_one) and what != "1 of those cards":
+        return None  # one card per library: a lone "that card" names no particular one ("1 of those cards" is a pick)
     if m.group("choose") and what != "that card":
         return None
     params: dict = {"count": count, "same_turn_only": same_turn_only}
@@ -741,6 +744,8 @@ def _exile_top_play(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         params["each_player"] = True  # one exile per library, every card playable by the controller (Mezzio Mugger shape)
     if m.group("wild"):
         params["mana_wildcard"] = m.group("wild_what") or m.group("wild_what2")
+    if m.group("life"):
+        params["life_payment"] = True
     return [EffectSpec("impulsive_draw", params)]
 
 
@@ -771,7 +776,8 @@ def _play_window_previous(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: you may cast noncreature spells from among those cards without paying their mana costs."). The whole pair is one
 #: row so the pronoun can only name what the first sentence exiled; `casting_window.py` owns every axis of the window.
 _EXILE_CAST_WINDOW_RE = compile_clause(
-    r"(?:exile|mill|reveal|target (?:player|opponent) mills|each opponent mills|look at the top card of [^.]+ library,? (?:and |then )?exile) [^.]+\.\s+[^.]+"
+    r"(?:exile|mill|reveal|target (?:player|opponent) mills|each opponent (?:mills|exiles)|look at the top card of [^.]+ library,? (?:and |then )?exile) [^.]+\.\s+[^.]+"
+    rf"(?:\.\s+{LIFE_PAYMENT_RIDER})?"  # RULE 118.9 (Inside Information, Xander's Pact)
     r"(?:\.\s+if (?:a|that) spell(?: cast this way)? would be put into (?:a|your) graveyard, exile it instead)?"  # PAR-325
     # PAR-292 M23 (Collected Conjuring, Herald of Amity): the rest of the exiled batch goes to the bottom, in a random order.
     r"(?:\.\s+(?:then )?put [^.]+ on the bottom of your library in a random order)?"

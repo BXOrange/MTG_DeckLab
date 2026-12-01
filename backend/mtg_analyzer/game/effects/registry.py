@@ -1426,7 +1426,7 @@ EffectRegistry.register(
         face_down=bool(p.get("face_down", False)),
         player_selector=p.get("player_selector", "controller"),
         player=p.get("player"),
-        count=p["count"] if isinstance(p.get("count"), dict) else int(p.get("count", 1) or 1),
+        count=p["count"] if isinstance(p.get("count"), (dict, str)) else int(p.get("count", 1) or 1),
         keep_bottom=p.get("keep_bottom"),
         track_exiled_with=bool(p.get("track_exiled_with", False)),
         target_kind=p.get("target_kind"),
@@ -3975,6 +3975,7 @@ EffectRegistry.register(
         only_spells=bool(p.get("only_spells", False)),
         standing=bool(p.get("standing", False)),
         card_filter=p.get("card_filter"),
+        life_payment=bool(p.get("life_payment", False)),  # Nashi: RULE 118.9 pay life equal to its mana value
     ),
 )
 EffectRegistry.register(
@@ -4001,7 +4002,7 @@ EffectRegistry.register(
         resolution_local=bool(p.get("resolution_local", False)), any_number=bool(p.get("any_number", False)),
         exile_instead=bool(p.get("exile_instead", False)), from_previous=bool(p.get("from_previous", False)),
         max_casts=p.get("max_casts"), rest_to_bottom=bool(p.get("rest_to_bottom", False)),
-        face_down_pool=bool(p.get("face_down_pool", False)),
+        face_down_pool=bool(p.get("face_down_pool", False)), life_payment=bool(p.get("life_payment", False)),
     ),
 )
 EffectRegistry.register(
@@ -5623,6 +5624,10 @@ EffectRegistry.register(
             # other), read by `continuous.activation_cost_changes`.
             **({"ability_kind": str(p["ability_kind"])} if p.get("ability_kind") else {}),
             **({"activator": str(p["activator"])} if p.get("activator") else {}),
+            # RULE 118.9 "pay {0} rather than pay the <kind> cost of the first <kind> ability you activate each turn" (Bruenor
+            # Battlehammer, Gavi): the scoped modifier sets the cost to zero, only for the first such activation this turn.
+            **({"set_to_zero": True} if p.get("set_to_zero") and p.get("ability_kind") else {}),
+            **({"first_each_turn": True} if p.get("first_each_turn") else {}),
             **({"source_group": dict(p["source_group"])} if p.get("source_group") else {}),
             # MEC-138: "... cost an additional \"sacrifice a land\" / 1 life to activate" -- a non-mana addition
             # (`{"sacrifice": type}` or `{"pay_life": n}`) instead of a generic delta; ``mana_abilities_only`` limits it to
