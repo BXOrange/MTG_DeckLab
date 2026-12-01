@@ -47,15 +47,3 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
-
-## BUG-90 · Cost increases skip printed alternative costs
-
-- **Started / last update:** 2026-12-01 / 2026-12-01
-- **Goal of this run:** Apply cost increases (and other total-cost modifiers) to printed alternative costs, as RULE 601.2f requires, matching what `_granted_alt_cost_adjusted` already does for granted ones (PAR-299).
-- **Done:** nothing yet.
-- **In progress:** nothing.
-- **Next step:** Write the failing test from the backlog repro (opponent controls Thalia, Guardian of Thraben; `can_cast(p1, Force of Will, alt_cost=True)` with no mana must be False, with {1} True and the {1} spent), then find every printed alternative-cost path in `casting_mixin.py` / `costs.py` that skips the cost modifiers.
-- **Decisions:** Selected by the orchestrator: a ticket the just-landed PAR-299 primitive (`_granted_alt_cost_adjusted`) narrows.
-- **Baselines / artefacts:** PARSER_VERSION 1127, 27,475 / 35,444 covered (fresh parse).
-- **Known failures:** None. The config-file test needs the ignored local config path; runs use the bundled example there temporarily.
-- **Residue:** —

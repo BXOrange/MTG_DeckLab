@@ -117,8 +117,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
-- **BUG-90 · Cost increases skip printed alternative costs.** With Thalia, Guardian of Thraben on the battlefield, Force of Will is castable by its pitch cost with an empty mana pool; RULE 601.2f applies cost increases to the total cost, alternative costs included (Thalia and Hand of Emrakul rulings). Only granted alternative costs are adjusted today (`_granted_alt_cost_adjusted`, PAR-299). Repro: `game()`, opponent controls Thalia, `can_cast(p1, Force of Will, alt_cost=True)` with no mana is True.
-
 
 ## REL — Release & deployment
 
