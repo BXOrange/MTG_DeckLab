@@ -14,7 +14,7 @@ PAR-12. Parser recognition alone is not proof of gameplay support.
 
 ## Where coverage stands
 
-Full-cache coverage at PARSER_VERSION 1116 is **27,243 / 35,444 (76.9%)**, including hand-authored cards.
+Full-cache coverage at PARSER_VERSION 1117 is **27,249 / 35,444 (76.9%)**, including hand-authored cards.
 
 Full-cache axis scan on 2026-11-16 at PARSER_VERSION 912 (`find_fragments.py --all-cards --axes`):
 **8,875 open cards / 13,777 open sentences** of 35,493 (25,281 covered, 1,337 permanently

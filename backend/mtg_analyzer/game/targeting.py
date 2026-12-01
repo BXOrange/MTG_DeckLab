@@ -265,6 +265,9 @@ X_LESS_THAN_BOUND = "x_less_than"
 X_PLUS_ONE_BOUND = "x_plus_one"
 SOURCE_POWER_BOUND = "source_power"
 SOURCE_POWER_LESS_THAN_BOUND = "source_power_less_than"
+#: PAR-295: "with lesser mana value" (Havi, Scrap Trawler) -- strictly below the mana value the creature that died / was
+#: sacrificed had (RULE 608.2h / 113.7a last known information, the firing DIES/SACRIFICE event's ``mana_value``).
+TRIGGER_MANA_VALUE_LESS_THAN_BOUND = "trigger_mana_value_less_than"
 
 #: RULE 115.1/601.2c: the value of `TargetSpec.chooser` for "of an opponent's choice".
 CHOOSER_OPPONENT = TARGET_CHOOSER_OPPONENT
@@ -2303,6 +2306,10 @@ def _legal_targets_for(
         # dealt to that player." (Venerable Warsinger, PAR-60) — the firing
         # DAMAGE event's own ``amount``.
         spec = replace(spec, max_mana_value=int((trigger_event or {}).get("amount", 0) or 0))
+    if spec.max_mana_value == TRIGGER_MANA_VALUE_LESS_THAN_BOUND:
+        # Without a firing creature (a stale or foreign event) nothing is "lesser" than anything: no legal pick.
+        _fired_mv = (trigger_event or {}).get("mana_value")
+        spec = replace(spec, max_mana_value=(int(_fired_mv) - 1) if _fired_mv is not None else -1)
     if spec.max_mana_value == "trigger_spell_mana_value":
         # "…with mana value less than or equal to that spell's mana value." (Hammerhead Tyrant) — the
         # firing SPELL_CAST event's own ``mana_value``, as a ceiling (`exact_mana_value`'s sibling).

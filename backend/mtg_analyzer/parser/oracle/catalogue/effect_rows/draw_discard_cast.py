@@ -509,6 +509,25 @@ def _return_own_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return specs
 
 
+#: PAR-295 (Death's Oasis), RULE 608.2h / 113.7a: "return a creature card with lesser mana value than the creature that
+#: died from your graveyard to your hand" -- the untargeted pick of `_RETURN_OWN_GRAVEYARD_RE`, bounded strictly below the
+#: mana value the dying creature had (`ChooseObjectsEffect.mana_value_less_than_trigger`, read off the DIES event).
+_RETURN_OWN_GRAVEYARD_LESSER_RE = compile_clause(
+    r"return an? (?P<what>[a-z/ -]+? cards?) with lesser mana value than the creature that died "
+    r"from your graveyard to your hand"
+)
+
+
+def _return_own_graveyard_lesser(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    parsed = parse_object_phrase(m.group("what"), plural=True)
+    if parsed is None or parsed[1] is not None:
+        return None
+    return [EffectSpec("choose_objects", {
+        "action": "return_from_graveyard_to_hand", "what": "permanent", "pool_zone": "graveyard",
+        "permanent_filter": parsed[0], "count": 1, "optional": False, "mana_value_less_than_trigger": True,
+    })]
+
+
 # Per-type keeper choices share one pool and sacrifice its complement.
 _CHOOSE_KEEP_TYPES_RE = compile_clause(
     r"(?P<who>each player|each opponent) chooses "
@@ -2185,6 +2204,14 @@ ROWS: list[EffectHandler] = [
     EffectHandler("recover_milled", _RECOVER_MILLED_RE, _recover_milled),
     EffectHandler("exile_milled", _EXILE_MILLED_RE, _exile_milled),
     EffectHandler("return_own_graveyard", _RETURN_OWN_GRAVEYARD_RE, _return_own_graveyard),  # PAR-208
+    # PAR-295: the dying creature is the firing group subject or, in a compound head's self half, the source itself.
+    *(
+        EffectHandler(
+            f"return_own_graveyard_lesser_{reading_name}", _RETURN_OWN_GRAVEYARD_LESSER_RE, _return_own_graveyard_lesser,
+            requires=ClauseReading(**{reading_name: True}),
+        )
+        for reading_name in ("group_subject", "self_subject")
+    ),
     EffectHandler("choose_keep_types", _CHOOSE_KEEP_TYPES_RE, _choose_keep_types),
     EffectHandler("choose_keep_count", _CHOOSE_KEEP_COUNT_RE, _choose_keep_count),
     EffectHandler("choose_land_of_each_type", _CHOOSE_LAND_OF_EACH_TYPE_RE, _choose_land_of_each_type),

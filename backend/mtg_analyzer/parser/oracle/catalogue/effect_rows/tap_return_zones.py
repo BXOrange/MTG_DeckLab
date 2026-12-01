@@ -971,6 +971,9 @@ _NOT_A_TYPE_WORD = rf"(?!(?:{GRAVEYARD_TYPE_WORD}|legendary|nonlegendary|{COLOR_
 _GRAVEYARD_SUBTYPE_SLOT = (
     rf"(?:{_NOT_A_TYPE_WORD}(?P<subtype>[a-z-]+) (?:or {_NOT_A_TYPE_WORD}(?P<subtype2>[a-z-]+) )?)?"
 )
+#: PAR-295: `TargetSpec.max_mana_value` sentinel (mirrors `targeting.TRIGGER_MANA_VALUE_LESS_THAN_BOUND`; the parser
+#: never imports `game/`).
+_TRIGGER_MV_LESS_THAN = "trigger_mana_value_less_than"
 _RETURN_FROM_GRAVEYARD_RE = compile_clause(
     rf"(?P<verb>return|put) (?P<up_to_one>{UP_TO_ONE}){_GRAVEYARD_OTHER}target (?:(?P<nonleg>nonlegendary) )?"
     # PAR-165: one leading adjective -- a colour ("black card", Xiahou Dun) or "legendary" ("legendary creature card", Loyal Retainers).
@@ -987,7 +990,9 @@ _RETURN_FROM_GRAVEYARD_RE = compile_clause(
     # PAR-285: the strict "less than ~'s power" and the exact literal "mana value N" (RULE 202.3).
     r"| with mana value less than (?P<mvlt>~'s power)| with mana value (?P<mveq>\d+)"
     # MEC-173: the announced X of a "sacrifice ... with mana value X" cost bounds the pick strictly / by one.
-    r"| with mana value (?P<mvxlt>less than x)| with mana value (?P<mvxp1>x plus 1))? from "
+    r"| with mana value (?P<mvxlt>less than x)| with mana value (?P<mvxp1>x plus 1)"
+    # PAR-295: "with lesser mana value" -- strictly below the creature whose death/sacrifice fired the trigger (Havi).
+    r"| with (?P<mvlesser>lesser mana value))? from "
     rf"(?P<scope>{GRAVEYARD_SCOPE_WORD}) graveyard (?P<prep>to|onto|into) "
     r"(?P<dest>the battlefield|your hand|its owner'?s hand|their hand)"
     # PAR-143: "…to the battlefield tapped [and attacking]" (RULE 110.5b / 508.4).
@@ -999,6 +1004,12 @@ _RETURN_FROM_GRAVEYARD_RE = compile_clause(
     # "with 2 +1/+1 counters on it").
         # "with an additional +1/+1 counter on it" (Prison Break) is the same counter: it adds to what the card enters with.
     rf"(?: with (?P<ewc_n>a|an|\d+)(?: additional)? (?P<ewc_kind>-1/-1|\+1/\+1|corpse|finality|{'|'.join(KEYWORD_COUNTER_KINDS)}) counters? on it)?"
+)
+#: PAR-295: "return to your hand target artifact card in your graveyard with lesser mana value" (Scrap Trawler) -- the
+#: destination-first word order of the same pick; `_return_from_graveyard` reads the shared group names.
+_RETURN_TO_HAND_FROM_GRAVEYARD_RE = compile_clause(
+    rf"return to (?P<dest>your hand) {_GRAVEYARD_OTHER}target (?:(?P<type>{GRAVEYARD_TYPE_WORD}) )?card "
+    r"in (?P<scope>your) graveyard with (?P<mvlesser>lesser mana value)"
 )
 _PUT_FROM_GRAVEYARD_OWNER_CONTROL_RE = compile_clause(
     # PAR-288: "...card with mana value 3 or less from a graveyard..." (Bilbo, Unexpected Adventurer), RULE 202.3.
@@ -1062,6 +1073,15 @@ def _their_hand_is_the_owners(m: re.Match[str]) -> bool:
     return m.group("scope").startswith("an opponent")
 
 
+def _return_from_graveyard_plain(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    """The pick with no trigger-relative bound: "lesser mana value" needs the firing creature (`..._lesser` row)."""
+    return None if m.groupdict().get("mvlesser") else _return_from_graveyard(m)
+
+
+def _return_from_graveyard_lesser(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    return _return_from_graveyard(m) if m.groupdict().get("mvlesser") else None
+
+
 def _return_from_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if m.groupdict().get('verb') is not None:
         expected = 'to' if m['verb'] == 'return' else ('onto' if m['dest'] == 'the battlefield' else 'into')
@@ -1090,6 +1110,8 @@ def _return_from_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         params["exact_mana_value"] = int(m.group("mveq"))
     if m.groupdict().get("mvxlt"):
         params["max_mana_value"] = "x_less_than"  # RULE 107.3: strictly below the announced X (Scrap Welder)
+    if m.groupdict().get("mvlesser"):
+        params["max_mana_value"] = _TRIGGER_MV_LESS_THAN  # RULE 608.2h / 113.7a: last known information
     if m.groupdict().get("mvxp1"):
         params["exact_mana_value"] = "x_plus_one"  # RULE 107.3: one above the announced X (Sidisi)
     if m.groupdict().get("pw") is not None:
@@ -2294,7 +2316,17 @@ ROWS: list[EffectHandler] = [
     EffectHandler(
         "return_from_graveyard",
         _RETURN_FROM_GRAVEYARD_RE,
-        _return_from_graveyard,
+        _return_from_graveyard_plain,
+    ),
+    # PAR-295: "...with lesser mana value" is read off the creature that died / was sacrificed (the group subject).
+    # The "~ dies or another <type> you control dies" compound head (Scrap Trawler) is read per head, so its self half is
+    # a self-subject body: the dying creature is the source itself.
+    *(
+        EffectHandler(
+            f"return_from_graveyard_lesser_{reading_name}", _RETURN_FROM_GRAVEYARD_RE, _return_from_graveyard_lesser,
+            requires=ClauseReading(**{reading_name: True}),
+        )
+        for reading_name in ("group_subject", "self_subject")
     ),
     # Living Death family — "each player returns / you return all creature
     # cards from [their/your] graveyard to the battlefield / hand" — a
@@ -2303,6 +2335,14 @@ ROWS: list[EffectHandler] = [
         "mass_return_graveyard",
         _MASS_RETURN_GRAVEYARD_RE,
         _mass_return_graveyard,
+    ),
+    EffectHandler(
+        "return_to_hand_from_graveyard_group", _RETURN_TO_HAND_FROM_GRAVEYARD_RE, _return_from_graveyard,
+        requires=ClauseReading(group_subject=True),
+    ),
+    EffectHandler(
+        "return_to_hand_from_graveyard_self", _RETURN_TO_HAND_FROM_GRAVEYARD_RE, _return_from_graveyard,
+        requires=ClauseReading(self_subject=True),
     ),
     EffectHandler("return_graveyard_pair", _RETURN_GRAVEYARD_PAIR_RE, _return_graveyard_pair),
     EffectHandler("mass_return_graveyard_arrived", _MASS_RETURN_ARRIVED_RE, _mass_return_arrived),

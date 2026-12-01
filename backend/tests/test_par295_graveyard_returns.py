@@ -99,3 +99,101 @@ def test_power_cap_on_multi_return():
 
 def test_out_of_scope_phrases_stay_unclaimed():
     assert match_clause("return target creature or sorcery or card from your graveyard to your hand") is None
+
+
+# --- "with lesser mana value" relative to the creature that died / was sacrificed (RULE 608.2h / 113.7a) -----------
+
+LESSER_MV_CARDS = [
+    "Havi, the All-Father", "Jackdaw Savior", "Orah, Skyclave Hierophant", "Riveteers Ascendancy", "Scrap Trawler",
+    "Death's Oasis",
+]
+
+
+def _mv_card(name: str, type_line: str, mv: int):
+    card = _card(name, type_line)
+    card.converted_mana_cost = mv
+    return card
+
+
+def _pending_ids(eng) -> set:
+    choice = eng.state.pending_choice
+    return {o.get("instance_id") for o in (choice or {}).get("options", []) if o.get("instance_id")}
+
+
+@pytest.mark.parametrize("name", LESSER_MV_CARDS)
+def test_lesser_mana_value_cards_are_modeled(name):
+    assert parse_oracle(_real(name)).modeled is True
+
+
+def test_lesser_mana_value_needs_a_firing_creature():
+    # No trigger referent to compare against: a spell or an unrelated trigger must not claim the clause.
+    assert match_clause("return target creature card with lesser mana value from your graveyard to the battlefield") is None
+
+
+def test_havi_returns_only_a_lesser_legendary_creature_than_the_one_that_died():
+    eng = _engine()
+    _put(eng, _real("Havi, the All-Father"), "p1")
+    dying = _put(eng, _mv_card("Dying Legend", "Legendary Creature — Bear", 4), "p1")
+    cheap = _put(eng, _mv_card("Cheap Legend", "Legendary Creature — Bear", 3), "p1", Zone.GRAVEYARD)
+    _put(eng, _mv_card("Equal Legend", "Legendary Creature — Bear", 4), "p1", Zone.GRAVEYARD)
+    _put(eng, _mv_card("Cheap Plain", "Creature — Bear", 1), "p1", Zone.GRAVEYARD)  # not legendary
+    eng.rules.destroy(dying)
+    eng.rules.put_triggers_on_stack()
+    assert _pending_ids(eng) == {cheap.instance_id}
+    eng.rules.resolve_choice(str(cheap.instance_id))
+    eng.resolve_until_stable()
+    assert cheap.zone == Zone.BATTLEFIELD and cheap.tapped  # RULE 110.5b "tapped"
+
+
+def test_a_token_that_died_has_mana_value_zero_so_nothing_is_lesser():
+    eng = _engine()
+    _put(eng, _real("Jackdaw Savior"), "p1")
+    token = _put(eng, _mv_card("Bird", "Creature — Bird", 0), "p1")
+    token.card.keywords = ["flying"]
+    _put(eng, _mv_card("Free", "Creature — Bear", 0), "p1", Zone.GRAVEYARD)
+    eng.rules.destroy(token)
+    eng.rules.put_triggers_on_stack()
+    assert not _pending_ids(eng)
+
+
+def test_scrap_trawler_self_death_reads_its_own_mana_value():
+    eng = _engine()
+    trawler = _put(eng, _real("Scrap Trawler"), "p1")
+    p1 = eng.state.player_by_id("p1")
+    cheap = _put(eng, _mv_card("Cheap Gadget", "Artifact", trawler.mana_value - 1), "p1", Zone.GRAVEYARD)
+    _put(eng, _mv_card("Dear Gadget", "Artifact", trawler.mana_value), "p1", Zone.GRAVEYARD)
+    _put(eng, _mv_card("Cheap Bear", "Creature — Bear", 0), "p1", Zone.GRAVEYARD)  # not an artifact
+    eng.rules.destroy(trawler)
+    eng.rules.put_triggers_on_stack()
+    assert _pending_ids(eng) == {cheap.instance_id}
+    eng.rules.resolve_choice(str(cheap.instance_id))
+    eng.resolve_until_stable()
+    assert cheap in p1.hand
+
+
+def test_riveteers_reads_the_sacrificed_creature():
+    eng = _engine()
+    _put(eng, _real("Riveteers Ascendancy"), "p1")
+    victim = _put(eng, _mv_card("Victim", "Creature — Bear", 3), "p1")
+    cheap = _put(eng, _mv_card("Cheap", "Creature — Bear", 2), "p1", Zone.GRAVEYARD)
+    _put(eng, _mv_card("Dear", "Creature — Bear", 3), "p1", Zone.GRAVEYARD)
+    eng.rules.sacrifice(eng.state.player_by_id("p1"), "creature")
+    assert victim.zone == Zone.GRAVEYARD
+    eng.rules.put_triggers_on_stack()
+    assert _pending_ids(eng) == {cheap.instance_id}
+
+
+def test_deaths_oasis_untargeted_pick_is_strictly_lesser():
+    eng = _engine()
+    _put(eng, _real("Death's Oasis"), "p1")
+    dying = _put(eng, _mv_card("Dying", "Creature — Bear", 3), "p1")
+    cheap = _put(eng, _mv_card("Cheap", "Creature — Bear", 2), "p1", Zone.GRAVEYARD)
+    cheaper = _put(eng, _mv_card("Cheaper", "Creature — Bear", 1), "p1", Zone.GRAVEYARD)
+    dear = _put(eng, _mv_card("Dear", "Creature — Bear", 3), "p1", Zone.GRAVEYARD)
+    ring = _put(eng, _mv_card("Cheap Ring", "Artifact", 1), "p1", Zone.GRAVEYARD)  # not a creature card
+    eng.rules.destroy(dying)
+    eng.rules.put_triggers_on_stack()
+    eng.resolve_until_stable()
+    options = _pending_ids(eng)
+    assert {cheap.instance_id, cheaper.instance_id} <= options
+    assert not options & {dear.instance_id, ring.instance_id, dying.instance_id}
