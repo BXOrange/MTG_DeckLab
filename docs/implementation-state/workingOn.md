@@ -47,3 +47,15 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## PAR-300 · Counters
+
+- **Started / last update:** 2026-12-01 / 2026-12-01
+- **Goal of this run:** Work the measured `P2 Marken` package cluster by cluster (largest card unlock per effort first), including the named residue in the backlog text (Cleopatra, Katsumasa, Master's Guidance, Rhino).
+- **Done:** nothing yet.
+- **In progress:** nothing.
+- **Next step:** Sub-cluster the package's only-cards in the v1126 scan by head and body, rank by SOLO count, confirm the top shapes with `parser_probe.py blocked`, record them under Baselines, then build the largest.
+- **Decisions:** Selected by the orchestrator: highest `only` count among open tickets at v1126 (192).
+- **Baselines / artefacts:** v1127, 27,475 / 35,444 covered (fresh parse). v1126 scan (`find_fragments.py --all-cards --axes`, /private/tmp/claude-501/-Users-berndzacharias-Repositories-MTG-DeckLab/ec3b3e01-b7c8-4199-8268-bfea01cb0667/scratchpad/ff11/): `P2 Marken` 369 / 343 / 192 (backlog text: 403 / 374 / 190 from an older scan).
+- **Known failures:** None. The config-file test needs the ignored local config path; runs use the bundled example there temporarily.
+- **Residue:** —
