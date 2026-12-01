@@ -76,6 +76,8 @@ from ..targeting import TargetSpec, collapse_groups, expand_counts, legal_target
 
 #: Sentinel `_legend_rule_keep` returns while the controller has not yet picked a survivor.
 _LEGEND_CHOICE_PENDING = object()
+#: RULE 303.7: the Aura subtype that makes a permanent a Role (RULE 704.5z keeps one per controller on each host).
+ROLE_SUBTYPE = "Role"
 #: Separator between controller id and card name in a legend group key (a control character no name contains).
 _LEGEND_KEY_SEP = "\x1f"
 
@@ -321,6 +323,8 @@ class StateBasedActionsMixin:
         take(self._sba_collect_counter_annihilation())
         take(self._illegal_attachment_actions())
         take(self._sba_collect_unbestow())
+        # RULE 704.5z / 303.7a: a permanent holds at most one Role per controller.
+        take(self._sba_collect_role_uniqueness())
         # Only departures doom a copy: one claimed by an in-place action (counter annihilation) stays.
         take(self._sba_collect_legend_rule({a.subject.instance_id for a in actions if a.departs}))
         take(self._sba_collect_stranded_tokens())
@@ -706,6 +710,21 @@ class StateBasedActionsMixin:
                 if keep is _LEGEND_CHOICE_PENDING:
                     continue
                 found.extend(self._departure(obj) for obj in group if obj is not keep)
+        return found
+
+    def _sba_collect_role_uniqueness(self) -> list[SbaAction]:
+        """RULE 704.5z / 303.7a: of the Roles one player controls that are attached to the same permanent, all but the
+        one with the most recent timestamp are put into their owner's graveyard (attaching sets a new timestamp,
+        RULE 613.7e, so the Role attached last survives). Known limit: Roles that become attached at the same moment (a
+        token doubler) are ranked by entry order, not by their controller's choice (official ruling)."""
+        groups: dict[tuple[Any, str], list[GameObject]] = {}
+        for obj in self.state.permanents():
+            if obj.attached_to is not None and obj.has_subtype(ROLE_SUBTYPE):
+                groups.setdefault((obj.attached_to, obj.controller_id), []).append(obj)
+        found: list[SbaAction] = []
+        for group in groups.values():
+            newest = max(group, key=lambda role: role.timestamp)
+            found.extend(self._departure(role) for role in group if role is not newest)
         return found
 
     @staticmethod

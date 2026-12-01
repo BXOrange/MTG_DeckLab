@@ -111,6 +111,11 @@ _TOKEN_NAME_TAIL_WORDS_RE = re.compile(
 )
 
 
+#: RULE 508.4: "…that's attacking" / "…that are attacking" -- the untapped sibling of `_TOKEN_TAPPED_ATTACKING`, kept
+#: separate so the rows that only read the tapped form never silently drop it.
+_TOKEN_ATTACKING_ONLY = r"(?P<attacking_only> that'?s attacking| that are attacking)?"
+
+
 def _inline_create_token_params(m: re.Match[str]) -> Optional[dict]:
     """The shared ``create_token`` params for the inline-stats creature-token
     grammar (``p``/``t``/``mid``/``kw``/``n``/``tapped``/``legendary``/``who``
@@ -196,6 +201,8 @@ def _inline_create_token_params(m: re.Match[str]) -> Optional[dict]:
             params["attacks_event_player"] = True
     if m.groupdict().get("atk_walker"):
         params["defender_planeswalker"] = True
+    if m.groupdict().get("attacking_only"):  # RULE 508.4: attacking without being tapped
+        params["attacking"] = True
     tname = m.groupdict().get("tname")
     if tname:  # PAR-148: the printed name replaces the subtype-derived one (RULE 111.4)
         if _TOKEN_NAME_TAIL_WORDS_RE.search(tname):
@@ -422,6 +429,86 @@ def _create_token_xx_source_power(m: re.Match[str]) -> Optional[list[EffectSpec]
         **params, "power": int(m.group("p")), "toughness": int(m.group("t")),
         "count_selector": "source_power",
     })]
+
+
+#: RULE 111.10j-r / 303.7: "create a Wicked Role token attached to [up to one] [other] target creature [you control]" -- the
+#: predefined Role tokens (`data/tokens.json`) are Aura enchantment tokens made and attached in one instruction (RULE
+#: 303.4f). Only the targeted phrasings are read: "it" / "that creature" name an earlier referent this row cannot see.
+_ROLE_NAMES = r"cursed|monster|royal|sorcerer|virtuous|wicked|young hero"
+_CREATE_ROLE_TOKEN_RE = compile_clause(
+    rf"create an? (?P<role>{_ROLE_NAMES}) role token attached to (?P<up>up to (?:1|one) )?(?P<other>(?:other|another) )?"
+    r"target creature(?P<who> you control| an opponent controls)?"
+)
+_ROLE_HOST_KINDS: dict[tuple[bool, str], str] = {
+    (False, ""): "creature", (False, " you control"): "creature_you_control",
+    (True, ""): "other_creature", (True, " you control"): "other_creature_you_control",
+    (False, " an opponent controls"): "creature_you_dont_control",
+}
+
+
+def _role_token(role: str, **host: Any) -> list[EffectSpec]:
+    """One `create_token` that enters attached (RULE 303.4f): the host is chosen first and, with no legal host, no token
+    is created (RULE 303.4g), so it is never a create followed by an attach."""
+    return [EffectSpec("create_token", {"count": 1, "token_name": role.title(), **host})]
+
+
+def _create_role_token(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    kind = _ROLE_HOST_KINDS.get((bool(m.group("other")), m.group("who") or ""))
+    if kind is None:
+        return None
+    return _role_token(m.group("role"), attach_host="target", attach_target_kind=kind,
+                       **({"attach_target_optional": True} if m.group("up") else {}))
+
+
+#: "create a Monster Role token attached to it" -- "it" is the ability's own source in an ETB/self trigger body
+#: (`self_subject`), or the creature the preceding clause chose (`previous_subject`, Monstrous Rage, Royal Treatment).
+_CREATE_ROLE_TOKEN_PRONOUN_RE = compile_clause(
+    rf"create an? (?P<role>{_ROLE_NAMES}) role token attached to (?:it|that creature)"
+)
+
+
+def _create_role_token_previous(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    return _role_token(m.group("role"), attach_host="previous_subject")
+
+
+def _create_role_token_self(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    if m.group(0).endswith("that creature"):
+        return None  # "that creature" names the preceding clause's pick, never the source
+    return _role_token(m.group("role"), attach_host="source")
+
+
+#: RULE 107.3 / 608.2h: "create an X/X black Horror creature token[ with flying]" -- a token whose own size is the
+#: announced X; the trailing ", where X is <amount>" is peeled by `where_x.bind_x_specs`, which binds the measured amount
+#: to the ``power``/``toughness`` holders once, when the ability resolves (Flesh Carver, Miming Slime, Phyrexian Rebirth).
+_CREATE_TOKEN_XX_SIZE_RE = compile_clause(
+    r"create an? x/x (?P<tapped>tapped )?(?P<mid>[a-z ]*?)creature tokens?"
+    r"(?: with (?P<kw>[a-z]+(?:, [a-z]+)*(?: and [a-z]+)?))?"
+)
+
+
+#: RULE 111.2 / 614.1: "create a 3/3 ... Wurm creature token with deathtouch and a 3/3 ... Wurm creature token with
+#: lifelink." (Wurmcoil Engine, Forbidden Friendship) -- one instruction making two different tokens. Each half is read by
+#: the ordinary token grammar, so every token axis stays in one place; each is its own creation for a token doubler.
+_CREATE_TWO_TOKENS_RE = compile_clause(
+    r"create (?P<first>an? \d+/\d+ [a-z ]*?creature token(?: with [a-z, ]+?)?)"
+    r" and (?P<second>an? \d+/\d+ [a-z ]*?creature token(?: with [a-z, ]+)?)"
+)
+
+
+def _create_two_tokens(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    halves = [match_clause(f"create {m.group(key)}") for key in ("first", "second")]
+    if any(h is None or len(h) != 1 or h[0].type != "create_token" for h in halves):
+        return None
+    return [h[0] for h in halves]
+
+
+def _create_token_xx_size(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    params = xx_token_mid_params(m.group("mid"), m.groupdict().get("kw"))
+    if params is None:
+        return None
+    if m.groupdict().get("tapped"):
+        params["tapped"] = True
+    return [EffectSpec("create_token", {**params, "power": "x", "toughness": "x"})]
 
 
 def _create_token_xx_where(m: re.Match[str]) -> Optional[list[EffectSpec]]:
@@ -2298,6 +2385,17 @@ ROWS: list[EffectHandler] = [
         _CREATE_TOKEN_XX_WHERE_RE,
         _create_token_xx_where,
     ),
+    EffectHandler("create_token_xx_size", _CREATE_TOKEN_XX_SIZE_RE, _create_token_xx_size),
+    EffectHandler("create_role_token", _CREATE_ROLE_TOKEN_RE, _create_role_token),
+    EffectHandler(
+        "create_role_token_previous", _CREATE_ROLE_TOKEN_PRONOUN_RE, _create_role_token_previous,
+        requires=ClauseReading(previous_subject=True),
+    ),
+    EffectHandler(
+        "create_role_token_self", _CREATE_ROLE_TOKEN_PRONOUN_RE, _create_role_token_self,
+        requires=ClauseReading(self_subject=True), fallback_for=("create_role_token_previous",),
+    ),
+    EffectHandler("create_two_tokens", _CREATE_TWO_TOKENS_RE, _create_two_tokens),
     # RULE 608.2: resolve-time count plus a fixed addend (Liliana's emblem).
     EffectHandler(
         "create_tokens_count_plus",
@@ -2349,6 +2447,9 @@ ROWS: list[EffectHandler] = [
             # PAR-122: "…token that's all colors" (The Fish Brewer) — RULE 105.1's five colors.
             + r"(?P<all_colors> that'?s all colors| that are all colors)?"
             + _TOKEN_TAPPED_ATTACKING
+            # RULE 508.4: "…token with vigilance **that's attacking**" (Brimaz, Parhelion II) -- put into combat
+            # attacking but not tapped, so unlike the tapped-and-attacking suffix it leaves the token untapped.
+            + _TOKEN_ATTACKING_ONLY
         ),
         _create_token,
     ),

@@ -38,7 +38,7 @@ class TokensSagasMixin:
 
     def _create_tokens_loop(
         self, token_card: Card, controller_id: str, zone: Zone, remaining: int, created: list[GameObject],
-        defer_entry: bool = False,
+        defer_entry: bool = False, attach_to: Optional[int] = None,
     ) -> None:
         """Create ``remaining`` tokens one by one, each through its pre-entry choices (RULE 614.12); resumable from the
         state-owned ``pending_token_entry`` via `_finish_token_entry`."""
@@ -60,6 +60,10 @@ class TokensSagasMixin:
             is_token=True,
         )
         bind_from_catalogue(token)  # token abilities are live like any card's
+        if attach_to is not None and zone == Zone.BATTLEFIELD:
+            # RULE 303.4f: an Aura token made "attached to" a host enters already attached, as one zone entry
+            # (no created-then-moved intermediate state), so its own enters triggers see the attachment.
+            token.attached_to = attach_to
         if zone != Zone.BATTLEFIELD:
             self.state.player_by_id(controller_id).add_to_zone(token, zone)
             created.append(token)
@@ -69,7 +73,7 @@ class TokensSagasMixin:
         # RULE 614.12a: retain the entrant before its copy choice too.
         self.state.pending_token_entry = {
             "obj": token, "token_card": token_card, "controller_id": controller_id,
-            "remaining": remaining - 1, "created": created,
+            "remaining": remaining - 1, "created": created, "attach_to": attach_to,
         }
 
         def _after_copy() -> None:
@@ -104,6 +108,7 @@ class TokensSagasMixin:
         entry["created"].append(entry["obj"])
         self._create_tokens_loop(
             entry["token_card"], entry["controller_id"], Zone.BATTLEFIELD, entry["remaining"], entry["created"],
+            attach_to=entry.get("attach_to"),
         )
 
     def create_token(
@@ -115,6 +120,7 @@ class TokensSagasMixin:
         on_created: Optional[Callable[[list[GameObject]], None]] = None,
         _creation_replacements_applied: bool = False,
         defer_entry: bool = False,
+        attach_to: Optional[int] = None,
     ) -> list[GameObject]:
         """Create ``count`` tokens under ``controller_id`` (RULE 111.5).
 
@@ -137,6 +143,9 @@ class TokensSagasMixin:
         after creation replacements. The caller submits that group to
         ``start_battlefield_batch`` for shared pre-entry choices and arrival.
 
+        ``attach_to`` (the host's instance id) makes each token enter the battlefield already attached (an Aura token,
+        RULE 303.4f); the caller has already checked the host is one the token can legally enchant (RULE 303.4g).
+
         ``on_created`` continues a battlefield-token effect after creation
         replacements finish, including an interactive RULE 616 order choice.
         It runs before the next SBA pass (Empower Jace starts at zero loyalty).
@@ -157,7 +166,8 @@ class TokensSagasMixin:
 
         def _build(final_count: int) -> list[GameObject]:
             created: list[GameObject] = []
-            self._create_tokens_loop(token_card, controller_id, zone, max(0, final_count), created, defer_entry=defer_entry)
+            self._create_tokens_loop(token_card, controller_id, zone, max(0, final_count), created, defer_entry=defer_entry,
+                                     attach_to=attach_to)
             return created
 
         if zone != Zone.BATTLEFIELD or count <= 0 or _creation_replacements_applied:
@@ -184,6 +194,7 @@ class TokensSagasMixin:
             "kind": "token_creation", "controller_id": controller_id,
             "token_card": token_card, "count": count, "result": result,
             "on_created": on_created, "defer_entry": defer_entry,
+            "attach_to": attach_to,
         })
         return result
 
@@ -216,7 +227,7 @@ class TokensSagasMixin:
             ))
         else:
             self._create_tokens_loop(token_card, controller_id, Zone.BATTLEFIELD, resolved.get("amount", count), result,
-                                     defer_entry=defer_entry)
+                                     defer_entry=defer_entry, attach_to=pending.get("attach_to"))
         for batch in resolved.get("additional_tokens", []):
             from ...services.token_database import synthesize_token_card
             definition = batch["definition"]

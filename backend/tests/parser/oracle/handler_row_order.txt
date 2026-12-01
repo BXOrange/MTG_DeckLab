@@ -926,6 +926,11 @@ create_token_that_many
 create_token_for_each
 create_token_xx_source_power
 create_token_xx_where
+create_token_xx_size
+create_role_token
+create_role_token_previous
+create_role_token_self
+create_two_tokens
 create_tokens_count_plus
 create_token_number_equal_devotion
 create_token_quoted_cda

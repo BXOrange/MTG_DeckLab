@@ -236,6 +236,8 @@ def synthesize_token_card(
             kind = "Enchantment " + kind
     elif is_land:
         kind = "Land"
+    elif is_enchantment:
+        kind = "Enchantment"  # RULE 303.7: a Role is an Aura enchantment token, never an artifact
     else:
         kind = "Artifact"
     type_line = f"Token{' Legendary' if legendary else ''} {kind}"

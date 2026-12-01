@@ -3578,6 +3578,9 @@ class CreateTokenEffect(GameEffect):
     is how a following clause says "**the tokens** are goaded".
     """
 
+    #: `attach_host` values (see ``__init__``).
+    _ATTACH_HOSTS = ("target", "source", "previous_subject")
+
     _CREATORS = frozenset(
         {
             "you", "each_player", "each_opponent", "previous_target_controller", "target",
@@ -3619,6 +3622,9 @@ class CreateTokenEffect(GameEffect):
         then_trigger_condition: Optional[dict[str, Any]] = None,
         counts_by_player: Optional[dict[str, int]] = None,
         simultaneous_creators: bool = False,
+        attach_host: Optional[str] = None,
+        attach_target_kind: Optional[str] = None,
+        attach_target_optional: bool = False,
     ) -> None:
         super().__init__(source)
         self.counts_by_player = counts_by_player
@@ -3689,6 +3695,14 @@ class CreateTokenEffect(GameEffect):
         #: — a real RULE 115 player target whose chosen player does the
         #: creating (``creators="target"``).
         self.target_spec = TargetSpec(kind=target_kind) if target_kind is not None else None
+        #: "Create a Wicked Role token attached to [up to one] target creature" (RULE 303.4f/303.4g, 111.10): an Aura
+        #: token that enters already attached to a host chosen first. ``attach_host`` is ``"target"`` (this effect's own
+        #: RULE 115 requirement, ``attach_target_kind``, optional for "up to one"), ``"source"`` ("attached to it" in an
+        #: enters trigger) or ``"previous_subject"`` ("attached to it / that creature" after an earlier pick). With no
+        #: legal host nothing is created at all (303.4g: an Aura token that can't enchant anything "isn't created").
+        self.attach_host = attach_host if attach_host in self._ATTACH_HOSTS else None
+        if self.attach_host == "target":
+            self.target_spec = TargetSpec(kind=attach_target_kind or "creature", optional=bool(attach_target_optional))
         #: "**For each opponent**, [you] create a … token[ that's tapped and
         #: attacking that opponent]." (Endless Foot Assault, Stampede Surfer)
         #: — the effect's own controller makes one token *per opponent*, and
@@ -3828,6 +3842,12 @@ class CreateTokenEffect(GameEffect):
             count = len(per_opp_defenders)
         if count <= 0:
             return
+        attach_to = None
+        if self.attach_host is not None:
+            host = self._attach_host_object(context, targets, card, controller_id)
+            if host is None:
+                return  # RULE 303.4g: no legal permanent to enchant, so the Aura token is not created
+            attach_to = host.instance_id
         if self.per_opponent:
             creator_ids = [controller_id]
         elif self.creators == "each_player":
@@ -3894,9 +3914,30 @@ class CreateTokenEffect(GameEffect):
             ]
             start_token_batch(context, groups, self.source)
             return
-        self._create_for_players(context, creator_ids, card, count, per_opp_defenders, context.created_objects)
+        self._create_for_players(context, creator_ids, card, count, per_opp_defenders, context.created_objects, attach_to)
 
-    def _create_for_players(self, context, creator_ids, card, count, defenders, created_sink):
+    def _attach_host_object(self, context, targets, card, controller_id):
+        """The permanent an Aura token enters attached to (see ``attach_host``), or ``None`` when it has no legal one:
+        nothing chosen for "up to one", the host gone, or the token could not legally enchant it (protection from
+        enchantments, wrong quality, phased out; RULE 303.4g, 702.16)."""
+        from ...models.game.game_object import GameObject, Zone
+
+        if self.attach_host == "target":
+            host = next((t for t in (targets or []) if t is not None), None)
+        elif self.attach_host == "source":
+            host = self.source
+        else:
+            host = next((t for t in (getattr(context, "previous_targets", None) or []) if t is not None), None)
+        if host is None or getattr(host, "zone", None) != Zone.BATTLEFIELD:
+            return None
+        probe = GameObject(card, owner_id=controller_id, zone=Zone.EXILE, is_token=True)
+        from ..binding.core import bind_from_catalogue  # function-scoped: the binder imports the registry
+
+        bind_from_catalogue(probe)  # reads the token's own "Enchant creature" quality
+        probe.controller_id = controller_id
+        return host if context.engine._attachment_legal(probe, host, check_control=False) else None
+
+    def _create_for_players(self, context, creator_ids, card, count, defenders, created_sink, attach_to=None):
         if not creator_ids:
             return
         payload = {
@@ -3908,7 +3949,7 @@ class CreateTokenEffect(GameEffect):
             "source_incarnation": getattr(context, "resolving_source_incarnation", None),
         }
         if isinstance(context, GameContext):
-            context.engine.create_token(creator_ids[0], card, count, on_created=payload)
+            context.engine.create_token(creator_ids[0], card, count, on_created=payload, attach_to=attach_to)
         else:
             self._finish_creation(context, context.create_token(creator_ids[0], card, count) or [], payload)
 
