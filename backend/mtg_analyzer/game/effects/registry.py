@@ -4863,6 +4863,8 @@ EffectRegistry.register(
             "per_turn_limit": int(p.get("per_turn_limit", 0)),
             "grant_effects": list(p.get("grant_effects", [])),
             "once_per_turn": bool(p.get("once_per_turn", False)),
+            # RULE 602.5b: a quoted "Activate only once." (Touch of Vitae), read by `continuous` onto the granted ability.
+            "once_per_game": bool(p.get("once_per_game", False)),
             "sorcery_speed_only": bool(p.get("sorcery_speed_only", False)),
             **_selectors(p),
         },

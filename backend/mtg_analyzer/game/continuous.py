@@ -3734,6 +3734,8 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                         source=obj,
                         description=ability.description or "granted activated ability",
                         once_per_turn=bool(ability.params.get("once_per_turn", False)),
+                        # RULE 602.5b: a quoted "... Activate only once." (Touch of Vitae) caps the granted ability.
+                        once_per_game=bool(ability.params.get("once_per_game", False)),
                         per_turn_limit=int(ability.params.get("per_turn_limit", 0)),
                     )
                     state._granted_ability_cache[key] = granted_activated

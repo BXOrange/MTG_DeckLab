@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 from ...spec import EffectSpec, ParserProvenance
-from ..clause_primitives import ONCE_PER_TURN_MARKER, SORCERY_SPEED_MARKER
+from ..clause_primitives import ACTIVATE_ONLY_ONCE_MARKER, ONCE_PER_TURN_MARKER, SORCERY_SPEED_MARKER
 from ..keywords import cumulative_upkeep_dash_payable, cumulative_upkeep_mana_alternatives
 from ..subgrammars import COLOR_LETTERS
 from ..clause_hooks import segment_line
@@ -328,9 +328,12 @@ def quoted_ability_grant_effects_list(inner: str) -> Optional[list[EffectSpec]]:
         per_turn_limit = min(limits) if limits else 0
         once_per_turn = per_turn_limit == 1
         sorcery_speed_only = any(e.type == SORCERY_SPEED_MARKER for e in effect_specs)
+        # RULE 602.5b: "Activate only once." inside the quote (Touch of Vitae) is the same restriction the binder
+        # folds into ``once_per_game`` for a printed ability; it must not reach `grant_effects` as an effect.
+        once_per_game = any(e.type == ACTIVATE_ONLY_ONCE_MARKER for e in effect_specs)
         effect_specs = [
             e for e in effect_specs
-            if e.type not in (ONCE_PER_TURN_MARKER, SORCERY_SPEED_MARKER)
+            if e.type not in (ONCE_PER_TURN_MARKER, SORCERY_SPEED_MARKER, ACTIVATE_ONLY_ONCE_MARKER)
         ]
         cost = dict(spec.cost or {})
         if re.match(r"\s*unattach\b", inner, re.IGNORECASE):
@@ -343,6 +346,7 @@ def quoted_ability_grant_effects_list(inner: str) -> Optional[list[EffectSpec]]:
             "grant_effects": [{"type": e.type, "params": e.params} for e in effect_specs],
             "once_per_turn": once_per_turn,
             **({"per_turn_limit": per_turn_limit} if per_turn_limit > 1 else {}),
+            **({"once_per_game": True} if once_per_game else {}),
             "sorcery_speed_only": sorcery_speed_only,
             "affects": "attached_permanent",
         })]

@@ -468,3 +468,29 @@ def test_essence_backlash_still_burns_when_the_spell_cannot_be_countered():
     life = p2.life
     _resolve(eng, p1, obj, [spell], {"U": 1, "R": 1, "C": 2})
     assert p2.life == life - 4
+
+
+def test_touch_of_vitae_grants_an_untap_ability_usable_only_once():
+    # RULE 602.5b: the quoted "Activate only once." is a restriction on the granted ability (`once_per_game`), not an
+    # effect -- it never reaches `grant_effects`, and the second activation is refused.
+    card = _card("Touch of Vitae")
+    assert parse_oracle(card).coverage == MODELED
+    grant = parse_oracle(card).specs[0].effects[0].params["static"]["params"]
+    assert grant["once_per_game"] is True
+    assert [e["type"] for e in grant["grant_effects"]] == ["tap"]
+    eng, p1, _p2 = _engine()
+    bear = _put(eng, _creature("Bear", 2, 2), "p1")
+    bear.controller_id = "p1"
+    obj = _hand(eng, p1, card)
+    _resolve(eng, p1, obj, [bear], {"G": 1, "C": 2})
+    eng.recompute_continuous_effects()
+    granted = list(bear.granted_activated_abilities)
+    assert len(granted) == 1 and granted[0].once_per_game
+    index = len(bear.activated_abilities)  # activation indexes printed abilities first, then granted ones
+    bear.tapped = True
+    assert eng.can_activate(p1, bear, granted[0])
+    eng.activate_ability(p1, bear, index)
+    eng.rules.resolve_top_of_stack()
+    assert not bear.tapped
+    bear.tapped = True
+    assert not eng.can_activate(p1, bear, granted[0])
