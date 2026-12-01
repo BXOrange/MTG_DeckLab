@@ -218,9 +218,13 @@ def _inline_create_token_params(m: re.Match[str]) -> Optional[dict]:
         # ability re-granted to another object. Validate its native scope.
         ability = segment_line(token_ab.rstrip(" ,.;"), allow_spell_effect=False,
                                provenance=ParserProvenance())
-        if not ability.claimed or (ability.spec is None and not ability.mana_ability):
+        if not token_ability_modeled(ability, token_ab):
             return None  # an ability nothing models would leave the token silently without it
-        params["oracle_text"] = "\n".join(filter(None, (params.get("oracle_text"), ability.native_oracle_text)))
+        native = ability.native_oracle_text
+        params["oracle_text"] = "\n".join(filter(None, (
+            params.get("oracle_text"),
+            native if ability.spec is not None or ability.mana_ability else _recase_token_ability(_mana_line_text(native, token_ab)),
+        )))
     return params
 
 
@@ -633,6 +637,108 @@ _CREATE_NAMED_LAND_TOKEN_RE = compile_clause(
     rf"create {COUNT} (?P<tapped>tapped )?(?P<sub>{'|'.join(_LAND_TOKEN_SUBTYPES)}) land tokens? "
     r'named (?P<tname>[a-z][a-z\' -]*?) with "(?P<ab>[^"]+)"'
 )
+
+
+#: PAR-297 (RULE 111.4 / 111.10 / 113.1a): "create a [tapped] colorless [snow] equipment artifact token named Sword with
+#: \"equipped creature gets +1/+1\" and equip {2}" (Blacksmith's Talent, Iron Hills Blacksmith, Moira Brown, Tezzeret the
+#: Schemer, Svella, Roxanne, The Bringer of the Red Beard, The Crafter, Weapons Manufacturing, Replicating Ring) and its
+#: name-first spelling "create Cragflame, a legendary colorless equipment artifact token with \"...\" and equip {2}" (Mabel):
+#: a noncreature token with a printed name and its own quoted abilities. Each quoted ability must be one the ordinary ability
+#: grammar fully models -- a body nothing models would leave the token silently without it -- and, like a creature token's
+#: quoted ability, is carried as the token's own oracle text (RULE 111.3, not an ability granted to another object).
+_NAMED_TOKEN_ABILITIES = r'(?P<abs>"[^"]+"(?: and "[^"]+")*)'
+_NAMED_TOKEN_EQUIP = r"(?: and (?P<equip>equip \{[^}]+\}))?"
+_NAMED_TOKEN_TYPES = ("artifact", "enchantment")
+#: The name is optional ("create 2 colorless Scrap artifact tokens", The Crafter): the subtype then names the token.
+_CREATE_NAMED_NONCREATURE_TOKEN_RE = compile_clause(
+    rf"create {COUNT} (?P<tapped>tapped )?(?P<legendary>legendary )?(?P<mid>[a-z ]*?)"
+    rf"(?P<type>(?:{'|'.join(_NAMED_TOKEN_TYPES)}) )?tokens?(?: named (?P<tname>[a-z][a-z' -]*?))?"
+    rf"(?: with {_NAMED_TOKEN_ABILITIES}{_NAMED_TOKEN_EQUIP})?"
+)
+_CREATE_NAME_FIRST_TOKEN_RE = compile_clause(
+    rf"create (?P<tname>[a-z][a-z' -]*), an? (?P<tapped>tapped )?(?P<legendary>legendary )?(?P<mid>[a-z ]*?)"
+    rf"(?P<type>(?:{'|'.join(_NAMED_TOKEN_TYPES)}) )tokens? with {_NAMED_TOKEN_ABILITIES}{_NAMED_TOKEN_EQUIP}"
+)
+
+
+#: A mana ability ("{t}: add one mana of any color", "{t}, sacrifice ~: add ...") that the mana model reads off the
+#: token's own oracle text: the segmenter claims it without a spec of its own.
+_TOKEN_MANA_LINE_RE = re.compile(r"\{t\}(?:, [^:]+)?: add ")
+
+
+def token_ability_modeled(ability: Any, body: str, *, keyword_lines: bool = False) -> bool:
+    """Whether a token's quoted ability ``body`` (already run through `segment_line` as ``ability``) is one the engine
+    models (RULE 113.1a): a spec, a mana ability, or -- where the caller says so -- a keyword line; else the token
+    would silently lack it."""
+    return bool(ability.claimed and (
+        ability.spec is not None or ability.mana_ability or (keyword_lines and ability.keyword_line)
+        or _TOKEN_MANA_LINE_RE.match(body.strip()) is not None
+    ))
+
+
+#: The mana-ability reader (RULE 605) takes the printed number words, while the normalizer folded them to digits.
+_MANA_AMOUNT_WORDS = {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six"}
+_MANA_AMOUNT_RE = re.compile(r"\b(add |any )(\d)\b")
+
+
+def _mana_line_text(native: str, printed: str) -> str:
+    """A token's mana-ability line with its amount words restored ("add three mana of any one color"): the segmenter's
+    numeral form is not what the mana-ability reader accepts, so a mana line keeps the words it was printed with."""
+    if _TOKEN_MANA_LINE_RE.search(printed) is None:
+        return native
+    words = _MANA_AMOUNT_RE.sub(lambda m: m.group(1) + _MANA_AMOUNT_WORDS.get(m.group(2), m.group(2)), printed.rstrip(" ,.;"))
+    return re.sub(r": add ", ": Add ", words, count=1)  # the reader matches the printed capital "Add"
+
+
+def _recase_token_ability(text: str) -> str:
+    """The normalized (lower-case) ability line as printed: ``{T}`` symbols and a capital first letter."""
+    text = re.sub(r"\{([a-z0-9/]+)\}", lambda sym: "{" + sym.group(1).upper() + "}", text)
+    return text[:1].upper() + text[1:]
+
+
+def _named_token_ability_lines(abilities: Optional[str], equip: Optional[str]) -> Optional[list[str]]:
+    """The token's printed ability lines, or ``None`` (fail closed) when one is not modeled (RULE 113.1a)."""
+    bodies = re.findall(r'"([^"]+)"', abilities or "")
+    if equip:
+        bodies.append(equip)
+    lines: list[str] = []
+    for body in bodies:
+        if re.search(r'["\']|\bnamed ~', body):
+            return None  # a nested quoted ability (a granted ability inside the token's own) is not read here
+        ability = segment_line(body.rstrip(" ,.;"), allow_spell_effect=False, provenance=ParserProvenance())
+        if not token_ability_modeled(ability, body, keyword_lines=True):
+            return None
+        lines.append(_recase_token_ability(_mana_line_text(ability.native_oracle_text, body)))
+    return lines
+
+
+def _create_named_noncreature_token(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    mid = m.group("mid") or ""
+    colors, subtypes, _ = split_token_mid_words(mid)
+    snow = re.search(r"\bsnow\b", mid) is not None  # RULE 205.4a: a supertype, which the shared word split drops
+    lines = _named_token_ability_lines(m.group("abs"), m.groupdict().get("equip"))
+    if lines is None:
+        return None
+    type_word = (m.group("type") or "").strip()
+    if not type_word and "Equipment" not in subtypes:
+        return None  # a bare "<subtype> token" is a predefined or creature token, not this shape
+    name = (m.group("tname") or (subtypes[-1] if subtypes else "")).strip()
+    if not name or _TOKEN_NAME_TAIL_WORDS_RE.search(name):
+        return None  # nothing names the token (a bare "artifact token"), or the "name" runs into a timing clause
+    params: dict = {
+        "count": count_of(m.group("n")) if "n" in m.re.groupindex else 1,
+        "token_name": name.title(), "colors": colors, "subtypes": subtypes,
+        **({"oracle_text": "\n".join(lines)} if lines else {}),
+    }
+    if type_word == "enchantment":
+        params["is_enchantment"] = True
+    if snow:
+        params["snow"] = True
+    if m.group("tapped"):  # RULE 110.5a: enters tapped
+        params["tapped"] = True
+    if m.group("legendary"):
+        params["legendary"] = True
+    return [EffectSpec("create_token", params)]
 
 
 #: The one land-token ability printed today: "{T}: Add one mana of any color." (RULE 605.1a). Whole-ability match,
@@ -2454,6 +2560,10 @@ ROWS: list[EffectHandler] = [
         _create_token,
     ),
     EffectHandler("create_named_land_token", _CREATE_NAMED_LAND_TOKEN_RE, _create_named_land_token),
+    EffectHandler(
+        "create_named_noncreature_token", _CREATE_NAMED_NONCREATURE_TOKEN_RE, _create_named_noncreature_token,
+    ),
+    EffectHandler("create_name_first_token", _CREATE_NAME_FIRST_TOKEN_RE, _create_named_noncreature_token),
     EffectHandler(
         "create_named_token_quoted_cda",
         _CREATE_NAMED_TOKEN_QUOTED_CDA_RE,

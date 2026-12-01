@@ -3625,8 +3625,11 @@ class CreateTokenEffect(GameEffect):
         attach_host: Optional[str] = None,
         attach_target_kind: Optional[str] = None,
         attach_target_optional: bool = False,
+        snow: bool = False,
     ) -> None:
         super().__init__(source)
+        #: "create a colorless Snow artifact token named Icy Manalith" (RULE 205.4a): the Snow supertype.
+        self.snow = bool(snow)
         self.counts_by_player = counts_by_player
         self.simultaneous_creators = simultaneous_creators
         #: "…a 2/2 black Horror **enchantment creature** token" (Phenomenon Investigators).
@@ -3813,6 +3816,7 @@ class CreateTokenEffect(GameEffect):
                 vehicle=self.vehicle,
                 is_enchantment=self.is_enchantment,
                 is_land=self.is_land,
+                snow=self.snow,
             )
         controller_id = getattr(context, "acting_player_id", None) or (
             self.source.controller_id if self.source is not None
@@ -4886,9 +4890,18 @@ class _BecomeCopyBase(GameEffect):
         add_ability_lines: Optional[list[str]] = None,
         copy_of_sacrificed: bool = False,
         copy_of_revealed: bool = False,
+        set_power: Optional[int] = None,
+        set_toughness: Optional[int] = None,
+        creature_filter: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
         self.target = target
+        #: RULE 707.9b: "…except it's 4/4" (Hulkling, Volrath): base power/toughness the copy has instead of the copied ones.
+        self.set_power = set_power
+        self.set_toughness = set_toughness
+        #: "…a copy of another target **nonlegendary attacking** creature" / "target **Dinosaur** you control": the
+        #: same `TargetSpec.creature_filter` narrowing every other creature target carries.
+        self.creature_filter = dict(creature_filter) if creature_filter else None
         #: "…becomes a copy of the sacrificed creature" (The Ever-Changing 'Dane): the copiable values the cost's sacrifice
         #: stamped on the source (`RulesEngine.note_sacrificed`, RULE 608.2h last-known information).
         self.copy_of_sacrificed = bool(copy_of_sacrificed)
@@ -4904,7 +4917,7 @@ class _BecomeCopyBase(GameEffect):
         self.set_name = str(set_name) if set_name else None
         # ``exact_mana_value`` ("with mana value X", The Mycosynth Gardens): an int or the "x" sentinel.
         self.target_spec = (
-            None if self.previous_subject or self.copy_of_sacrificed or self.copy_of_revealed else TargetSpec(kind=target_kind, exact_mana_value=exact_mana_value, optional=optional)
+            None if self.previous_subject or self.copy_of_sacrificed or self.copy_of_revealed else TargetSpec(kind=target_kind, exact_mana_value=exact_mana_value, optional=optional, creature_filter=self.creature_filter)
         )
         self.add_types = list(add_types or [])
         self.add_subtypes = list(add_subtypes or [])
@@ -4957,6 +4970,8 @@ class _BecomeCopyBase(GameEffect):
             obj, target, self.add_types or None, self.add_subtypes or None,
             add_keywords=self.add_keywords or None, not_legendary=self.not_legendary,
             **({"add_ability_lines": added_lines} if added_lines else {}),
+            **({"set_power": self.set_power} if self.set_power is not None else {}),
+            **({"set_toughness": self.set_toughness} if self.set_toughness is not None else {}),
         )
         if self.set_name:
             import copy as _copy  # function-scoped: rename a shallow copy, never the shared printed `Card`

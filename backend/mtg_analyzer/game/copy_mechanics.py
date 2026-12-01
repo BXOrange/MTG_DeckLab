@@ -146,6 +146,8 @@ def become_copy(
     set_colors: Optional[list[str]] = None,
     duration: Optional[str] = None,
     add_ability_lines: Optional[list[str]] = None,
+    set_power: Optional[int] = None,
+    set_toughness: Optional[int] = None,
 ) -> None:
     """``obj`` itself becomes a copy of ``target`` (RULE 707.2).
 
@@ -188,6 +190,9 @@ def become_copy(
         add_types=add_types, add_subtypes=add_subtypes,
         only_types=only_types, add_keywords=add_keywords, not_legendary=not_legendary,
         set_colors=set_colors, add_ability_lines=add_ability_lines,
+        # RULE 707.9b: "except it's 4/4" overrides the copied P/T inside the copiable values themselves, so a
+        # further copy of this object is 4/4 too.
+        set_power=set_power, set_toughness=set_toughness,
     )
     # RULE 707.9: an added Legendary supertype is part of the copy.
     if any(t.lower() == "legendary" for t in (add_types or [])) and not not_legendary:

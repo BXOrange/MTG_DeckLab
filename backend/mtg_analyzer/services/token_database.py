@@ -31,6 +31,7 @@ own docstring for why it exists separately from the curated catalogue above.
 
 from __future__ import annotations
 
+import re
 import json
 from pathlib import Path
 from typing import Optional, Union
@@ -181,6 +182,15 @@ def jace_token_card() -> Card:
     )
 
 
+def _with_printed_equip(keywords: Optional[list[str]], oracle_text: str) -> list[str]:
+    """RULE 702.6: a token made from a quoted "...and equip {2}" has the printed Equip line but no Scryfall keywords entry,
+    which is what the keyword binder anchors on."""
+    result = list(keywords or [])
+    if re.search(r"^equip\b", oracle_text, re.IGNORECASE | re.MULTILINE) and "Equip" not in result:
+        result.append("Equip")
+    return result
+
+
 def synthesize_token_card(
     name: str,
     power: Optional[int] = None,
@@ -194,6 +204,7 @@ def synthesize_token_card(
     vehicle: bool = False,
     is_enchantment: bool = False,
     is_land: bool = False,
+    snow: bool = False,
 ) -> Card:
     """Build a `Card` *definition* for a token an effect creates on the fly.
 
@@ -240,7 +251,8 @@ def synthesize_token_card(
         kind = "Enchantment"  # RULE 303.7: a Role is an Aura enchantment token, never an artifact
     else:
         kind = "Artifact"
-    type_line = f"Token{' Legendary' if legendary else ''} {kind}"
+    # RULE 205.4a: Snow is a supertype, written before the card type ("Token Snow Artifact — Equipment").
+    type_line = f"Token{' Legendary' if legendary else ''}{' Snow' if snow else ''} {kind}"
     if subtypes:
         type_line += " — " + " ".join(s.capitalize() for s in subtypes)
     token_name = name or (subtypes[0] if subtypes else "Token")
@@ -262,7 +274,7 @@ def synthesize_token_card(
         vehicle_power=vehicle_power,
         vehicle_toughness=vehicle_toughness,
         color_identity=set(colors or []),
-        keywords=list(keywords or []),
+        keywords=_with_printed_equip(keywords, oracle_text),
         oracle_text=oracle_text,
         image_uri_small=art["image_uri_small"] if art else "",
         image_uri_normal=art["image_uri_normal"] if art else "",

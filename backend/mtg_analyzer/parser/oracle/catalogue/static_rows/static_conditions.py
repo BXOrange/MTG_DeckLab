@@ -683,7 +683,8 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
      lambda m: {"kind": "not", "condition": {"kind": "is_card_type", "card_type": m.group("ct").lower()}}),
     # PAR-242 (Sphinx of False Conclusions, Progenitor Mimic): "if ~ isn't a token" -- RULE 111.1 token status of the
     # source, the ``not`` combinator over the live `is_token` read.
-    (re.compile(r"(?:~|it)(?: isn't|'s not| is not) a token", re.I),
+    # "if they're not a token" (The Notary Hobbits, a card whose name is plural) is the same read of the source.
+    (re.compile(r"(?:~|it|they)(?: isn't| aren't|'s not|'re not| is not| are not) a token", re.I),
      lambda m: {"kind": "not", "condition": {"kind": "is_token"}}),
     # "if you attacked this turn" (Raid; 47 occurrences in PAR-62's
     # residual scan). This asks whether the ability controller declared any

@@ -10,6 +10,7 @@ from ..clause_reading import ClauseReading
 from ..clause_primitives import TARGET_PARAM_KEYS
 from ..count_phrase import parse_amount_phrase, parse_count_phrase
 from ..static_handlers import copy_exception_params
+from .damage_copy import copy_np_filter
 from ..subgrammars import (
     count_or_x_of,
     DEVOTION,
@@ -1759,6 +1760,37 @@ def _become_copy_of_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     )]
 
 
+#: PAR-297: the noun-phrase sibling of `_BECOME_COPY_RE` -- "~ / it becomes a copy of [up to one] [another] target <adjectives>
+#: <creature or subtype> [you control]" (Sunfrill Imitator's "another target Dinosaur you control", Tilonalli's Skinshifter's
+#: "another target nonlegendary attacking creature", Hulkling's "up to 1 other target creature"). The adjective / subtype
+#: vocabulary is the copy-token row's (`copy_np_filter`); a word outside it leaves the clause unclaimed. "it" is the
+#: ability's own source, so that spelling is offered only under a self-subject reading.
+_BECOME_COPY_NP_TAIL = (
+    r" becomes? a copy of (?P<upto>up to (?:1|one) )?(?P<another>another |other )?target "
+    r"(?P<adjs>(?:[a-z-]+ )*?)(?P<noun>[a-z-]+)(?P<you> you control)?"
+    r"(?P<eot> until end of turn)?(?:,? except (?P<tail>.+))?"
+)
+_BECOME_COPY_NP_RE = compile_clause(r"(?:(?:you may )?have )?~" + _BECOME_COPY_NP_TAIL)
+_BECOME_COPY_NP_IT_RE = compile_clause(r"(?:(?:you may )?have )?it" + _BECOME_COPY_NP_TAIL)
+
+
+def _become_copy_of_np(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    extra = _become_copy_params(m)
+    fragment = copy_np_filter(m.group("adjs"), m.group("noun"))
+    if extra is None or fragment is None:
+        return None
+    other = bool(m.group("another"))
+    kind = ("other_" if other else "") + ("creature_you_control" if m.group("you") else "creature")
+    params: dict = {"target_kind": kind, **extra}
+    if fragment:
+        params["creature_filter"] = fragment
+    if other:
+        params["excludes_source"] = True
+    if m.group("upto"):
+        params["optional"] = True
+    return [EffectSpec("become_copy_until_eot" if m.group("eot") else "become_copy_permanent", params)]
+
+
 #: "~ becomes a copy of **that creature / that card / it**[ until end of turn][, except …]" (Unstable Shapeshifter,
 #: Cemetery Puca, Vesuvan Drifter) — the copied object is not a target of this clause: the creature an earlier clause or
 #: the trigger's own subject named (`GameContext.previous_targets`, RULE 608.2c), read through the clause reading.
@@ -2349,6 +2381,13 @@ ROWS: list[EffectHandler] = [
         "become_copy_of_target",
         _BECOME_COPY_RE,
         _become_copy_of_target,
+    ),
+    EffectHandler(
+        "become_copy_of_np", _BECOME_COPY_NP_RE, _become_copy_of_np, fallback_for=("become_copy_of_target",),
+    ),
+    EffectHandler(
+        "become_copy_of_np_it", _BECOME_COPY_NP_IT_RE, _become_copy_of_np, requires=ClauseReading(self_subject=True),
+        fallback_for=("become_copy_of_target",),
     ),
     EffectHandler(
         "become_copy_of_previous_subject",

@@ -29,6 +29,7 @@ from ..catalogue.static_handlers import static_condition
 from ..spec import ParserProvenance
 from .segment_types import Segment
 from .effect_body import parse_effect_body
+from .trigger_heads import spell_self_copies_itself
 from .segment_forms import segment_line
 from .line_types import LineContext, LineMatcher
 from .line_rows_triggers import (
@@ -223,6 +224,7 @@ def segment_line_unsplit(
     raw = line.strip()
     if not raw:
         return Segment(raw=raw, claimed=True)  # blank lines are trivially covered
+    line = raw = spell_self_copies_itself(raw)
     ctx = LineContext(
         raw=raw, line=line, allow_spell_effect=allow_spell_effect, provenance=provenance, is_saga=is_saga
     )

@@ -348,6 +348,29 @@ FIRST_SPELL_OF_TURN_CAST_RE = re.compile(
 )
 
 
+#: The bare "it"/"them" of "create a token that's a copy of it" / "tokens that are copies of them".
+SELF_COPY_PRONOUN_RE = re.compile(
+    r"\b(?P<head>(?:token that'?s an? copy|tokens that are copies) of )(?:it|them)(?=\s*(?:\.|,\s*except\b|$))", re.IGNORECASE,
+)
+
+
+#: The head of a trigger whose subject is the ability's own source: "when ~ enters / dies / attacks / evolves", "when you cast this
+#: spell". Anything else ("whenever an opponent casts ...", "whenever another creature ...") leaves "it" to name another object.
+_SELF_TRIGGER_HEAD_RE = re.compile(r"^(?:when|whenever) (?:~|you cast (?:this spell|~))(?! or\b)(?: [a-z' ]+)?,\s", re.I)
+#: Words that introduce another object a bare "it" could name ("exile target creature. Create a token that's a copy of it").
+_OTHER_REFERENT_RE = re.compile(r"\b(?:target|exile|sacrifice|destroy|return|choose|reveal|search|each|every|for each|that (?:creature|card|permanent|artifact)|the exiled)\b", re.I)
+
+
+def spell_self_copies_itself(line: str) -> str:
+    """RULE 707.2: under a self-subject trigger head the bare pronoun of "create a token that's a copy of it" / "2 tokens that
+    are copies of it" is the ability's own source, the object the explicit "~" spelling names (Skitterbeam Battalion, Osgood,
+    Vaultborn Tyrant, The Notary Hobbits). A body that also mentions another object is left alone."""
+    head = _SELF_TRIGGER_HEAD_RE.match(line)
+    if head is None or _OTHER_REFERENT_RE.search(line[head.end():]):
+        return line
+    return SELF_COPY_PRONOUN_RE.sub(r"\g<head>~", line)
+
+
 def cast_trigger_segment(
     raw: str, subj: str, trigger_keys: dict[str, Any], body_text: str, provenance: ParserProvenance
 ) -> Segment:

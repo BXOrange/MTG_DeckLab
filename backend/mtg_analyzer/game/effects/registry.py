@@ -3516,6 +3516,8 @@ EffectRegistry.register(
         add_ability_lines=p.get("add_ability_lines"),
         copy_of_sacrificed=bool(p.get("copy_of_sacrificed", False)),
         copy_of_revealed=bool(p.get("copy_of_revealed", False)),
+        set_power=p.get("set_power"), set_toughness=p.get("set_toughness"),
+        creature_filter=p.get("creature_filter"),
     ),
 )
 EffectRegistry.register(
@@ -3553,6 +3555,8 @@ EffectRegistry.register(
         retain_trigger_index=p.get("retain_trigger_index"),
         add_ability_lines=p.get("add_ability_lines"),
         copy_of_sacrificed=bool(p.get("copy_of_sacrificed", False)),
+        set_power=p.get("set_power"), set_toughness=p.get("set_toughness"),
+        creature_filter=p.get("creature_filter"),
     ),
 )
 EffectRegistry.register(
@@ -3817,6 +3821,7 @@ EffectRegistry.register(
         vehicle=bool(p.get("vehicle", False)),
         is_enchantment=bool(p.get("is_enchantment", False)),
         is_land=bool(p.get("is_land", False)),
+        snow=bool(p.get("snow", False)),
         then_trigger=p.get("then_trigger"),
         then_trigger_condition=p.get("then_trigger_condition"),
     ),

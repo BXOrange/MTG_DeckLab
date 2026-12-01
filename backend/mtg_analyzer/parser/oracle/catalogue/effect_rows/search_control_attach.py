@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..clause_reading import ClauseReading
+from .damage_copy import copy_with_tail
 from ..name_atoms import CARD_NAME
 from ..clause_hooks import match_clause, parse_effect_body
 from typing import Any, Optional
@@ -2586,6 +2587,16 @@ def _kw_grant_unblockable_except_x(m: re.Match[str]) -> Optional[list[EffectSpec
     ]
 
 
+def _exile_dying_card_copy(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    tail = m.groupdict().get("except_tail")
+    copy = copy_with_tail(
+        {"target_kind": None, "referent": "trigger_event", "require_exiled_trigger_subject": True}, tail,
+    )
+    if copy is None:
+        return None
+    return [EffectSpec("exile", {"target_kind": "trigger_subject"}), *copy]
+
+
 ROWS: list[EffectHandler] = [
     EffectHandler(
         "exile_dying_card_copy_enchantment",
@@ -2596,6 +2607,16 @@ ROWS: list[EffectHandler] = [
                        "target_kind": None, "referent": "previous",
                        "require_exiled_trigger_subject": True, "only_types": ["Enchantment"],
                    })],
+        requires=ClauseReading(group_subject=True),
+    ),
+    # PAR-297 / RULE 707.9b: "[you may [pay N life and]] exile it. If you do, create a token that's a copy of that creature,
+    # except <tail>" (Brenard, Ginger Sculptor; Kinzu of the Bleak Coven; the hand-authored Nightmare Shepherd): the dying
+    # permanent is exiled from the graveyard, and the token copies it as it last existed on the battlefield (RULE 608.2h).
+    EffectHandler(
+        "exile_dying_card_copy_with_exceptions",
+        compile_clause(r"exile it\. if you do, create a token that'?s a copy of (?:that (?:creature|card)|it)"
+                       r"(?:,?\s+except (?P<except_tail>.+))?"),
+        lambda m: _exile_dying_card_copy(m),
         requires=ClauseReading(group_subject=True),
     ),
     # "Its controller may search their library for a basic land card, put

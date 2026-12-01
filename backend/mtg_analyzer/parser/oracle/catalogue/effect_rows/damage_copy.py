@@ -11,7 +11,7 @@ from ..named_groups import mass_damage_params
 from ..quantifier_scope import object_set
 from ..characteristic_phrase import parse_object_phrase
 from ..referent_condition import PRONOUN_NOUN_ALT
-from ..static_handlers import type_addition_params
+from ..static_handlers import granted_ability_line, type_addition_params
 from ..subgrammars import (
     COLOR_WORD_ALT,
     count_or_x_of,
@@ -32,6 +32,7 @@ from ..subtype_vocabulary import SUBTYPES
 from ...spec import EffectSpec
 from ..clause_hooks import match_clause, match_clause_once
 from ..clause_reading import ClauseReading
+from ..clause_primitives import split_keywords_with_parametric
 from .shared import (
     ANY_NUMBER_TARGET_CAP,
     BECOMES_TARGET_EVENT,
@@ -358,13 +359,19 @@ _COPY_EXCEPT_PT_RE = re.compile(
 #: The subject a copy-"except" piece may name for the copy: "it", "the token", or "they" (plural
 #: tokens). Read as "it" so one grammar serves all three.
 _COPY_EXCEPT_SUBJECT_RES = (
-    (re.compile(r"^(?:the token|they) (?:isn'?t|aren'?t|is not|are not) "), "it isn't "),
-    (re.compile(r"^(?:the token|they)(?:'re| is| are) "), "it's "),
-    (re.compile(r"^(?:the token|they) (?:has|have) "), "it has "),
+    (re.compile(r"^(?:the tokens?|the copy|they) (?:isn'?t|aren'?t|is not|are not) "), "it isn't "),
+    (re.compile(r"^(?:the tokens?|the copy|they)(?:'re| is| are) "), "it's "),
+    (re.compile(r"^(?:the tokens?|the copy|they) (?:has|have) "), "it has "),
 )
 
 
-def _copy_except_modifier(piece: str) -> Optional[dict]:
+#: RULE 707.9a: a quoted ability in a copy's "except" tail is one opaque piece (its own commas and "and"s are not
+#: connectors of the tail); `parse_copy_except_tail` sets each aside under this placeholder and the "it has"
+#: piece reads it back (`granted_ability_line` validates it through the ordinary ability grammar).
+_COPY_EXCEPT_QUOTED = "\x00quoted"
+
+
+def _copy_except_modifier(piece: str, quoted: tuple[str, ...] = ()) -> Optional[dict]:
     piece = piece.strip()
     piece = re.sub(r"\btheir\b", "its", piece)
     piece = re.sub(r"\bcreatures\b", "creature", piece)
@@ -378,11 +385,21 @@ def _copy_except_modifier(piece: str) -> Optional[dict]:
         piece = "it " + piece
     if piece == "it has haste":
         return {"haste": True}
-    keyword = re.fullmatch(r"it has (?P<words>[a-z ,]+)", piece)
+    granted = re.fullmatch(rf"it has {_COPY_EXCEPT_QUOTED}(?P<index>\d+)", piece)
+    if granted:
+        # RULE 707.9a/707.9b: the quoted ability becomes part of the copiable values (`Card.as_copy`), so a copy of
+        # the copy has it too.
+        line = granted_ability_line(quoted[int(granted.group("index"))])
+        return None if line is None else {"add_ability_lines": [line]}
+    keyword = re.fullmatch(r"it has (?P<words>[a-z0-9 ,]+)", piece)
     if keyword:
-        keywords = token_keywords(keyword.group("words"))
-        if keywords is not None:
-            return {"add_keywords": keywords}
+        split = split_keywords_with_parametric(keyword.group("words"))
+        if split is not None:
+            flags, parametric = split
+            # A parametric keyword ("toxic 1") rides as its printed text, as `Card.as_copy` re-reads it from there.
+            granted_keywords = [*flags, *(f"{p['name']} {p['n']}" for p in parametric)]
+            if granted_keywords:
+                return {"add_keywords": granted_keywords}
     if re.fullmatch(r"it isn'?t legendary|it'?s not legendary", piece):
         return {"not_legendary": True}
     if piece in ("it's legendary", "it is legendary"):
@@ -451,6 +468,13 @@ def _copy_except_modifier(piece: str) -> Optional[dict]:
 #: A comma is split first so a trailing "X, Y and Z" list's own "and" isn't
 #: mistaken for a second connector inside one already-split piece.
 def parse_copy_except_tail(tail: str) -> Optional[dict]:
+    quoted: list[str] = []
+
+    def _stash(q: re.Match[str]) -> str:
+        quoted.append(q.group(1))
+        return f"{_COPY_EXCEPT_QUOTED}{len(quoted) - 1}"
+
+    tail = re.sub(r'"([^"]*)"', _stash, tail)
     pieces: list[str] = []
     for chunk in re.split(r",\s*(?:and\s+)?", tail.strip()):
         # "…in addition to its other colors **and types**" is one phrase, not a connector (PAR-135).
@@ -459,7 +483,7 @@ def parse_copy_except_tail(tail: str) -> Optional[dict]:
         return None
     merged: dict = {}
     for piece in pieces:
-        extra = _copy_except_modifier(piece)
+        extra = _copy_except_modifier(piece, tuple(quoted))
         if extra is None:
             return None  # one unrecognised modifier fails the whole tail closed
         for key, value in extra.items():
@@ -476,7 +500,9 @@ def parse_copy_except_tail(tail: str) -> Optional[dict]:
 #: (optionally tapped / attacking) or a counted plural ("create 2 tokens that are copies of", "create X tokens
 #: that are copies of"). ``n`` is absent for the singular.
 _COPY_HEAD = (
-    r"create (?:an? (?P<ta>tapped and attacking |tapped |attacking )?token that'?s an? copy"
+    # "…dies, **you** create a token that's a copy of that creature" (Genestealer Patriarch, Supplant Form): the
+    # controller is the creator whether or not the card spells it out.
+    r"(?:you )?create (?:an? (?P<ta>tapped and attacking |tapped |attacking )?token that'?s an? copy"
     r"|(?P<n>\d+|x|two|three) (?P<tb>tapped and attacking |tapped |attacking )?tokens that are copies) of "
 )
 
@@ -529,7 +555,7 @@ _COPY_END_STEP_GRANT_RE = re.compile(
 )
 
 
-def _copy_with_tail(params: dict, tail: Optional[str]) -> Optional[list[EffectSpec]]:
+def copy_with_tail(params: dict, tail: Optional[str]) -> Optional[list[EffectSpec]]:
     """The `copy_permanent` spec for ``params`` with a copy-"except" ``tail`` folded in (PAR-142): the parsed
     modifiers, and — for a granted end-step clause — the delayed trigger that ends the copy. ``None`` (fail
     closed) when any piece of the tail is unrecognised."""
@@ -571,7 +597,7 @@ def _copy_permanent(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     state_filter = resolve_target_creature_state_filter(m.group("target"))
     if state_filter:
         params["creature_filter"] = state_filter  # "target nonlegendary creature" (Kiki-Jiki)
-    return _copy_with_tail(params, m.groupdict().get("except_tail"))
+    return copy_with_tail(params, m.groupdict().get("except_tail"))
 
 
 #: PAR-153: the noun-phrase axis of a copy's target that `TARGET` has no row for — a creature **subtype** as the noun
@@ -593,7 +619,7 @@ _COPY_NP_STATE_WORDS: dict[str, dict] = {
 }
 
 
-def _copy_np_filter(adjs: str, noun: str) -> Optional[dict]:
+def copy_np_filter(adjs: str, noun: str) -> Optional[dict]:
     """The ``creature_filter`` of ``<adjectives> <noun>`` (``None`` = a word outside the vocabulary)."""
 
     fragment: dict = {}
@@ -613,7 +639,7 @@ def _copy_np_filter(adjs: str, noun: str) -> Optional[dict]:
 
 
 def _copy_permanent_np(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    fragment = _copy_np_filter(m.group("adjs"), m.group("noun"))
+    fragment = copy_np_filter(m.group("adjs"), m.group("noun"))
     head = _copy_head_params(m)
     if fragment is None or head is None:
         return None
@@ -628,7 +654,7 @@ def _copy_permanent_np(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if m.groupdict().get("and_ta"):
         params["tapped"] = True
         params["attacking"] = True
-    return _copy_with_tail(params, m.groupdict().get("except_tail"))
+    return copy_with_tail(params, m.groupdict().get("except_tail"))
 
 
 #: PAR-153: "…a copy of **the exiled card**, except it's an Illusion in addition to its other types" (Phantom Steed)
@@ -647,7 +673,7 @@ def _copy_exiled_card(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if m.groupdict().get("and_ta"):
         params["tapped"] = True
         params["attacking"] = True
-    return _copy_with_tail(params, m.groupdict().get("except_tail"))
+    return copy_with_tail(params, m.groupdict().get("except_tail"))
 
 
 #: PAR-153: "create X tokens that are copies of **it** and that are tapped and attacking" in a "whenever ~ …"
@@ -663,15 +689,30 @@ def _copy_self_it(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if head is None:
         return None
     if not (m.groupdict().get("and_ta") or m.groupdict().get("ta") or m.groupdict().get("tb")):
-        # Only the attack-time shape: a bare "create a token that's a copy of it" is a cast trigger's copy of the
-        # *spell* ("When you cast this spell …", Osgood) and a counted "two tokens that are copies of it" copies a
-        # prototyped permanent (Skitterbeam Battalion) -- neither is this row's reading.
+        # Only the attack-time shape: a bare "create a token that's a copy of it" may name the *spell* a cast trigger fired
+        # for, so the source's own copies are spelled "~" by the segmenter (`trigger_heads.SELF_COPY_PRONOUN_RE`).
         return None
     params: dict = {"target_kind": None, "referent": "source", **head}
     if m.groupdict().get("and_ta"):
         params["tapped"] = True
         params["attacking"] = True
-    return _copy_with_tail(params, m.groupdict().get("except_tail"))
+    return copy_with_tail(params, m.groupdict().get("except_tail"))
+
+
+#: RULE 303.4 / 707.2: "create a token that's a copy of **enchanted creature / artifact**[, except <tail>]" (Followed
+#: Footsteps, Mirrorhall Mimic's Ghastly Mimicry, Mechanized Production): the copied object is whatever the Aura is attached
+#: to as the ability resolves, never a target (`CopyPermanentEffect` ``target_kind="attached_permanent"``, the mode
+#: Helm of the Host's hand-authored "equipped creature" copy uses).
+_COPY_ENCHANTED_RE = compile_clause(
+    rf"{_COPY_HEAD}enchanted (?:creature|artifact|permanent)(?:,?\s+except (?P<except_tail>.+))?"
+)
+
+
+def _copy_enchanted(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    head = _copy_head_params(m)
+    if head is None:
+        return None
+    return copy_with_tail({"target_kind": "attached_permanent", **head}, m.groupdict().get("except_tail"))
 
 
 #: PAR-153 (Calamity, Galloping Inferno): "choose a nonlegendary creature that saddled it this turn and create a tapped
@@ -776,7 +817,7 @@ def _copy_permanent_previous(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if m.groupdict().get("and_ta"):
         params["tapped"] = True
         params["attacking"] = True
-    return _copy_with_tail(params, m.groupdict().get("except_tail"))
+    return copy_with_tail(params, m.groupdict().get("except_tail"))
 
 
 #: PAR-124: the RULE 603.1 group-subject sibling of `_COPY_PERMANENT_
@@ -801,7 +842,7 @@ def _copy_permanent_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if head is None:
         return None
     params: dict = {"target_kind": None, "referent": "trigger_event", **head}
-    return _copy_with_tail(params, m.groupdict().get("except_tail"))
+    return copy_with_tail(params, m.groupdict().get("except_tail"))
 
 
 #: "create a token that's [a] [tapped and attacking] copy of `<a specific
@@ -2168,6 +2209,7 @@ ROWS: list[EffectHandler] = [
     # PAR-153: the noun-phrase axis `TARGET` lacks (creature-subtype noun, stacked adjectives, "other than ~").
     EffectHandler("copy_permanent_np", _COPY_NP_RE, _copy_permanent_np),
     EffectHandler("copy_exiled_card", _COPY_EXILED_CARD_RE, _copy_exiled_card),
+    EffectHandler("copy_enchanted", _COPY_ENCHANTED_RE, _copy_enchanted),
     EffectHandler("choose_saddler_copy", _CHOOSE_SADDLER_COPY_RE, _choose_saddler_copy),
     EffectHandler("copy_self_it", _COPY_SELF_IT_RE, _copy_self_it, requires=ClauseReading(self_subject=True)),
 

@@ -10,6 +10,7 @@ copy_permanent
 copy_self
 copy_permanent_np
 copy_exiled_card
+copy_enchanted
 choose_saddler_copy
 copy_self_it
 copy_permanent_previous
@@ -383,6 +384,7 @@ exile_trigger_controller_graveyard
 exile_all_graveyards
 exile_with_counters
 exile_dying_card_copy_enchantment
+exile_dying_card_copy_with_exceptions
 destroy_controller_search_basic_land
 search_put_then_shuffle_share_type
 elfhame_sanctuary
@@ -834,6 +836,8 @@ goad_up_to_x
 goad_that_player
 mirror_produced_mana
 become_copy_of_target
+become_copy_of_np
+become_copy_of_np_it
 become_copy_of_previous_subject
 become_copy_group_of_previous_subject
 become_copy_of_sacrificed
@@ -938,6 +942,8 @@ create_token_number_equal_devotion
 create_token_quoted_cda
 create_token
 create_named_land_token
+create_named_noncreature_token
+create_name_first_token
 create_named_token_quoted_cda
 create_named_legendary_token
 create_named_then_create_token_and_attach

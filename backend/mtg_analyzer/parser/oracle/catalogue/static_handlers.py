@@ -282,6 +282,7 @@ from .static_rows.enter_choices import (  # noqa: F401
     enter_as_copy_specs,
     enter_as_copy_tail,
     enter_choice_specs,
+    granted_ability_line,
 )
 from .static_rows.matcher_types import claim  # noqa: F401
 

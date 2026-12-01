@@ -79,7 +79,7 @@ _ENTER_AS_COPY_POOLS: dict[str, str] = {
 _QUOTED_PLACEHOLDER = "\x00quoted"
 
 
-def _granted_ability_line(body: str) -> Optional[str]:
+def granted_ability_line(body: str) -> Optional[str]:
     """The quoted ability of "except it has \"<ability>\"" when the ordinary ability grammar fully models it, else
     ``None`` (RULE 707.9a). Validated through the same ``segment_line`` path any ability line takes, so a body nothing
     models never leaves the copy silently without it."""
@@ -156,7 +156,7 @@ def enter_as_copy_tail(tail: str) -> Optional[dict]:
             continue
         m = re.fullmatch(rf"it has {_QUOTED_PLACEHOLDER}(?P<index>\d+)", piece)
         if m is not None:
-            line = _granted_ability_line(quoted[int(m.group("index"))])
+            line = granted_ability_line(quoted[int(m.group("index"))])
             if line is None:
                 return None
             params["add_ability_lines"] = [*params.get("add_ability_lines", []), line]
@@ -187,12 +187,24 @@ def copy_exception_params(tail: str) -> Optional[dict]:
     if keep_own is not None:
         params["keep_own_abilities"] = True
         tail = (tail[: keep_own.start()] + tail[keep_own.end():]).strip(" ,.")
+    base_pt = _COPY_BASE_PT_PIECE_RE.search(tail)
+    if base_pt is not None:
+        # RULE 707.9b: "it's 4/4" (Hulkling, Volrath) is a base power/toughness inside the copiable values. Only this
+        # become-a-copy effect carries it (`EnterAsCopyReplacement` has no such param), so it is read here and not in
+        # the shared enter-as-copy vocabulary below.
+        params["set_power"], params["set_toughness"] = int(base_pt.group("p")), int(base_pt.group("t"))
+        tail = (tail[: base_pt.start()] + tail[base_pt.end():]).strip(" ,")
+        tail = re.sub(r"^(?:and\s+)+|\s+and\s*$", "", tail).strip(" ,")
     if tail:
         extra = enter_as_copy_tail(tail)
         if extra is None or "extra_counters_from_x" in extra:
             return None
         params.update(extra)
     return params
+
+
+#: One "it's N/N" piece of a become-a-copy tail with the connector that follows (or precedes) it.
+_COPY_BASE_PT_PIECE_RE = re.compile(r"(?:^|(?<=, )|(?<= and ))it'?s (?P<p>\d+)/(?P<t>\d+)(?:,\s*(?:and\s+)?|\s+and\s+|$)")
 
 
 def enter_as_copy_specs(clause: str) -> Optional[list[EffectSpec]]:

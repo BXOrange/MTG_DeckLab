@@ -654,10 +654,12 @@ class GameContext:
         add_keywords: Optional[list] = None,
         not_legendary: bool = False,
         add_ability_lines: Optional[list] = None,
+        set_power: Optional[int] = None,
+        set_toughness: Optional[int] = None,
     ) -> None:
         self.engine.become_copy(
             obj, target, add_types, add_subtypes, add_keywords=add_keywords, not_legendary=not_legendary,
-            add_ability_lines=add_ability_lines,
+            add_ability_lines=add_ability_lines, set_power=set_power, set_toughness=set_toughness,
         )
 
     def become_copy_until_end_of_turn(
@@ -669,10 +671,12 @@ class GameContext:
         add_keywords: Optional[list] = None,
         not_legendary: bool = False,
         add_ability_lines: Optional[list] = None,
+        set_power: Optional[int] = None,
+        set_toughness: Optional[int] = None,
     ) -> None:
         self.engine.become_copy_until_end_of_turn(
             obj, target, add_types, add_subtypes, add_keywords=add_keywords, not_legendary=not_legendary,
-            add_ability_lines=add_ability_lines,
+            add_ability_lines=add_ability_lines, set_power=set_power, set_toughness=set_toughness,
         )
 
     def set_copy_target(self, obj: "GameObject", target: "GameObject") -> None:
