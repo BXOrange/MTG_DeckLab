@@ -417,6 +417,11 @@ class ActivationCost:
     #: since these all pitch a specific basic land rather than a colored
     #: card. Alt-cast-only, same as every other RULE 118.9 field here.
     discard_land_type: Optional[str] = None
+    #: PAR-299 (Invigorate, Reverent Silence, Skyshroud Cutter): "...you may have `<an opponent | each other player>`
+    #: gain N life" rather than pay the mana cost (RULE 118.9) -- ``(scope, N)`` with scope ``opponent`` or
+    #: ``each_other``. Another player's life gain is the payment (RULE 118.3); a player who can't gain life makes it
+    #: unpayable (`GameEngine._others_gain_life_payable`). Alt-cast-only.
+    others_gain_life: Optional[tuple[str, int]] = None
     #: PAR-19: "Spend only mana produced by Treasures to cast it this way."
     #: (Security Rhox) — scopes an alt-cast ``mana`` payment (RULE 118.9) to
     #: one `game/mana_abilities.py` `MANA_SOURCE_KINDS` bucket
@@ -803,6 +808,7 @@ class ActivationCost:
             or self.sacrifice_with_self
             or self.exile_creature
             or self.pay_life
+            or self.others_gain_life
             or self.pay_energy
             or self.pay_land_drops
             or self.discard
@@ -1001,6 +1007,9 @@ class ActivationCost:
             parts.append(f"Exile {count} {color} card(s) from your hand")
         if self.discard_land_type:
             parts.append(f"Discard a {self.discard_land_type.capitalize()} card")
+        if self.others_gain_life:
+            scope, amount = self.others_gain_life
+            parts.append(f"{'An opponent' if scope == 'opponent' else 'Each other player'} gains {amount} life")
         if self.loyalty is not None:
             parts.append(f"[{'+' if self.loyalty >= 0 else ''}{self.loyalty}]")
         if self.crew_power:
@@ -1091,6 +1100,7 @@ class ActivationCost:
                 list(self.exile_hand_card_color_count) if self.exile_hand_card_color_count else None
             ),
             "discard_land_type": self.discard_land_type,
+            "others_gain_life": list(self.others_gain_life) if self.others_gain_life else None,
             "mana_source_kind": self.mana_source_kind,
             "loyalty": self.loyalty,
             "loyalty_is_x": self.loyalty_is_x,
@@ -1342,6 +1352,9 @@ def parse_activation_cost(
         parsed.exile_hand_card_color_count = (int(count), str(color))
     if cost.get("discard_land_type"):
         parsed.discard_land_type = str(cost["discard_land_type"])
+    if cost.get("others_gain_life"):
+        scope, amount = cost["others_gain_life"]
+        parsed.others_gain_life = (str(scope), int(amount))
     if cost.get("mana_source_kind"):
         parsed.mana_source_kind = str(cost["mana_source_kind"])
     if "minimum_x" in cost:

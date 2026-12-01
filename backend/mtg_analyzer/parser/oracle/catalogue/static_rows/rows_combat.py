@@ -79,6 +79,27 @@ _BLOCK_SHADOW_RE = re.compile(
 )
 
 
+#: RULE 702.11b + 609.4 (Glaring Spotlight, Kaya, Bane of the Dead, Detection Tower): "[your opponents and] <creatures |
+#: permanents> your opponents control with hexproof can be the targets of spells and abilities you control as though
+#: they didn't have hexproof." -- a targeting permission for the controller's own spells and abilities.
+HEXPROOF_IGNORED_BODY = (
+    r"(?:(?P<players>your opponents and) )?(?P<what>creatures|permanents) your opponents control with hexproof "
+    r"can be the targets of spells and abilities you control as though they didn'?t have hexproof"
+)
+_HEXPROOF_IGNORED_RE = re.compile(HEXPROOF_IGNORED_BODY, re.IGNORECASE)
+
+
+def hexproof_ignored_params(m: "re.Match[str]") -> dict:
+    return {"players": bool(m.group("players")), "scope": "creature" if m.group("what").lower() == "creatures" else "permanent"}
+
+
+def static_hexproof_ignored(ctx: StaticContext) -> StaticResult:
+    m = _HEXPROOF_IGNORED_RE.fullmatch(ctx.text.strip().rstrip("."))
+    if m is None:
+        return None
+    return [EffectSpec("hexproof_ignored_permission", hexproof_ignored_params(m))]
+
+
 def static_landwalk_ignored(ctx: StaticContext) -> StaticResult:
     m = _LANDWALK_IGNORED_RE.fullmatch(ctx.text)
     if m is None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..clause_reading import ClauseReading
+from .costs_mana_limits import activation_condition_dict
 
 import re
 
@@ -770,6 +771,48 @@ def _play_window_previous(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if m.group("wild"):
         params["mana_wildcard"] = "color"
     return [EffectSpec("grant_play_window_previous_exiled", params)]
+
+
+#: PAR-299 (Boros Strike-Captain, Goblin Researcher, Neyali): the standing play permission after "exile the top card of
+#: your library" -- "During any turn you attacked with <3 or more creatures | a token | ~>, you may play that card." The
+#: permission has no clock of its own (the card stays exiled), it simply works on every turn the attack history holds
+#: (RULE 508.1a declared attackers; the exiled card keeps the permission after the attacker leaves, RULE 400.7 only ends
+#: it with the exiled card's own zone change).  Standing `exile_cast_condition` gate over the pool the exile clause left.
+_ATTACKED_WITH_WINDOW_RE = compile_clause(
+    r"during any turn you attacked with (?:(?P<n>\d+) or more creatures|(?P<token>a token)|(?P<source>~)), "
+    r"you may play (?:that card|it)"
+)
+
+
+def _attacked_with_window(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    if m.group("source"):
+        condition = {"kind": "you_attacked_with_this_turn", "scope": "source"}
+    else:
+        condition = {"kind": "you_attacked_with_this_turn", "scope": "token" if m.group("token") else "creature",
+                     "min": int(m.group("n") or 1)}
+    return [EffectSpec("grant_conditional_cast_from_exile", {"all_cards": True, "condition": condition})]
+
+
+#: PAR-299 (Clive's Hideaway, Collector's Cage, Howltooth Hollow, Rabble Rousing, Shelldock Isle): the Hideaway payoff
+#: "[Then if <condition>,] you may play the exiled card without paying its mana cost [if <condition>]" -- the shared
+#: `play_hideaway_card` effect (RULE 607.2a linked exile, 608.2g), gated by the shared condition vocabulary.
+_PLAY_HIDEAWAY_RE = compile_clause(
+    r"(?:(?:then )?if (?P<lead>[^,]+), )?(?:you may )?play the exiled card without paying its mana cost"
+    r"(?: if (?P<tail>.+))?"
+)
+
+
+def _play_hideaway(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    text = m.group("lead") or m.group("tail")
+    if m.group("lead") and m.group("tail"):
+        return None
+    params: dict = {}
+    if text:
+        condition = activation_condition_dict(text)
+        if condition is None:
+            return None
+        params["condition"] = condition
+    return [EffectSpec("play_hideaway_card", params)]
 
 
 #: PAR-167: an exile clause plus the casting window it opens ("Exile the top 4 cards of your library. Until end of turn,
@@ -2243,6 +2286,8 @@ ROWS: list[EffectHandler] = [
         _PLAY_WINDOW_PREVIOUS_RE,
         _play_window_previous,
     ),
+    EffectHandler("attacked_with_window", _ATTACKED_WITH_WINDOW_RE, _attacked_with_window),
+    EffectHandler("play_hideaway", _PLAY_HIDEAWAY_RE, _play_hideaway),
     # PAR-167: the exile clause plus a casting window over its pool (cast/play, filter, free or wild mana, window).
     EffectHandler("linked_exile_move", compile_clause(r"(?:return|put) [^.]+exiled with (?:~|it) [^.]+\.?"),
                   lambda m: parse_linked_move(m.group(0))),

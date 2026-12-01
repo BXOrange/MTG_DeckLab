@@ -367,6 +367,15 @@ def players_attacked(events: Events) -> "set[str]":
             if e.type == EventType.ATTACKS and e.get("declared") and e.get("player_id") is not None}
 
 
+def attackers_declared(events: Events, player_id: str) -> "dict[int, tuple[Optional[int], bool]]":
+    """Creatures ``player_id`` declared as attackers this turn (RULE 508.1a): instance id -> (zone incarnation,
+    whether it is a token). Keyed by object, so a creature attacking in two combats counts once; a creature put onto
+    the battlefield attacking (RULE 508.4) was never declared, so its undeclared ATTACKS event adds nothing."""
+    return {e.get("instance_id"): (e.get("zone_incarnation"), bool(e.get("is_token")))
+            for e in events
+            if e.type == EventType.ATTACKS and e.get("declared") and e.get("player_id") == player_id}
+
+
 def opponents_attacked(events: Events) -> "defaultdict[str, set[str]]":
     """Opponents each player attacked this turn (Battlefront): attacker -> defending players.
 

@@ -2234,6 +2234,10 @@ class GameState:
         """Players who declared an attacker this turn (RULE 508.1a; Raid)."""
         return turn_history.players_attacked(self.events_this_turn())
 
+    def attackers_declared_this_turn(self, player_id: str) -> "dict[int, tuple[Optional[int], bool]]":
+        """Creatures ``player_id`` declared as attackers this turn (RULE 508.1a)."""
+        return turn_history.attackers_declared(self.events_this_turn(), player_id)
+
     @property
     def opponents_attacked_this_turn(self) -> dict[str, set[str]]:
         """Defending players each attacker attacked this turn (Battlefront; RULE 508.1a)."""

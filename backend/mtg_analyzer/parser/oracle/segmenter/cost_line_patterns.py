@@ -571,6 +571,14 @@ ALT_COST_PAY_LIFE_IF_CONTROL_LAND_RE = re.compile(
     r"rather than pay this spell'?s mana cost\.?\s*$",
     re.IGNORECASE,
 )
+#: PAR-299 (Invigorate, Reverent Silence, Skyshroud Cutter): "If you control a `<land type>`, rather than pay this spell's
+#: mana cost, you may have `<an opponent | each other player>` gain `<N>` life." -- `AbilitySpec.alt_cost`'s
+#: ``others_gain_life`` key (RULE 118.9; the payment is another player's life gain, RULE 118.3).
+ALT_COST_OTHERS_GAIN_LIFE_IF_CONTROL_LAND_RE = re.compile(
+    r"^if you control an? (?P<land>[a-z]+), rather than pay this spell'?s mana cost, you may have "
+    r"(?P<who>an opponent|each other player) gain (?P<n>\d+) life\.?\s*$",
+    re.IGNORECASE,
+)
 #: RULE 118.9's plain, unconditional form — "You may pay `<mana>` rather
 #: than pay this spell's mana cost." (the Bringer cycle — five-color
 #: {W}{U}{B}{R}{G} — among others) is a genuinely *different fixed cost*,

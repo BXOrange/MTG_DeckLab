@@ -4067,6 +4067,8 @@ class CastingMixin:
         # RULE 122: "pay eight {E} rather than pay the mana cost" (Nissa, Worldsoul Speaker).
         if cost.pay_energy and player.counters.get("energy", 0) < cost.pay_energy:
             return False
+        if cost.others_gain_life and not self._others_gain_life_recipients(player, cost.others_gain_life[0]):
+            return False
         if cost.return_to_hand and self._return_to_hand_candidate(player, cost.return_to_hand) is None:
             return False
         if cost.sacrifice and self._sacrifice_candidate(player, obj, cost.sacrifice) is None:
@@ -4102,6 +4104,19 @@ class CastingMixin:
         ):
             return False
         return True
+    def _others_gain_life_recipients(self, player: Player, scope: str) -> list[Player]:
+        """PAR-299 (Invigorate cycle, RULE 118.9 / 118.3): the players an alternative cost "have an opponent / each other
+        player gain N life" makes gain life, or ``[]`` when it can't be paid. A player who "can't gain life" (a standing
+        static, or a this-turn prevention) can't be made to (Invigorate ruling); a replaced gain can. "An opponent" is
+        the first living opponent in turn order who can gain life (no announced choice yet); "each other player" needs
+        every one of them able to."""
+        others = [p for p in self.state.living_players() if p.id != player.id]
+        able = [p for p in others if not continuous.life_gain_prohibited_for(self.state, p)
+                and not any(getattr(e, "life_gain_prevention_shield", False) for e in p.player_effects)]
+        if scope == "opponent":
+            return able[:1]
+        return able if others and len(able) == len(others) else []
+
     def _pay_alt_cast_cost(
         self, player: Player, obj: GameObject, cost: Optional["ActivationCost"]
     ) -> Optional[dict]:
@@ -4127,6 +4142,10 @@ class CastingMixin:
             self.rules.lose_life(player, cost.pay_life, cause="cost")
         if cost.pay_energy:
             self.rules.add_player_counters(player, -cost.pay_energy, "energy")
+        if cost.others_gain_life:
+            scope, amount = cost.others_gain_life
+            for recipient in self._others_gain_life_recipients(player, scope):
+                self.rules.gain_life(recipient, amount)  # RULE 118.3: a replaced gain (Sulfuric Vortex) still pays
         grant_key = getattr(cost, "grant_key", None)
         if grant_key is not None:  # a "once during each of your turns" granted alternative cost is spent
             self.state.once_per_turn_grants_used[grant_key] = self.state.internal_turn.number

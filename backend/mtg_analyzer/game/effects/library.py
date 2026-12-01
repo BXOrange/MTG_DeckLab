@@ -1677,6 +1677,28 @@ class GrantPlayerHexproofEffect(GameEffect):
             player.player_effects.append(marker)
 
 
+class GrantHexproofIgnoredEffect(GameEffect):
+    """RULE 702.11b + 609.4 (Detection Tower): until end of turn the controller's spells and abilities may target
+    opponents and their permanents "as though they didn't have hexproof". A marker on the controller's
+    `Player.player_effects` (the resolving ability is gone by the time anything is targeted), read live by
+    `continuous.hexproof_ignored_for` so objects that arrive later in the turn are covered; swept at cleanup."""
+
+    hexproof_ignored = True
+
+    def __init__(self, players: bool = True, scope: str = "creature", source: Optional["GameObject"] = None) -> None:
+        super().__init__(source)
+        self.players = bool(players)
+        self.scope = scope
+        self.expires_turn: Optional[int] = None
+
+    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        player = _controller_of(self.source, context)
+        if player is not None:
+            marker = GrantHexproofIgnoredEffect(self.players, self.scope, self.source)
+            marker.expires_turn = context.state.internal_turn.number
+            player.player_effects.append(marker)
+
+
 class PlayerShieldEffect(GameEffect):
     """Teferi's Protection's player-scoped half: "your life total can't
     change and you gain protection from everything", until your next turn

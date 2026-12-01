@@ -5189,6 +5189,20 @@ EffectRegistry.register(
 )
 EffectRegistry.register("grant_player_hexproof_until_eot", lambda p: GrantPlayerHexproofEffect())
 EffectRegistry.register(
+    # "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells
+    # and abilities you control as though they didn't have hexproof." (Detection Tower) -- see `GrantHexproofIgnoredEffect`.
+    "grant_hexproof_ignored_until_eot",
+    lambda p: GrantHexproofIgnoredEffect(players=bool(p.get("players", False)), scope=str(p.get("scope", "creature"))),
+)
+EffectRegistry.register(
+    # "[Your opponents and] creatures | permanents your opponents control with hexproof can be the targets of spells and
+    # abilities you control as though they didn't have hexproof." (Glaring Spotlight, Kaya, Bane of the Dead) -- a
+    # standing permission read by `continuous.hexproof_ignored_for`; not a RULE 613 layer.
+    "hexproof_ignored_permission",
+    lambda p: StaticAbility("hexproof_ignored", affects="self",
+                            params={"players": bool(p.get("players", False)), "scope": str(p.get("scope", "creature"))}),
+)
+EffectRegistry.register(
     # "You have hexproof." (Shalai, Voice of Plenty) — a static read by
     # `continuous.player_has_hexproof`; see its docstring.
     "player_hexproof",

@@ -61,24 +61,32 @@ def parse_granted_alt_cast_cost(text: str) -> Optional[list[EffectSpec]]:
 
 
 _FREE_CAST_RE = re.compile(
-    r"(?P<once>once (?:each turn|during each of your turns)), you may cast (?:an? )?(?P<what>[a-z, ]*?)\s*spells? "
-    r"from your hand without paying its mana cost",
+    r"(?:(?P<once>once (?:each turn|during each of your turns)), )?you may cast (?:an? )?(?P<what>[a-z, ]*?)\s*spells? "
+    r"(?P<hand>from your hand )?without paying (?:its|their) mana costs?",
     re.IGNORECASE,
 )
 
 
 def parse_granted_free_cast(text: str) -> Optional[list[EffectSpec]]:
     """"Once during each of your turns, you may cast `<kind>` spells from your hand without paying its mana cost."
-    (Vision, Spectral Synthezoid; Zaffai and the Tempests) -> the `free_cast_permission` spec, or ``None``."""
+    (Vision, Spectral Synthezoid; Zaffai and the Tempests) -> the `free_cast_permission` spec, or ``None``. PAR-299 round 4:
+    the unlimited standing form "You may cast [<kind>] spells [from your hand] without paying their mana costs."
+    (Omniscience, Dracogenesis) is the same spec without the once-per-turn cap."""
     match = _FREE_CAST_RE.fullmatch(text.strip().rstrip("."))
     if match is None:
         return None
     criteria = spell_criteria(match.group("what"))
     if criteria is None:
         return None
-    params: dict = {"once_per_turn": True, "from_hand": True}
+    if match.group("once") and not match.group("hand"):
+        return None  # the once-per-turn forms printed so far all name the hand
+    params: dict = {}
+    if match.group("once"):
+        params.update(once_per_turn=True)
+    if match.group("hand"):
+        params["from_hand"] = True
     if criteria:
         params["spell_criteria"] = criteria
-    if "your turns" in match.group("once"):
+    if match.group("once") and "your turns" in match.group("once"):
         params["only_your_turn"] = True
     return [EffectSpec("free_cast_permission", params)]

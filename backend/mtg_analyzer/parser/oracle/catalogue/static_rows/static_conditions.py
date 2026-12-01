@@ -1027,6 +1027,12 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     # PAR-286, RULE 603.8: "a player has no cards in hand" (Veiled Crocodile) -- true when any player, you included, holds none.
     (re.compile(r"a player has no cards in (?:their )?hand", re.I),
      lambda m: {"kind": "any_player_cards_in_hand_at_most", "amount": 0}),
+    # PAR-299 (Howltooth Hollow, Shelldock Isle), RULE 402 / 401: the hideaway-play gates "each player has no cards in hand"
+    # and "a library has N or fewer cards in it" (any player's library, you included).
+    (re.compile(r"each player has no cards in (?:their )?hand", re.I),
+     lambda m: {"kind": "each_player_cards_in_hand_at_most", "amount": 0}),
+    (re.compile(r"a library has (?P<n>\d+) or fewer cards in it", re.I),
+     lambda m: {"kind": "any_library_cards_at_most", "amount": int(m.group("n"))}),
     # "an opponent controls a multicolored permanent" (Ghostfire Slice) —
     # `opponent_count`'s sibling to the "you control a/an `<x>`" row above.
     (re.compile(r"an opponent controls (?:a|an) (?P<what>[a-z0-9 ]+)", re.I),

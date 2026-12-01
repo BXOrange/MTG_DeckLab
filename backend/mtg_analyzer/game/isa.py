@@ -951,6 +951,7 @@ _ALIAS_TYPES: dict[str, str] = {
     "grant_bound_trigger_doubler": "create_continuous_effect",
     "grant_next_undaunted": "create_continuous_effect",
     "grant_owned_card_type": "create_continuous_effect",
+    "grant_hexproof_ignored_until_eot": "create_continuous_effect",
     "grant_player_hexproof_until_eot": "create_continuous_effect",
     "grant_spell_keyword": "create_continuous_effect",
     "homura_return_flipped": "move_object",
@@ -1158,7 +1159,7 @@ _STATIC_TYPES: frozenset[str] = frozenset({
     "no_untap", "no_untap_optional", "untap_each_untap_step", "activate_as_though_haste", "player_cast_restriction", "pt_cda",
     "self_graveyard_or_exile_cast_permission", "set_max_life_total",
     "sorcery_speed_only", "top_library_permission", "trigger_prohibition", "proliferate_twice", "pip_life_option", "lands_enter_untapped",
-    "untap_cap", "player_hexproof", "spend_mana_as_any_color",
+    "untap_cap", "player_hexproof", "hexproof_ignored_permission", "spend_mana_as_any_color",
     # Aminatou, Veil Piercer's granted Miracle / Fear of Sleep Paralysis's stun-counter lock.
     "grant_miracle", "stun_counters_cant_be_removed",
 })

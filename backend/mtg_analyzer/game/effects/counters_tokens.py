@@ -995,6 +995,11 @@ class GrantConditionalCastFromExileEffect(GameEffect):
                 if self.any_color:
                     context.state.mana_wildcard_permission[obj.instance_id] = "color"
                 condition = dict(self.condition)
+                if condition.get("scope") == "source" and self.source is not None:
+                    # PAR-299 (Goblin Researcher): "attacked with ~" names this very object (RULE 400.7), which stays
+                    # the referent after it leaves the battlefield.
+                    condition["attacker_id"] = self.source.instance_id
+                    condition["incarnation"] = self.source.zone_incarnation
                 if self.linked_source:
                     condition["linked_source_id"] = self.source.instance_id
                 context.state.exile_cast_condition[obj.instance_id] = (

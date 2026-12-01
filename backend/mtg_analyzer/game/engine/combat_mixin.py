@@ -918,6 +918,7 @@ class CombatMixin:
                     player_id=player.id,  # RULE 508.1a: the attacker's controller
                     instance_id=obj.instance_id,
                     object_types=sorted(obj.type_words),
+                    is_token=obj.is_token,  # "attacked with a token" history (Neyali)
                     # RULE 508.1a/Raid: only a *declared* attacker counts as "attacked this
                     # turn" (`GameState.players_attacked_this_turn`); an attacking
                     # entry instead fires the distinct ENTERS_ATTACKING event.

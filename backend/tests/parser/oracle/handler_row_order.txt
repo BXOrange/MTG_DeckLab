@@ -148,6 +148,8 @@ library_exile
 exile_discard_play_next_turn
 self_adventure_from_graveyard
 play_window_previous
+attacked_with_window
+play_hideaway
 linked_exile_move
 exile_play_followup
 linked_exile_play
@@ -476,6 +478,7 @@ phase_out_target
 extra_combat_and_main_phase
 extra_combat_phase
 additional_end_step
+hexproof_ignored_until_eot
 choose_targets
 choose_targets_group
 choose_target_single

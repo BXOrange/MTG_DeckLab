@@ -250,6 +250,7 @@ _STRUCTURED_CONDITION_FIELDS: dict[str, type] = {
     "margin": int,  # ``opponent_controls_more_lands`` (PAR-176)
     "min": int, "max": int, "amount": int, "min_power": int,
     "zone": str, "incarnation": int,
+    "attacker_id": int,  # PAR-299 ``you_attacked_with_this_turn`` (scope "source"): the exiling creature, stamped at resolution
     "colors": list, "types": list,
     "spell_type": str,  # ``another_spell_cast_this_turn`` (RULE 601: "another instant or sorcery spell")
     "value": int,  # ``any_die_result`` threshold (RULE 706.3: "10 or higher")
@@ -520,6 +521,9 @@ ALLOWED_ALT_COST_KEYS: frozenset[str] = frozenset(
         # `<land type>` card…") — see `game/costs.py`'s `ActivationCost.
         # exile_hand_card_color_count`/``discard_land_type``.
         "exile_hand_card_color_count", "discard_land_type",
+        # PAR-299 (Invigorate cycle): "[rather than pay ...] you may have `<an opponent | each other player>` gain N
+        # life" -- ``[scope, N]``, scope ``opponent`` or ``each_other`` (`ActivationCost.others_gain_life`).
+        "others_gain_life",
         # PAR-299 (Blazing/Nourishing/Sickening Shoal): the exiled card's mana value is the spell's X (RULE 107.3).
         "mana_value_x",
         # PAR-19: "Spend only mana produced by Treasures to cast it this
@@ -1394,6 +1398,12 @@ class AbilitySpec:
                 raise SpecValidationError(
                     "'alt_cost' exile_hand_card_color_count must be [positive int, WUBRG letter]"
                 )
+        gain = cost.get("others_gain_life")
+        if gain is not None and not (
+            isinstance(gain, (list, tuple)) and len(gain) == 2 and gain[0] in ("opponent", "each_other")
+            and isinstance(gain[1], int) and not isinstance(gain[1], bool) and gain[1] >= 1
+        ):
+            raise SpecValidationError("'alt_cost' others_gain_life must be [opponent|each_other, positive int]")
         discard_land_type = cost.get("discard_land_type")
         if discard_land_type is not None and (not isinstance(discard_land_type, str) or not discard_land_type):
             raise SpecValidationError("'alt_cost' discard_land_type must be a non-empty str")
@@ -1410,7 +1420,7 @@ class AbilitySpec:
             k in cost for k in (
                 "pay_life", "return_to_hand", "exile_hand_card_color", "mana", "sacrifice",
                 "sacrifice_count", "sacrifice_filter", "return_to_hand_count", "tap_others",
-                "exile_hand_card_color_count", "discard_land_type",
+                "exile_hand_card_color_count", "discard_land_type", "others_gain_life",
             )
         ):
             raise SpecValidationError("'alt_cost' must carry at least one real payment component")

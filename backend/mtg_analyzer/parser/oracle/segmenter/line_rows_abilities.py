@@ -375,6 +375,12 @@ def line_activated_ability(ctx: LineContext) -> Optional[Segment]:
                 if sorcery is None:
                     return Segment(raw=raw)
                 tail_markers.extend(sorcery)
+            if any_player.group("timing"):
+                # RULE 602.5b/602.5d: the activating player's timing window, judged against the activator.
+                timing = parse_effect_body("activate only " + any_player.group("timing"))
+                if timing is None:
+                    return Segment(raw=raw)
+                tail_markers.extend(timing)
         activation_tail = ACTIVATE_ONLY_IF_TRAILING_RE.search(effect_text)
         if activation_tail is not None:
             conds = [

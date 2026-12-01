@@ -243,8 +243,12 @@ def activation_cost_reduction_selector(what: str) -> "Optional[str | dict]":
 # <condition> [and only once]."  Peel only this closed tail before parsing
 # the actual body; the existing handler catalogue supplies the condition
 # marker and the existing binder owns both activation limits.
+#: The "but only during <window>" tail (Armageddon Clock, Infinite Hourglass, Mana Cache, Well of Knowledge) is handed
+#: to the shared "activate only ..." restriction grammar as ``timing``.
 ANY_PLAYER_MAY_ACTIVATE_RE = re.compile(
-    r"\s*\bany player may activate this ability(?P<sorcery> but only as a sorcery)?\.?\s*$", re.IGNORECASE
+    r"\s*\bany player may activate this ability(?P<sorcery> but only as a sorcery)?"
+    r"(?: but only (?P<timing>during .+?))?\.?\s*$",
+    re.IGNORECASE,
 )
 ACTIVATE_ONLY_IF_TRAILING_RE = re.compile(
     r"\.\s*activate (?:this ability )?only (?:if (?P<cond>.+?)|during the (?P<step>declare attackers) step"

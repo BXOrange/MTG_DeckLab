@@ -110,6 +110,9 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         # PAR-62: Raid's player-scoped declaration history, not Boast's
         # source-only flag.
         "you_attacked_this_turn",
+        # PAR-299: "during any turn you attacked with <3 or more creatures / a token / ~>" -- the declaration history
+        # filtered by a qualifier (RULE 508.1a), judged against the holder of an exile play permission.
+        "you_attacked_with_this_turn",
         "any_player_at_half_starting_life",
         "at_half_starting_life",
         "library_top_matches",
@@ -209,6 +212,10 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "cards_in_hand_at_most",
         # "when a player has no cards in hand" (Veiled Crocodile, RULE 603.8): any player, the controller included. + ``amount``.
         "any_player_cards_in_hand_at_most",
+        # PAR-299 (Howltooth Hollow): "each player has no cards in hand" -- every living player. + ``amount``.
+        "each_player_cards_in_hand_at_most",
+        # PAR-299 (Shelldock Isle): "a library has N or fewer cards in it" -- any player's library. + ``amount``.
+        "any_library_cards_at_most",
         # "at the beginning of each opponent's upkeep, if that player has N or
         # fewer cards in hand, …" (Davriel/Hellfire Mongrel/Shrieking
         # Affliction, PAR-120) — "that player" is whoever's step just began
@@ -973,6 +980,15 @@ def condition_holds(
             and active.id == controller_id
             and getattr(state, "current_step", "") == "upkeep"
         )
+    if kind == "you_attacked_with_this_turn":  # PAR-299 / RULE 508.1a: declared attackers, still counted once combat ends
+        declared = state.attackers_declared_this_turn(controller_id) if controller_id is not None else {}
+        scope = condition.get("scope", "creature")
+        if scope == "source":
+            # RULE 400.7: only the very object that attacked, not a later object of the same card.
+            seen = declared.get(condition.get("attacker_id"))
+            return seen is not None and seen[0] == condition.get("incarnation")
+        attackers = [iid for iid, (_incarnation, is_token) in declared.items() if is_token or scope != "token"]
+        return len(attackers) >= int(condition.get("min", 1))
     if kind == "source_has_blockers":  # PAR-176 / RULE 509.1a
         return bool(getattr(subject, "blocked_by", None))
     if kind == "source_blocking":
@@ -1462,6 +1478,10 @@ def condition_holds(
         )
     if kind == "any_player_cards_in_hand_at_most":
         return any(len(getattr(p, "hand", [])) <= int(condition.get("amount", 0)) for p in getattr(state, "players", []))
+    if kind == "each_player_cards_in_hand_at_most":
+        return all(len(getattr(p, "hand", [])) <= int(condition.get("amount", 0)) for p in state.living_players())
+    if kind == "any_library_cards_at_most":
+        return any(len(p.library) <= int(condition.get("amount", 0)) for p in state.players)
     if kind == "cards_in_hand_at_least":
         return len(getattr(player, "hand", [])) >= int(condition.get("amount", 0))
     if kind == "cards_in_hand_at_most":
@@ -1985,6 +2005,7 @@ def describe(condition: Optional[dict[str, Any]]) -> str:
         "source_attacked_this_turn": "hat diesen Zug angegriffen",
         "your_main_phase": "in deiner Hauptphase",
         "you_attacked_this_turn": "du hast diesen Zug angegriffen",
+        "you_attacked_with_this_turn": "du hast diesen Zug mit dem genannten Angreifer angegriffen",
         "source_solved": "solange gelöst",
     }
     if kind == "your_speed_is_max":

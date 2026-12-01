@@ -25,6 +25,7 @@ from ..count_phrase import parse_count_phrase
 from ..counters import KEYWORD_COUNTER_KINDS
 from ..static_handlers import activation_attached_condition, static_condition
 from ..static_rows.static_conditions import defending_player_condition
+from ..static_rows.rows_combat import HEXPROOF_IGNORED_BODY, hexproof_ignored_params
 from ..subgrammars import (
     count_of,
     NUMBER,
@@ -2516,6 +2517,14 @@ _RESTRICTION_ATOM_RES: list[tuple[re.Pattern[str], Callable[[re.Match[str]], tup
     (re.compile(r"during your turn", re.I), lambda m: ([EffectSpec(ONLY_DURING_YOUR_TURN_MARKER, {})], [])),
     (re.compile(r"during your upkeep", re.I), lambda m: ([], [{"kind": "your_upkeep"}])),
     (re.compile(r"during (?:any|each) upkeep(?: step)?", re.I), lambda m: ([], [{"kind": "during_step", "step": "upkeep"}])),
+    # "their" = the activating player (RULE 602.2: only reachable on an "any player may activate" ability; the
+    # `your_turn` condition is judged against the activator).
+    (re.compile(rf"during their (?P<step>{_RESTRICTION_STEP_ALT}) step", re.I),
+     lambda m: ([], [{"kind": "your_turn"},
+                     {"kind": "during_step", "step": _RESTRICTION_STEP_WORDS[m.group("step").lower()]}])),
+    (re.compile(rf"during their turn before the (?P<step>{_RESTRICTION_STEP_ALT}) step", re.I),
+     lambda m: ([], [{"kind": "your_turn"},
+                     {"kind": "before_step", "step": _RESTRICTION_STEP_WORDS[m.group("step").lower()]}])),
     (re.compile(r"during combat", re.I), lambda m: ([], [{"kind": "during_phase", "phase": "combat"}])),
     (re.compile(rf"during the (?P<step>{_RESTRICTION_STEP_ALT}) step", re.I),
      lambda m: ([], [{"kind": "during_step", "step": _RESTRICTION_STEP_WORDS[m.group("step").lower()]}])),
@@ -2554,7 +2563,15 @@ def _activate_only_compound(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return specs or [EffectSpec(ACTIVATION_CONDITION_MARKER, {"condition": {"kind": "all", "conditions": []}})]
 
 
+#: PAR-299 (Detection Tower): "Until end of turn, your opponents and creatures your opponents control with hexproof can be
+#: the targets of spells and abilities you control as though they didn't have hexproof." -- the turn-scoped sibling of
+#: the standing static (RULE 702.11b, 609.4); the set of affected objects is re-read live, never fixed at resolution.
+_HEXPROOF_IGNORED_UNTIL_EOT_RE = compile_clause(rf"until end of turn, {HEXPROOF_IGNORED_BODY}")
+
+
 ROWS: list[EffectHandler] = [
+    EffectHandler("hexproof_ignored_until_eot", _HEXPROOF_IGNORED_UNTIL_EOT_RE,
+                  lambda m: [EffectSpec("grant_hexproof_ignored_until_eot", hexproof_ignored_params(m))]),
     # "Choose target creature you control and target creature you don't
     # control." — the target announcement those pair clauses read back.
     EffectHandler("choose_targets", _CHOOSE_TARGETS_RE, _choose_targets),

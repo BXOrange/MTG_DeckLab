@@ -22,6 +22,7 @@ from .cost_line_patterns import (
     ALT_COST_EXILE_HAND_COLOR_IF_NOT_YOUR_TURN_RE,
     ALT_COST_EXILE_HAND_COLOR_RE,
     ALT_COST_PAY_LIFE_AND_EXILE_HAND_COLOR_RE,
+    ALT_COST_OTHERS_GAIN_LIFE_IF_CONTROL_LAND_RE,
     ALT_COST_PAY_LIFE_IF_CONTROL_LAND_RE,
     ALT_COST_PAY_MANA_AND_RETURN_BASIC_LAND_RE,
     ALT_COST_PAY_MANA_IF_ATTACKING_RE,
@@ -154,6 +155,20 @@ def line_alt_cost_return_two(ctx: LineContext) -> Optional[Segment]:
 def line_alt_cost_pay_life_if_control_land(ctx: LineContext) -> Optional[Segment]:
     raw = ctx.raw
     provenance = ctx.provenance
+    gain_if = ALT_COST_OTHERS_GAIN_LIFE_IF_CONTROL_LAND_RE.match(raw)
+    if gain_if is not None:
+        spec = AbilitySpec(
+            "spell_effect",
+            effects=[],
+            alt_cost={
+                "others_gain_life": ["opponent" if gain_if.group("who").lower() == "an opponent" else "each_other",
+                                     int(gain_if.group("n"))],
+                "condition": {"control_land_type": gain_if.group("land").lower()},
+            },
+            raw_text=raw,
+            parser=provenance,
+        )
+        return Segment(raw=raw, spec=spec, claimed=True)
     pay_if = ALT_COST_PAY_LIFE_IF_CONTROL_LAND_RE.match(raw)
     if pay_if is not None:
         spec = AbilitySpec(

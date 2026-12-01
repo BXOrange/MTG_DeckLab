@@ -4924,6 +4924,32 @@ def player_has_hexproof(state: "GameState", player_id: str) -> bool:
     )
 
 
+def hexproof_ignored_for(state: "GameState", controller_id: Optional[str], target: Any) -> bool:
+    """RULE 702.11b + 609.4: whether spells and abilities ``controller_id`` controls may target ``target`` (an opponent's
+    player or permanent) "as though it didn't have hexproof" (Glaring Spotlight, Kaya, Bane of the Dead, Detection Tower).
+    Hexproof itself is untouched (Detection Tower's ruling); only this controller's targeting ignores it, including
+    "hexproof from <quality>" (ruling 2). A standing permission lives on a permanent the controller controls (live, so a
+    source that leaves ends it, Kaya's ruling); Detection Tower's is a turn-scoped marker on the controller."""
+    if controller_id is None:
+        return False
+    is_player = hasattr(target, "mana_pool")
+    owner_id = getattr(target, "id", None) if is_player else getattr(target, "controller_id", None)
+    if owner_id is None or owner_id == controller_id:
+        return False  # hexproof only ever stops an opponent's spells and abilities
+    controller = next((p for p in state.players if p.id == controller_id), None)
+    grants = [
+        (e.players, e.scope) for e in (controller.player_effects if controller is not None else [])
+        if getattr(e, "hexproof_ignored", False) and getattr(e, "expires_turn", None) == state.internal_turn.number
+    ] + [
+        (bool(ab.params.get("players")), str(ab.params.get("scope", "creature")))
+        for ab in _battlefield_static_abilities(state)
+        if ab.layer == "hexproof_ignored" and getattr(ab.source, "controller_id", None) == controller_id
+    ]
+    if is_player:
+        return any(players for players, _scope in grants)
+    return any(scope == "permanent" or getattr(target, "is_creature", False) for _players, scope in grants)
+
+
 def mana_production_multiplier_for(state: "GameState", player: "Player") -> int:
     """"If you tap a permanent for mana, it produces N times as much of
     that mana instead." (Nyxbloom Ancient/Mana Reflection/Zendikar
@@ -7787,7 +7813,7 @@ _NON_RULE_613_LAYERS: frozenset[str] = frozenset(
      "uncast_creature_entry_exile",
      "mana_multiplier", "mana_type_override", "skip_step", "search_redirect",
      "cost_restriction", "life_gain_prohibition",
-     "damage_prevention_prohibition", "global_wither", "attack_tax", "block_tax", "cant_lose_game", "opponents_cant_win", "player_hexproof",
+     "damage_prevention_prohibition", "global_wither", "attack_tax", "block_tax", "cant_lose_game", "opponents_cant_win", "player_hexproof", "hexproof_ignored",
      "mana_wildcard", "retain_mana", "unspent_mana_colorless", "spell_help_pay_grant", "entry_counters_self", "counter_placement_prohibition", "sacrifice_prohibition"}
 )
 

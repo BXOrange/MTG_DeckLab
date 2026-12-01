@@ -1179,7 +1179,10 @@ def _color_ok(spec: "TargetSpec", obj_colors: Any) -> bool:
     return True
 
 
-def _targetable_by(obj: GameObject, source: Optional[GameObject], controller_id: Optional[str] = None) -> bool:
+def _targetable_by(
+    obj: GameObject, source: Optional[GameObject], controller_id: Optional[str] = None,
+    state: Optional[GameState] = None,
+) -> bool:
     """Whether ``obj`` is a legal target/attachment host for ``source`` under
     protection and hexproof (RULE 702.16b/e: protection prevents being
     targeted by, or enchanted/equipped/fortified by, a source of the stated
@@ -1190,7 +1193,12 @@ def _targetable_by(obj: GameObject, source: Optional[GameObject], controller_id:
         return True
     if combat.is_protected_from(obj, source, source_controller_id=controller_id):
         return False
-    if combat.has_hexproof(obj) and obj.controller_id != source.controller_id:
+    # RULE 609.4 (Glaring Spotlight, Kaya, Detection Tower): this controller's spells and abilities may target the
+    # permanent "as though it didn't have hexproof" -- every hexproof form below, shroud and protection stay.
+    from . import continuous  # function-scoped: continuous imports this module
+
+    ignore_hexproof = state is not None and continuous.hexproof_ignored_for(state, source.controller_id, obj)
+    if not ignore_hexproof and combat.has_hexproof(obj) and obj.controller_id != source.controller_id:
         # RULE 702.11d: printed "hexproof from <quality>" only excludes that
         # quality. A separate blanket grant still protects against every source.
         quality = str((getattr(obj, "parametric_keywords", {}).get("hexproof") or {}).get("quality") or "").lower()
@@ -1206,12 +1214,13 @@ def _targetable_by(obj: GameObject, source: Optional[GameObject], controller_id:
     # opponent's source that shares a color with ``obj`` (RULE 702.11d, "hexproof from <quality>"),
     # carried as the synthetic keyword ``hexproof_from_own_colors`` the grant stamps on the object.
     if (
-        "hexproof_from_own_colors" in combat._obj_keywords(obj)
+        not ignore_hexproof
+        and "hexproof_from_own_colors" in combat._obj_keywords(obj)
         and obj.controller_id != source.controller_id
         and (set(getattr(source, "colors", None) or set()) & set(getattr(obj, "colors", None) or set()))
     ):
         return False
-    if blocked_by_scoped_hexproof(obj, source):  # RULE 702.11d: "hexproof from instants" (Elenda)
+    if not ignore_hexproof and blocked_by_scoped_hexproof(obj, source):  # RULE 702.11d: "hexproof from instants" (Elenda)
         return False
     # RULE 702.18b: shroud can't be targeted by *any* spell or ability,
     # its own controller's included — no opponent-scoping, unlike hexproof
@@ -1456,7 +1465,7 @@ def _within_mana_value_ceiling(state: Optional[GameState], ceiling: Any, obj: Ga
 #
 #     [descriptor(o) for o in state.permanents()
 #      if <type predicate> and <controller scope>
-#      and <source exclusion> and _targetable_by(o, source, controller_id)
+#      and <source exclusion> and _targetable_by(o, source, controller_id, state)
 #      and <optional colour / mana-value / creature filters>]
 #     (+ optionally the opponent players, on one side or the other)
 #
@@ -2037,7 +2046,7 @@ def _legal_from_frame(
             continue
         if frame.attached == "host_you_control" and obj.attached_to not in hosts:
             continue
-        if frame.targetable and not _targetable_by(obj, source, controller_id):
+        if frame.targetable and not _targetable_by(obj, source, controller_id, state):
             continue
         if frame.apply_color and not _color_ok(spec, obj.colors):
             continue
@@ -2142,7 +2151,9 @@ def legal_targets(
     found = [
         t for t in found
         if "player_id" not in t or (
-            (t["player_id"] == controller_id or not continuous.player_has_hexproof(state, t["player_id"]))
+            (t["player_id"] == controller_id or not continuous.player_has_hexproof(state, t["player_id"])
+             # RULE 609.4: Kaya / Detection Tower let this controller's spells and abilities ignore it
+             or continuous.hexproof_ignored_for(state, controller_id, state.player_by_id(t["player_id"])))
             and not continuous.player_protected_from_source(state, state.player_by_id(t["player_id"]), source)
         )
     ]
@@ -2192,7 +2203,7 @@ def target_meets_restrictions(
         return False
     if _announce_relative(spec):
         return (getattr(target, "zone", None) != Zone.BATTLEFIELD
-                or _targetable_by(target, source, controller_id))
+                or _targetable_by(target, source, controller_id, state))
     offered = legal_targets(state, controller_id, spec, source, trigger_event)
     if getattr(target, "stack_id", None) is not None:
         return any(option.get("stack_id") == target.stack_id for option in offered)
@@ -2353,7 +2364,7 @@ def _legal_targets_for(
         objects = [
             {"instance_id": o.instance_id, "name": o.name}
             for o in state.permanents()
-            if not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id)
+            if not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
             and (o.is_planeswalker or (o.is_creature and continuous.has_subtype(o, subtype)))
         ]
         return players + objects
@@ -2378,7 +2389,7 @@ def _legal_targets_for(
                 if o.is_creature
                 and o.controller_id == controller_id
                 and o is not source
-                and _targetable_by(o, source, controller_id)
+                and _targetable_by(o, source, controller_id, state)
             ]
         if attachment_kind == "reconfigure":
             # RULE 702.151a: "Attach this permanent to another target
@@ -2389,7 +2400,7 @@ def _legal_targets_for(
                 if o.is_creature
                 and o.controller_id == controller_id
                 and o is not source
-                and _targetable_by(o, source, controller_id)
+                and _targetable_by(o, source, controller_id, state)
             ]
         if attachment_kind == "fortify":
             # RULE 702.67a: "Attach this Fortification to target land you
@@ -2400,7 +2411,7 @@ def _legal_targets_for(
                 if o.is_land
                 and o.controller_id == controller_id
                 and o is not source
-                and _targetable_by(o, source, controller_id)
+                and _targetable_by(o, source, controller_id, state)
             ]
         if attachment_kind == "enchant":
             enchant_params = (source.parametric_keywords or {}).get("enchant") or {}
@@ -2446,7 +2457,7 @@ def _legal_targets_for(
                 return [
                     {"instance_id": o.instance_id, "name": o.name}
                     for o in state.permanents()
-                    if o is not source and controller_ok(o) and _targetable_by(o, source, controller_id)
+                    if o is not source and controller_ok(o) and _targetable_by(o, source, controller_id, state)
                 ]
             if " or " in quality:
                 # "Enchant creature or Vehicle" (Swift Reconfiguration,
@@ -2466,49 +2477,49 @@ def _legal_targets_for(
                         {"instance_id": o.instance_id, "name": o.name}
                         for o in state.permanents()
                         if any(p(o) for p in predicates)
-                        and o is not source and controller_ok(o) and _targetable_by(o, source, controller_id)
+                        and o is not source and controller_ok(o) and _targetable_by(o, source, controller_id, state)
                     ]
             non_subtype = enchant_non_subtype_predicate(quality)
             if non_subtype is not None:
                 return [
                     {"instance_id": o.instance_id, "name": o.name}
                     for o in state.permanents()
-                    if non_subtype(o) and o is not source and controller_ok(o) and _targetable_by(o, source, controller_id)
+                    if non_subtype(o) and o is not source and controller_ok(o) and _targetable_by(o, source, controller_id, state)
                 ]
             if quality == "creature":
                 return [
                     {"instance_id": o.instance_id, "name": o.name}
                     for o in state.permanents()
                     if o.is_creature and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id)
+                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
                 ]
             if quality == "artifact":
                 return [
                     {"instance_id": o.instance_id, "name": o.name}
                     for o in state.permanents()
                     if o.is_artifact and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id)
+                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
                 ]
             if quality == "enchantment":
                 return [
                     {"instance_id": o.instance_id, "name": o.name}
                     for o in state.permanents()
                     if o.is_enchantment and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id)
+                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
                 ]
             if quality == "land":
                 return [
                     {"instance_id": o.instance_id, "name": o.name}
                     for o in state.permanents()
                     if o.is_land and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id)
+                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
                 ]
             if quality == "planeswalker":
                 return [
                     {"instance_id": o.instance_id, "name": o.name}
                     for o in state.permanents()
                     if o.is_planeswalker and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id)
+                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
                 ]
     if kind == "player":
         return [
@@ -2545,7 +2556,7 @@ def _legal_targets_for(
         objs = [
             {"instance_id": o.instance_id, "name": o.name}
             for o in state.permanents()
-            if o.is_creature and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id)
+            if o.is_creature and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
             and _color_ok(spec, o.colors)
             # PAR-135: "any target that isn't a Dinosaur" — the identity filter reads the creature; a
             # player/planeswalker/battle is none of those things and stays legal.
@@ -2555,7 +2566,7 @@ def _legal_targets_for(
             {"instance_id": o.instance_id, "name": o.name}
             for o in state.permanents()
             if (o.is_planeswalker or o.is_battle) and not o.is_creature
-            and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id)
+            and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
         ]
         players = [{"player_id": p.id, "name": p.name} for p in state.living_players()]
         return objs + other_permanents + (players if not (spec.color or spec.colors) else [])
@@ -2572,7 +2583,7 @@ def _legal_targets_for(
             if (not want_creature or o.is_creature)
             and (kind != "attacking_or_blocking_creature" or o.attacking or o.blocking is not None)
             and not _excludes_source(spec, o, source)
-            and _targetable_by(o, source, controller_id)
+            and _targetable_by(o, source, controller_id, state)
             and _color_ok(spec, o.colors)
             and _within_mana_value_ceiling(state, spec.max_mana_value, o)
             and (spec.min_mana_value is None or o.mana_value >= spec.min_mana_value)
@@ -2597,7 +2608,7 @@ def _legal_targets_for(
             {"instance_id": o.instance_id, "name": o.name}
             for o in state.permanents()
             if o.instance_id in attacker_ids
-            and _targetable_by(o, source, controller_id)
+            and _targetable_by(o, source, controller_id, state)
         ]
     if kind == "creature_blocking_source":
         # "target creature that's blocking it" (Arc Spitter): the granted
@@ -2607,7 +2618,7 @@ def _legal_targets_for(
             {"instance_id": o.instance_id, "name": o.name}
             for o in state.permanents()
             if o.is_creature and o.blocking == source.instance_id
-            and _targetable_by(o, source, controller_id)
+            and _targetable_by(o, source, controller_id, state)
         ]
     if kind in ("spell_or_nonland_permanent_you_dont_control", "spell_or_nonland_permanent", "spell_or_permanent"):
         # PAR-161 (Sudden Setback): ``spell_or_nonland_permanent`` is the same union with no controller restriction.
@@ -2632,7 +2643,7 @@ def _legal_targets_for(
             if (kind == "spell_or_permanent" or not o.is_land)
             and (unscoped or o.controller_id not in (None, controller_id))
             and not _excludes_source(spec, o, source)
-            and _targetable_by(o, source, controller_id)
+            and _targetable_by(o, source, controller_id, state)
         ]
         return spells + permanents
     if kind in ("permanent_or_suspended_card", "permanent_with_time_counter_or_suspended_card"):
@@ -2645,7 +2656,7 @@ def _legal_targets_for(
             {"instance_id": o.instance_id, "name": o.name}
             for o in time_counter_pool(
                 state, permanents_need_counter=kind == "permanent_with_time_counter_or_suspended_card")
-            if (o.zone != Zone.BATTLEFIELD or _targetable_by(o, source, controller_id)) and not _excludes_source(spec, o, source)
+            if (o.zone != Zone.BATTLEFIELD or _targetable_by(o, source, controller_id, state)) and not _excludes_source(spec, o, source)
         ]
     if kind == "creature_or_any_graveyard_creature":
         # RULE 115.1 / 115.4: a battlefield creature (hexproof/protection apply) or a creature card in any graveyard
@@ -2663,7 +2674,7 @@ def _legal_targets_for(
         permanents = [
             {"instance_id": o.instance_id, "name": o.name}
             for o in state.permanents()
-            if not o.is_land and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id)
+            if not o.is_land and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
         ]
         graveyard = [
             {"instance_id": o.instance_id, "name": o.name}
@@ -2683,7 +2694,7 @@ def _legal_targets_for(
         creatures = [
             {"instance_id": o.instance_id, "name": o.name}
             for o in state.permanents()
-            if o.is_creature and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id)
+            if o.is_creature and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
         ]
         return spells + creatures
     if kind == "player_other_than_event_player":
