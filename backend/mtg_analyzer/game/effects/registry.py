@@ -63,6 +63,10 @@ install(globals())
 EffectRegistry.register('existing_counter_kinds', lambda p: ExistingCounterKindsEffect(
     target_kind=p.get('target_kind', 'permanent'), choose_kind=bool(p.get('choose_kind')),
     choose_delta=bool(p.get('choose_delta')),
+    counter_group=p.get('counter_group'), recipient_group=p.get('recipient_group'),
+    exclude_chosen=bool(p.get('exclude_chosen')), only_missing=bool(p.get('only_missing')),
+    counter_source=p.get('counter_source', 'target'), recipient_subject=p.get('recipient_subject'),
+    copy_amounts=bool(p.get('copy_amounts')),
 ))
 
 EffectRegistry.register("random_nonland_control", lambda p: RandomNonlandControlEffect())

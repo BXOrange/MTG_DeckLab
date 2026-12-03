@@ -1524,6 +1524,10 @@ TARGET_FRAMES: dict[str, TargetFrame] = {
     # --- single permanent types -----------------------------------------
     "artifact": TargetFrame("artifact", apply_color=True, apply_max_mana_value=True),
     "enchantment": TargetFrame("enchantment", apply_color=True, apply_max_mana_value=True),
+    "planeswalker": TargetFrame(
+        "planeswalker", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
+    "battle": TargetFrame(
+        "battle", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
     "land": TargetFrame("land", exclude_source=False, apply_color=True, apply_max_mana_value=True),
     "other_land": TargetFrame("land", apply_color=True, apply_max_mana_value=True, exclude_source=True),
     "noncreature_artifact": TargetFrame(

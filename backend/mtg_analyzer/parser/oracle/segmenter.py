@@ -9158,7 +9158,7 @@ def _without_copy_exception(lowered: str) -> str:
 #: PAR-261: "put a quest counter on ~" / "if ~ has 5 or more quest counters on it" -- a "~" that only carries a counter
 #: tally, never the antecedent of a later "that creature".
 _SOURCE_COUNTER_PUT_RE = re.compile(r"\bput (?:a|an|\d+) [a-z+\-/0-9 ]+? counters? on ~$")
-_SOURCE_COUNTER_GATE_RE = re.compile(r"\bif ~ has (?:a|an|\d+) or more [a-z+\-/0-9 ]+? counters? on it,")
+_SOURCE_GATE_RE = re.compile(r"\bif (?P<cond>~ [^,]+),")
 
 
 def _source_counter_bookkeeping(lowered: str, source: "re.Match[str]") -> bool:
@@ -9174,8 +9174,17 @@ def _pronoun_continues_source(lowered: str) -> bool:
     # source as an antecedent nor holds a pronoun of its own.
     lowered = _without_copy_exception(lowered)
     # The counter-tally exemptions apply only to a body that really gates on the source's counters (a Mission).
-    counter_gated = _SOURCE_COUNTER_GATE_RE.search(lowered) is not None
-    lowered = _SOURCE_COUNTER_GATE_RE.sub("if the gate holds,", lowered)
+    counter_gated = False
+
+    def mask_counter_gate(gate):
+        nonlocal counter_gated
+        condition = parse_referent_condition(gate['cond'].replace('~', 'it'))
+        if condition is None or condition.get('kind') != 'source_counters':
+            return gate[0]
+        counter_gated = True
+        return 'if the gate holds,'
+
+    lowered = _SOURCE_GATE_RE.sub(mask_counter_gate, lowered)
     for source in _EXPLICIT_SOURCE_RE.finditer(lowered):
         for pronoun in _BARE_PRONOUN_RE.finditer(lowered, source.end()):
             if _CLAUSE_BOUNDARY_RE.search(lowered, source.end(), pronoun.start()) is not None:
@@ -12701,7 +12710,8 @@ def _line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
         leading_state = _ETB_INTERVENING_IF_RE.match(body)
         state_gate = static_condition(leading_state['cond']) if leading_state is not None else None
         counter_gate = None
-        if leading_state is not None and (condition or {}).get('subject') == 'self':
+        if leading_state is not None and ((condition or {}).get('subject') == 'self'
+                                          or leading_state['cond'].startswith('~ ')):
             counter_gate = parse_referent_condition(leading_state['cond'].replace('~', 'it'))
             if counter_gate is not None and counter_gate.get('kind') != 'source_counters':
                 counter_gate = None

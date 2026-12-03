@@ -543,6 +543,9 @@ combat_instruction_this_turn
 must_be_blocked_this_turn_if_able
 existing_counter_kinds
 choose_existing_counter_kind
+choose_counter_from_group_for_group
+choose_counter_from_group_for_target
+copy_source_counter_kinds
 pump_target_two_color
 pump_x_nonland_permanents
 pump_x
