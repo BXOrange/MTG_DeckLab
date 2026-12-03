@@ -42,6 +42,7 @@ from .shared import (
     MULTI_TARGET_QUANTIFIER,
     MULTI_TARGET_QUANTIFIER_X,
     NAMED_COUNTER_KIND,
+    PLACEMENT_NAMED_COUNTER_KIND,
     NAMED_TOKEN_WORDS,
     optional_param,
     SELF_SUBJECT,
@@ -889,7 +890,7 @@ def _remove_all_named_counters_self(m: re.Match[str]) -> list[EffectSpec]:
 #: artifact_creature_planeswalker_or_opponent` — is claimed the same way
 #: any other TARGET-shaped clause is.
 _REMOVE_COUNTERS_CHOICE_RE = compile_clause(
-    rf"remove up to (?P<n>\d+) counters? from {TARGET}"
+    rf"remove up to (?P<n>\d+|x) (?:(?P<ckind>{PLACEMENT_NAMED_COUNTER_KIND}|[+\-−]\d+/[+\-−]\d+) )?counters? from {TARGET}"
 )
 
 
@@ -898,7 +899,9 @@ def _remove_counters_choice(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if kind is None:
         return None
     return [EffectSpec(
-        "remove_counters", {"target_kind": kind, "max_count": int(m.group("n"))},
+        "remove_counters", {"target_kind": kind, "max_count": count_or_x_of(m.group("n")),
+                            **optional_param(m),
+                            **({"kind": m.group("ckind").replace("−", "-")} if m.group("ckind") else {})},
     )]
 
 

@@ -16,6 +16,7 @@ from ..subgrammars import (
     COLOR_WORD_ALT,
     count_of,
     count_or_x_of,
+    COUNT_X,
     OTHER_PREFIX,
     resolve_color_word,
     resolve_target_creature_state_filter,
@@ -49,6 +50,7 @@ from .shared import (
     MULTI_TARGET_QUANTIFIER_X,
     NONCREATURE_SUBTYPE_WORDS,
     optional_param,
+    PLACEMENT_COUNTER_KIND_PATTERN,
     SELF_SUBJECT,
     SINGLE_TYPE_PERMANENT_KINDS,
     two_color_letters,
@@ -1581,18 +1583,18 @@ def _exile_all_until_leaves(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: "…tap up to 2 target creatures. Put a stun counter on **each of them**."
 #: (Out Cold, Homesickness, Donatello — PAR-128) — the plural pronoun of
 #: `tap_and_stun`'s "on it": every object the preceding clause chose
-#: (`AddCountersEffect.previous_group`). Only the counter kinds whose engine
-#: reader is known (+1/+1, -1/-1, stun — RULE 122.1c).
+#: (`AddCountersEffect.previous_group`). Share the placement-kind vocabulary
+#: with ordinary placement, so known keyword and P/T counters compose here.
 _ADD_COUNTERS_PREVIOUS_GROUP_RE = compile_clause(
-    r"put (?P<n>an?|\d+) (?P<ckind>\+1/\+1|-1/-1|−1/−1|stun) counters? on "
-    r"(?:each of them|each of those creatures|those creatures)(?P<scope> you don't control)?"
+    rf"put {COUNT_X} (?P<ckind>{PLACEMENT_COUNTER_KIND_PATTERN}) counters? on "
+    r"(?:each of them|each of those creatures|those creatures|each of those permanents)(?P<scope> you don't control)?"
 )
 
 
 def _add_counters_previous_group(m: re.Match[str]) -> list[EffectSpec]:
     params: dict = {
-        "kind": counter_sign(m.group("ckind")) if m.group("ckind") != "stun" else "stun",
-        "count": count_of(m.group("n")), "previous_subject": True, "previous_group": True,
+        "kind": m.group("ckind").replace("−", "-"),
+        "count": count_or_x_of(m.group("n")), "previous_subject": True, "previous_group": True,
     }
     if m.group("scope"):
         # "tap X target creatures. Put a stun counter on each of those creatures you don't

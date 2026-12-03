@@ -36,6 +36,7 @@ from .. import card_registry, combat, continuous, copy_mechanics, dungeons, face
 from ..combat import is_protected_from
 from ..costs import DISCARD_HAND, ActivationCost, parse_activation_cost
 from ..mana_abilities import restriction_predicate_for_cast
+from ..counter_kinds import counter_totals
 from ..effects.core import (
     _apply_effects_partitioned,
     AddCountersEffect,
@@ -151,12 +152,7 @@ def _counter_totals(target: Union[GameObject, Player]) -> dict[str, int]:
     freely as a permanent's +1/+1s, but `Player.poison` is its own attribute
     (`Player.add_counters`), not part of `Player.counters`.
     """
-    if isinstance(target, Player):
-        totals = dict(target.counters)
-        if target.poison:
-            totals["poison"] = target.poison
-        return totals
-    return dict(target.counters)
+    return counter_totals(target)
 
 
 
@@ -1105,7 +1101,8 @@ class ManaCountersMixin:
             self.record_bend(bender, "earthbend", amount, source=source)
         self.check_state_based_actions()
     def _request_remove_counters_choice(
-        self, target: Union[GameObject, Player], max_count: int, chooser: Player
+        self, target: Union[GameObject, Player], max_count: int, chooser: Player,
+        counter_kind: Optional[str] = None,
     ) -> None:
         """Open the "how many counters to remove" choice for ``target``.
 
@@ -1114,7 +1111,7 @@ class ManaCountersMixin:
         be a `Player` (PAR-2's "…or opponent" compound target) as freely as
         a permanent — see `_counter_totals`.
         """
-        total = sum(v for v in _counter_totals(target).values() if v > 0)
+        total = sum(v for k, v in _counter_totals(target).items() if v > 0 and (counter_kind is None or k == counter_kind))
         if total <= 0:
             return
         upper = min(max_count, total)
@@ -1124,6 +1121,8 @@ class ManaCountersMixin:
             "player_id": chooser.id,
             "prompt": f"Wie viele Marker entfernen (bis zu {upper})?",
             "max": upper,
+            "counter_kind": counter_kind,
+            "target_visit": getattr(target, "zone_incarnation", None),
             "options": [{"id": str(n), "label": str(n)} for n in range(upper, -1, -1)],
         })
     @continuations.choice(
@@ -1153,15 +1152,24 @@ class ManaCountersMixin:
         amount = max(0, min(amount, upper))
         if amount <= 0 or target is None:
             return
+        if getattr(target, "zone_incarnation", None) != choice.get("target_visit"):
+            return
+        if choice.get("counter_kind"):
+            kind = choice["counter_kind"]
+            take = min(amount, _counter_totals(target).get(kind, 0))
+            self._remove_target_counters(target, -take, kind)
+            return
         self._continue_remove_counters(target, amount, self.state.player_by_id(choice["player_id"]))
     def _remove_target_counters(self, target: Union[GameObject, Player], amount: int, kind: str) -> None:
         """Remove ``-amount`` counters of ``kind`` from ``target`` — routes a
         `Player` target (PAR-2) through `add_player_counters` instead of the
         permanent-only `add_counters`."""
+        before = _counter_totals(target).get(kind, 0)
         if isinstance(target, Player):
             self.add_player_counters(target, amount, kind)
         else:
             self.add_counters(target, amount, kind)
+        self.context.counters_removed_this_way += max(0, before - _counter_totals(target).get(kind, 0))
 
     def _continue_remove_counters(
         self, target: Union[GameObject, Player], remaining: int, chooser: Optional[Player] = None
@@ -1178,6 +1186,7 @@ class ManaCountersMixin:
         self._pending_remove_counters_remaining = remaining
         self.open_choice({
             "kind": "remove_counters_kind",
+            "target_visit": getattr(target, "zone_incarnation", None),
             # RULE 608.2d: retain the resolving effect's chooser across picks.
             "player_id": chooser.id if chooser else (
                 target.controller_id if isinstance(target, GameObject) else target.id
@@ -1202,6 +1211,8 @@ class ManaCountersMixin:
             str(options[0]["id"]) if options else None
         )
         if target is None or kind is None:
+            return
+        if getattr(target, "zone_incarnation", None) != choice.get("target_visit"):
             return
         self._remove_target_counters(target, -1, kind)
         if remaining > 1:

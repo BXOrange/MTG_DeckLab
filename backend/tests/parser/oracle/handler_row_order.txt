@@ -487,6 +487,8 @@ remove_named_counter_target
 move_counters_two
 move_counters_from_self
 move_counters_onto_self
+move_each_missing_counter_kind
+move_counters_group
 defender_attack_this_turn
 add_counters_devotion
 add_counters_suspected_target
@@ -539,6 +541,8 @@ blocks_source_this_turn_if_able
 attacks_this_turn_if_able
 combat_instruction_this_turn
 must_be_blocked_this_turn_if_able
+existing_counter_kinds
+choose_existing_counter_kind
 pump_target_two_color
 pump_x_nonland_permanents
 pump_x

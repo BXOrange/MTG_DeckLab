@@ -68,13 +68,15 @@ def test_count_and_controller_scope_ride_along():
 
 @pytest.mark.parametrize("kind", list(_RESERVED_COUNTER_KINDS))
 def test_reserved_kinds_stay_unclaimed(kind):
-    assert match_clause(f"put a {kind} counter on target creature") is None
-    if kind == "loyalty":
-        # PAR-166: a planeswalker's own loyalty is the engine's `add_counters` kind "loyalty" (RULE 306.5b), so the one
-        # unambiguous recipient -- the named source -- has its own row; any other recipient stays unclaimed.
-        [spec] = match_clause("put a loyalty counter on ~")
-        assert spec.type == "add_counters" and spec.params == {"count": 1, "kind": "loyalty"}
+    if kind in ("loyalty", "lore"):
+        # PAR-300: the shared primitive now feeds both subsystem readers,
+        # including chapter triggers for externally placed lore counters.
+        spec, = match_clause(f"put a {kind} counter on target creature")
+        assert spec.type == "add_counters" and spec.params["kind"] == kind
+        spec, = match_clause(f"put a {kind} counter on ~")
+        assert spec.params == {"count": 1, "kind": kind}
         return
+    assert match_clause(f"put a {kind} counter on target creature") is None
     assert match_clause(f"put a {kind} counter on ~") is None
 
 
@@ -227,9 +229,9 @@ def test_asymmetric_counter_is_its_own_kind_not_a_plus_one_counter():
     assert spec.params["kind"] == "-0/-1" and spec.params["count"] == 2
 
 
-def test_symmetric_counters_keep_their_old_reading():
+def test_symmetric_counters_keep_their_actual_kind_and_count():
     [spec] = match_clause("put a +2/+2 counter on target creature")
-    assert spec.params["kind"] == "+1/+1" and spec.params["count"] == 2
+    assert spec.params["kind"] == "+2/+2" and spec.params["count"] == 1
     [spec] = match_clause("put a −1/−1 counter on target creature")
     assert spec.params["kind"] == "-1/-1"
 

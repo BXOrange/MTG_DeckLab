@@ -188,7 +188,7 @@ def test_another_spell_never_counts_the_spell_itself():
 # --- loyalty counters on the source --------------------------------------------------------------------------------
 
 
-def test_loyalty_counter_on_self_parses_but_a_pronoun_referent_does_not_claim():
+def test_loyalty_counter_on_self_and_established_pronoun_referents_parse():
     walker = _card("Walker", "Legendary Planeswalker — Ral",
                    "Whenever you cast a noncreature spell, put a loyalty counter on ~.", loyalty=3)
     assert parse_oracle(walker).coverage == MODELED
@@ -196,7 +196,9 @@ def test_loyalty_counter_on_self_parses_but_a_pronoun_referent_does_not_claim():
     other = _card("Teyo", "Creature — Wizard",
                   "When ~ enters, target permanent you control gains hexproof until end of turn. "
                   "Put a loyalty counter on it if it's a planeswalker.")
-    assert parse_oracle(other).coverage == UNMODELED
+    # PAR-300: the shared operand/condition grammar now binds this recipient
+    # rather than treating "it" as the ability's source.
+    assert parse_oracle(other).coverage == MODELED
 
 
 def test_loyalty_counter_trigger_adds_to_the_source():

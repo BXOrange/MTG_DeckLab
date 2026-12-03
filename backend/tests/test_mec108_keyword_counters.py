@@ -211,11 +211,7 @@ def test_remove_a_keyword_counter_parses():
         EffectSpec("remove_counters", {"self_only": True, "kind": "menace", "count": 1})
     ]
     assert match_clause("remove a counter from ~") == [
-        EffectSpec("trigger_subject_referent", {
-            "referent": "self", "effects": [{
-                "type": "remove_counters", "params": {"target_kind": "permanent", "exact_count": 1},
-            }],
-        })
+        EffectSpec("remove_counters", {"self_only": True, "exact_count": 1})
     ]
 
 

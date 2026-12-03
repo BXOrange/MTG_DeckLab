@@ -70,7 +70,7 @@ def test_remove_named_counter_from_target():
 
 @pytest.mark.parametrize('text', [
     'move a +1/+1 counter from target creature onto up to one other target creature',
-    'move a +2/+2 counter from target creature onto another target creature',
+    'move a +2/+2 counter from target creature onto another target player',
     'move a +1/+1 counter from target player onto target creature',
     'remove up to one -1/-1 counter from target creature',
 ])

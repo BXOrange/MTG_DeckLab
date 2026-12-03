@@ -4962,3 +4962,11 @@ Closes Back on Track, Broodheart Engine, Fire Nation Salvagers (`that_player_` s
 "912": Reserved counter kinds gain `intel` -- the engine reads Flamewar's intel counters by name (hand-authored exile/recover effects), so the generic named-counter grammar no longer claims "intel counter" text. Also re-locks parser sources edited since 911.
 
 "913": Support policy gains the permanent `ante` exclusion (RULE 407, owner decision): the nine cards whose text names ante are NEVER_SUPPORTED instead of UNMODELED. No handler or spec change for any other card.
+
+"914": PAR-300 -- exact P/T counter identities in divided placement, elided placement conjunctions, mass loyalty/lore placement, and counter groups scoped to a target player. Untargeted group counter movement retains player allocation and exact zone visits. Existing-kind operations add counters on a permanent or player, choose one kind, or independently add/remove each kind through resumable choices; player poison and non-counter Class levels remain distinct.
+
+"915": PAR-300 -- symmetric P/T counters retain their printed kind and number during placement, movement and removal instead of expanding into +1/+1 counters. Plural referent placement shares the named/keyword/P/T counter vocabulary and admits announced X, including counters on newly created token groups.
+
+"916": PAR-300 -- group moves support unnamed kinds and mandatory collection; counter removal supports named, exact, bounded and source quantities through shared X/amount binding, retaining kind filters, optional targets and zone visits across choices. Named and P/T characteristic-based placement/removal compose both word orders through the shared measured-amount grammar. Singular planeswalker/battle operands reach their existing engine target pools.
+
+"917": PAR-300 -- targeted counter movement retains exact zone visits, checks placement prohibitions before removal, offers unnamed-kind choices and supports X/minimum quantities plus one-of-each missing-kind collection. Shared counter readers exclude stored Class-level designations from counter operations. Counter movement/removal implementations are separated into focused modules with stable public imports.

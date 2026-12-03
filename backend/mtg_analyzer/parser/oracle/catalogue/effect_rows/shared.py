@@ -960,6 +960,11 @@ NAMED_COUNTER_KIND = (
     rf"(?!(?:{'|'.join(RESERVED_COUNTER_KINDS)})\b)"
     rf"(?:{'|'.join(sorted(KEYWORD_COUNTER_KINDS, key=len, reverse=True))}|[a-z]+)"
 )
+# RULE 122.1e / 715.2b: placement through RulesEngine.add_counters also
+# feeds loyalty and Saga chapters, including externally placed counters.
+PLACEMENT_NAMED_COUNTER_KIND = rf"(?:{NAMED_COUNTER_KIND}|loyalty|lore)"
+PT_COUNTER_KIND_PATTERN = r"[+\-−]\d+/[+\-−]\d+"
+PLACEMENT_COUNTER_KIND_PATTERN = rf"(?:{PT_COUNTER_KIND_PATTERN}|{PLACEMENT_NAMED_COUNTER_KIND})"
 
 
 def pump_target(m: re.Match[str]) -> Optional[tuple[Optional[str], Optional[str]]]:

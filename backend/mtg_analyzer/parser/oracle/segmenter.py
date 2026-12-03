@@ -64,7 +64,7 @@ from .catalogue.effect_rows.costs_mana_limits import MAY_COST_THEN_CLAUSE, MAY_E
 from .catalogue.effect_rows.draw_discard_cast import CYCLING_XX_TOKEN_RE, cycling_xx_token
 from .catalogue.effect_rows.end_of_combat import END_COMBAT_STEP, NEEDS_BLOCK_HEAD
 from .catalogue.effect_rows.pump_stats import DELAYED_SAC_EXILE_TAIL_RE
-from .catalogue.effect_rows.shared import ANY_NUMBER_TARGET_CAP, base_verb
+from .catalogue.effect_rows.shared import ANY_NUMBER_TARGET_CAP, base_verb, PLACEMENT_COUNTER_KIND_PATTERN
 from .catalogue.handlers import match_clause
 from .catalogue.clause_primitives import has_plural_targets
 from .catalogue.keywords import ALIAS_DISPLAYS, CUMULATIVE_UPKEEP_DASH_RE, EQUIP_DASH_COST_RE, EQUIP_ONCE_EACH_TURN_RE, GIFT_QUALITIES, KEYWORDS, KeywordShape, cumulative_upkeep_dash_payable
@@ -1883,6 +1883,10 @@ def _stamp_distinct_from_others(effects: list[EffectSpec]) -> tuple[list[EffectS
 _ELIDED_AMOUNT_VERBS: tuple[tuple[str, "re.Pattern[str]"], ...] = (
     ("~ deals ", re.compile(r"^(?:\d+|x) damage\b", re.IGNORECASE)),
     ("you gain ", re.compile(r"^(?:\d+|x) life\b", re.IGNORECASE)),
+    # RULE 608.2c: the conjunction elides only "put", not the counter's
+    # kind, quantity or recipient (Ajani Steadfast / Ajani Unyielding).
+    # The complete reconstructed clause still goes through the normal grammar.
+    ("put ", re.compile(r"^(?:an?|\d+|x) .+? counters? on\b", re.IGNORECASE)),
 )
 _TARGET_PLAYER_SUBJECT_RE = re.compile(r"^target (?:player|opponent) ", re.IGNORECASE)
 _ELIDED_PLAYER_VERB_RE = re.compile(r"^(?:loses|gains|draws|discards|mills)\b", re.IGNORECASE)
@@ -5351,7 +5355,7 @@ _EQUAL_TO_AGGREGATE_RE = re.compile(
 )
 
 #: The params an X can sit in once an X-capable handler has parsed the body.
-_X_PARAM_KEYS: tuple[str, ...] = ("amount", "count", "power", "toughness", "max_mana_value", "exact_mana_value")
+_X_PARAM_KEYS: tuple[str, ...] = ("amount", "count", "exact_count", "max_count", "power", "toughness", "max_mana_value", "exact_mana_value")
 
 
 #: "`<effect with x>`, where x is the sacrificed creature's power" (Ghoulcaller Gisa, Atogatog) — X as an
@@ -5995,8 +5999,14 @@ _DAMAGE_RECIPIENT_EQUAL_CHARACTERISTIC_RE = re.compile(
 #: "put +1/+1 counters on X equal to its power" / "put a number of +1/+1 counters on X equal to its
 #: power" / "create a number of 1/1 … tokens equal to its power" — the count is the X.
 _COUNTERS_EQUAL_CHARACTERISTIC_RE = re.compile(
-    rf"^put (?:a number of )?(?P<kind>[+\-]\d+/[+\-]\d+ )?counters? on (?P<where>.+?) equal to "
+    rf"^(?P<counter_verb>put|remove) (?:a number of )?(?P<kind>{PLACEMENT_COUNTER_KIND_PATTERN} )?"
+    rf"counters? (?P<counter_preposition>on|from) (?P<where>.+?) equal to "
     rf"{_REFERENT_POSSESSIVE} {_REFERENT_WHAT}$", re.IGNORECASE,
+)
+_COUNTERS_CHARACTERISTIC_BEFORE_RECIPIENT_RE = re.compile(
+    rf"^(?P<counter_verb>put|remove) (?:a number of )?(?P<kind>{PLACEMENT_COUNTER_KIND_PATTERN} )?"
+    rf"counters? equal to {_REFERENT_POSSESSIVE} {_REFERENT_WHAT} "
+    rf"(?P<counter_preposition>on|from) (?P<where>.+?)$", re.IGNORECASE,
 )
 _TOKENS_EQUAL_CHARACTERISTIC_RE = re.compile(
     rf"^create a number of (?P<what_token>.+?) tokens? equal to {_REFERENT_POSSESSIVE} {_REFERENT_WHAT}$",
@@ -6049,9 +6059,13 @@ def _referent_characteristic_specs(
         elif (m := _DAMAGE_RECIPIENT_EQUAL_CHARACTERISTIC_RE.match(text)) is not None:
             rest = f"{m.group('verb')} x damage {m.group('recipient')}"
         else:
-            m = _COUNTERS_EQUAL_CHARACTERISTIC_RE.match(text)
+            m = (_COUNTERS_EQUAL_CHARACTERISTIC_RE.match(text)
+                 or _COUNTERS_CHARACTERISTIC_BEFORE_RECIPIENT_RE.match(text))
             if m is not None:
-                rest = f"put x {m.group('kind') or ''}counters on {m.group('where')}"
+                verb, prep = m.group('counter_verb'), m.group('counter_preposition')
+                if (verb, prep) not in (("put", "on"), ("remove", "from")):
+                    return None
+                rest = f"{verb} x {m.group('kind') or ''}counters {prep} {m.group('where')}"
             else:
                 m = _TOKENS_EQUAL_CHARACTERISTIC_RE.match(text)
                 if m is None:
@@ -6061,7 +6075,8 @@ def _referent_characteristic_specs(
         # A third-person verb with no subject of its own ("…, then gains life equal to that
         # creature's toughness") acts for whoever the clause before it named — not necessarily "you".
         return None
-    explicit_source = bool(re.match(r"~ (?:gets?|deals?)\b", rest) or re.match(r"put x .+ counters? on ~(?!\w)", rest))
+    explicit_source = bool(re.match(r"~ (?:gets?|deals?)\b", rest)
+                           or re.match(r"(?:put x .+ counters? on|remove x .+ counters? from) ~(?!\w)", rest))
     # RULE 701.20: after "reveal the top card of your library and put it into your hand" the pronoun and "that
     # card" name that card, not the ability's source (`GameContext.revealed_card`, or the card the exile left).
     revealed = next((r for r in reading.referents if r.kind == REVEALED), None)

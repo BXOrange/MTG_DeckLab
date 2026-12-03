@@ -300,7 +300,11 @@ class TestBacklogSizes:
         # selections and ordered disposal retain the exact same inspected set.
         # PAR-220 adds one linked-card selector over existing choose_objects
         # and entry-batch frames; no new answer protocol (120 -> 121).
-        assert n <= 121, f"continuation types grew to {n}"
+        # PAR-300 adds two shared counter-family adapters: choosing among
+        # existing counter kinds / per-kind deltas, and allocating counters
+        # between untargeted groups. Both retain ordinary cloneable choice
+        # frames and zone visits; neither enumerates individual card shapes.
+        assert n <= 123, f"continuation types grew to {n}"
 
     def test_fusion_backlog_does_not_grow(self) -> None:
         # ENG-37 deletes these outright.

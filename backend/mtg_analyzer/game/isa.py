@@ -958,6 +958,9 @@ _FUSION_TYPES: dict[str, tuple[tuple[str, ...], str]] = {
 #: backlog.** Value is the CR rule the choice comes from, so the sweep can
 #: be checked against the rules rather than against a naming convention.
 _CONTINUATION_TYPES: dict[str, str] = {
+    # Counter-kind choices and untargeted allocations are made at resolution.
+    "existing_counter_kinds": "608.2d",
+    "move_group_counters": "608.2d",
 
     "alternative_payment": "118.3",  # choose and finish a payable cost before its payoff
     "devour_entry": "702.82a",  # sacrifice choices before entry counters

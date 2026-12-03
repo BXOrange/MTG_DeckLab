@@ -382,6 +382,10 @@ _TARGET_ROWS: list[tuple[str, str]] = [
     # type phrase there too.
     (r"target artifact", "artifact"),
     (r"target enchantment", "enchantment"),
+    # RULE 115.1: these printed permanent types have dedicated engine
+    # pools too; they must remain reachable by singular operations.
+    (r"target planeswalker", "planeswalker"),
+    (r"target battle", "battle"),
     # PAR-135: "target Equipment [you control]" (Magnetic Theft, Auriok Windwalker) — the subtype-filtered
     # pool `targeting` already had for `equipment_you_control`; the bare row is any player's Equipment and
     # an "an opponent controls"/"that player controls" tail composes onto it like any other row.
@@ -458,6 +462,7 @@ _TARGET_ROWS: list[tuple[str, str]] = [
     # the controller.
     (r"target opponent or planeswalker", "opponent_or_planeswalker"),
     (r"target player or planeswalker", "player_or_planeswalker"),
+    (r"target permanent or player", "permanent_or_player"),
     (r"target opponent", "player"),
     (r"target player", "player"),
 ]

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from .core import GameEffect
 from .. import copy_mechanics
+from ..counter_kinds import counter_totals
 from ._runtime import install, register
 
 install(globals())
@@ -130,7 +131,7 @@ class TransferEventCountersEffect(GameEffect):
                   else (targets[0] if targets else None))
         if target is None:
             return
-        counters = (context.trigger_event or {}).get("counters") or {}
+        counters = counter_totals((context.trigger_event or {}).get("counters") or {})
         for kind, amount in counters.items():
             if int(amount) > 0:
                 context.add_counters(target, int(amount), kind, source=self.source)
@@ -430,6 +431,8 @@ class AddCountersEffect(GameEffect):
             if chosen is None or getattr(chosen, "instance_id", None) is not None or amount <= 0:
                 return  # the player target is gone / illegal: nothing to scope the group to
             for one in list(group_selector_objects(context.state, chosen.id, self.group, src=self.source)):
+                if self.group_other and one is self.source:
+                    continue
                 context.add_counters(one, amount, self.kind, source=self.source)
             return
         if self.target_spec is not None and (
@@ -520,7 +523,8 @@ class AddCountersEffect(GameEffect):
         elif self.previous_subject and self.previous_group:
             if amount > 0:
                 mine = getattr(self.source, "controller_id", None)
-                for one in list(context.previous_targets):
+                members = list(context.previous_targets) or list(context.created_objects)
+                for one in members:
                     if getattr(one, "instance_id", None) is None:
                         continue
                     if self.previous_group_scope == "not_you" and one.controller_id == mine:
@@ -1991,7 +1995,7 @@ class ProliferateEffect(GameEffect):
         while choice["remaining"] > 0:
             options = []
             for obj in context.state.battlefield:
-                if not obj.phased_out and any(n > 0 for n in obj.counters.values()):
+                if not obj.phased_out and any(n > 0 for n in counter_totals(obj).values()):
                     options.append({"id": f"object:{obj.instance_id}", "label": obj.name,
                                     "instance_id": obj.instance_id, "visit": obj.zone_incarnation})
             for player in context.state.players:
@@ -2040,7 +2044,7 @@ class ProliferateEffect(GameEffect):
                 if obj is None or obj not in context.state.battlefield or obj.phased_out or obj.zone_incarnation != option["visit"]:
                     continue
                 receipts.append({**option, "before": dict(obj.counters)})
-                kinds = {k for k, n in obj.counters.items() if n > 0}
+                kinds = {k for k, n in counter_totals(obj).items() if n > 0}
             else:
                 player = context.state.player_by_id(option["player_id"])
                 if player.has_lost:
@@ -2145,138 +2149,7 @@ class AddCountersUpToCappedEffect(GameEffect):
         )
 
 
-class RemoveCountersEffect(GameEffect):
-    """Strip counters from a target permanent (Vampire Hexmage-shaped:
-    "Remove all counters from target permanent") or from every permanent on
-    the battlefield (Oblivion Stone/Aether Snap/Thief of Blood-shaped:
-    "Remove all counters from all permanents") — the unconditional "all"
-    shape, ``max_count=None``. Goes through `context.add_counters` with a
-    negative amount per kind (not a raw dict mutation), the same idiom
-    `ProliferateEffect` uses, so a counter-removed trigger still fires
-    correctly (RULE 122's `add_counters` already treats a non-positive
-    amount as removal, bypassing replacement effects, which only ever apply
-    to counters being *added*).
-
-    ``max_count`` (Glissa Sunslayer/Heartless Act/Render Inert-shaped
-    "remove up to N counters from target permanent/creature") switches to a
-    genuinely different, interactive **chosen**-quantity shape instead:
-    resolution opens a `pending_choice` (`RulesEngine.
-    _request_remove_counters_choice`) asking how many (0..min(max_count,
-    counters present)), then — only if the target carries 2+ counter kinds —
-    which kind to remove one at a time, mirroring `_request_search`'s
-    "open a choice, the engine's `resolve_*_choice` finishes it" shape
-    rather than doing anything synchronously here.
-
-    ``exact_count`` removes a fixed total across all counter kinds. It skips
-    the amount choice, but retains the resolving controller's kind choice
-    (Thrull Parasite, Medicine Runner, Spinal Parasite; RULE 608.2d).
-    """
-
-    def __init__(
-        self,
-        target_kind: Optional[str] = None,
-        source: Optional["GameObject"] = None,
-        max_count: Optional[int] = None,
-        draw_per_removed: bool = False,
-        self_only: bool = False,
-        kind: Optional[str] = None,
-        keep: int = 0,
-        count: Optional[int] = None,
-        previous_subject: bool = False,
-        exact_count: Optional[int] = None,
-    ) -> None:
-        super().__init__(source)
-        self.exact_count = max(0, int(exact_count)) if exact_count is not None else None
-        self.max_count = max_count
-        self.previous_subject = previous_subject
-        #: "Remove a menace counter from ~." (MEC-108, RULE 122.1/701 — a keyword-counter payoff
-        #: cost-as-effect) — remove up to exactly this many of ``kind`` (none is a no-op, nothing
-        #: is owed), unlike every other mode's "strip them all". ``None`` keeps "all".
-        self.count = max(1, int(count)) if count is not None else None
-        #: "Remove all counters from target … . Draw a card for each counter
-        #: removed this way." (Nexus Mentality, PAR-60) — the controller
-        #: draws N, where N is the positive-counter total actually stripped.
-        self.draw_per_removed = bool(draw_per_removed)
-        self.target_spec = TargetSpec(kind=target_kind) if target_kind is not None else None
-        #: "Remove all charge counters from ~." (Coalition Relic/Ventifact
-        #: Bottle, PAR-66) — untargeted (RULE 115 never applies to an
-        #: ability naming its own source), unlike ``target_spec`` above.
-        self.self_only = bool(self_only)
-        #: Restrict the strip to one named counter kind (RULE 122.1a) rather
-        #: than every kind the object happens to carry — without this, a
-        #: permanent that also carries an unrelated counter type would lose
-        #: those too. ``None`` keeps every other mode's original "strip
-        #: everything" behaviour unchanged.
-        self.kind = kind
-        #: "Remove all but one +1/+1 counter from it." (Lily Bowen, Raging
-        #: Grandma, PAR-67) — a *partial*-removal count, unlike this
-        #: effect's other "strip everything of the kind" modes. Only
-        #: meaningful alongside ``kind`` (which counter type to leave a
-        #: remainder of); ``0`` keeps every other mode's original
-        #: "strip everything" behaviour unchanged.
-        self.keep = max(0, int(keep))
-
-    def _strip(self, context: GameContext, obj: "GameObject") -> int:
-        removed = 0
-        for kind in list(obj.counters.keys()):
-            if self.kind is not None and kind != self.kind:
-                continue
-            amount = obj.counters.get(kind, 0)
-            if not amount:
-                continue
-            to_remove = amount
-            if self.count is not None and amount > 0:
-                to_remove = min(amount, self.count)
-            elif self.keep and amount > 0:
-                to_remove = amount - self.keep
-                if to_remove <= 0:
-                    continue
-            if to_remove > 0:
-                removed += to_remove
-            context.add_counters(obj, -to_remove, kind)
-        return removed
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        if self.exact_count is not None:
-            # RULE 608.2d: the resolving ability's controller chooses the kind.
-            target = targets[0] if targets else None
-            if target is not None:
-                context.engine._continue_remove_counters(
-                    target, self.exact_count, _controller_of(self.source, context)
-                )
-            return
-        if self.previous_subject:
-            with context.state.simultaneous():
-                for obj in context.previous_targets:
-                    if obj in context.state.battlefield:
-                        context.counters_removed_this_way += self._strip(context, obj)
-            return
-        if self.max_count is not None:
-            target = targets[0] if targets else None
-            if target is not None:
-                context.engine._request_remove_counters_choice(
-                    target, self.max_count, _controller_of(self.source, context)
-                )
-            return
-        if self.self_only:
-            if self.source is not None:
-                context.counters_removed_this_way += self._strip(context, self.source)
-            return
-        if self.target_spec is not None:
-            target = targets[0] if targets else None
-            if target is not None:
-                removed = self._strip(context, target)
-                # PAR-66: `GameContext.counters_removed_this_way` — a
-                # following effect's own "for each counter removed this
-                # way" (Coalition Relic/Ventifact Bottle/Lily Bowen/Garnet).
-                context.counters_removed_this_way += removed
-                if self.draw_per_removed and removed > 0:
-                    caster = _controller_of(self.source, context)
-                    if caster is not None:
-                        context.draw(caster, removed)
-            return
-        for obj in list(context.state.battlefield):
-            context.counters_removed_this_way += self._strip(context, obj)
+from .counter_removal import RemoveCountersEffect
 
 
 def _battlefield_counter_total(state: Any) -> int:
@@ -2455,90 +2328,7 @@ class PhaseOutProliferatedEffect(GameEffect):
             )
 
 
-class MoveCountersEffect(GameEffect):
-    """"Move a counter from target permanent you control onto a second
-    target permanent." (Nesting Grounds, Fractal Harness, Ozolith-adjacent)
-    — RULE 122.3: one counter is removed from the first target and put on
-    the second (the placement fires "whenever a counter is put on" triggers
-    normally; the removal, being a non-positive `add_counters`, does not).
-
-    ``count`` counters are moved (always 1 on real cards so far). Which kind
-    when the source carries several: **documented simplification** — the
-    first kind by iteration order rather than an interactive prompt, the
-    same RULE 122 precision this file already accepts for "+2/+2 counter"
-    &c. Extend to a `pending_choice` (like `RemoveCountersEffect.max_count`)
-    if a card ever makes the kind matter.
-    """
-
-    def __init__(
-        self,
-        source_target_kind: str = "permanent_you_control",
-        dest_target_kind: str = "permanent",
-        count: int = 1,
-        source: Optional["GameObject"] = None,
-        move_all_kinds: bool = False,
-        any_number: bool = False,
-        choose_kind: bool = False,
-        kind: Optional[str] = None,
-        source_is_self: bool = False,
-        dest_is_self: bool = False,
-    ) -> None:
-        super().__init__(source)
-        self.count = int(count)
-        #: "Move a **+1/+1** counter …" (PAR-221) — only counters of this kind move; ``None`` keeps the
-        #: first-kind-by-iteration reading above.
-        self.kind = kind
-        #: "Move a counter from ~ onto target creature" / "from target creature onto ~": the named source
-        #: is one end of the move and is never targeted (RULE 115.1), so only the other end is announced.
-        self.source_is_self, self.dest_is_self = bool(source_is_self), bool(dest_is_self)
-        #: "Move **all** counters from target … onto another target …."
-        #: (Nexus Mentality, PAR-60) — every counter of every kind, not just
-        #: ``count`` of the first kind.
-        self.move_all_kinds = bool(move_all_kinds)
-        self.any_number, self.choose_kind = bool(any_number), bool(choose_kind)
-        if self.source_is_self:
-            self.target_spec = TargetSpec(kind=dest_target_kind)
-        elif self.dest_is_self:
-            self.target_spec = TargetSpec(kind=source_target_kind)
-        else:
-            self.target_spec = TargetSpec(kind=source_target_kind)
-            self.extra_target_specs = (TargetSpec(kind=dest_target_kind, distinct_from_others=True),)
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        picks = list(targets or [])
-        if self.source_is_self:
-            src, dst = self.source, (picks[0] if picks else None)
-        elif self.dest_is_self:
-            src, dst = (picks[0] if picks else None), self.source
-        else:
-            src = picks[0] if picks else None
-            dst = picks[1] if len(picks) > 1 else None
-        if src is None or dst is None or src is dst:
-            return
-        available = {k: n for k, n in src.counters.items() if n > 0 and (self.kind is None or k == self.kind)}
-        if not available:
-            return  # RULE 122.3: nothing of that kind to move
-        if self.any_number or (self.choose_kind and len(available) > 1):
-            _offer_counter_move(context.engine, {
-                "kind": "move_counter_selection", "player_id": _controller_of(self.source, context).id,
-                "source_id": getattr(self.source, "instance_id", None),
-                "from_id": src.instance_id, "to_id": dst.instance_id,
-                "available": available, "selected": {},
-                "limit": None if self.any_number else self.count,
-            })
-            return
-        if self.move_all_kinds:
-            for kind, n in list(available.items()):
-                if n and n > 0:
-                    context.add_counters(src, -n, kind, source=self.source)
-                    context.add_counters(dst, n, kind, source=self.source)
-            return
-        kind = next(iter(available))
-        moved = min(self.count, int(src.counters.get(kind, 0)))
-        if moved <= 0:
-            return
-        context.add_counters(src, -moved, kind, source=self.source)
-        context.add_counters(dst, moved, kind, source=self.source)
+from .counter_movement import MoveCountersEffect
 
 
 class MoveAllPlusOneCountersFromSelfEffect(GameEffect):
@@ -2612,7 +2402,7 @@ class DoubleCountersOnTargetEffect(GameEffect):
         )
 
     def _double_on(self, context: GameContext, obj: Any) -> None:
-        counters = {k: v for k, v in (getattr(obj, "counters", None) or {}).items() if v and v > 0}
+        counters = {k: v for k, v in counter_totals(obj).items() if v and v > 0}
         if self.kind is not None:
             counters = {self.kind: counters.get(self.kind, 0)} if counters.get(self.kind, 0) else {}
         for kind, amount in counters.items():
@@ -5019,47 +4809,6 @@ class SetCopyTargetEffect(GameEffect):
             return
         context.set_copy_target(self.source, target)
 
-
-
-from ..continuations import choice as _choice
-
-
-def _offer_counter_move(rules, payload):
-    options = [{"id": str(i), "label": kind} for i, (kind, n) in enumerate(payload["available"].items())
-               if n > payload["selected"].get(kind, 0)]
-    if payload["limit"] is None or not options:
-        options.append({"id": "done", "label": "Fertig"})
-    rules.open_choice({**payload, "prompt": "Welche Marken verschieben?", "options": options})
-
-
-@_choice("move_counter_selection", rule="122.5")
-def _resume_counter_move(rules, payload, answer):
-    keys = list(payload["available"])
-    if answer != "done":
-        try:
-            kind = keys[int(answer)]
-        except (TypeError, ValueError, IndexError):
-            raise ValueError("Ungültige Markenauswahl")
-        selected = payload["selected"]
-        if selected.get(kind, 0) >= payload["available"][kind]:
-            raise ValueError("Keine weitere Marke dieser Art")
-        selected[kind] = selected.get(kind, 0) + 1
-        if payload["limit"] is None or sum(selected.values()) < payload["limit"]:
-            _offer_counter_move(rules, payload)
-            return
-    elif payload["limit"] is not None and sum(payload["selected"].values()) < payload["limit"]:
-        raise ValueError("Eine Marke muss ausgewählt werden")
-    src, dst = rules.state.find_object(payload["from_id"]), rules.state.find_object(payload["to_id"])
-    if src not in rules.state.battlefield or dst not in rules.state.battlefield:
-        return
-    from .. import continuous
-    source = rules.state.find_object(payload.get("source_id"))
-    with rules.state.simultaneous():
-        for kind, n in payload["selected"].items():
-            moved = min(n, src.counters.get(kind, 0))
-            if moved > 0 and not continuous.counters_prohibited_for(rules.state, dst, kind):
-                rules.add_counters(src, -moved, kind, source=source)
-                rules.add_counters(dst, moved, kind, source=source)
 
 
 register(globals())
