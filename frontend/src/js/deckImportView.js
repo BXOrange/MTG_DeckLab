@@ -14,6 +14,7 @@ import { submitDeck, saveDeck, listSleeves, listArchetypes } from './api.js';
 import { getPlayerName } from './settings.js';
 import { renderCardTile, renderCardTilePlaceholder, renderCardTileNotFound, escapeHtml } from './cardTile.js';
 import { t } from './i18n.js';
+import { isSingleplay } from './runtimeConfig.js';
 
 /**
  * @param {{onDeckLoaded?: () => void}} [options]
@@ -86,6 +87,7 @@ export function renderDeckImportView(container, { onDeckLoaded } = {}) {
   const authorInput = container.querySelector('#deck-author-input');
   const cubeCheckbox = container.querySelector('#deck-cube-checkbox');
   const sleeveSelect = container.querySelector('#deck-sleeve-select');
+  sleeveSelect.hidden = isSingleplay();
   const archetype1Select = container.querySelector('#deck-archetype-1-select');
   const archetype2Select = container.querySelector('#deck-archetype-2-select');
   const saveStatusEl = container.querySelector('#save-status');
@@ -357,7 +359,7 @@ export function renderDeckImportView(container, { onDeckLoaded } = {}) {
       name: nameInput.value,
       author: authorInput.value.trim() || null,
       isCube: cubeCheckbox.checked,
-      sleeveId: sleeveSelect.value || null,
+      sleeveId: isSingleplay() ? undefined : sleeveSelect.value || null,
       archetypes: [archetype1Select.value, archetype2Select.value].filter(Boolean),
       favoriteCards: [...favoriteCards],
       ...currentSections(),

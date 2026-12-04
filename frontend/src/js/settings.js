@@ -3,6 +3,7 @@
 // defaults below); an old server-address cookie no longer overrides it.
 
 import { getCookie, setCookie } from './cookies.js';
+import { isSingleplay } from './runtimeConfig.js';
 
 const PLAYER_NAME_COOKIE = 'mtg_player_name';
 const CLIENT_TOKEN_COOKIE = 'mtg_client_token';
@@ -89,6 +90,7 @@ export function getServerUrl() {
 }
 
 export function getPlayerName() {
+  if (isSingleplay()) return 'Offline';
   return getCookie(PLAYER_NAME_COOKIE) || '';
 }
 

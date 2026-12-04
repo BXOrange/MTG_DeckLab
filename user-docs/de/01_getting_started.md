@@ -44,6 +44,12 @@ Zum Beenden im Terminal, in dem die App läuft, Strg+C drücken.
 
 ## Orientierung in der App
 
+Für Singleplay ohne Spielerdatenbank starte `start.bat --singleplay`
+(Linux/macOS: `./start.sh --singleplay`). Du spielst als **Offline** und kannst
+die globalen Decks verwenden, bearbeiten und neu speichern. Goldfisch, Solo
+gegen Bots und Puzzle/Replay stehen zur Verfügung. Profil, Lieblingsdecks,
+eigene Bilder/Sleeves und Multiplayer sind in diesem Modus ausgeblendet.
+
 Die Seitenleiste links ist in Gruppen unterteilt:
 
 - **Deck-Management**

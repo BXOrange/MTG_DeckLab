@@ -255,6 +255,10 @@ body {
   white-space: nowrap;
 }
 
+.nav-group[hidden], .tab-button[hidden] {
+  display: none;
+}
+
 .nav-group {
   display: flex;
   flex-direction: column;

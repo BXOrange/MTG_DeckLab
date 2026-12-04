@@ -8,6 +8,15 @@ in [PARSER_LONG_TAIL.md](PARSER_LONG_TAIL.md). Remaining plan:
 
 ## Configuration & Persistence
 
+### Singleplay without player storage
+
+- `--singleplay`, `MTG_SINGLEPLAY=1` or `server.singleplay=true` keeps global deck
+  reads, creation and editing available without opening player storage. The
+  watchdog receives no player store; profile, lobby, multiplayer seats and lobby
+  sockets are not registered. The bot catalogue remains available to Solo.
+- `/api/runtime-config` tells clients which mode is active. Tests exercise startup
+  with a forbidden player-store constructor, global deck CRUD and mode isolation.
+
 ### Configuration: centralized on-disk paths and runtime constants
 
 - **What:** Consolidated previously hard-coded module constants (cache/data dirs, DB paths, Scryfall User-Agent/rate limit) into `mtg_analyzer/config.py`, overridable via `…

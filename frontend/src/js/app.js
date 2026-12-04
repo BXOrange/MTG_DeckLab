@@ -1,6 +1,8 @@
 // First import: pins i18n init order — its module top-level reads the
 // language cookie and stamps <html lang> before any view module runs.
 import './theme.js';
+import { isSingleplay, loadRuntimeConfig } from './runtimeConfig.js';
+import { getServerUrl } from './settings.js';
 import { initBugReport } from './bugReport.js';
 import { applyStaticI18n, t } from './i18n.js';
 import { renderDeckImportView } from './deckImportView.js';
@@ -28,7 +30,15 @@ import {
   BOARD_SCALE_MAX,
 } from './boardScale.js';
 
+await loadRuntimeConfig(getServerUrl());
 applyStaticI18n();
+if (isSingleplay()) {
+  document.querySelector('[data-group="multiplayer"]').hidden = true;
+  document.querySelector('[data-tab="profile"]').hidden = true;
+  const badge = document.createElement('span');
+  badge.textContent = 'Singleplay · Offline';
+  document.getElementById('header-connection-status').before(badge);
+}
 initBugReport();
 initCardHoverDetail();
 renderConnectionIndicator(document.getElementById('header-connection-status'));
@@ -90,6 +100,7 @@ const views = {
 renderHomeView(views.home);
 
 function showTab(tabName) {
+  if (isSingleplay() && ['profile', 'mpSetup', 'mpBoard'].includes(tabName)) return;
   for (const [name, el] of Object.entries(views)) {
     const isActive = name === tabName;
     el.classList.toggle('active', isActive);
@@ -160,20 +171,22 @@ views.replay.addEventListener('view-shown', () => replay.onShown());
 // goldfish/replay controllers it persists across tab switches, since the
 // lobby WebSocket it holds *is* this client's presence.
 const mpBoardTab = document.querySelector('.tab-button[data-tab="mpBoard"]');
-const multiplayer = createMultiplayerView({
-  onBoardAvailable: (available) => {
-    mpBoardTab.disabled = !available;
-    mpBoardTab.title = available ? '' : t('nav.mpBoardDisabledHint');
-    // Don't strand the user on a tab that just went away.
-    if (!available && mpBoardTab.classList.contains('active')) showTab('mpSetup');
-  },
-  onEnterBoard: () => showTab('mpBoard'),
-});
-multiplayerRef = multiplayer;
-multiplayer.mountSetup(views.mpSetup);
-multiplayer.mountBoard(views.mpBoard);
-views.mpSetup.addEventListener('view-shown', () => multiplayer.onShown('setup'));
-views.mpBoard.addEventListener('view-shown', () => multiplayer.onShown('board'));
+if (!isSingleplay()) {
+  const multiplayer = createMultiplayerView({
+    onBoardAvailable: (available) => {
+      mpBoardTab.disabled = !available;
+      mpBoardTab.title = available ? '' : t('nav.mpBoardDisabledHint');
+      // Don't strand the user on a tab that just went away.
+      if (!available && mpBoardTab.classList.contains('active')) showTab('mpSetup');
+    },
+    onEnterBoard: () => showTab('mpBoard'),
+  });
+  multiplayerRef = multiplayer;
+  multiplayer.mountSetup(views.mpSetup);
+  multiplayer.mountBoard(views.mpBoard);
+  views.mpSetup.addEventListener('view-shown', () => multiplayer.onShown('setup'));
+  views.mpBoard.addEventListener('view-shown', () => multiplayer.onShown('board'));
+}
 
 renderCachedCardsView(views.cache);
 const analyzeView = renderAnalyzeView(views.analyze);
@@ -189,7 +202,7 @@ renderSavedDecksView(views.savedDecks, {
   },
 });
 renderConnectionSettingsView(views.connection);
-renderProfileView(views.profile);
+if (!isSingleplay()) renderProfileView(views.profile);
 renderImplementationStatusView(views.status);
 renderHelpView(views.help);
 

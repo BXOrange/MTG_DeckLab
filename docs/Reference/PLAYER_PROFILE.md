@@ -2,6 +2,12 @@
 
 Moved out of CLAUDE.md. Load when working on the Profil tab, `services/player_assets.py`, or `Deck.author`/`is_cube`/`sleeve_id`.
 
+With `--singleplay`, the player is **Offline** and the profile is unavailable.
+Player storage is never opened; uploads, sleeves and per-player favorite decks
+are disabled. The offline player can use, create and edit the shared global decks.
+Existing profile data and deck sleeve metadata survive switching modes.
+See [Operations](OPERATIONS.md#processes-and-network) for configuration.
+
 **Player-uploaded art** (**Profil** tab): a player can upload art for
 tokens that have no real Scryfall art (matched by token name) and a
 library of card-back "sleeve" designs, one of which can be picked per

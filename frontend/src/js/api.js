@@ -11,6 +11,7 @@
 import { getServerUrl } from './settings.js';
 import { t } from './i18n.js';
 import { getPlayerIdentity, setPlayerIdentity } from './playerIdentity.js';
+import { isSingleplay } from './runtimeConfig.js';
 
 /**
  * Whether the configured backend address is reachable (GET /api/health).
@@ -815,6 +816,7 @@ export function tokenImageUrl(playerName, tokenName) {
 
 /** @returns {Promise<Array<{token_name: string, updated_at: string}> | null>} null on failure */
 export async function listTokenImages(playerName) {
+  if (isSingleplay()) return [];
   let response;
   try {
     response = await fetch(`${getServerUrl()}/api/players/${encodeURIComponent(playerName)}/token-images`);
@@ -846,11 +848,13 @@ export async function deleteTokenImage(playerName, tokenName) {
 
 /** URL for one of a player's uploaded card-back sleeve designs. */
 export function sleeveImageUrl(playerName, sleeveId) {
+  if (isSingleplay()) return null;
   return `${getServerUrl()}/api/players/${encodeURIComponent(playerName)}/sleeves/${encodeURIComponent(sleeveId)}/image`;
 }
 
 /** @returns {Promise<Array<{sleeve_id: string, label: string, updated_at: string}> | null>} null on failure */
 export async function listSleeves(playerName) {
+  if (isSingleplay()) return [];
   let response;
   try {
     response = await fetch(`${getServerUrl()}/api/players/${encodeURIComponent(playerName)}/sleeves`);
@@ -884,6 +888,7 @@ export async function deleteSleeve(playerName, sleeveId) {
 
 /** @returns {Promise<string[] | null>} deck ids, null on failure */
 export async function listFavoriteDecks(playerName) {
+  if (isSingleplay()) return [];
   let response;
   try {
     response = await fetch(`${getServerUrl()}/api/players/${encodeURIComponent(playerName)}/favorite-decks`);

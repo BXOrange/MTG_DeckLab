@@ -44,9 +44,10 @@ def test_child_exit_ends_supervision(launcher):
     assert launcher.supervise([SimpleNamespace(poll=lambda: 1)], 8000) == "c"
 
 
-def test_restart_keeps_options_and_stops_each_process(launcher, monkeypatch):
+@pytest.mark.parametrize("mode_args", [[], ["--singleplay"]])
+def test_restart_keeps_options_and_stops_each_process(launcher, monkeypatch, mode_args):
     calls, stopped = [], []
-    monkeypatch.setattr(sys, "argv", ["start.py", "--backend-only", "--no-browser", "--backend-port", "8123"])
+    monkeypatch.setattr(sys, "argv", ["start.py", "--backend-only", "--no-browser", "--backend-port", "8123", *mode_args])
     monkeypatch.setattr(launcher, "ensure_backend_venv", lambda: "python")
     monkeypatch.setattr(launcher.threading.Thread, "start", lambda self: None)
     monkeypatch.setattr(launcher.signal, "signal", lambda *args: None)
@@ -64,6 +65,7 @@ def test_restart_keeps_options_and_stops_each_process(launcher, monkeypatch):
     assert len(calls) == 2
     assert calls[0][:2] == calls[1][:2]
     assert calls[0][0] == ("python", 8123)
+    assert calls[0][1]["extra_env"].get("MTG_SINGLEPLAY") == ("1" if mode_args else None)
     assert stopped == [call[2] for call in calls]
 
 

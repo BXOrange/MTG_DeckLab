@@ -5,6 +5,16 @@ or the test setup.
 
 ## Processes and network
 
+- **Singleplay:** `start.bat --singleplay` / `./start.sh --singleplay` (or
+  `MTG_SINGLEPLAY=1`, JSON `server.singleplay=true`) selects a fixed **Offline**
+  player. Only the shared `decks.db` supplies decks; creating and editing global
+  decks remains available. No player asset database is opened, including by the
+  lifespan watchdog. Profile/assets/favorites and multiplayer lobby/seat routes
+  are unavailable; Goldfish, Solo against bots and Replay remain available.
+  `/api/runtime-config` exposes the mode before the frontend mounts views, so it
+  hides the profile, multiplayer navigation and sleeve selector and skips player
+  data requests. Singleplay cannot be combined with `--frontend-only`.
+
 - `setup/start.py` runs two processes: backend `uvicorn` and the frontend static
   server `no_cache_server.py` (loopback-only, always). The backend reverse-proxies
   everything outside `/api`/`/ws` to it (`api/frontend_proxy.py`,

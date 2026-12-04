@@ -110,7 +110,10 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     """
     _apply_server_thread_workers()
     task = asyncio.create_task(
-        sweeper(get_lobby(), get_game_session_manager(), get_player_asset_store())
+        sweeper(
+            get_lobby(), get_game_session_manager(),
+            None if config.SINGLEPLAY else get_player_asset_store(),
+        )
     )
     try:
         yield
@@ -145,18 +148,28 @@ def create_app() -> FastAPI:
     app.include_router(bug_reports_router)
     app.include_router(game_router)
     app.include_router(dynamic_analysis_router)
-    app.include_router(player_assets_router)
+    if not config.SINGLEPLAY:
+        app.include_router(player_assets_router)
     app.include_router(import_external_router)
-    app.include_router(multiplayer_router)
-    app.include_router(mcp_seat_router)
+    if not config.SINGLEPLAY:
+        app.include_router(multiplayer_router)
+        app.include_router(mcp_seat_router)
+        app.include_router(multiplayer_ws_router)
+    else:
+        # Solo against bots needs the catalogue, but no lobby or player identity.
+        from mtg_analyzer.api.multiplayer import list_bots
+        app.add_api_route("/api/multiplayer/bots", list_bots, methods=["GET"])
     app.include_router(mcp_settings_router)
-    app.include_router(multiplayer_ws_router)
     app.include_router(solo_router)
     app.include_router(stats_router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/runtime-config")
+    def runtime_config() -> dict[str, object]:
+        return {"singleplay": config.SINGLEPLAY}
 
     # Must be included last: its catch-all `/{path:path}` route would
     # otherwise shadow every route above it (see frontend_proxy.py).

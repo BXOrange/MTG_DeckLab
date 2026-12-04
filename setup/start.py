@@ -339,6 +339,8 @@ def main() -> None:
     parser.add_argument("--no-browser", action="store_true", help="Don't auto-open a browser tab")
     parser.add_argument("--backend-only", action="store_true", help="Start the backend API without the frontend server")
     parser.add_argument("--frontend-only", action="store_true", help="Start the frontend server without the backend API")
+    parser.add_argument("--singleplay", action="store_true",
+                        help="Offline player with global decks only; no player database or multiplayer lobby")
     parser.add_argument(
         "--host",
         default=None,
@@ -398,6 +400,10 @@ def main() -> None:
     args = parser.parse_args()
 
     worker_env = {}
+    if args.singleplay:
+        worker_env["MTG_SINGLEPLAY"] = "1"
+        if args.frontend_only:
+            parser.error("--singleplay requires the backend; cannot combine with --frontend-only")
     if args.server_threads is not None:
         worker_env["MTG_SERVER_THREAD_WORKERS"] = args.server_threads
     if args.analysis_jobs is not None:

@@ -10,6 +10,15 @@ the code lands here (Ctrl+F/grep the exact phrase). Entries written before
 exists; both were merged into `BACKLOG.md`, and those mentions have been
 repointed there.
 
+## Singleplay with global decks
+
+- The frontend reads the backend mode before mounting views. Singleplay uses the
+  fixed Offline name, hides profile/multiplayer/sleeve controls and skips player
+  assets and favorite-deck requests. Global deck creation and editing are retained;
+  Goldfish and Solo use the shared deck list. Existing player cookies are preserved.
+- Browser coverage checks deck creation, editing, reload persistence, both deck
+  pickers and absence of player-store requests.
+
 ## Custom table emoji reactions
 
 - The “☺️＋” chat button opens a click-only emoji palette with six categories:
