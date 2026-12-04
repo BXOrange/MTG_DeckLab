@@ -18,6 +18,25 @@ import copy
 import re
 from typing import Any, Iterable, Optional
 
+
+# RULE 601.2c: an interval may be printed as "1 or 2" or as the full
+# contiguous list "1, 2, or 3". A gapped list is not an interval.
+TARGET_COUNT_RANGE = (
+    r"(?P<range_min>\d+)(?:,\s*(?P<range_middle>\d+(?:,\s*\d+)*),?)? or (?P<range_max>\d+)"
+)
+
+
+def target_count_range(match):
+    low, high = int(match.group('range_min')), int(match.group('range_max'))
+    if low < 1 or high <= low:
+        return None
+    middle = match.groupdict().get('range_middle')
+    if middle is not None:
+        values = [low, *(int(value.strip()) for value in middle.split(',')), high]
+        if values != list(range(low, high + 1)):
+            return None
+    return low, high
+
 from .characteristic_phrase import KEYWORD_WORDS, parse_absent_quality
 from .count_phrase import parse_count_phrase
 from .subtype_vocabulary import SUBTYPES

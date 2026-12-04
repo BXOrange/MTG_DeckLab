@@ -28,6 +28,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional
 
 from .catalogue.object_trigger_head import EXCESS_DAMAGE_KEY, legacy_group_condition, parse_object_trigger_head
+from .catalogue.placement_counter_copy import placement_counter_copy
 from .catalogue.cost_text import scan_cost_text
 from .catalogue.count_phrase import SACRIFICED_TERM, parse_amount_phrase, parse_count_phrase
 from .catalogue.spell_phrase import parse_spell_phrase
@@ -12335,6 +12336,21 @@ def _line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
                 event, condition, head_trigger = head.event, head.condition, head.trigger
                 composed_head = True
         body, optional = peel_optional(trig.group("body"))
+        counter_copy = placement_counter_copy(body) if event == 'COUNTER' else None
+        if counter_copy is not None:
+            # RULE 603.2c: unqualified kinds belong to the whole simultaneous
+            # placement; a specified kind already has one COUNTER event.
+            copy_event = event if head_trigger.get('filter', {}).get('kind') else 'COUNTERS_PLACED'
+            recipient_filter = counter_copy[0].params.get('recipient_filter')
+            if recipient_filter is not None:
+                head_trigger = {**head_trigger, 'counter_recipient_filter': recipient_filter}
+                optional = optional or 'you may ' in body
+            return Segment(raw=raw, spec=AbilitySpec(
+                'triggered', effects=counter_copy,
+                trigger={'event': copy_event, 'condition': condition,
+                         **({'limit': True} if limit else {}), **head_trigger},
+                optional=optional, raw_text=raw, parser=provenance,
+            ), claimed=True)
         if event == "DIES":
             delayed_return = delayed_dying_return_specs(body)
             if delayed_return is not None:

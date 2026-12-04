@@ -60,10 +60,12 @@ def test_keyword_counter_is_claimed_now_the_layer_engine_reads_it():
     ]
 
 
-def test_keyword_counters_the_layer_engine_does_not_read_stay_unclaimed():
-    # RULE 122.1b also lists decayed/exalted, but nothing reads them as a counter.
-    assert match_clause("put a decayed counter on ~") is None
-    assert match_clause("put an exalted counter on ~") is None
+def test_triggered_keyword_counters_reach_the_shared_layer_reader():
+    # PAR-300: the counter reader now supplies their real triggered abilities.
+    assert match_clause("put a decayed counter on ~") == [
+        EffectSpec("add_counters", {"count": 1, "kind": "decayed"})]
+    assert match_clause("put an exalted counter on ~") == [
+        EffectSpec("add_counters", {"count": 1, "kind": "exalted"})]
 
 
 def test_subsystem_counter_stays_unclaimed():

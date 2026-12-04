@@ -4,6 +4,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from .core import GameEffect
+from .counter_distribution import CounterDistributionMixin
 from .. import copy_mechanics
 from ..counter_kinds import counter_totals
 from ._runtime import install, register
@@ -138,7 +139,7 @@ class TransferEventCountersEffect(GameEffect):
         context.recompute()
 
 
-class AddCountersEffect(GameEffect):
+class AddCountersEffect(CounterDistributionMixin, GameEffect):
     """Put ``amount`` +1/+1 counters on a target creature — or on the source.
 
     Untargeted, it buffs the effect's own source (an activated "put a +1/+1
@@ -175,6 +176,9 @@ class AddCountersEffect(GameEffect):
         subtypes: Optional[list[str]] = None,
         trigger_subject_key: Optional[str] = None,
         divided: bool = False,
+        division: Optional[list[int]] = None,
+        division_required: bool = False,
+        announced_total: Optional[int] = None,
         creature_filter: Optional[dict] = None,
         count_selector: Optional[str] = None,
         ring_bearer: bool = False,
@@ -270,12 +274,13 @@ class AddCountersEffect(GameEffect):
         # PAR-15: "distribute N +1/+1 counters among any number of target
         # creatures" (Blessings of Nature/Jugan, the Rising Star/Verdurous
         # Gearhulk) — ``amount`` is then a *pool* split across whichever
-        # targets were chosen (as evenly as possible, no explicit
-        # ``division`` list — same documented simplification
-        # `DealDamageEffect.divided`/`_apply_divided` uses for "damage
-        # divided as you choose"), unlike the plain ``count`` > 1 shape
-        # above where every target gets the *full* ``amount`` independently.
+        # targets were chosen. RULE 601.2d fixes ``division`` before the
+        # spell or trigger enters the stack; illegal targets lose their
+        # original shares. A non-divided effect gives every target the full amount.
         self.divided = divided
+        self.division = list(division) if division is not None else None
+        self.division_required = division_required
+        self.announced_total = announced_total
         # The counter type: "+1/+1" (default) or "-1/-1" (RULE 122). Both shift
         # net P/T the same machinery, just with opposite sign.
         self.kind = kind
@@ -357,6 +362,8 @@ class AddCountersEffect(GameEffect):
 
     def _place_counters(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         amount = self._measured(self.amount, context, targets)
+        if self._apply_counter_distribution(context, targets, amount):
+            return
         if self.capture_grantor:
             # RULE 400.7/122: the named granting permanent, never its new visit.
             grantor = self.grantor

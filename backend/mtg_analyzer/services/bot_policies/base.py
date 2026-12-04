@@ -421,6 +421,11 @@ class Bot:
         return action
 
     @staticmethod
+    def division_total(division, x):
+        return (int(division['total_from_x']) * int(x) if 'total_from_x' in division
+                else int(division['total']))
+
+    @staticmethod
     def fill_damage_divisions(action: dict[str, Any], built: dict[str, Any]) -> bool:
         """RULE 601.2d: announce a deterministic positive split per target group."""
         built.pop("damage_divisions", None)
@@ -436,7 +441,7 @@ class Bot:
             if index >= len(groups):
                 return False
             count = len(groups[index])
-            total = int(division["total"])
+            total = Bot.division_total(division, built.get('x', 0))
             minimum = int(division.get("min_each", 1))
             if count * minimum > total:
                 return False
@@ -509,8 +514,9 @@ class Bot:
             division = next((d for d in action.get("damage_divisions") or []
                              if d["requirement_index"] == index), None)
             if division is not None:
-                count = min(count, int(division["total"]) // int(division.get("min_each", 1)))
-                if requirement.get("optional"):
+                total = self.division_total(division, action.get('x', action.get('max_x', 0)))
+                count = min(count, total // int(division.get("min_each", 1)))
+                if requirement.get("optional") and requirement.get('polarity') != 'beneficial':
                     ranked = [o for o in ranked if o.get("player_id") != self.player_id
                               and not self.controls(view, o.get("instance_id"))]
             if requirement.get("distinct_from_others"):

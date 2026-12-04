@@ -11,6 +11,7 @@ from ..clause_primitives import split_keywords_with_parametric
 from ..count_phrase import parse_count_phrase
 from ..duration_phrase import FIXED_DURATIONS, FIXED_DURATION_PATTERN
 from ..counters import counter_choice_list, parse_counter_choice_items
+from ..characteristic_phrase import parse_object_phrase
 from ..static_handlers import object_filter, ATTACHED_SUBJECT_PATTERN
 from ..subgrammars import (
     COUNT,
@@ -24,6 +25,8 @@ from ..subgrammars import (
     TARGET,
     target_kind_allowed,
     target_is_optional,
+    TARGET_COUNT_RANGE,
+    target_count_range,
 )
 from ...spec import EffectSpec, GROUP_SUBJECT_KEY_SENTINEL
 from .shared import (
@@ -434,8 +437,12 @@ def _add_counter_list(m: re.Match[str], reading: ClauseReading) -> Optional[list
         else:
             if specs[0].params.get("target_kind"):
                 params["previous_subject"] = True
+            else:
+                for key in ('trigger_subject_key', 'previous_subject', 'previous_selector', 'ring_bearer'):
+                    if key in specs[0].params:
+                        params[key] = specs[0].params[key]
             specs.append(EffectSpec("add_counters", params))
-    return specs
+    return [EffectSpec('seq', {'simultaneous': True, 'effects': [spec.to_dict() for spec in specs]})]
 
 
 #: PAR-140: "put a menace counter on **a creature you control**" / "…on another artifact you control" — a
@@ -466,12 +473,15 @@ def _add_counter_pick(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: up to 1 other target artifact" (Inspirit) — one `add_counters` whose
 #: ``kind_options`` the controller picks from at resolution.
 _ADD_COUNTER_CHOICE_RE = compile_clause(
-    r"put your choice of " + counter_choice_list(NAMED_COUNTER_KIND)
+    r"put your choice of (?P<among>a counter from among )?"
+    + counter_choice_list(NAMED_COUNTER_KIND, conjunction='(?:or|and)')
     + rf" on (?:{TARGET}|(?P<selfref>{SELF_SUBJECT}))"
 )
 
 
 def _add_counter_choice(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    if ' and ' in m.group('items') and not m.group('among'):
+        return None
     options = parse_counter_choice_items(m.group("items"))
     if options is None:
         return None
@@ -670,17 +680,29 @@ def _add_counters_multi_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: `_divided_damage`'s relationship to `_damage_each_multi_target`
 #: (`AddCountersEffect.divided`).
 _DISTRIBUTE_COUNTERS_RE = compile_clause(
-    rf"distribute (?P<n>\d+) (?P<ckind>{_PT_COUNTER_TOKEN}) counters among any number "
-    r"of target creatures(?P<yc> you control)?"
+    rf"distribute (?P<n>\d+|x) (?P<ckind>{_COUNTER_LIST_KIND}) counters among any number "
+    r"of (?P<other>other )?target (?P<group>.+)"
 )
 
 
-def _distribute_counters(m: re.Match[str]) -> list[EffectSpec]:
-    kind = "creature_you_control" if m.groupdict().get("yc") else "creature"
-    return [EffectSpec("add_counters", {
-        "count": int(m.group("n")), "kind": m.group("ckind").replace("−", "-"), "target_kind": kind,
-        "target_count": ANY_NUMBER_TARGET_CAP, "optional": True, "divided": True,
-    })]
+def _distribution(m, **quantifier):
+    parsed = parse_object_phrase(m.group('group'), plural=True)
+    if parsed is None:
+        return None
+    filt, scope = parsed
+    base = 'creature' if filt.get('card_type') == 'creature' else 'permanent'
+    kind = base + ('_you_control' if scope == 'you' else '_you_dont_control' if scope == 'not_you' else '')
+    params = {
+        'count': count_or_x_of(m.group('n')), 'kind': _counter_kind_and_multiplier(m.group('ckind'))[0],
+        'target_kind': kind, 'divided': True, 'division_required': True, **quantifier,
+    }
+    if filt != {'card_type': 'creature'}:
+        params['creature_filter'] = filt
+    return [EffectSpec('add_counters', params)]
+
+
+def _distribute_counters(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    return _distribution(m, target_count=1, any_number=True, optional=True)
 
 
 #: ENG-30: "distribute N +1/+1 counters among 1 or 2 target creatures[ you
@@ -688,37 +710,29 @@ def _distribute_counters(m: re.Match[str]) -> list[EffectSpec]:
 #: the *fixed range* sibling of `_DISTRIBUTE_COUNTERS_RE`'s "any number of":
 #: a genuine RULE 601.2c minimum of one, not 0..cap.
 _DISTRIBUTE_COUNTERS_RANGE_RE = compile_clause(
-    rf"distribute (?P<n>\d+) (?P<ckind>{_PT_COUNTER_TOKEN}) counters among "
-    r"(?P<range_min>\d+)(?:, \d+,)? or (?P<range_max>\d+) target creatures(?P<yc> you control)?"
+    rf"distribute (?P<n>\d+|x) (?P<ckind>{_COUNTER_LIST_KIND}) counters among "
+    rf"{TARGET_COUNT_RANGE} (?P<other>other )?target (?P<group>.+)"
 )
 #: "distribute N +1/+1 counters among **up to M** target creatures[ you control]" (Court of Garenbrig,
 #: Storm the Seedcore) — the divided pool over a RULE 601.2c "up to" target count.
 _DISTRIBUTE_COUNTERS_UP_TO_RE = compile_clause(
-    rf"distribute (?P<n>\d+) (?P<ckind>{_PT_COUNTER_TOKEN}) counters among "
-    r"up to (?P<up_to>\d+) target creatures(?P<yc> you control)?"
+    rf"distribute (?P<n>\d+|x) (?P<ckind>{_COUNTER_LIST_KIND}) counters among "
+    r"up to (?P<up_to>\d+) (?P<other>other )?target (?P<group>.+)"
 )
 
 
 def _distribute_counters_up_to(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     up_to = int(m.group("up_to"))
-    if up_to < 2:
+    if up_to < 1:
         return None
-    kind = "creature_you_control" if m.groupdict().get("yc") else "creature"
-    return [EffectSpec("add_counters", {
-        "count": int(m.group("n")), "kind": m.group("ckind").replace("−", "-"), "target_kind": kind,
-        "target_count": up_to, "optional": True, "divided": True,
-    })]
+    return _distribution(m, target_count=up_to, optional=True)
 
 
 def _distribute_counters_range(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    range_min, range_max = int(m.group("range_min")), int(m.group("range_max"))
-    if range_min < 1 or range_max <= range_min:
+    bounds = target_count_range(m)
+    if bounds is None:
         return None
-    kind = "creature_you_control" if m.groupdict().get("yc") else "creature"
-    return [EffectSpec("add_counters", {
-        "count": int(m.group("n")), "kind": m.group("ckind").replace("−", "-"), "target_kind": kind,
-        "target_count": range_min, "target_count_max": range_max, "divided": True,
-    })]
+    return _distribution(m, target_count=bounds[0], target_count_max=bounds[1])
 
 
 #: "put N +1/+1 counters on each creature you control" (RULE 601.2c mass

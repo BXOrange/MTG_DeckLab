@@ -1,4 +1,4 @@
-"""RULE 601.2d: announce damage shares alongside the selected targets.
+"""RULE 601.2d: announce damage or counter shares alongside selected targets.
 
 Composite bodies remain serialized. Walk the already-announced branch and
 write allocations into a private stack copy, so rebuilding that body at
@@ -40,11 +40,10 @@ def _walk_specs(specs, source):
 
 
 def _is_damage_division(effect):
-    # RULE 601.2d applies to damage shares only; counter distribution and
-    # divided prevention keep their own resolution-time paths.
     from .effects.damage_draw import DealDamageEffect
+    from .effects.counters_tokens import AddCountersEffect
 
-    return isinstance(effect, DealDamageEffect) and getattr(effect, 'divided', False)
+    return isinstance(effect, (DealDamageEffect, AddCountersEffect)) and getattr(effect, 'divided', False)
 
 
 def requirements(effects):
@@ -55,11 +54,20 @@ def requirements(effects):
         targets = effect.target_specs
         if _is_damage_division(effect) and targets:
             total = effect.amount
+            counter_pool = hasattr(effect, '_apply_counter_distribution')
+            from_x = counter_pool and total == 'x'
+            if from_x:
+                total = int(getattr(effect.source, 'x_paid', 0) or 0)
             if isinstance(total, int) and not isinstance(total, bool):
-                if effect.double_at is not None and total >= effect.double_at:
+                double_at = getattr(effect, 'double_at', None)
+                if double_at is not None and total >= double_at:
                     total *= 2
                 entry = {'requirement_index': index, 'total': total, 'min_each': 1}
-                if effect.x_multiplier is not None and effect.double_at is None:
+                if counter_pool:
+                    entry.update(resource='counters', counter_kind=effect.kind)
+                if from_x:
+                    entry['total_from_x'] = 1
+                elif getattr(effect, 'x_multiplier', None) is not None and double_at is None:
                     entry['total_from_x'] = effect.x_multiplier
                 result.append(entry)
         index += len(targets)
@@ -76,6 +84,28 @@ def _copy_effect(effect):
     return cloned
 
 
+def preserve_bound_announcements(effect):
+    """Keep private parser specs in sync with announced runtime operands."""
+    children = getattr(effect, 'effects', []) or []
+    for child in children:
+        preserve_bound_announcements(child)
+    bound = getattr(effect, '_bound_spec', None)
+    if bound is None:
+        return
+    bound = copy.deepcopy(bound)
+    for field, key in (('then_specs', 'then'), ('else_specs', 'else'), ('inner_specs', 'effects')):
+        if hasattr(effect, field):
+            bound.params[key] = copy.deepcopy(getattr(effect, field))
+    # ConditionalEffect wraps the operation without introducing an IR node.
+    if len(children) == 1:
+        child_spec = getattr(children[0], '_bound_spec', None)
+        if child_spec is not None and child_spec.type == bound.type:
+            bound.params = copy.deepcopy(child_spec.params)
+    if getattr(effect, 'division', None) is not None:
+        bound.params['division'] = list(effect.division)
+    effect._bound_spec = bound
+
+
 def prepare(effects, targets, groups, announced):
     """Validate every pool, and return independently allocated stack effects."""
     from .targeting import effects_target_specs, partition_targets
@@ -83,19 +113,24 @@ def prepare(effects, targets, groups, announced):
     pools = requirements(effects)
     if announced is None and not any(_is_damage_division(effect) and getattr(effect, 'division_required', False) for effect, _ in _walk(effects)):
         return effects
+    specs = effects_target_specs(effects)
+    groups = groups if groups is not None else ([targets or []] if len(specs) == 1 else partition_targets(specs, targets))
+    if (not isinstance(groups, (list, tuple)) or len(groups) != len(specs)
+            or any(not isinstance(group, (list, tuple)) for group in groups)):
+        raise ValueError('allocations require one target group per requirement')
+    # A zero- or one-recipient pool has only one possible division; callers
+    # need only supply shares when the announcement actually offers a choice.
+    if announced is None and all(len(groups[pool['requirement_index']]) <= 1 for pool in pools):
+        announced = {str(pool['requirement_index']): [pool['total']] if groups[pool['requirement_index']] else []
+                     for pool in pools}
     payload = {} if announced is None else announced
     if not isinstance(payload, dict):
         raise ValueError('damage_divisions must map requirement indices to integer shares')
     expected = {str(pool['requirement_index']) for pool in pools}
     if set(payload) != expected:
-        raise ValueError('announce exactly one damage division per divided requirement')
+        raise ValueError('announce exactly one allocation per divided requirement')
     if not pools:
         return effects
-    specs = effects_target_specs(effects)
-    groups = groups if groups is not None else ([targets or []] if len(specs) == 1 else partition_targets(specs, targets))
-    if (not isinstance(groups, (list, tuple)) or len(groups) != len(specs)
-            or any(not isinstance(group, (list, tuple)) for group in groups)):
-        raise ValueError('damage divisions require one target group per requirement')
     for pool in pools:
         index = pool['requirement_index']
         shares = payload[str(index)]
@@ -107,7 +142,7 @@ def prepare(effects, targets, groups, announced):
         if (not isinstance(shares, list) or len(shares) != len(picked)
                 or any(not isinstance(n, int) or isinstance(n, bool) or n < 1 for n in shares)
                 or (picked and sum(shares) != pool['total'])):
-            raise ValueError('damage shares must give each target at least one and sum to the damage total')
+            raise ValueError('shares must give each target at least one and sum to the announced total')
     cloned = [_copy_effect(effect) for effect in effects]
     index = 0
     for effect, raw in _walk(cloned):
@@ -118,20 +153,6 @@ def prepare(effects, targets, groups, announced):
             else:
                 raw.setdefault('params', {})['division'] = shares
         index += len(effect.target_specs)
-    def preserve_bound_announcements(effect):
-        # RULE 707.10: copies rebind the saved spec, so the announcement
-        # belongs in that private spec as well as the lazy runtime body.
-        bound = getattr(effect, '_bound_spec', None)
-        if bound is not None:
-            bound = copy.deepcopy(bound)
-            for field, key in (('then_specs', 'then'), ('else_specs', 'else'), ('inner_specs', 'effects')):
-                if hasattr(effect, field):
-                    bound.params[key] = copy.deepcopy(getattr(effect, field))
-            if getattr(effect, 'division', None) is not None:
-                bound.params['division'] = list(effect.division)
-            effect._bound_spec = bound
-        for child in getattr(effect, 'effects', []) or []:
-            preserve_bound_announcements(child)
     for effect in cloned:
         preserve_bound_announcements(effect)
     return cloned

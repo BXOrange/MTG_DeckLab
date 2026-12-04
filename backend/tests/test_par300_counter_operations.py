@@ -53,6 +53,7 @@ def test_contagion_is_modeled_and_its_counters_have_the_correct_pt():
     assert source.spell_effects
     first, second = board(engine, 'First'), board(engine, 'Second')
     effect, = source.spell_effects
+    effect.division = [1, 1]
     effect.apply(engine.rules.context, [first, second])
     engine.recompute_continuous_effects()
     assert first.counters == second.counters == {'-2/-1': 1}

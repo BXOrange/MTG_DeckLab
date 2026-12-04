@@ -1239,7 +1239,7 @@ _COUNTERS_PUT = re.compile(
 #: read from the causer's side (`by_you`: the placing effect is one this ability's controller controls). One
 #: placement is one event whose ``amount`` is how many landed, so the threshold is an ``amount`` minimum.
 _YOU_PUT_COUNTERS = re.compile(
-    rf"^you put (?:(?P<n>\d+|one) or more (?P<kinds>{_COUNTER_KIND}|) ?counters|an? (?P<kind>{_COUNTER_KIND}) counter)"
+    rf"^(?P<placer>you|an opponent|a player) puts? (?:(?P<n>\d+|one) or more (?P<kinds>{_COUNTER_KIND}|) ?counters|an? (?P<kind>{_COUNTER_KIND}) counter)"
     r" on (?P<subject>.+?)(?P<first> for the first time each turn)?$"
 )
 #: PAR-231, RULE 122.6 / 603.2c: "`<n>` or more `<kind>` counters are removed from ~" -- `COUNTERS_REMOVED`, the whole
@@ -1273,10 +1273,14 @@ def _parse_counters_put_head(cond: str) -> Optional[ObjectHead]:
     m = _COUNTERS_PUT.match(cond) or _YOU_PUT_COUNTERS.match(cond)
     if m is None:
         return None
-    by_you = cond.startswith("you put ")
+    placer = m.groupdict().get('placer')
+    by_you = placer == 'you'
     threshold = _threshold(m.group("n")) if m.group("n") else 1
     kind = (m.group("kinds") or (m.groupdict().get("kind")) or "").strip()
     subject = m.group("subject").strip()
+    recipient_is_placer = bool(placer and subject.endswith(' they control'))
+    if recipient_is_placer:
+        subject = subject.removesuffix(' they control')
     if subject == "~":
         condition: Optional[dict[str, Any]] = {"subject": "self"}
     else:
@@ -1296,6 +1300,10 @@ def _parse_counters_put_head(cond: str) -> Optional[ObjectHead]:
     filt: dict[str, Any] = {"kind": kind} if kind else {}
     if by_you:
         filt["by_you"] = True
+    elif placer == 'an opponent':
+        filt['by_opponent'] = True
+    if recipient_is_placer:
+        filt['recipient_is_placer'] = True
     if threshold > 1:
         filt["event_minimums"] = {"amount": threshold}
     trigger: dict[str, Any] = {**({"filter": filt} if filt else {})}

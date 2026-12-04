@@ -72,6 +72,7 @@ COMBAT_KEYWORDS: frozenset[str] = frozenset(
         # lives in this set because this is the one derived-keyword reader
         # (printed + intrinsic + granted - removed).
         "phasing",
+        "decayed", "exalted",
     }
 )
 
@@ -1719,6 +1720,9 @@ def can_block(attacker: "GameObject", blocker: "GameObject") -> bool:
     Menace is a *group* requirement (needs 2+ blockers) and so is enforced
     where the whole block is known, not here — see `min_blockers`.
     """
+    # RULE 702.147a: Decayed prohibits blocking, regardless of evasion.
+    if has(blocker, "decayed"):
+        return False
     if has_flying(attacker) and not (has_flying(blocker) or has_reach(blocker)):
         return False
     if is_protected_from(attacker, blocker):

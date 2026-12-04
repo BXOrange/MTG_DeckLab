@@ -586,7 +586,7 @@ class ManaCountersMixin:
             )
     def add_counters(
         self, obj: GameObject, amount: int, kind: str = "+1/+1", source: Optional[GameObject] = None,
-        *, as_enters: bool = False,
+        *, as_enters: bool = False, placer_id: Optional[str] = None,
     ) -> None:
         """Put ``amount`` counters of ``kind`` on ``obj`` (RULE 122).
 
@@ -618,6 +618,8 @@ class ManaCountersMixin:
         **you control**", which reads the *target*'s controller instead and
         needs no ``source`` at all) can tell whose effect this is. Omitted by
         most callers, same as `deal_damage`'s optional ``source``.
+        ``placer_id`` identifies an explicitly instructed player (Bold
+        Plagiarist); it preserves that player's counter triggers and replacements.
         """
 
         def _place(final_amount: int) -> None:
@@ -630,6 +632,8 @@ class ManaCountersMixin:
             before = obj.counters.get(kind, 0)
             _place(amount)
             removed = before - obj.counters.get(kind, 0)
+            if obj.counters.get(kind, 0) <= 0:
+                obj.counter_timestamps.pop(kind, None)
             # Counter disappearance on a zone change never uses this API.
             snapshot = dict(instance_id=obj.instance_id, kind=kind,
                             zone=obj.zone.value, zone_incarnation=obj.zone_incarnation,
@@ -652,7 +656,8 @@ class ManaCountersMixin:
             target_id=obj.instance_id,
             kind=kind,
             amount=amount,
-            source_controller_id=source.controller_id if source is not None else None,
+            source_controller_id=placer_id if placer_id is not None else (
+                source.controller_id if source is not None else None),
             # Recipient scoping for a "on a creature/permanent **you control**"
             # replacement (Hardened Scales/Branching Evolution/Kami of
             # Whispered Hopes) — the counters' *recipient*'s controller and
@@ -689,6 +694,10 @@ class ManaCountersMixin:
             obj.plus_one_counters += amount
         else:
             obj.add_counters(kind, amount)
+        if obj.counters.get(kind, 0) > before:
+            # RULE 613.7c: placing another counter refreshes the timestamp
+            # of every counter of that kind, including counters already here.
+            obj.counter_timestamps[kind] = self.state.next_timestamp()
         # RULE 400.7 / 122.6: history belongs to this recipient's zone visit,
         # including counters put on a prospective permanent as it enters.
         resolved["target_zone_incarnation"] = receipt["history_incarnation"]

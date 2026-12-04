@@ -4,6 +4,7 @@ from __future__ import annotations
 from .core import EffectRegistry, SetDayNightEffect
 from .group_counter_movement import MoveGroupCountersEffect
 from .existing_counter_kinds import ExistingCounterKindsEffect
+from .placement_counter_copy import CopyPlacedCountersEffect
 from .random_control import RandomNonlandControlEffect
 from .reveal_spell_value import RevealMatchingSpellValueEffect
 from .repeating_coin_destruction import RepeatingCoinDestructionEffect
@@ -59,6 +60,13 @@ from . import devour_entry  # noqa: F401
 from ._runtime import install, register
 
 install(globals())
+
+EffectRegistry.register('copy_placed_counters', lambda p: CopyPlacedCountersEffect(
+    target_kind=p.get('target_kind'), optional=bool(p.get('optional')),
+    other=bool(p.get('other')), one_each=bool(p.get('one_each')),
+    original_placer=bool(p.get('original_placer')),
+    recipient_filter=p.get('recipient_filter'),
+))
 
 EffectRegistry.register('existing_counter_kinds', lambda p: ExistingCounterKindsEffect(
     target_kind=p.get('target_kind', 'permanent'), choose_kind=bool(p.get('choose_kind')),
@@ -3441,6 +3449,8 @@ EffectRegistry.register(
 EffectRegistry.register(
     "add_counters",
     lambda p: AddCountersEffect(
+        division=p.get('division'), division_required=bool(p.get('division_required')),
+        announced_total=p.get('announced_total'),
         amount=p.get("amount", p.get("count", 1)),
         target_kind=p.get("target_kind"),
         kind=p.get("kind", "+1/+1"),

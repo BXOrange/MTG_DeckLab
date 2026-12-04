@@ -1527,6 +1527,7 @@ def _apply_effects_partitioned(
     outer_die_choice = getattr(context, "die_choice", None)
     outer_random_result = getattr(context, "random_result", None)
     outer_target_groups = getattr(context, "resolution_target_groups", None)
+    outer_effect_target_groups = getattr(context, "effect_target_groups", None)
     context.previous_targets = list(previous_targets or [])
     context.moved_objects = list(outer_moved or [])
     context.milled_objects = None
@@ -1594,11 +1595,13 @@ def _apply_effects_partitioned(
             # inserting there keeps the innermost suspension on top.
             depth = len(state.deferred_effects) if state is not None else 0
             created_before = len(context.created_objects)
+            context.effect_target_groups = None
             if target_groups is not None and specs:
                 # An effect with 2+ requirements consumes that many groups and
                 # sees them flattened, so its `apply` reads targets[0],
                 # targets[1], … in printed order (see `extra_target_specs`).
                 group: list[Any] = []
+                context.effect_target_groups = target_groups[group_index:group_index + len(specs)]
                 for _ in specs:
                     if group_index < len(target_groups):
                         group.extend(target_groups[group_index])
@@ -1753,6 +1756,7 @@ def _apply_effects_partitioned(
         context.die_choice = outer_die_choice
         context.random_result = outer_random_result
         context.resolution_target_groups = outer_target_groups
+        context.effect_target_groups = outer_effect_target_groups
 
 
 # ---------------------------------------------------------------------------

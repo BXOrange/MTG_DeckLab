@@ -383,6 +383,7 @@ _INSTRUCTION_TYPES: dict[str, str] = {
     "delay_return_dying_subject": "create_delayed_trigger",
     "adapt": "adapt",
     "add_counters": "put_counter",
+    "copy_placed_counters": "put_counter",  # event kind/amount are operands of the same instruction
     "add_counters_up_to_capped": "put_counter",
     "add_entry_counters": "put_counter",
     "add_mana": "add_mana",

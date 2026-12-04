@@ -80,7 +80,7 @@ def _resolve(engine, state, clause, targets, source=None):
      "pump", {"target_kind": "creature", "count_selector": "source_kicker_count", "target_count": 10,
               "optional": True, "keywords": ["flying"]}),
     ("x target creatures gain islandwalk until end of turn", "pump",
-     {"target_kind": "creature", "count_selector": "source_x_paid", "target_count": 10, "optional": True,
+     {"target_kind": "creature", "count_selector": "source_x_paid", "target_count": 10, "optional": False,
       "keywords": ["islandwalk"]}),
 ])
 def test_plural_forms_parse(clause, effect, params):

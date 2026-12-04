@@ -243,6 +243,8 @@ class EventType:
     #: (e.g. Doubling Season, RULE 616.1) can rewrite the ``amount`` before
     #: any counter actually lands.
     COUNTER = "COUNTER"
+    # RULE 603.2c: one simultaneous placement, grouped by recipient and placer.
+    COUNTERS_PLACED = "COUNTERS_PLACED"
     #: One or more tokens would be created under a player's control (RULE
     #: 111.5) — fired pre-emptively by `RulesEngine.create_token` (battlefield
     #: entries only) so a "create twice that many instead" replacement (e.g.
