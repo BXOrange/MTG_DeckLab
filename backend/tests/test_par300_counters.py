@@ -299,3 +299,68 @@ def test_distribute_x_among_any_number_of_other_targets_uses_announced_shares():
     _apply_effects_partitioned(effects, rules.context, [first, second], None, source=broodlord)
     assert (first.counters["+1/+1"], second.counters["+1/+1"]) == (4, 1)
     assert not broodlord.counters.get("+1/+1")
+
+
+@pytest.mark.parametrize("accept", [False, True])
+def test_primal_amulet_chooses_removal_and_transform_together(accept):
+    from tests.support.star_trek import cast, game, on_battlefield
+
+    engine, player, opponent = game("Lightning Bolt")
+    amulet = on_battlefield(engine, player.id, "Primal Amulet")
+    engine.rules.add_counters(amulet, 3, "charge")
+    spell, = player.hand
+    assert parse_oracle(amulet.card).modeled
+    cast(engine, player, spell, targets=[opponent])
+    pending = engine.state.pending_choice
+    assert pending["kind"] == "composite_optional"
+    assert amulet.counters == {"charge": 4}
+    answer = pending["options"][0 if accept else -1]["id"]
+    engine.resolve_pending_choice(answer)
+    assert amulet.transformed is accept
+    if accept:
+        assert amulet.name == "Primal Wellspring"
+    assert amulet.counters == ({} if accept else {"charge": 4})
+
+
+@pytest.mark.parametrize("attacked", [False, True])
+def test_wedding_announcement_checks_attack_history_before_transforming(attacked):
+    from tests.support.star_trek import attack, game, on_battlefield, vanilla
+
+    engine, player, _ = game(via_steps=True)
+    wedding = on_battlefield(engine, player.id, "Wedding Announcement")
+    engine.rules.add_counters(wedding, 2, "invitation")
+    assert parse_oracle(wedding.card).modeled
+    if attacked:
+        attack(engine, player, vanilla(engine, player.id, "A"), vanilla(engine, player.id, "B"))
+    hand_size = len(player.hand)
+    while engine.state.current_step != "end":
+        engine.advance_step()
+    engine.resolve_until_stable()
+    assert wedding.name == "Wedding Festivity"
+    assert wedding.counters == {"invitation": 3}
+    assert len(player.hand) == hand_size + int(attacked)
+    assert any(obj.is_token and obj.has_subtype("Human") for obj in engine.state.permanents()) is not attacked
+
+
+def test_ecstatic_beauty_puts_time_counters_on_its_exiled_cards_with_suspend():
+    from mtg_analyzer.game.suspended_cards import is_suspended
+    from mtg_analyzer.models.game.game_object import GameObject, Zone
+    from tests.support.card_cache import get_cached_card
+    from tests.support.star_trek import cast, game
+
+    engine, player, _ = game("Ecstatic Beauty")
+    cards = [GameObject(get_cached_card(name), player.id, Zone.LIBRARY)
+             for name in ("Rift Bolt", "Ancestral Vision", "Forest")]
+    for obj in cards:
+        bind_from_catalogue(obj)
+        player.library.append(obj)
+    previous = GameObject(get_cached_card("Lotus Bloom"), player.id, Zone.EXILE)
+    bind_from_catalogue(previous)
+    player.exile.append(previous)
+
+    spell, = player.hand
+    assert parse_oracle(spell.card).modeled
+    cast(engine, player, spell)
+    assert all(obj in player.exile for obj in cards)
+    assert all(is_suspended(obj) and obj.counters == {"time": 4} for obj in cards[:2])
+    assert not cards[-1].counters and not previous.counters

@@ -3997,6 +3997,7 @@ EffectRegistry.register(
         standing=bool(p.get("standing", False)),
         card_filter=p.get("card_filter"),
         life_payment=bool(p.get("life_payment", False)),  # Nashi: RULE 118.9 pay life equal to its mana value
+        suspend_time_counters=p.get("suspend_time_counters", 0),
     ),
 )
 EffectRegistry.register(

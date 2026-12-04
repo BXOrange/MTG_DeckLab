@@ -4740,6 +4740,10 @@ threshold (RULE 715.2b). Focused tests: `test_star_trek_one_offs_l.py` and
   the eligible permanents, including groups scoped to a targeted player. The
   engine applies the final shares together and retains them across cloned
   choices. Measured pools can use the source's last-known counter total.
+- **Counter doublings and thresholds:** Doubling can read an Aura's or
+  Equipment's host or a previously announced group. A threshold can gate
+  the single choice to remove its counters and transform. An exile-and-play
+  window can add time counters specifically to its exiled cards with Suspend.
 
 `add_counters` can apply to filtered combat-damage contributors or an Aura's
 attached host without announcing a target. `max_mana_value` target bounds can

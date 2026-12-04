@@ -691,6 +691,8 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     # attacker; it is deliberately not the source-only Boast condition.
     (re.compile(r"you attacked this turn", re.I),
      lambda m: {"kind": "you_attacked_this_turn"}),
+    (re.compile(r"you attacked with (?P<n>\d+) or more creatures this turn", re.I),
+     lambda m: {"kind": "you_attacked_with_this_turn", "scope": "creature", "min": int(m.group("n"))}),
     # PAR-152 (Nemesis Phoenix): "you're attacking two or more opponents" — normalize has already made the number a digit.
     (re.compile(r"you(?:'re| are) attacking (?P<n>\d+) or more opponents", re.I),
      lambda m: {"kind": "attacking_opponents_at_least", "min": int(m.group("n"))}),

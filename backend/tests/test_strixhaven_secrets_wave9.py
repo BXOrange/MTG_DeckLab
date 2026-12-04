@@ -33,6 +33,8 @@ def _db():
      {"kind": "+1/+1", "mode": "previous_subject"}),
     ("double the number of +1/+1 counters on target creature you control",
      {"kind": "+1/+1", "mode": "target", "target_kind": "creature_you_control"}),
+    ("double the number of +1/+1 counters on enchanted creature",
+     {"kind": "+1/+1", "mode": "attached"}),
 ])
 def test_double_counters_clause_modes(clause, expect):
     specs = match_clause(clause, reading=ClauseReading(self_subject=True))
@@ -42,12 +44,50 @@ def test_double_counters_clause_modes(clause, expect):
 @pytest.mark.parametrize("name", [
     "Primordial Hydra", "Kalonian Hydra", "Dragonsguard Elite",
     "Growth Curve", "Bristly Bill, Spine Sower",
+    "Hydra's Growth",
 ])
 def test_double_counters_cards_modeled(name):
     c = _db().get_card(name)
     if c is None:
         pytest.skip(f"{name} not cached")
     assert parse_oracle(c).coverage != UNMODELED, parse_oracle(c).unclaimed
+
+
+def test_doubling_each_of_them_needs_a_prior_target_group():
+    clause = "double the number of +1/+1 counters on each of them"
+    assert match_clause(clause) is None
+    spec, = match_clause(clause, reading=ClauseReading(previous_subject=True))
+    assert spec.params == {"kind": "+1/+1", "mode": "previous_group"}
+
+
+def test_hydras_growth_doubles_the_enchanted_creature_on_upkeep():
+    from tests.support.star_trek import cast, game, vanilla
+
+    engine, player, _ = game("Hydra's Growth", via_steps=True)
+    enchanted = vanilla(engine, player.id, "Enchanted")
+    aura, = player.hand
+    cast(engine, player, aura, targets=[enchanted])
+    assert enchanted.counters == {"+1/+1": 1}
+    for _ in range(32):
+        engine.advance_step()
+        engine.resolve_until_stable()
+        if engine.state.current_step == "upkeep" and engine.state.active_player is player:
+            break
+    assert enchanted.counters == {"+1/+1": 2}
+
+
+def test_solidarity_doubles_all_chosen_creatures():
+    from tests.support.star_trek import cast, game, vanilla
+
+    engine, player, _ = game("Solidarity of Heroes")
+    first, second = vanilla(engine, player.id, "First"), vanilla(engine, player.id, "Second")
+    engine.rules.add_counters(first, 1)
+    engine.rules.add_counters(second, 2)
+    spell, = player.hand
+    assert parse_oracle(spell.card).modeled
+    cast(engine, player, spell, targets=[first, second])
+    assert first.counters == {"+1/+1": 2}
+    assert second.counters == {"+1/+1": 4}
 
 
 def test_self_mode_doubles_only_named_kind():

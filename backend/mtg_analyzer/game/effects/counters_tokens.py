@@ -383,7 +383,7 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
                 context.add_counters(one, amount, self.kind, source=self.source)
             return
         if self.target_spec is not None and (
-            self.target_spec.count_selector or self.target_spec.effective_count != 1
+            self.target_spec.any_number or self.target_spec.count_selector or self.target_spec.effective_count != 1
         ):
             # `effective_count` is a static field on a frozen dataclass —
             # it has no live board access, so a `count_selector`-sized spec
@@ -395,7 +395,7 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
             # `GoadEffect.apply` already uses for the identical reason).
             chosen = (
                 list(targets or [])
-                if self.target_spec.count_selector
+                if self.target_spec.any_number or self.target_spec.count_selector
                 else _chosen_targets(targets, self.target_spec.effective_count)
             )
             if not chosen:
@@ -2317,7 +2317,7 @@ class MoveAllPlusOneCountersFromSelfEffect(GameEffect):
 class DoubleCountersOnTargetEffect(GameEffect):
     """"Double the number of [each kind of / +1/+1] counter(s) on <object>."
     (Ferrafor, Young Yew; Vorel of the Hull Clade; Gilder Bairn; Primordial
-    Hydra; Tanazir Quandrix; Kalonian Hydra; Growth Curve.) RULE 701.19: for
+    Hydra; Tanazir Quandrix; Kalonian Hydra; Growth Curve.) RULE 701.10e: for
     each doubled kind currently on the object, put that many *more* of that
     kind on it — a positive `context.add_counters` per kind, so "whenever a
     counter is put on" triggers fire for the new counters.
@@ -2383,6 +2383,18 @@ class DoubleCountersOnTargetEffect(GameEffect):
             for o in list(context.state.battlefield):
                 if o.is_creature and o.controller_id == controller_id:
                     self._double_on(context, o)
+            return
+        if self.mode == "attached":
+            from ..effect_conditions import subject_of
+
+            host = subject_of("attached", context, self.source, targets)
+            if host is not None:
+                self._double_on(context, host)
+            return
+        if self.mode == "previous_group":
+            for obj in context.previous_targets:
+                if obj is not None:
+                    self._double_on(context, obj)
             return
         if self.mode == "previous_subject":
             previous = list(getattr(context, "previous_targets", []) or [])

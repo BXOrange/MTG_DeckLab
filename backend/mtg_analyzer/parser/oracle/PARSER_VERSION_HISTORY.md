@@ -5253,3 +5253,5 @@ Closes Back on Track, Broodheart Engine, Fire Nation Salvagers (`that_player_` s
 "1129": PAR-300 merge. Exact P/T kinds, counter donor and recipient choices, last-known amounts and grouped movement join the existing measured and player-scoped placements. Keyword counters follow layer-6 timestamps. Placement copies retain simultaneous kinds and the placing player. Targeted allocations preserve announced shares through trigger choices, copying and illegal targets.
 
 "1130": PAR-300 adds resolution-time allocations for untargeted counter pools, including target-player groups and measured amounts, plus filtered placement on each of up to N targets.
+
+"1131": PAR-300 adds optional any-number placements, attached and prior-group counter doubling, a Delirium gate for triggered allocations, optional counter removal and transformation, and time counters on cards with Suspend exiled by a play-window effect.

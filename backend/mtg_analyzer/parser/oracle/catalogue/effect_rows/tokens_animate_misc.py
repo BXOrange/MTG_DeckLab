@@ -1016,7 +1016,7 @@ def _proliferate(m: re.Match[str]) -> list[EffectSpec]:
 
 
 #: "double the number of [+1/+1 / each kind of] counter(s) on <object>."
-#: (RULE 701.19-adjacent — Primordial Hydra / Tanazir Quandrix / Kalonian
+#: (RULE 701.10e — Primordial Hydra / Tanazir Quandrix / Kalonian
 #: Hydra / Bristly Bill / Growth Curve / Dragonsguard Elite / Vorel). Four
 #: subject shapes, each its own `DoubleCountersOnTargetEffect.mode`:
 #:   * "~"                                    → ``mode="self"``
@@ -1028,19 +1028,26 @@ def _proliferate(m: re.Match[str]) -> list[EffectSpec]:
 _DOUBLE_COUNTERS_RE = compile_clause(
     r"double the number of (?:each kind of |(?P<kind>\+1/\+1|-1/-1|[a-z]+) )?counters? on "
     r"(?P<subject>~|it|that creature|target creature(?: you control)?|"
-    r"each creature you control|each of those creatures)"
+    r"each creature you control|enchanted creature|equipped creature|"
+    r"those creatures|each of those creatures|each of them)"
 )
 
 
-def _double_counters(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+def _double_counters(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
     subj = m.group("subject").strip()
     params: dict = {}
     if m.group("kind"):
         params["kind"] = m.group("kind")
     if subj == "~":
         params["mode"] = "self"
-    elif subj in ("it", "that creature", "each of those creatures"):
+    elif subj in ("it", "that creature"):
         params["mode"] = "previous_subject"
+    elif subj in ("enchanted creature", "equipped creature"):
+        params["mode"] = "attached"
+    elif subj in ("those creatures", "each of those creatures", "each of them"):
+        if not reading.previous_subject:
+            return None
+        params["mode"] = "previous_group"
     elif subj == "each creature you control":
         params["mode"] = "each_you_control"
     elif subj.startswith("target creature"):
@@ -2405,6 +2412,7 @@ ROWS: list[EffectHandler] = [
         "double_counters",
         _DOUBLE_COUNTERS_RE,
         _double_counters,
+        reading_aware=True,
     ),
     # "Damage can't be prevented this turn." (RULE 615.6)
     EffectHandler(

@@ -125,6 +125,25 @@ def test_vastwood_hydra_distributes_its_last_known_counter_total():
     assert recipient.counters == {'+1/+1': 2}
 
 
+@pytest.mark.parametrize(('types', 'expected'), [(3, 0), (4, 2), (6, 4)])
+def test_omnivorous_flytrap_checks_delirium_before_targeting_and_doubles_at_six(types, expected):
+    engine, player, _ = game('Omnivorous Flytrap')
+    recipient = vanilla(engine, player.id, 'Recipient')
+    for type_name in ['Artifact', 'Creature', 'Enchantment', 'Instant', 'Land', 'Sorcery'][:types]:
+        card = Card(id=type_name, name=type_name, type_line=type_name)
+        player.graveyard.append(GameObject(card, player.id, Zone.GRAVEYARD))
+    spell, = player.hand
+    parsed = parse_oracle(spell.card)
+    assert parsed.modeled
+    assert parsed.specs[0].trigger['active_if']['amount'] == 4
+    cast(engine, player, spell)
+    if expected:
+        engine.resolve_pending_choice(str(recipient.instance_id))
+        engine.resolve_pending_choice('stop')
+    assert not engine.state.pending_choice
+    assert recipient.counters.get('+1/+1', 0) == expected
+
+
 @pytest.mark.parametrize(('name', 'clause', 'count', 'target_filter'), [
     ('Cleopatra, Exiled Pharaoh', 'put a +1/+1 counter on each of up to 2 other target legendary creatures',
      2, {'card_type': 'creature', 'legendary': True}),

@@ -710,6 +710,7 @@ _EXILE_TOP_PLAY_RE = compile_clause(
     r"(?P<wild>,? and (?:you may spend mana as though it were mana of any (?P<wild_what>color|type) to cast those spells"
     r"|mana of any (?P<wild_what2>color|type) can be spent to cast those spells))?"
     rf"(?:\. (?P<life>{LIFE_PAYMENT_RIDER}))?"  # RULE 118.9 (Nashi)
+    r"(?:\. put (?P<suspend_counters>\d+) time counters? on each of those cards that has suspend)?"
 )
 
 
@@ -747,6 +748,10 @@ def _exile_top_play(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         params["mana_wildcard"] = m.group("wild_what") or m.group("wild_what2")
     if m.group("life"):
         params["life_payment"] = True
+    if m.group("suspend_counters"):
+        if singular or choose_one:
+            return None
+        params["suspend_time_counters"] = int(m.group("suspend_counters"))
     return [EffectSpec("impulsive_draw", params)]
 
 

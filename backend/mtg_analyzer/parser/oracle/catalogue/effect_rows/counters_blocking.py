@@ -815,14 +815,36 @@ def _distribute_counters_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     })]
 
 
-_COUNTERS_ON_EACH_OF_UP_TO_RE = compile_clause(
-    rf"put {COUNT_X} (?P<ckind>{_COUNTER_LIST_KIND}) counters? on each of up to "
-    r"(?P<cap>\d+) (?P<other>other )?target (?P<group>.+)"
+_COUNTERS_ON_EACH_OF_RE = compile_clause(
+    rf"put {COUNT_X} (?P<ckind>{_COUNTER_LIST_KIND}) counters? on each of "
+    r"(?:up to (?P<cap>\d+) |(?P<any_number>any number of ))(?P<other>other )?target (?P<group>.+)"
 )
 
 
-def _counters_on_each_of_up_to(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+def _counters_on_each_of(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    if m.group("any_number"):
+        return _counter_target_group(m, target_count=1, any_number=True, optional=True)
     return _counter_target_group(m, target_count=int(m.group("cap")), optional=True)
+
+
+_REMOVE_THRESHOLD_COUNTERS_AND_TRANSFORM_RE = compile_clause(
+    rf"if there are (?P<minimum>\d+) or more (?P<ckind>{_COUNTER_LIST_KIND}) counters on (?:it|~), "
+    r"(?P<optional>you may )?remove (?:those counters|them all) and transform (?:it|~)"
+)
+
+
+def _remove_threshold_counters_and_transform(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    if reading.previous_subject or reading.group_clause:
+        return None
+    kind, _ = _counter_kind_and_multiplier(m.group("ckind"))
+    effects = [
+        EffectSpec("remove_counters", {"kind": kind, "self_only": True}).to_dict(),
+        EffectSpec("transform", {}).to_dict(),
+    ]
+    return [EffectSpec(
+        "optional" if m.group("optional") else "seq", {"effects": effects},
+        condition={"kind": "source_counters", "counter": kind, "min": int(m.group("minimum"))},
+    )]
 
 
 #: ENG-30: "distribute N +1/+1 counters among 1 or 2 target creatures[ you
@@ -1709,7 +1731,11 @@ ROWS: list[EffectHandler] = [
     ),
     EffectHandler("distribute_counters_group", _DISTRIBUTE_COUNTERS_GROUP_RE, _distribute_counters_group),
     EffectHandler("distribute_measured_counters_group", _DISTRIBUTE_MEASURED_COUNTERS_GROUP_RE, _distribute_counters_group),
-    EffectHandler("counters_on_each_of_up_to", _COUNTERS_ON_EACH_OF_UP_TO_RE, _counters_on_each_of_up_to),
+    EffectHandler("counters_on_each_of", _COUNTERS_ON_EACH_OF_RE, _counters_on_each_of),
+    EffectHandler(
+        "remove_threshold_counters_and_transform", _REMOVE_THRESHOLD_COUNTERS_AND_TRANSFORM_RE,
+        _remove_threshold_counters_and_transform, reading_aware=True,
+    ),
     # Garruk's Wolf token carries this printed death-trigger body (RULE 111.3).
     # PAR-169 (kept): no card in the pool reaches this row; covered by tests/game/catalogue/cards/test_squirreled_away_deck.py (Garruk's Wolf, a hand-registered card whose text the parser still reads).
     EffectHandler(

@@ -1490,7 +1490,9 @@ def line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
         # RULE 603.4 / 603.8: a state trigger's "if ~ is an enchantment" is checked as it triggers. Without that gate the
         # still-true state would put the ability on the stack again after every resolution (Hidden Predators).
         state_trigger_gate = event == "STATE_CHECK" and state_gate is not None and state_gate.get('kind') == 'is_card_type'
-        if state_gate is not None and (state_gate.get('kind') in ('crewed_by_filter', 'you_have_most', 'you_have_fewest') or counter_gate is not None or token_gate is not None or state_trigger_gate):
+        if state_gate is not None and (state_gate.get('kind') in (
+            'crewed_by_filter', 'you_have_most', 'you_have_fewest', 'card_types_in_graveyard_at_least',
+        ) or counter_gate is not None or token_gate is not None or state_trigger_gate):
             head_trigger = {**head_trigger, 'active_if': state_gate}
             effects = [EffectSpec('seq', {'effects': [
                 EffectSpec(e.type, e.params, condition=None if e.condition == state_gate else e.condition).to_dict()

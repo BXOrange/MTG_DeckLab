@@ -493,12 +493,14 @@ class ImpulsiveDrawEffect(GameEffect):
         card_filter: Optional[dict[str, Any]] = None,
         duration: Optional[str] = None, condition: Optional[dict] = None,
         life_payment: bool = False,
+        suspend_time_counters: int = 0,
     ) -> None:
         super().__init__(source)
         self.duration, self.condition = duration, condition
         #: RULE 118.9 rider "If you cast a spell this way, pay life equal to its mana value rather than pay its mana
         #: cost" (Nashi, Moon Sage's Scion): flags every exiled card (`GameState.life_payment_permission`).
         self.life_payment = bool(life_payment)
+        self.suspend_time_counters = max(0, int(suspend_time_counters))
         #: "Look at the top X cards of your library. Exile one of those cards and put the rest on the bottom of your library
         #: in a random order. You may play the exiled card this turn." (Florian, Voldaren Scion) — with ``choose_one``, the
         #: cards not picked go back to the bottom at random instead of staying exiled.
@@ -568,6 +570,16 @@ class ImpulsiveDrawEffect(GameEffect):
                 context.state.temp_play_permission_filters[obj.instance_id] = dict(self.card_filter)
         for obj in exiled:
             _arm_play_clock(self, context, obj)
+        if self.suspend_time_counters:
+            from ..rules.triggers_mixin import _has_suspend
+            from ..suspended_cards import TIME_COUNTER
+
+            # RULE 702.62b: these cards need the keyword, even though the
+            # counters added here may be what makes them suspended.
+            with context.state.simultaneous():
+                for obj in exiled:
+                    if obj.zone == Zone.EXILE and _has_suspend(obj):
+                        context.add_counters(obj, self.suspend_time_counters, TIME_COUNTER, source=self.source)
         if self.choose_one and exiled:
             context.engine._request_choose_objects(
                 permission_player, exiled,
