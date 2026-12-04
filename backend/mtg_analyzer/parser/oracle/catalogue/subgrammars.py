@@ -20,6 +20,25 @@ from typing import Any, Iterable, Optional
 
 from .characteristic_phrase import FLAG_WORDS, KEYWORD_WORDS, parse_absent_quality
 from .count_phrase import parse_amount_phrase, parse_count_phrase
+
+# RULE 601.2c: an interval may be printed as "1 or 2" or as the full
+# contiguous list "1, 2, or 3". A gapped list is not an interval.
+TARGET_COUNT_RANGE = (
+    r"(?P<range_min>\d+)(?:,\s*(?P<range_middle>\d+(?:,\s*\d+)*),?)? or (?P<range_max>\d+)"
+)
+
+
+def target_count_range(match):
+    low, high = int(match.group('range_min')), int(match.group('range_max'))
+    if low < 1 or high <= low:
+        return None
+    middle = match.groupdict().get('range_middle')
+    if middle is not None:
+        values = [low, *(int(value.strip()) for value in middle.split(',')), high]
+        if values != list(range(low, high + 1)):
+            return None
+    return low, high
+
 from .subtype_vocabulary import SUBTYPES
 
 #: The canonical vocabulary of nouns that name a permanent type/group,
@@ -416,6 +435,10 @@ _TARGET_ROWS: list[tuple[str, str]] = [
     # type phrase there too.
     (r"target artifact", "artifact"),
     (r"target enchantment", "enchantment"),
+    # RULE 115.1: these printed permanent types have dedicated engine
+    # pools too; they must remain reachable by singular operations.
+    (r"target planeswalker", "planeswalker"),
+    (r"target battle", "battle"),
     # PAR-135: "target Equipment [you control]" (Magnetic Theft, Auriok Windwalker) — the subtype-filtered
     # pool `targeting` already had for `equipment_you_control`; the bare row is any player's Equipment and
     # an "an opponent controls"/"that player controls" tail composes onto it like any other row.
@@ -492,6 +515,7 @@ _TARGET_ROWS: list[tuple[str, str]] = [
     # the controller.
     (r"target opponent or planeswalker", "opponent_or_planeswalker"),
     (r"target player or planeswalker", "player_or_planeswalker"),
+    (r"target permanent or player", "permanent_or_player"),
     # RULE 102.3 / 115.1: an opponent is another player, so the controller is never a legal pick.
     (r"target opponent", "opponent"),
     (r"target player", "player"),

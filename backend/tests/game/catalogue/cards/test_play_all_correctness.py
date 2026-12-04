@@ -231,8 +231,7 @@ def test_counter_move_removes_nothing_when_destination_cannot_receive_counters()
     engine.recompute_continuous_effects()
     engine.state.player_by_id('p1').mana_pool.add_many({'C': 4, 'W': 1})
     activate(engine, defense, targets=[src, dst])
-    engine.resolve_pending_choice('0')
-    engine.resolve_pending_choice('done')
+    assert engine.state.pending_choice is None  # impossible moves offer no allocation
     assert src.counters.get('+1/+1') == 1 and not dst.counters
 
 

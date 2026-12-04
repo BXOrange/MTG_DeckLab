@@ -409,6 +409,11 @@ def stamp_counters_on_referent(part: str, specs: list[EffectSpec]) -> list[Effec
             ]
         return specs
     spec = specs[0]
+    if spec.type == 'seq' and spec.params.get('simultaneous'):
+        nested = [EffectSpec(**entry) for entry in spec.params.get('effects', [])]
+        restamped = stamp_counters_on_referent(part, nested)
+        return [EffectSpec('seq', {**spec.params, 'effects': [entry.to_dict() for entry in restamped]},
+                           condition=spec.condition)]
     if spec.type == "bind":
         # "Put X +1/+1 counters on it, where X is …" — the measured sibling.
         inner = spec.params.get("effects") or []

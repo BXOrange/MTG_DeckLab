@@ -116,6 +116,7 @@ def test_distribute_counters_range_recognized():
     assert spec.params == {
         "count": 2, "kind": "+1/+1", "target_kind": "creature_you_control",
         "target_count": 1, "target_count_max": 2, "divided": True,
+        "division_required": True,
     }
 
 

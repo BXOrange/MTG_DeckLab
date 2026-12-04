@@ -348,7 +348,8 @@ def test_distribute_counters_is_recognized():
     assert spec.type == "add_counters"
     assert spec.params == {
         "count": 4, "kind": "+1/+1", "target_kind": "creature",
-        "target_count": 10, "optional": True, "divided": True,
+        "target_count": 1, "any_number": True, "optional": True, "divided": True,
+        "division_required": True,
     }
 
 
@@ -403,10 +404,10 @@ def test_distribute_counters_end_to_end_splits_the_pool():
     eng.state.current_step = "main1"
     p1.mana_pool.add_many({"G": 1, "C": 2})
 
-    eng.cast_spell(p1, obj, targets=bears)
+    eng.cast_spell(p1, obj, targets=bears, damage_divisions={'0': [2, 1, 1]})
     eng.resolve_until_stable()
 
-    # 4 counters over 3 targets: 2/1/1 (as-evenly-as-possible split).
+    # The announced shares are applied to the three original target slots.
     total = sum(b.counters.get("+1/+1", 0) for b in bears)
     assert total == 4
     assert bears[0].counters.get("+1/+1", 0) == 2

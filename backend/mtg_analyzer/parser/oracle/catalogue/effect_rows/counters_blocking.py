@@ -12,6 +12,7 @@ from ..count_phrase import parse_amount_phrase, parse_count_phrase
 from ..named_groups import OF_ANY, OF_OPPONENTS, OF_YOU, battlefield_group
 from ..duration_phrase import FIXED_DURATIONS, FIXED_DURATION_PATTERN
 from ..counters import counter_choice_list, parse_counter_choice_items
+from ..characteristic_phrase import parse_object_phrase
 from ..static_handlers import object_filter, ATTACHED_SUBJECT_PATTERN, flag_keywords_and_ward
 from ..subgrammars import (
     COUNT,
@@ -26,6 +27,8 @@ from ..subgrammars import (
     target_kind_allowed,
     target_is_optional,
     target_quality_filter,
+    TARGET_COUNT_RANGE,
+    target_count_range,
 )
 from ...spec import EffectSpec, GROUP_SUBJECT_KEY_SENTINEL
 from .shared import (
@@ -40,7 +43,10 @@ from .shared import (
     multi_target_params,
     MULTI_TARGET_QUANTIFIER,
     MULTI_TARGET_QUANTIFIER_X,
+    mass_group_params,
     NAMED_COUNTER_KIND,
+    PLACEMENT_NAMED_COUNTER_KIND,
+    PT_COUNTER_KIND_PATTERN,
     optional_param,
     PT_DELTA,
     pump_target,
@@ -78,19 +84,20 @@ def _opponent_chooses_then(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: "+a/+b" is an ordinary counter kind that layer 7c adds its own delta for
 #: (`continuous._apply_pt_counters`) — so "+0/+1" (Coral Reef, Shield Sphere) is exactly that,
 #: not a +1/+1 counter that would have handed the creature power it never had.
-_PT_COUNTER_TOKEN = r"[+\-−]\d+/[+\-−]\d+"
+_PT_COUNTER_TOKEN = PT_COUNTER_KIND_PATTERN
+# RULE 122.1e / 715.2b: these subsystem counters are fed completely by
+# RulesEngine.add_counters, including crossed Saga-chapter thresholds.
+# Player counters and keywords without a layer reader remain reserved.
+_PLACEMENT_COUNTER_KIND = PLACEMENT_NAMED_COUNTER_KIND
 
 
 def _counter_kind_and_multiplier(token: str) -> tuple[str, int]:
-    """A "±N/±M" counter token → ``(kind, count multiplier)``. **Documented simplification:**
-    a symmetric "+2/+2 counter" (Baron Sengir, RULE 122.1c — one counter worth +2/+2) is
-    modeled as *two* +1/+1 counters — identical for net P/T, differing only for a later
-    "remove a +1/+1 counter" / "has a +1/+1 counter" reading. An asymmetric one is its own
-    counter kind, spelled with an ASCII sign ("+0/+1"), one counter each."""
-    sign = counter_sign(token)
-    m = re.match(r"\s*[+\-−](\d+)/[+\-−](\d+)", token)
-    if m and m.group(1) == m.group(2):
-        return sign, max(1, int(m.group(1)))
+    """RULE 122.1a: every printed P/T pair is its own kind, one counter each.
+
+    Keep the historical tuple interface for all callers. A +2/+2 counter
+    must not turn into two +1/+1 counters: moving/removing/counting them
+    observes both their kind and their number, not just net P/T.
+    """
     return token.strip().replace("−", "-"), 1
 
 
@@ -341,7 +348,7 @@ def _add_counters_measured(m: re.Match[str], reading: ClauseReading) -> Optional
 #: ability's actually-announced {X} at resolve time — the exact mechanism
 #: `_pump_x` already relies on for "gets +x/+x", not a new one.
 _ADD_NAMED_COUNTER_RE = compile_clause(
-    rf"put {COUNT_X} (?P<ckind>{NAMED_COUNTER_KIND}) counters? on "
+    rf"put {COUNT_X} (?P<ckind>{_PLACEMENT_COUNTER_KIND}) counters? on "
     rf"(?:{TARGET}|(?P<selfref>{SELF_SUBJECT}))"
 )
 
@@ -351,7 +358,9 @@ _ADD_NAMED_COUNTER_RE = compile_clause(
 #: a named counter on a mass group (`AddCountersEffect.group`, the group read
 #: through the shared `parse_count_phrase` grammar).
 _ADD_NAMED_COUNTER_GROUP_RE = compile_clause(
-    rf"put {COUNT_X} (?P<ckind>{NAMED_COUNTER_KIND}) counters? on each (?P<other>other )?(?P<group>[a-z' -]+?)"
+    # RULE 122.1e: the mass loyalty instruction uses the ordinary counter
+    # primitive just as the source/attached loyalty instructions do.
+    rf"put {COUNT_X} (?P<ckind>{_PLACEMENT_COUNTER_KIND}) counters? on each (?P<other>other )?(?P<group>[a-z' -]+?)"
 )
 
 #: Batch 5: the +1/+1 / -1/-1 sibling over the same group grammar — "put a +1/+1 counter on each creature you
@@ -374,11 +383,19 @@ def _add_counter_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     phrase = m.group("group")
     # RULE 115 / 122.1: "each creature target player controls" -- the group is written for "you" and evaluated for
     # the player the spell targets (`AddCountersEffect.group_player`), a target the group itself announces.
-    scoped = _TARGET_PLAYER_GROUP_TAIL_RE.fullmatch(phrase)
-    if scoped is not None:
-        phrase = f"{scoped.group('head')} you control"
+    target_player = _TARGET_PLAYER_GROUP_TAIL_RE.fullmatch(phrase)
+    if target_player is not None:
+        phrase = f"{target_player.group('head')} you control"
     group = parse_count_phrase(phrase)
-    if group is None or group.get("zone") != "battlefield" or "target" in phrase:
+    scope = {}
+    if group is None or "target" in phrase:
+        scoped = mass_group_params(phrase, "each")
+        if scoped is None:
+            return None
+        group = scoped["group"]
+        if scoped.get("group_player"):
+            scope["group_player"] = scoped["group_player"]
+    if group.get("zone") != "battlefield":
         return None
     ckind = m.group("ckind")
     if ckind[0] in "+-−":
@@ -387,13 +404,13 @@ def _add_counter_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
             return None  # a symmetric "+2/+2" counter on a group is not modeled (one counter ≠ two +1/+1)
     else:
         kind = ckind
-    params: dict = {"count": count_or_x_of(m.group("n")), "kind": kind, "group": group}
+    params: dict = {"count": count_or_x_of(m.group("n")), "kind": kind, "group": group, **scope}
     if m.group("other"):
         params["group_other"] = True
-    if scoped is not None:
+    if target_player is not None:
         if m.group("other"):
             return None  # "each other creature target player controls" has no printed card; the exclusion is not modeled
-        params["group_player"] = scoped.group("who")
+        params["group_player"] = target_player.group("who")
     return [EffectSpec("add_counters", params)]
 
 
@@ -427,6 +444,11 @@ def _add_loyalty_counter_attached(m: re.Match[str]) -> Optional[list[EffectSpec]
 
 
 def _add_named_counter(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    if (m.group("ckind") in ("loyalty", "lore") and m.groupdict().get("selfref") == "it"
+            and not (reading.self_subject or reading.previous_subject)):
+        return None  # a subsystem counter does not invent an unbound recipient
+    if m.group("ckind") == "loyalty" and m.groupdict().get("selfref") == "~":
+        return None  # keep the established source-loyalty row and its precedence
     params: dict = {"count": count_or_x_of(m.group("n")), "kind": m.group("ckind")}
     return _add_counters_target_params(m, params, reading)
 
@@ -437,7 +459,7 @@ def _add_named_counter(m: re.Match[str], reading: ClauseReading) -> Optional[lis
 #: `add_counters` per kind: the first carries the recipient (target or self),
 #: the rest re-read it (`previous_subject`, the RULE 608.2 referent the first
 #: one's target seeds) so a single RULE 115 target serves the whole list.
-_COUNTER_LIST_KIND = rf"{_PT_COUNTER_TOKEN}|{NAMED_COUNTER_KIND}"
+_COUNTER_LIST_KIND = rf"{_PT_COUNTER_TOKEN}|{_PLACEMENT_COUNTER_KIND}"
 _COUNTER_LIST_ITEM = rf"(?:a|an|\d+) (?:{_COUNTER_LIST_KIND}) counters?"
 _COUNTER_LIST_PART_RE = re.compile(rf"(?P<n>a|an|\d+) (?P<ckind>{_COUNTER_LIST_KIND}) counters?")
 _ADD_COUNTER_LIST_RE = compile_clause(
@@ -463,8 +485,12 @@ def _add_counter_list(m: re.Match[str], reading: ClauseReading) -> Optional[list
         else:
             if specs[0].params.get("target_kind"):
                 params["previous_subject"] = True
+            else:
+                for key in ('trigger_subject_key', 'previous_subject', 'previous_selector', 'ring_bearer'):
+                    if key in specs[0].params:
+                        params[key] = specs[0].params[key]
             specs.append(EffectSpec("add_counters", params))
-    return specs
+    return [EffectSpec('seq', {'simultaneous': True, 'effects': [spec.to_dict() for spec in specs]})]
 
 
 #: PAR-140: "put a menace counter on **a creature you control**" / "…on another artifact you control" — a
@@ -495,12 +521,15 @@ def _add_counter_pick(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: up to 1 other target artifact" (Inspirit) — one `add_counters` whose
 #: ``kind_options`` the controller picks from at resolution.
 _ADD_COUNTER_CHOICE_RE = compile_clause(
-    r"put your choice of " + counter_choice_list(NAMED_COUNTER_KIND)
+    r"put your choice of (?P<among>a counter from among )?"
+    + counter_choice_list(NAMED_COUNTER_KIND, conjunction='(?:or|and)')
     + rf" on (?:{TARGET}|(?P<selfref>{SELF_SUBJECT}))"
 )
 
 
 def _add_counter_choice(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    if ' and ' in m.group('items') and not m.group('among'):
+        return None
     options = parse_counter_choice_items(m.group("items"))
     if options is None:
         return None
@@ -512,15 +541,19 @@ def _add_counter_choice(m: re.Match[str], reading: ClauseReading) -> Optional[li
 #: *cost* (`cost_text._REMOVE_COUNTERS_RE`); untargeted, the source's own
 #: counters, exactly ``count`` of one kind (none on it: nothing happens).
 _REMOVE_NAMED_COUNTER_SELF_RE = compile_clause(
-    rf"remove {COUNT} (?P<ckind>{NAMED_COUNTER_KIND}|[+\-−]\d+/[+\-−]\d+) "
+    rf"remove {COUNT_X} (?:(?P<ckind>{_PLACEMENT_COUNTER_KIND}|[+\-−]\d+/[+\-−]\d+) )?"
     rf"counters? from (?P<selfref>{SELF_SUBJECT})"
 )
 
 
 def _remove_named_counter_self(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    if m.group("selfref").lower() == "it" and not reading.self_subject:
+        return None  # let the operand grammar bind an established referent
     if reading.group_clause and m.group("selfref").lower() == "it":
         return None  # under a group trigger a bare "it" is the firing object, not the source
     ckind = m.group("ckind")
+    if ckind is None:
+        return [EffectSpec("remove_counters", {"self_only": True, "exact_count": count_or_x_of(m.group("n"))})]
     if ckind[0] in "+-−":
         kind, multiplier = _counter_kind_and_multiplier(ckind)
         if multiplier != 1:
@@ -721,24 +754,31 @@ def _add_counters_multi_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: `_divided_damage`'s relationship to `_damage_each_multi_target`
 #: (`AddCountersEffect.divided`).
 _DISTRIBUTE_COUNTERS_RE = compile_clause(
-    r"distribute (?P<n>\d+|x) (?P<ckind>\+1/\+1|-1/-1|−1/−1) counters among any number "
-    r"of (?P<other>other )?target creatures(?P<yc> you control)?"
+    rf"distribute (?P<n>\d+|x) (?P<ckind>{_COUNTER_LIST_KIND}) counters among any number "
+    r"of (?P<other>other )?target (?P<group>.+)"
 )
 
 
-def _distribute_counters(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    # PAR-300: "x" is the announced {X} (RULE 107.3: the pool is the spell's / ability's own X, read as it resolves);
-    # "other" leaves the source out of the picks (RULE 109.1) and exists only beside "you control" on a printed card.
-    if m.group("other") and not m.groupdict().get("yc"):
+def _distribution(m, **quantifier):
+    parsed = parse_object_phrase(m.group('group'), plural=True)
+    if parsed is None:
         return None
-    if m.group("other"):
-        kind = "other_creature_you_control"
-    else:
-        kind = "creature_you_control" if m.groupdict().get("yc") else "creature"
-    return [EffectSpec("add_counters", {
-        "count": count_or_x_of(m.group("n")), "kind": counter_sign(m.group("ckind")), "target_kind": kind,
-        "target_count": ANY_NUMBER_TARGET_CAP, "optional": True, "divided": True,
-    })]
+    filt, scope = parsed
+    base = 'creature' if filt.get('card_type') == 'creature' else 'permanent'
+    kind = base + ('_you_control' if scope == 'you' else '_you_dont_control' if scope == 'not_you' else '')
+    if m.group('other') and kind == 'creature_you_control':
+        kind = 'other_creature_you_control'
+    params = {
+        'count': count_or_x_of(m.group('n')), 'kind': _counter_kind_and_multiplier(m.group('ckind'))[0],
+        'target_kind': kind, 'divided': True, 'division_required': True, **quantifier,
+    }
+    if filt != {'card_type': 'creature'}:
+        params['creature_filter'] = filt
+    return [EffectSpec('add_counters', params)]
+
+
+def _distribute_counters(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    return _distribution(m, target_count=1, any_number=True, optional=True)
 
 
 #: ENG-30: "distribute N +1/+1 counters among 1 or 2 target creatures[ you
@@ -746,37 +786,29 @@ def _distribute_counters(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: the *fixed range* sibling of `_DISTRIBUTE_COUNTERS_RE`'s "any number of":
 #: a genuine RULE 601.2c minimum of one, not 0..cap.
 _DISTRIBUTE_COUNTERS_RANGE_RE = compile_clause(
-    r"distribute (?P<n>\d+) (?P<ckind>\+1/\+1|-1/-1|−1/−1) counters among "
-    r"(?P<range_min>\d+)(?:, \d+,)? or (?P<range_max>\d+) target creatures(?P<yc> you control)?"
+    rf"distribute (?P<n>\d+|x) (?P<ckind>{_COUNTER_LIST_KIND}) counters among "
+    rf"{TARGET_COUNT_RANGE} (?P<other>other )?target (?P<group>.+)"
 )
 #: "distribute N +1/+1 counters among **up to M** target creatures[ you control]" (Court of Garenbrig,
 #: Storm the Seedcore) — the divided pool over a RULE 601.2c "up to" target count.
 _DISTRIBUTE_COUNTERS_UP_TO_RE = compile_clause(
-    r"distribute (?P<n>\d+) (?P<ckind>\+1/\+1|-1/-1|−1/−1) counters among "
-    r"up to (?P<up_to>\d+) target creatures(?P<yc> you control)?"
+    rf"distribute (?P<n>\d+|x) (?P<ckind>{_COUNTER_LIST_KIND}) counters among "
+    r"up to (?P<up_to>\d+) (?P<other>other )?target (?P<group>.+)"
 )
 
 
 def _distribute_counters_up_to(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     up_to = int(m.group("up_to"))
-    if up_to < 2:
+    if up_to < 1:
         return None
-    kind = "creature_you_control" if m.groupdict().get("yc") else "creature"
-    return [EffectSpec("add_counters", {
-        "count": int(m.group("n")), "kind": counter_sign(m.group("ckind")), "target_kind": kind,
-        "target_count": up_to, "optional": True, "divided": True,
-    })]
+    return _distribution(m, target_count=up_to, optional=True)
 
 
 def _distribute_counters_range(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    range_min, range_max = int(m.group("range_min")), int(m.group("range_max"))
-    if range_min < 1 or range_max <= range_min:
+    bounds = target_count_range(m)
+    if bounds is None:
         return None
-    kind = "creature_you_control" if m.groupdict().get("yc") else "creature"
-    return [EffectSpec("add_counters", {
-        "count": int(m.group("n")), "kind": counter_sign(m.group("ckind")), "target_kind": kind,
-        "target_count": range_min, "target_count_max": range_max, "divided": True,
-    })]
+    return _distribution(m, target_count=bounds[0], target_count_max=bounds[1])
 
 
 #: "put N +1/+1 counters on each creature you control" (RULE 601.2c mass
@@ -1297,15 +1329,41 @@ def _defender_attack_turn(m: re.Match[str], reading: ClauseReading) -> Optional[
 #: counter is unnamed), every counter of ``kind``, or an ``any_number`` choice.
 _MOVE_PERMANENT_KINDS = frozenset({
     "permanent", "permanent_you_control", "creature", "creature_you_control", "creature_you_dont_control",
-    "artifact", "land", "land_you_control", "nonland_permanent", "enchantment", "planeswalker",
+    "artifact", "land", "land_you_control", "nonland_permanent", "enchantment", "planeswalker", "battle",
 })
 _MOVE_COUNTERS_HEAD = (
-    r"move (?P<qty>an? |\d+ |all |any number of )"
-    rf"(?:(?P<ckind>{NAMED_COUNTER_KIND}|[+\-−]\d+/[+\-−]\d+) )?counters? from "
+    r"move (?P<qty>an? |\d+ |x |all |any number of |1 or more )"
+    rf"(?:(?P<ckind>{_PLACEMENT_COUNTER_KIND}|[+\-−]\d+/[+\-−]\d+) )?counters? from "
 )
 _MOVE_COUNTERS_TWO_RE = compile_clause(rf"{_MOVE_COUNTERS_HEAD}{TARGET} (?:onto|to) (?:another |a second )?{TARGET_B}")
 _MOVE_COUNTERS_FROM_SELF_RE = compile_clause(rf"{_MOVE_COUNTERS_HEAD}~ (?:onto|to) (?:another )?{TARGET}")
 _MOVE_COUNTERS_ONTO_SELF_RE = compile_clause(rf"{_MOVE_COUNTERS_HEAD}{TARGET} (?:onto|to) ~")
+_MOVE_EACH_MISSING_KIND_RE = compile_clause(
+    rf"move a counter of each kind not on ~ from {TARGET} (?:onto|to) ~"
+)
+_MOVE_COUNTERS_GROUP_RE = compile_clause(
+    rf"{_MOVE_COUNTERS_HEAD}(?:~ (?:onto|to) (?P<dest_group>.+)|(?P<from_group>.+) (?:onto|to) (?P<dest_self>~|it))"
+)
+
+
+def _move_counters_group(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    params = _move_counters_params(m)
+    # RULE 122.5: untargeted allocation of any number at resolution
+    # (Aetherborn Marauder / Forgotten Ancient), with either group supplied
+    # by the shared object grammar rather than a card-specific type list.
+    phrase = m.group("from_group") or m.group("dest_group")
+    group = parse_count_phrase(re.sub(r"^all ", "", phrase))
+    if m.group("dest_self") == "it" and not reading.self_subject:
+        return None
+    all_counters = bool(params and params.get("move_all_kinds") and m.group("from_group"))
+    if (params is None or not (params.get("any_number") or all_counters)
+            or group is None or group.get("zone") != "battlefield"):
+        return None
+    return [EffectSpec("move_group_counters", {
+        "kind": params.get("kind"), "group": group, "from_group": bool(m.group("from_group")),
+        **({"all_counters": True} if all_counters else {}),
+        **({"minimum": params["minimum"]} if params.get("minimum") else {}),
+    })]
 
 
 def _move_counters_params(m: re.Match[str]) -> Optional[dict]:
@@ -1322,10 +1380,12 @@ def _move_counters_params(m: re.Match[str]) -> Optional[dict]:
         params["kind"] = kind
     if qty == "all":
         params["move_all_kinds"] = True  # restricted to ``kind`` by the effect when one is named
-    elif qty == "any number of":
+    elif qty in ("any number of", "1 or more"):
         params["any_number"] = True
+        if qty == "1 or more":
+            params["minimum"] = 1
     else:
-        params["count"] = count_of(qty)
+        params["count"] = count_or_x_of(qty)
     return params
 
 
@@ -1357,11 +1417,21 @@ def _move_counters_onto_self(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("move_counters", {**params, "source_target_kind": source, "dest_is_self": True})]
 
 
+def _move_each_missing_kind(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    source = _move_end_kind(m)
+    if source is None:
+        return None
+    return [EffectSpec("move_counters", {
+        "source_target_kind": source, "dest_is_self": True,
+        "each_kind": True, "exclude_existing_dest": True,
+    })]
+
+
 #: PAR-221, RULE 122.1: the targeted sibling of `_REMOVE_NAMED_COUNTER_SELF_RE` -- "remove a -1/-1 counter from target
 #: creature", "remove all +1/+1 counters from target creature". Exactly ``count`` of the one named ``kind`` (all of it
 #: for "all"); `RemoveCountersEffect` already strips by kind on a target.
 _REMOVE_NAMED_COUNTER_TARGET_RE = compile_clause(
-    rf"remove (?P<qty>an? |\d+ |all )(?:(?P<ckind>{NAMED_COUNTER_KIND}|[+\-−]\d+/[+\-−]\d+) )?counters? from {TARGET}"
+    rf"remove (?P<qty>an? |\d+ |x |twice x |all )(?:(?P<ckind>{_PLACEMENT_COUNTER_KIND}|[+\-−]\d+/[+\-−]\d+) )?counters? from {TARGET}"
 )
 
 
@@ -1376,7 +1446,7 @@ def _remove_named_counter_target(m: re.Match[str]) -> Optional[list[EffectSpec]]
         if m.group("qty").strip() == "all":
             return None
         return [EffectSpec("remove_counters", {
-            "target_kind": kind, "exact_count": count_of(m.group("qty").strip()),
+            "target_kind": kind, "exact_count": count_or_x_of(m.group("qty").strip()),
         })]
     if ckind[0] in "+-−":
         counter, multiplier = _counter_kind_and_multiplier(ckind)
@@ -1386,7 +1456,7 @@ def _remove_named_counter_target(m: re.Match[str]) -> Optional[list[EffectSpec]]
         counter = ckind
     params: dict = {"target_kind": kind, "kind": counter}
     if m.group("qty").strip() != "all":
-        params["count"] = count_of(m.group("qty").strip())
+        params["count"] = count_or_x_of(m.group("qty").strip())
     return [EffectSpec("remove_counters", params)]
 
 
@@ -1395,6 +1465,8 @@ ROWS: list[EffectHandler] = [
     EffectHandler("move_counters_two", _MOVE_COUNTERS_TWO_RE, _move_counters_two),
     EffectHandler("move_counters_from_self", _MOVE_COUNTERS_FROM_SELF_RE, _move_counters_from_self),
     EffectHandler("move_counters_onto_self", _MOVE_COUNTERS_ONTO_SELF_RE, _move_counters_onto_self),
+    EffectHandler("move_each_missing_counter_kind", _MOVE_EACH_MISSING_KIND_RE, _move_each_missing_kind),
+    EffectHandler("move_counters_group", _MOVE_COUNTERS_GROUP_RE, _move_counters_group, reading_aware=True),
     EffectHandler("defender_attack_this_turn", _DEFENDER_ATTACK_TURN_RE, _defender_attack_turn, reading_aware=True),
     # MEC-27: "put x +1/+1 counters on target creature, where x is the
     # number of Elves you control." — tried before the plain `add_counters`
@@ -1479,9 +1551,7 @@ ROWS: list[EffectHandler] = [
     EffectHandler(
         "add_counters",
         compile_clause(
-            # "+1/+1" / "-1/-1" — and "+N/+N" for N>1 (Baron Sengir's
-            # "+2/+2 counter"), modeled as N +1/+1 counters (see
-            # `_counter_kind_and_multiplier`).
+            # RULE 122.1a: symmetric and asymmetric pairs retain their kind.
             rf"put {COUNT_X} (?P<ckind>{_PT_COUNTER_TOKEN}) counters? on "
             rf"(?:{TARGET}|(?P<selfref>{SELF_SUBJECT})|"
             rf"(?P<attached>{ATTACHED_SUBJECT_PATTERN}|that creature))"

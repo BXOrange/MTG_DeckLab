@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+
+from ..catalogue.referent_condition import parse_referent_condition
 from ..catalogue.clause_reading import ClauseReading
 from typing import Any, Optional
 from ..catalogue.effect_rows.end_of_combat import NEEDS_BLOCK_HEAD
@@ -97,7 +99,7 @@ def _without_copy_exception(lowered: str) -> str:
 #: PAR-261: "put a quest counter on ~" / "if ~ has 5 or more quest counters on it" -- a "~" that only carries a counter
 #: tally, never the antecedent of a later "that creature".
 _SOURCE_COUNTER_PUT_RE = re.compile(r"\bput (?:a|an|\d+) [a-z+\-/0-9 ]+? counters? on ~$")
-_SOURCE_COUNTER_GATE_RE = re.compile(r"\bif ~ has (?:a|an|\d+) or more [a-z+\-/0-9 ]+? counters? on it,")
+_SOURCE_GATE_RE = re.compile(r"\bif (?P<cond>~ [^,]+),")
 
 
 def _source_counter_bookkeeping(lowered: str, source: "re.Match[str]") -> bool:
@@ -113,8 +115,17 @@ def pronoun_continues_source(lowered: str) -> bool:
     # source as an antecedent nor holds a pronoun of its own.
     lowered = _without_copy_exception(lowered)
     # The counter-tally exemptions apply only to a body that really gates on the source's counters (a Mission).
-    counter_gated = _SOURCE_COUNTER_GATE_RE.search(lowered) is not None
-    lowered = _SOURCE_COUNTER_GATE_RE.sub("if the gate holds,", lowered)
+    counter_gated = False
+
+    def mask_counter_gate(gate):
+        nonlocal counter_gated
+        condition = parse_referent_condition(gate['cond'].replace('~', 'it'))
+        if condition is None or condition.get('kind') != 'source_counters':
+            return gate[0]
+        counter_gated = True
+        return 'if the gate holds,'
+
+    lowered = _SOURCE_GATE_RE.sub(mask_counter_gate, lowered)
     for source in _EXPLICIT_SOURCE_RE.finditer(lowered):
         for pronoun in _BARE_PRONOUN_RE.finditer(lowered, source.end()):
             if _CLAUSE_BOUNDARY_RE.search(lowered, source.end(), pronoun.start()) is not None:

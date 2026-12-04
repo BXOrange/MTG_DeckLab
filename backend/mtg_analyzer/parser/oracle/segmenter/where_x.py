@@ -22,7 +22,7 @@ from ..catalogue.count_phrase import parse_amount_phrase, parse_count_phrase
 from ..catalogue.clause_primitives import CREATURE_TARGET_KINDS, TARGET_PARAM_KEYS
 from ..catalogue.quantifier_scope import PLAYER_SETS, object_set, qualified_player_set, quantified_set
 from ..catalogue.object_phrase import object_phrase_specs
-from ..catalogue.effect_rows.shared import DEFENDING_PLAYER_COMBAT_EVENTS, base_verb
+from ..catalogue.effect_rows.shared import DEFENDING_PLAYER_COMBAT_EVENTS, PLACEMENT_COUNTER_KIND_PATTERN, base_verb
 from ..catalogue.handlers import match_clause
 from ..catalogue.referent_condition import PRONOUN_NOUN_ALT
 from ..catalogue.named_groups import OF_ANY, battlefield_group
@@ -99,7 +99,7 @@ def _bind_dig_criteria(effect_type: str, params: dict) -> "tuple[dict, bool]":
 
 
 #: The params an X can sit in once an X-capable handler has parsed the body.
-_X_PARAM_KEYS: tuple[str, ...] = ("amount", "count", "power", "toughness", "max_mana_value", "exact_mana_value", "unless_pays_generic")
+_X_PARAM_KEYS: tuple[str, ...] = ("amount", "count", "exact_count", "max_count", "power", "toughness", "max_mana_value", "exact_mana_value", "unless_pays_generic")
 
 
 #: "`<effect with x>`, where x is the sacrificed creature's power" (Ghoulcaller Gisa, Atogatog) — X as an
@@ -1081,8 +1081,14 @@ _DAMAGE_RECIPIENT_EQUAL_CHARACTERISTIC_RE = re.compile(
 #: "put +1/+1 counters on X equal to its power" / "put a number of +1/+1 counters on X equal to its
 #: power" / "create a number of 1/1 … tokens equal to its power" — the count is the X.
 _COUNTERS_EQUAL_CHARACTERISTIC_RE = re.compile(
-    rf"^put (?:a number of )?(?P<kind>(?:[+\-]\d+/[+\-]\d+|[a-z]+) )?counters? on (?P<where>.+?) equal to "
+    rf"^(?P<counter_verb>put|remove) (?:a number of )?(?P<kind>{PLACEMENT_COUNTER_KIND_PATTERN} )?"
+    rf"counters? (?P<counter_preposition>on|from) (?P<where>.+?) equal to "
     rf"{_REFERENT_POSSESSIVE} {_REFERENT_WHAT}$", re.IGNORECASE,
+)
+_COUNTERS_CHARACTERISTIC_BEFORE_RECIPIENT_RE = re.compile(
+    rf"^(?P<counter_verb>put|remove) (?:a number of )?(?P<kind>{PLACEMENT_COUNTER_KIND_PATTERN} )?"
+    rf"counters? equal to {_REFERENT_POSSESSIVE} {_REFERENT_WHAT} "
+    rf"(?P<counter_preposition>on|from) (?P<where>.+?)$", re.IGNORECASE,
 )
 _TOKENS_EQUAL_CHARACTERISTIC_RE = re.compile(
     rf"^create a number of (?P<what_token>.+?) tokens? equal to {_REFERENT_POSSESSIVE} {_REFERENT_WHAT}$",
@@ -1172,9 +1178,13 @@ def referent_characteristic_specs(
         elif (m := _DAMAGE_RECIPIENT_EQUAL_CHARACTERISTIC_RE.match(text)) is not None:
             rest = f"{m.group('verb')} x damage {m.group('recipient')}"
         else:
-            m = _COUNTERS_EQUAL_CHARACTERISTIC_RE.match(text)
+            m = (_COUNTERS_EQUAL_CHARACTERISTIC_RE.match(text)
+                 or _COUNTERS_CHARACTERISTIC_BEFORE_RECIPIENT_RE.match(text))
             if m is not None:
-                rest = f"put x {m.group('kind') or ''}counters on {m.group('where')}"
+                verb, prep = m.group('counter_verb'), m.group('counter_preposition')
+                if (verb, prep) not in (("put", "on"), ("remove", "from")):
+                    return None
+                rest = f"{verb} x {m.group('kind') or ''}counters {prep} {m.group('where')}"
             else:
                 m = _TOKENS_EQUAL_CHARACTERISTIC_RE.match(text)
                 if m is None:
@@ -1184,7 +1194,7 @@ def referent_characteristic_specs(
         # A third-person verb with no subject of its own ("…, then gains life equal to that
         # creature's toughness") acts for whoever the clause before it named — not necessarily "you".
         return None
-    explicit_source = bool(re.match(r"~ (?:gets?|deals?)\b", rest) or re.match(r"put x .+ counters? on ~(?!\w)", rest))
+    explicit_source = bool(re.match(r"~ (?:gets?|deals?)\b", rest) or re.match(r"(?:put x .+ counters? on|remove x .+ counters? from) ~(?!\w)", rest))
     # RULE 701.20: after "reveal the top card of your library and put it into your hand" the pronoun and "that
     # card" name that card, not the ability's source (`GameContext.revealed_card`, or the card the exile left).
     revealed = next((r for r in reading.referents if r.kind == REVEALED), None)

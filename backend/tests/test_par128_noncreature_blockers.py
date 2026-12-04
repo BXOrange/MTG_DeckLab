@@ -526,7 +526,8 @@ def test_x_target_count_reads_the_announced_x(oracle, effect_type):
 
     [spec] = parse_effect_body(oracle)
     assert spec.type == effect_type
-    assert spec.params["count_selector"] == "source_x_paid" and spec.params["optional"] is True
+    assert spec.params["count_selector"] == "source_x_paid"
+    assert spec.params["optional"] is ("up to x" in oracle)
 
 
 def test_x_target_count_is_refused_where_the_effect_cannot_read_it():

@@ -5,6 +5,9 @@ from .core import EffectRegistry, SetDayNightEffect
 from .amount_payment import AmountPaymentEffect
 from .hand_entry import GroupHandEntryEffect
 from ..targeting import SPELL_FILTER_EXTRA_KEYS
+from .group_counter_movement import MoveGroupCountersEffect
+from .existing_counter_kinds import ExistingCounterKindsEffect
+from .placement_counter_copy import CopyPlacedCountersEffect
 from .random_control import RandomNonlandControlEffect
 from .reveal_spell_value import RevealMatchingSpellValueEffect
 from .repeating_coin_destruction import RepeatingCoinDestructionEffect
@@ -80,6 +83,22 @@ def _choose_objects_count(raw):
         return 1
     return int(raw or 1)
 
+
+EffectRegistry.register('copy_placed_counters', lambda p: CopyPlacedCountersEffect(
+    target_kind=p.get('target_kind'), optional=bool(p.get('optional')),
+    other=bool(p.get('other')), one_each=bool(p.get('one_each')),
+    original_placer=bool(p.get('original_placer')),
+    recipient_filter=p.get('recipient_filter'),
+))
+
+EffectRegistry.register('existing_counter_kinds', lambda p: ExistingCounterKindsEffect(
+    target_kind=p.get('target_kind', 'permanent'), choose_kind=bool(p.get('choose_kind')),
+    choose_delta=bool(p.get('choose_delta')),
+    counter_group=p.get('counter_group'), recipient_group=p.get('recipient_group'),
+    exclude_chosen=bool(p.get('exclude_chosen')), only_missing=bool(p.get('only_missing')),
+    counter_source=p.get('counter_source', 'target'), recipient_subject=p.get('recipient_subject'),
+    copy_amounts=bool(p.get('copy_amounts')),
+))
 
 EffectRegistry.register("random_nonland_control", lambda p: RandomNonlandControlEffect())
 EffectRegistry.register("reveal_matching_spell_value", lambda p: RevealMatchingSpellValueEffect())
@@ -3602,6 +3621,8 @@ EffectRegistry.register(
 EffectRegistry.register(
     "add_counters",
     lambda p: AddCountersEffect(
+        division=p.get('division'), division_required=bool(p.get('division_required')),
+        announced_total=p.get('announced_total'),
         amount=p.get("amount", p.get("count", 1)),
         target_kind=p.get("target_kind"),
         kind=p.get("kind", "+1/+1"),
@@ -4280,6 +4301,7 @@ EffectRegistry.register(
         count=p.get("count"),
         previous_subject=bool(p.get("previous_subject", False)),
         exact_count=p.get("exact_count"),
+        optional=bool(p.get("optional", False)),
     ),
 )
 EffectRegistry.register(
@@ -4293,13 +4315,24 @@ EffectRegistry.register(
     lambda p: MoveCountersEffect(
         source_target_kind=p.get("source_target_kind", "permanent_you_control"),
         dest_target_kind=p.get("dest_target_kind", "permanent"),
-        count=int(p.get("count", 1) or 1),
+        count=p.get("count", 1),
         move_all_kinds=bool(p.get("move_all_kinds", False)),
         any_number=bool(p.get("any_number", False)),
         choose_kind=bool(p.get("choose_kind", False)),
         kind=p.get("kind"),
         source_is_self=bool(p.get("source_is_self", False)),
         dest_is_self=bool(p.get("dest_is_self", False)),
+        minimum=int(p.get("minimum", 0)),
+        each_kind=bool(p.get("each_kind", False)),
+        exclude_existing_dest=bool(p.get("exclude_existing_dest", False)),
+    ),
+)
+EffectRegistry.register(
+    "move_group_counters",
+    lambda p: MoveGroupCountersEffect(
+        group=p.get("group", {}), kind=p.get("kind"), from_group=bool(p.get("from_group")),
+        all_counters=bool(p.get("all_counters")),
+        minimum=int(p.get("minimum", 0)),
     ),
 )
 EffectRegistry.register(

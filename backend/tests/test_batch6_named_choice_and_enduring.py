@@ -422,7 +422,7 @@ def test_distribute_counters_over_a_range_then_double_them():
     p1.add_to_zone(obj, Zone.HAND)
     bind_from_catalogue(obj)
     p1.mana_pool.add_many({"R": 2})
-    eng.cast_spell(p1, obj, targets=[a, b])
+    eng.cast_spell(p1, obj, targets=[a, b], damage_divisions={'0': [2, 1]})
     eng.resolve_until_stable()
     counters = sorted([a.counters.get("+1/+1", 0), b.counters.get("+1/+1", 0)])
     assert counters == [2, 4]   # 3 split 2 + 1, each then doubled

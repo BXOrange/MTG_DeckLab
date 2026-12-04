@@ -421,6 +421,7 @@ export default {
   'bd.cast.surgeLabel': "⚡ Surge{mode}{face}",
 
   'bd.damage.target': "Ziel {n}",
+  'bd.counters.distribute': "Marken verteilen",
   'bd.damage.distribute': "Schaden verteilen",
   'bd.damage.total': "insgesamt {total}",
   'bd.damage.invalidDistribution': "Bitte den gesamten Schaden in ganzen Zahlen auf alle gewählten Ziele verteilen.",

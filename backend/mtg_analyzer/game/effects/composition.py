@@ -239,13 +239,20 @@ class _CompositeEffect(GameEffect):
         """
         if not specs:
             return False
+        built = _build(effect_conditions.pin_source_reference(
+            specs, self.source, context.resolving_source_incarnation,
+        ), self.source)
+        # RULE 601.2c / 608.2b: nested bodies retain each requirement's
+        # original slots, including variable-length groups and illegal slots.
+        # Flattening them would give every divided pool every recipient.
+        groups = getattr(context, "effect_target_groups", None)
+        if groups is not None and len(groups) != sum(len(effect.target_specs) for effect in built):
+            groups = None
         return _apply_effects_partitioned(
-            _build(effect_conditions.pin_source_reference(
-                specs, self.source, context.resolving_source_incarnation,
-            ), self.source),
+            built,
             context,
             targets,
-            None,
+            groups,
             source=self.source,
             previous_targets=list(getattr(context, "previous_targets", []) or []),
             created_objects=list(getattr(context, "created_objects", []) or []),
@@ -303,8 +310,10 @@ class SeqEffect(_CompositeEffect):
         source: Optional[GameObject] = None,
         if_you_do_from: Optional[int] = None,
         else_effects: Optional[list[Any]] = None,
+        simultaneous: bool = False,
     ) -> None:
         super().__init__(effects, source)
+        self.simultaneous = simultaneous
         #: PAR-208 (RULE 608.2c): "A. If you do, B. **Otherwise / If you don't**, C." -- C runs when A could not be
         #: performed or changed nothing. Only meaningful beside ``if_you_do_from``.
         self.else_specs = _as_spec_dicts(else_effects) if if_you_do_from else []
@@ -321,6 +330,19 @@ class SeqEffect(_CompositeEffect):
         )
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        if not self.simultaneous:
+            self._apply_sequence(context, targets)
+            return
+        # RULE 603.2c / 608.2c: one instruction with several component
+        # effects remains one event group across a replacement-order choice.
+        depth, held = len(context.state.deferred_effects), context.state._batch_hold
+        with context.state.simultaneous():
+            self._apply_sequence(context, targets)
+            if context.state.pending_choice and not held:
+                context.state.hold_batches()
+                context.state.deferred_effects.insert(depth, {'kind': context.engine.DEFERRED_BATCH_END})
+
+    def _apply_sequence(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         split = self.if_you_do_from
         if not split:
             self._run(self.inner_specs, context, targets)
@@ -1230,6 +1252,7 @@ EffectRegistry.register(
     "seq",
     lambda p: SeqEffect(
         effects=p.get("effects"), if_you_do_from=p.get("if_you_do_from"), else_effects=p.get("else_effects"),
+        simultaneous=bool(p.get('simultaneous')),
     ),
 )
 EffectRegistry.register("entry_effect", lambda p: EntryEffect(effects=p.get("effects")))

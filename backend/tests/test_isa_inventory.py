@@ -314,7 +314,11 @@ class TestBacklogSizes:
         # as the revealed-pile adapter (one reviewed continuation, 123 -> 124).
         # MEC-176 adds `amplify_entry`, Devour's sibling: the same hand-pick choose_objects frame, then the entry counters
         # (124 -> 125).
-        assert n <= 125, f"continuation types grew to {n}"
+        # PAR-300 adds two shared counter-family adapters: choosing among
+        # existing counter kinds / per-kind deltas, and allocating counters
+        # between untargeted groups. Both retain ordinary cloneable choice
+        # frames and zone visits; neither enumerates individual card shapes.
+        assert n <= 127, f"continuation types grew to {n}"
 
     def test_fusion_backlog_does_not_grow(self) -> None:
         # ENG-37 deletes these outright.

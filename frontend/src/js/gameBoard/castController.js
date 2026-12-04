@@ -533,6 +533,7 @@ export function createCastController(ctx) {
 
   function damageDivisionModalHtml() {
     const ct = ctx.castTargeting;
+    const title = ct.damageDivisions.some((pool) => pool.resource === 'counters') ? t('bd.counters.distribute') : t('bd.damage.distribute');
     const rows = ct.damageDivisions.map((division) => {
       const index = division.requirement_index;
       const requirement = ct.divisionRequirements?.[index];
@@ -544,10 +545,10 @@ export function createCastController(ctx) {
           <input type="number" min="${escapeAttr(division.min_each)}" max="${escapeAttr(division.total)}" step="1" value="${escapeAttr(ct.damageDraft?.[index]?.[row] ?? division.min_each)}" data-damage-requirement="${escapeAttr(index)}" />
         </label>`;
       }).join('');
-      return `<fieldset><legend>${escapeHtml(requirement?.label || t('bd.damage.distribute'))} — ${escapeHtml(t('bd.damage.total', { total: division.total }))}</legend>${fields}</fieldset>`;
+      return `<fieldset><legend>${escapeHtml(requirement?.label || title)} — ${escapeHtml(t('bd.damage.total', { total: division.total }))}</legend>${fields}</fieldset>`;
     }).join('');
     return `<div class="gf-modal-overlay"><div class="gf-modal gf-target-modal" role="dialog" aria-modal="true">
-      <h4>${t('bd.damage.distribute')}</h4>${rows}<p data-damage-error role="alert"></p>
+      <h4>${escapeHtml(title)}</h4>${rows}<p data-damage-error role="alert"></p>
       <div class="gf-modal-foot"><button type="button" data-damage-confirm>${t('bd.common.confirm')}</button>
         <button type="button" data-cast-target-cancel="${escapeAttr(ct.instanceId)}">✕ ${t('common.cancel')}</button></div>
     </div></div>`;

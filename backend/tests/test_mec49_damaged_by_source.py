@@ -205,12 +205,12 @@ def test_abattoir_ghoul_parses():
     assert trig.effects[0].params["amount_from_subject"] == "trigger_subject_toughness"
 
 
-def test_baron_sengir_plus_two_counter_is_two_plus_one_counters():
+def test_baron_sengir_plus_two_counter_keeps_its_printed_kind():
     from mtg_analyzer.parser.oracle.catalogue.handlers import match_clause
     specs = match_clause("put a +2/+2 counter on ~")
     assert specs and specs[0].type == "add_counters"
-    assert specs[0].params["kind"] == "+1/+1"
-    assert specs[0].params["count"] == 2
+    assert specs[0].params["kind"] == "+2/+2"
+    assert specs[0].params["count"] == 1
 
     card = Card(
         id="BS", name="Baron Sengir", type_line="Legendary Creature — Vampire",

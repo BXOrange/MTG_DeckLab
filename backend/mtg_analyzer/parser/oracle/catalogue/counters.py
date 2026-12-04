@@ -41,11 +41,12 @@ _COUNTER_TYPE = rf"({COUNTER_KIND_PATTERN})"
 #: RULE 122.1b keyword counters, spelled as the oracle text prints the kind
 #: (the layer engine's matching reader is `game/continuous.py`'s
 #: `KEYWORD_COUNTER_SLUGS`; a test pins the two lists together, since this
-#: module may not import `game/`). `decayed`/`exalted` are deliberately absent
-#: — see that constant's comment.
+#: module may not import `game/`). Triggered keyword counters use the same
+#: triggered-ability builders as printed/granted keyword instances.
 KEYWORD_COUNTER_KINDS: tuple[str, ...] = (
     "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof",
     "indestructible", "lifelink", "menace", "reach", "shadow", "trample", "vigilance",
+    "decayed", "exalted",
 )
 
 #: One option of a "your choice of …" counter list: an optional amount ("a"/"an"
@@ -56,11 +57,11 @@ def counter_choice_item(kinds: str) -> str:
     return rf"(?:(?:a|an|\d+) )?(?:\+1/\+1|{kinds})(?: counters?)?"
 
 
-def counter_choice_list(kinds: str) -> str:
+def counter_choice_list(kinds: str, *, conjunction: str = 'or') -> str:
     """Regex fragment for ``<item>, <item>, or <item>`` / ``<item> or <item>``
     (two or more options), as the named group ``items``."""
     item = counter_choice_item(kinds)
-    return rf"(?P<items>{item}(?:, {item})*,? or {item})"
+    return rf"(?P<items>{item}(?:, {item})*,? {conjunction} {item})"
 
 
 _CHOICE_OPTION_RE = re.compile(r"(?:(?P<n>a|an|\d+) )?(?P<kind>\+1/\+1|[a-z]+(?: strike)?)(?: counters?)?$")
@@ -71,7 +72,7 @@ def parse_counter_choice_items(items: str) -> Optional[list[dict[str, Any]]]:
     (an amount-less option in a shared-noun list counts as 1), or ``None``
     when any option doesn't read back cleanly."""
     options: list[dict[str, Any]] = []
-    for part in re.split(r",? or |, ", items):
+    for part in re.split(r",? (?:or|and) |, ", items):
         match = _CHOICE_OPTION_RE.match(part.strip())
         if match is None:
             return None

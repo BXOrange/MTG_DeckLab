@@ -89,6 +89,7 @@ from ..models.cards.card_colors import effective_colors
 from ..models.cards.card_query import name_matches, matches as card_matches_criteria, PERMANENT_CARD_TYPES
 from .rooms import unlocked_door_names
 from .source_relative_filter import resolve_source_relative_entry
+from .keyword_counters import KEYWORD_COUNTER_SLUGS, counter_grants
 from .effects.core import (
     ActivatedAbility, ConditionalEffect, EffectRegistry, ReplacementEffect,
     ReplacementRegistry, StaticAbility, TriggeredAbility,
@@ -207,19 +208,6 @@ def has_subtype(obj: "GameObject", subtype: str) -> bool:
     602.1 — `game/costs.py`'s ``tap_others``)."""
     return _has_subtype(obj, subtype)
 
-
-#: RULE 122.1b: the counter kinds that are *keyword counters* → the keyword
-#: slug (`combat.COMBAT_KEYWORDS`' vocabulary) a permanent carrying one gains.
-#: Counter kinds are stored as the oracle prints them ("first strike"), the
-#: slug is the underscore form every other keyword grant uses. `decayed` and
-#: `exalted` (also listed in 122.1b) are left out: neither is a combat keyword
-#: the layer engine reads today, so a counter of either stays an inert tracker.
-KEYWORD_COUNTER_SLUGS: dict[str, str] = {
-    "flying": "flying", "first strike": "first_strike", "double strike": "double_strike",
-    "deathtouch": "deathtouch", "haste": "haste", "hexproof": "hexproof",
-    "indestructible": "indestructible", "lifelink": "lifelink", "menace": "menace",
-    "reach": "reach", "shadow": "shadow", "trample": "trample", "vigilance": "vigilance",
-}
 
 #: Printed card-type word → the `Card` boolean flag it reads (RULE 300-ish
 #: type vocabulary) — the small, closed set the "opponent-scoped enters-
@@ -3436,7 +3424,7 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
     # every other layer effect here, so it disappears on its own the moment
     # its source stops applying — no separate removal code (RULE 613.6).
     live_grant_keys: set[tuple[int, int]] = set()
-    for ability in _layer_6_dependency_order(state, abilities):
+    for ability in _layer_6_dependency_order(state, [*abilities, *counter_grants(state)]):
         # RULE 613.8a: its source lost all abilities to an earlier layer-6 effect.
         if _static_ability_ceased(ability):
             continue
@@ -3518,9 +3506,20 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                 obj._borrowed_mana_abilities.extend(ability.params["borrowed_mana_snapshots"])
             if keywords:
                 obj._granted_keywords.update(keywords)
-                _count_keyword_instances(obj, keywords)
-                _grant_flag_keyword_triggers(state, obj, keywords, ("flag", id(ability)), live_grant_keys)
-                _trace(obj, 6, _source_name(ability), "gains " + ", ".join(keywords))
+                counter_kind = ability.params.get('keyword_counter_kind')
+                if counter_kind:
+                    keyword = keywords[0]
+                    count = ability.params['keyword_counter_count']
+                    obj._granted_keyword_instances[keyword] = obj._granted_keyword_instances.get(keyword, 0) + count
+                    if keyword in GRANTED_TRIGGERED_FLAG_KEYWORDS:
+                        for index in range(count):
+                            owner = ('counter', (obj.instance_id, obj.zone_incarnation, counter_kind, index))
+                            _grant_flag_keyword_triggers(state, obj, keywords, owner, live_grant_keys)
+                else:
+                    _count_keyword_instances(obj, keywords)
+                    _grant_flag_keyword_triggers(state, obj, keywords, ("flag", id(ability)), live_grant_keys)
+                _trace(obj, 6, 'Keyword counter' if counter_kind else _source_name(ability),
+                       "gains " + ", ".join(keywords))
             for pk in parametric_grants:
                 pname = str(pk.get("name") or "")
                 pn = pk.get("n")
@@ -3807,15 +3806,6 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
             _grant_parametric_keyword_rules(state, obj, pname, int(pn), key)
             _trace(obj, 6, "Until-EOT", f"gains {pname} {int(pn)}", duration="end_of_turn")
 
-    # Prune cache entries for relationships that no longer hold (the granting
-    # ability left, or this object is no longer among its `affects`) — so a
-    # later re-grant starts a fresh instance (fresh "once per turn" state),
-    # rather than resurrecting old turn-tracking from an unrelated stretch of
-    # the game.
-    for key in list(state._granted_ability_cache):
-        if key not in live_grant_keys:
-            del state._granted_ability_cache[key]
-
     # Temporary "until end of turn" keyword grants from a resolved effect
     # ("target creature gains flying until end of turn") — same layer 6, but
     # sourced off the object rather than a battlefield static ability. Cleared
@@ -3858,24 +3848,11 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                     "loses " + ", ".join(sorted(residual_removed)), duration="end_of_turn",
                 )
 
-    # RULE 122.1b / 613.1f: a keyword counter ("flying", "first strike", …)
-    # makes its permanent gain that keyword — layer 6, re-derived every pass
-    # from `obj.counters`, so removing the last counter takes the keyword
-    # straight back off (no separate cleanup).
-    for obj in state.battlefield:
-        counters = obj.counters
-        if not counters:
-            continue
-        counted = sorted(
-            kind for kind in KEYWORD_COUNTER_SLUGS if int(counters.get(kind, 0) or 0) > 0
-        )
-        if obj._loses_all_abilities:
-            # Counters carry no layer-6 timestamp here, so keep the pre-BUG-17
-            # answer: ability loss also strips counter-granted keywords.
-            counted = []
-        if counted:
-            obj._granted_keywords.update(KEYWORD_COUNTER_SLUGS[kind] for kind in counted)
-            _trace(obj, 6, "Keyword counter", "gains " + ", ".join(counted), duration="permanent")
+    # Prune after every grant source, including temporary grants and counters,
+    # so unchanged triggered instances keep their identities across recomputes.
+    for key in list(state._granted_ability_cache):
+        if key not in live_grant_keys:
+            del state._granted_ability_cache[key]
 
     # Still layer 6, but reaching *hand* cards rather than battlefield
     # permanents (PAR-8) — see `_apply_hand_cycling_grants`.

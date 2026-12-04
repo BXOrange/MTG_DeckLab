@@ -188,7 +188,7 @@ def test_another_spell_never_counts_the_spell_itself():
 # --- loyalty counters on the source --------------------------------------------------------------------------------
 
 
-def test_loyalty_counter_on_self_parses_but_a_pronoun_referent_does_not_claim():
+def test_loyalty_counter_on_self_and_established_pronoun_referents_parse():
     walker = _card("Walker", "Legendary Planeswalker — Ral",
                    "Whenever you cast a noncreature spell, put a loyalty counter on ~.", loyalty=3)
     assert parse_oracle(walker).coverage == MODELED

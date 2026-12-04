@@ -478,6 +478,10 @@ def stamp_distinct_target_player(effects: list[EffectSpec]) -> "Optional[list[Ef
 ELIDED_AMOUNT_VERBS: tuple[tuple[str, "re.Pattern[str]"], ...] = (
     ("~ deals ", re.compile(r"^(?:\d+|x) damage\b", re.IGNORECASE)),
     ("you gain ", re.compile(r"^(?:\d+|x) life\b", re.IGNORECASE)),
+    # RULE 608.2c: the conjunction elides only "put", not the counter's
+    # kind, quantity or recipient (Ajani Steadfast / Ajani Unyielding).
+    # The complete reconstructed clause still goes through the normal grammar.
+    ("put ", re.compile(r"^(?:an?|\d+|x) .+? counters? on\b", re.IGNORECASE)),
 )
 _TARGET_PLAYER_SUBJECT_RE = re.compile(r"^target (?:player|opponent) ", re.IGNORECASE)
 ELIDED_PLAYER_VERB_RE = re.compile(r"^(?:loses|gains|draws|discards|mills)\b", re.IGNORECASE)

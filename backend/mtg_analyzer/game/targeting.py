@@ -274,14 +274,14 @@ CHOOSER_OPPONENT = TARGET_CHOOSER_OPPONENT
 
 ALLOWED_TARGET_KINDS: frozenset[str] = frozenset(
     {
-        "any", "creature", "haunted_creature", "attacking_or_blocking_creature", "creature_blocking_source", "permanent", "player", "spell",
+        "any", "creature", "haunted_creature", "attacking_or_blocking_creature", "creature_blocking_source", "permanent", "permanent_or_player", "player", "spell",
         # RULE 702.165a Backup — "target creature" that explicitly includes
         # the source itself (PAR-26). Since BUG-57 the plain `creature` branch offers the source too, so this kind
         # differs from it only by name.
         "creature_including_self",
         # Single-type permanent targets (RULE 115.1c — "target artifact"/
         # "target enchantment"/"target land"), any controller's.
-        "artifact", "enchantment", "land", "noncreature_artifact",
+        "artifact", "enchantment", "land", "planeswalker", "battle", "noncreature_artifact",
         # "target activated or triggered ability" (RULE 115/608.2b — Stifle/
         # Trickbind-shaped, ENG-26) — the stack-item-identity sibling of
         # ``"spell"``: an ability `StackItem` has no `.obj` a target
@@ -963,6 +963,7 @@ class TargetSpec:
             "opponent": "Gegner",
             "opponent_or_planeswalker": "Gegner oder Planeswalker",
             "player_or_planeswalker": "Spieler oder Planeswalker",
+            "permanent_or_player": "Bleibende Karte oder Spieler",
             "creature_planeswalker_or_player": "Kreatur, Planeswalker oder Spieler",
             "artifact_creature_planeswalker_or_opponent":
                 "Artefakt, Kreatur, Planeswalker oder Gegner",
@@ -1762,6 +1763,10 @@ TARGET_FRAMES: dict[str, TargetFrame] = {
         "land", exclude_source=False, apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
     "other_land": TargetFrame(
         "land", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True, exclude_source=True),
+    "planeswalker": TargetFrame(
+        "planeswalker", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
+    "battle": TargetFrame(
+        "battle", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
     "noncreature_artifact": TargetFrame(
         "noncreature_artifact", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
     "nonbasic_land": TargetFrame("nonbasic_land"),
@@ -1916,6 +1921,7 @@ TARGET_FRAMES: dict[str, TargetFrame] = {
         "planeswalker", with_opponents=True, players_first=True),
     "player_or_planeswalker": TargetFrame(
         "planeswalker", with_all_players=True, players_first=True),
+    "permanent_or_player": TargetFrame("permanent", with_all_players=True),
     "creature_planeswalker_or_player": TargetFrame("creature_or_planeswalker", with_all_players=True),
     "battle_or_opponent": TargetFrame("battle", with_opponents=True),
     "artifact_creature_planeswalker_or_opponent": TargetFrame(

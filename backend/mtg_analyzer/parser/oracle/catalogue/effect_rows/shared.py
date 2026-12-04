@@ -319,7 +319,7 @@ def multi_target_params(m: re.Match[str], allow_spell: bool = False, kind_overri
         # (`count_selector`) decides how many picks were offered.
         params: dict = {
             "target_kind": kind, "count": ANY_NUMBER_TARGET_CAP,
-            "count_selector": "source_x_paid", "optional": True,
+            "count_selector": "source_x_paid", "optional": bool(m.groupdict().get("x_up_to")),
         }
     elif m.groupdict().get("any_number"):
         params = {"target_kind": kind, "count": ANY_NUMBER_TARGET_CAP, "optional": True}
@@ -1081,8 +1081,8 @@ def counter_sign(token: str) -> str:
 #: What is *not* open is the small set whose name the engine itself keys off, where a generic
 #: `obj.counters[kind]` bump would half-model: the subsystem counters (`age` cumulative upkeep, `fade` fading, `level` leveler,
 #: `defense` battle), the player counters (`rad`, `energy`, `experience`,
-#: `poison`) and the RULE 122.1b keyword counters no layer reader exists for (`decayed`,
-#: `exalted`). PAR-300: `loyalty` (RULE 306.5b, the counters *are* the planeswalker's loyalty; a planeswalker with none is put
+#: `poison`). Keyword counters, including Decayed and Exalted, use the layer reader.
+#: PAR-300: `loyalty` (RULE 306.5b, the counters *are* the planeswalker's loyalty; a planeswalker with none is put
 #: into the graveyard by RULE 704.5i) and `lore` (RULE 715.2b: `add_counters` itself fires the Saga chapters a placement crosses, and
 #: RULE 704.5s sacrifices a Saga whose last chapter has resolved) are fed completely by the generic bump now, so they are ordinary
 #: members. `stun` (RULE 122.1c, `set_tapped`) and `shield` (RULE 122.1c,
@@ -1092,13 +1092,18 @@ def counter_sign(token: str) -> str:
 #: counter-kind literals so a *new* reader can't slip in unreserved.
 RESERVED_COUNTER_KINDS: tuple[str, ...] = (
     "age", "fade", "level", "defense",
-    "rad", "energy", "experience", "poison", "decayed", "exalted", "finality", "ticket", "intel",
+    "rad", "energy", "experience", "poison", "finality", "ticket", "intel",
 )
 #: Multi-word RULE 122.1b keyword kinds first, so "first strike" isn't read as kind "first".
 NAMED_COUNTER_KIND = (
     rf"(?!(?:{'|'.join(RESERVED_COUNTER_KINDS)})\b)"
     rf"(?:{'|'.join(sorted(KEYWORD_COUNTER_KINDS, key=len, reverse=True))}|[a-z]+)"
 )
+# RULE 122.1e / 715.2b: placement through RulesEngine.add_counters also
+# feeds loyalty and Saga chapters, including externally placed counters.
+PLACEMENT_NAMED_COUNTER_KIND = rf"(?:{NAMED_COUNTER_KIND}|loyalty|lore)"
+PT_COUNTER_KIND_PATTERN = r"[+\-−]\d+/[+\-−]\d+"
+PLACEMENT_COUNTER_KIND_PATTERN = rf"(?:{PT_COUNTER_KIND_PATTERN}|{PLACEMENT_NAMED_COUNTER_KIND})"
 
 
 def pump_target(m: re.Match[str]) -> Optional[tuple[Optional[str], Optional[str]]]:

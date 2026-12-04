@@ -280,14 +280,14 @@ def test_ring_cycle_counters_only_when_the_equipped_creature_has_the_colour():
 # -- distribute X counters ------------------------------------------------------------------------------------------
 
 
-def test_distribute_x_among_any_number_of_other_targets_excludes_the_source_and_splits_the_pool():
+def test_distribute_x_among_any_number_of_other_targets_uses_announced_shares():
     from mtg_analyzer.game.rules_engine import RulesEngine
 
     [spec] = match_clause("distribute x +1/+1 counters among any number of other target creatures you control")
     assert spec.params["count"] == "x" and spec.params["target_kind"] == "other_creature_you_control"
     assert spec.params["divided"] is True and spec.params["excludes_source"] is True
-    # "other" without "you control" is not a printed shape; a plain pool of 3 keeps parsing as before.
-    assert match_clause("distribute x +1/+1 counters among any number of other target creatures") is None
+    [unrestricted] = match_clause("distribute x +1/+1 counters among any number of other target creatures")
+    assert unrestricted.params["excludes_source"] is True
     assert match_clause("distribute 3 +1/+1 counters among any number of target creatures")
 
     rules, state, me, foe = _rules()
@@ -295,5 +295,7 @@ def test_distribute_x_among_any_number_of_other_targets_excludes_the_source_and_
     first, second = _bf(state, _creature("A")), _bf(state, _creature("B"))
     effects = build_effects([spec], broodlord)
     RulesEngine._substitute_x(effects, 5)  # the announced {X} (RULE 107.3c), as the stack item does on resolution
+    effects[0].division = [4, 1]
     _apply_effects_partitioned(effects, rules.context, [first, second], None, source=broodlord)
-    assert first.counters["+1/+1"] + second.counters["+1/+1"] == 5 and not broodlord.counters.get("+1/+1")
+    assert (first.counters["+1/+1"], second.counters["+1/+1"]) == (4, 1)
+    assert not broodlord.counters.get("+1/+1")

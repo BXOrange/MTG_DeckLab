@@ -4730,6 +4730,13 @@ threshold (RULE 715.2b). Focused tests: `test_star_trek_one_offs_l.py` and
 
 ### Batch-contributor and attached-host counter placement
 
+- **Placement copies and announced distributions (PAR-300):** Copying a
+  placement retains the kinds and quantities placed together, the placing
+  player, and the recipient's last-known characteristics. A divided spell
+  or trigger records the selected shares before resolution. Copies retain
+  those shares, and an illegal target loses only its own share. The same
+  allocation form serves spells that divide damage or counters.
+
 `add_counters` can apply to filtered combat-damage contributors or an Aura's
 attached host without announcing a target. `max_mana_value` target bounds can
 measure counters among controlled permanents. `died_this_turn` filters graveyard

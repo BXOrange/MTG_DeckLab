@@ -27,6 +27,8 @@ from ..subgrammars import (
     target_adjective_filter,
     target_is_optional,
     target_kind_allowed,
+    TARGET_COUNT_RANGE,
+    target_count_range,
 )
 from ..subtype_vocabulary import SUBTYPES
 from ...spec import EffectSpec
@@ -1030,21 +1032,17 @@ def _divided_damage(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 _DIVIDED_DAMAGE_RANGE_RE = compile_clause(
     rf"{SELF_SUBJECT_PREFIX}"
     rf"deals? {COUNT_X} damage divided as you choose among "
-    r"(?P<range_min>\d+)(?:,\s*(?P<range_middle>\d+(?:,\s*\d+)*),?)? or (?P<range_max>\d+) "
+    rf"{TARGET_COUNT_RANGE} "
     rf"(?P<target>{_DIVIDED_DAMAGE_TARGET_ALT})"
     rf"(?P<scope>{MULTI_TARGET_SCOPE_TAIL})?"
 )
 
 
 def _divided_damage_range(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    range_min, range_max = int(m.group("range_min")), int(m.group("range_max"))
-    middle = m.group("range_middle")
-    if range_min < 1 or range_max <= range_min:
+    bounds = target_count_range(m)
+    if bounds is None:
         return None
-    if middle is not None:
-        counts = [range_min, *(int(n.strip()) for n in middle.split(",")), range_max]
-        if counts != list(range(range_min, range_max + 1)):
-            return None
+    range_min, range_max = bounds
     params = _divided_damage_target(m)
     if params is None:
         return None

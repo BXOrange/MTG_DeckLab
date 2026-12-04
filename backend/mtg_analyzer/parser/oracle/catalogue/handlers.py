@@ -39,6 +39,7 @@ from .effect_rows import tap_return_zones
 from .effect_rows import search_control_attach
 from .effect_rows import costs_mana_limits
 from .effect_rows import counters_blocking
+from .effect_rows import existing_counters
 from .effect_rows import pump_stats
 from .effect_rows import pump_keywords
 from .effect_rows import ability_loss
@@ -246,6 +247,7 @@ HANDLERS: list[EffectHandler] = [
     *costs_mana_limits.ROWS,
     *combat_rules.ROWS,
     *counters_blocking.ROWS,
+    *existing_counters.ROWS,
     *pump_stats.ROWS,
     *pump_keywords.ROWS,
     *ability_loss.ROWS,

@@ -15,6 +15,7 @@ from ..catalogue.effect_rows.shared import DEFENDING_PLAYER_COMBAT_EVENTS
 from ..catalogue.effect_rows.delayed_steps import DELAYED_STEP_LINE_RE
 from ..catalogue.effect_rows.end_of_combat import END_COMBAT_STEP, NEEDS_BLOCK_HEAD
 from ..catalogue.effect_rows.pump_stats import DELAYED_SAC_EXILE_TAIL_RE
+from ..catalogue.placement_counter_copy import placement_counter_copy
 from ..catalogue.referent_condition import parse_referent_condition
 from ..catalogue.replacements import replacement_clause_specs, standing_ability_kind
 from ..catalogue.saga import CHAPTER_LINE_RE, parse_chapter_token
@@ -1005,6 +1006,21 @@ def line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
                 event, condition, head_trigger = head.event, head.condition, head.trigger
                 composed_head = True
         body, optional = peel_optional(trig.group("body"))
+        counter_copy = placement_counter_copy(body) if event == 'COUNTER' else None
+        if counter_copy is not None:
+            # RULE 603.2c: unqualified kinds belong to the whole simultaneous
+            # placement; a specified kind already has one COUNTER event.
+            copy_event = event if head_trigger.get('filter', {}).get('kind') else 'COUNTERS_PLACED'
+            recipient_filter = counter_copy[0].params.get('recipient_filter')
+            if recipient_filter is not None:
+                head_trigger = {**head_trigger, 'counter_recipient_filter': recipient_filter}
+                optional = optional or 'you may ' in body
+            return Segment(raw=raw, spec=AbilitySpec(
+                'triggered', effects=counter_copy,
+                trigger={'event': copy_event, 'condition': condition,
+                         **({'limit': True} if limit else {}), **head_trigger},
+                optional=optional, raw_text=raw, parser=provenance,
+            ), claimed=True)
         if event == "DIES":
             delayed_return = delayed_dying_return_specs(body)
             if delayed_return is not None:
@@ -1461,7 +1477,8 @@ def line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
         leading_state = ETB_INTERVENING_IF_RE.match(body)
         state_gate = static_condition(leading_state['cond']) if leading_state is not None else None
         counter_gate = None
-        if leading_state is not None and (condition or {}).get('subject') == 'self':
+        if leading_state is not None and ((condition or {}).get('subject') == 'self'
+                                          or leading_state['cond'].startswith('~ ')):
             counter_gate = parse_referent_condition(leading_state['cond'].replace('~', 'it'))
             if counter_gate is not None and counter_gate.get('kind') != 'source_counters':
                 counter_gate = None

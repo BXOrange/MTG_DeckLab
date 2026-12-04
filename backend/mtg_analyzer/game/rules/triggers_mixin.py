@@ -281,6 +281,18 @@ class TriggerCollectionMixin:
                 continuous.recompute(self.state)
                 event.data["subtypes"] = sorted(continuous.derived_subtype_words(entrant))
                 event.data.setdefault("owner_id", entrant.owner_id)
+        if event.type in (EventType.COUNTER, EventType.COUNTERS_PLACED):
+            # RULE 613 / 603.2: newly placed counters may change types or
+            # control before the placement's trigger conditions are checked.
+            continuous.recompute(self.state)
+            recipient = self.state.find_object(event.get('target_id'))
+            if recipient is not None and recipient in self.state.permanents():
+                event.data.update(
+                    recipient_controller_id=recipient.controller_id,
+                    recipient_is_creature=recipient.is_creature,
+                    recipient_is_artifact=recipient.is_artifact,
+                    recipient_is_planeswalker=recipient.is_planeswalker,
+                )
         if continuous.trigger_suppressed(self.state, event):
             # RULE 603: "Creatures entering don't cause abilities to
             # trigger." (Tocatli Honor Guard/Hushwing Gryff/Torpor Orb) —
@@ -1528,11 +1540,12 @@ class TriggerCollectionMixin:
         ``effects_override``), since the ability's own fixed ``effects``
         (empty for a modal trigger) is never what should resolve.
         """
-        if any(getattr(effect, "announce_trigger_division", False)
-               and getattr(effect, "announced_total", None) is None for effect in effects):
+        from ..trigger_division import has_divisions, freeze_divisions, impossible_division
+        if has_divisions(effects):
             continuous.recompute(self.state)
-            effects = [effect.announced_copy(self.state, event)
-                       if getattr(effect, "announce_trigger_division", False) else effect for effect in effects]
+            effects = freeze_divisions(effects, self.state, event)
+            if impossible_division(effects):
+                return True  # RULE 603.3c / 601.2d: no legal positive division.
         specs = self._trigger_target_specs(effects)
         # RULE 601.2c: a requirement wanting N targets (a printed "up to two
         # target creatures", or a `count_selector` resolved against the board
@@ -2191,11 +2204,9 @@ class TriggerCollectionMixin:
         # RULE 603.3d: a power-based divided pool is fixed as this trigger
         # goes on the stack, before any player receives priority.
         division_effects = effects_override if effects_override is not None else ability.effects
-        if any(getattr(effect, "announce_trigger_division", False) for effect in division_effects):
-            effects_override = [effect.announced_copy(self.state, event)
-                                if (getattr(effect, "announce_trigger_division", False)
-                                    and getattr(effect, "announced_total", None) is None)
-                                else effect for effect in division_effects]
+        from ..trigger_division import has_divisions, freeze_divisions
+        if has_divisions(division_effects):
+            effects_override = freeze_divisions(division_effects, self.state, event)
         item = StackItem(
             kind="ability",
             controller_id=controller_id,
@@ -2240,8 +2251,8 @@ class TriggerCollectionMixin:
                 from ..copy_event_state import freeze
 
                 self.state.copiable_stack_recipes[firing_id] = freeze(self, item)
-        if any(getattr(effect, "announce_trigger_division", False) for effect in item.effects):
-            from ..effects.divided_retaliation import begin_division
+        if has_divisions(item.effects):
+            from ..trigger_division import begin_division
 
             begin_division(self, item)
         self._note_crime(item)

@@ -243,6 +243,7 @@ _GROUP_CONTROLLER_EVENT_KEYS: dict[str, str] = {
     # `RulesEngine.add_counters`' COUNTER event names the *recipient's* controller (the causer's is
     # ``source_controller_id``).
     "COUNTER": "recipient_controller_id",
+    "COUNTERS_PLACED": "recipient_controller_id",
     # "Whenever you lose life for the first time each turn, …" (Intermediate
     # Chirography level 2, PAR-60) — `RulesEngine.lose_life` fires
     # `LIFE_LOST` per player, keyed by ``player_id``.
@@ -386,7 +387,9 @@ _GROUP_CONTROLLER_EVENT_KEYS: dict[str, str] = {
 #: add_counters`) names the permanent counters were put *on* as
 #: ``target_id`` — a self-subject "whenever counters are put on ~" grant
 #: (Danny Pink) needs that key, not the default.
-_SUBJECT_EVENT_KEYS: dict[str, str] = {"DAMAGE": "source_id", "COUNTER": "target_id"}
+_SUBJECT_EVENT_KEYS: dict[str, str] = {
+    "DAMAGE": "source_id", "COUNTER": "target_id", "COUNTERS_PLACED": "target_id",
+}
 
 
 def attacked_player_lowest_life_predicate(controller_id: Optional[str]) -> Callable[[Any, Any], bool]:
@@ -1838,6 +1841,7 @@ def _trigger_condition(
         # ``by_opponent`` (Archfiend of Spite -- "whenever a source **an opponent controls** deals damage to ~"): the
         # causer-scoped mirror of ``by_you`` (RULE 120.1: a source's controller is who "controls" the damage dealer).
         by_opponent = bool(filt.get("by_opponent"))
+        recipient_is_placer = bool(filt.get('recipient_is_placer'))
         player_or_planeswalker = bool(filt.get("player_or_planeswalker"))
         # ``recipient_not_you`` (Generous Patron — "counters on a creature **you don't control**"): the counters'
         # recipient is controlled by someone other than this ability's controller.
@@ -1848,7 +1852,7 @@ def _trigger_condition(
         exact = {
             k: v for k, v in dict(filt).items()
             if k not in ("by_you", "by_opponent", "player_or_planeswalker", "recipient_not_you", "target_creature_you_control", "event_minimums",
-                         "event_maximums", "ability_keyword_in")
+                         "event_maximums", "ability_keyword_in", "recipient_is_placer")
         }
         event_minimums = dict(filt.get("event_minimums") or {})
         event_maximums = dict(filt.get("event_maximums") or {})  # PAR-147: "a 1 or 2" is min 1 + max 2
@@ -1859,6 +1863,7 @@ def _trigger_condition(
 
         def _filter_ok(
             event: Any, context: Any, f=exact, keywords_in=keyword_in, want_by_you=by_you, want_by_opponent=by_opponent,
+            want_recipient_is_placer=recipient_is_placer,
             want_player_or_planeswalker=player_or_planeswalker, want_not_you=recipient_not_you,
             want_own_creature_target=target_creature_you_control,
             minimums=event_minimums, maximums=event_maximums,
@@ -1889,6 +1894,9 @@ def _trigger_condition(
             if want_by_you and event.get("source_controller_id") != getattr(source, "controller_id", None):
                 return False
             if want_by_opponent and event.get("source_controller_id") in (None, getattr(source, "controller_id", None)):
+                return False
+            if want_recipient_is_placer and (event.get('source_controller_id') is None or
+                    event.get('recipient_controller_id') != event.get('source_controller_id')):
                 return False
             return True
 
@@ -3327,6 +3335,12 @@ def _trigger_condition(
     # and controller (the replacement-effect and static-ability halves of
     # this vocabulary already gate this way — see `build_replacements`).
     trigger_active_if = trigger.get("active_if")
+    recipient_filter = trigger.get('counter_recipient_filter')
+    if recipient_filter is not None:
+        from ..counter_kinds import placement_recipient_matches
+
+        predicates.append(lambda event, context, filt=recipient_filter:
+                          placement_recipient_matches(context, event, filt, source))
     if isinstance(trigger_active_if, dict):
         controller_id = getattr(source, "controller_id", None)
 
@@ -5245,7 +5259,7 @@ def _kw_exalted(obj: Any, spec: AbilitySpec, n: Any) -> list[TriggeredAbility]:
     event`) already carries the attacker's ``player_id`` (its controller)
     and ``instance_id``; ``PumpEffect.trigger_subject`` pumps that object,
     "that creature", rather than the source (which may not even be the one
-    attacking). RULE 702.83c: each instance triggers separately, which the
+    attacking). RULE 113.2c: each instance triggers separately, which the
     Sublime-Archangel-style "other creatures you control have exalted"
     layer-6 grant already produces as a second keyword instance.
     """
@@ -5516,7 +5530,6 @@ _KEYWORD_TRIGGERED_BUILDERS: dict[str, Callable[[Any, AbilitySpec, Any], list[Tr
     "echo": _kw_echo,
     "soulshift": _kw_soulshift,
     "extort": _kw_extort,
-    "decayed": _kw_decayed,
     "graft": _kw_graft,
     "champion": _kw_champion,
     "increment": _kw_increment,
@@ -5534,6 +5547,7 @@ _KEYWORD_TRIGGERED_BUILDERS: dict[str, Callable[[Any, AbilitySpec, Any], list[Tr
     "offspring": _kw_offspring,
     "squad": _kw_squad,
     "exalted": _kw_exalted,
+    "decayed": _kw_decayed,
     "battle_cry": _kw_battle_cry,
     "mentor": _kw_mentor,
     "training": _kw_training,

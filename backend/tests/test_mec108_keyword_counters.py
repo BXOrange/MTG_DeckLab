@@ -40,6 +40,8 @@ KEYWORD_PREDICATES = {
     "shadow": combat.has_shadow,
     "trample": combat.has_trample,
     "vigilance": combat.has_vigilance,
+    "decayed": lambda obj: combat.has(obj, "decayed"),
+    "exalted": lambda obj: combat.has(obj, "exalted"),
 }
 
 
@@ -124,7 +126,6 @@ def test_counters_that_are_not_keyword_counters_grant_nothing():
     eng = _engine()
     bear = _put(eng, _creature())
     eng.rules.add_counters(bear, 1, "charge")
-    eng.rules.add_counters(bear, 1, "decayed")  # RULE 122.1b lists it, but it's no combat keyword here
     eng.recompute_continuous_effects()
     assert bear.granted_keywords == set()
 
@@ -167,18 +168,22 @@ def test_put_a_keyword_counter_on_each_creature_parses():
 
 
 def test_compound_list_on_a_target_reads_the_target_back_for_later_kinds():
-    assert match_clause("put a +1/+1 counter and a lifelink counter on target creature you control") == [
+    spec, = match_clause("put a +1/+1 counter and a lifelink counter on target creature you control")
+    assert spec.type == 'seq' and spec.params['simultaneous']
+    assert spec.params['effects'] == [entry.to_dict() for entry in [
         EffectSpec("add_counters", {"count": 1, "kind": "+1/+1", "target_kind": "creature_you_control"}),
         EffectSpec("add_counters", {"count": 1, "kind": "lifelink", "previous_subject": True}),
-    ]
+    ]]
 
 
 def test_compound_list_on_self_and_three_items():
-    assert match_clause("put 2 +1/+1 counters, a first strike counter, and a flying counter on ~") == [
+    spec, = match_clause("put 2 +1/+1 counters, a first strike counter, and a flying counter on ~")
+    assert spec.type == 'seq' and spec.params['simultaneous']
+    assert spec.params['effects'] == [entry.to_dict() for entry in [
         EffectSpec("add_counters", {"count": 2, "kind": "+1/+1"}),
         EffectSpec("add_counters", {"count": 1, "kind": "first strike"}),
         EffectSpec("add_counters", {"count": 1, "kind": "flying"}),
-    ]
+    ]]
 
 
 def test_compound_list_with_an_unknown_kind_stays_unclaimed():
@@ -211,11 +216,7 @@ def test_remove_a_keyword_counter_parses():
         EffectSpec("remove_counters", {"self_only": True, "kind": "menace", "count": 1})
     ]
     assert match_clause("remove a counter from ~") == [
-        EffectSpec("trigger_subject_referent", {
-            "referent": "self", "effects": [{
-                "type": "remove_counters", "params": {"target_kind": "permanent", "exact_count": 1},
-            }],
-        })
+        EffectSpec("remove_counters", {"self_only": True, "exact_count": 1})
     ]
 
 

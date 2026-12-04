@@ -650,6 +650,8 @@ class GameObject:
         #: or "counts +1/+1 counters" effect stays correct. Power/toughness
         #: read the net (`plus_one_counters`).
         self.counters: dict[str, int] = {}
+        #: RULE 613.7c: all counters of one kind share the latest placement's timestamp.
+        self.counter_timestamps: dict[str, int] = {}
 
         #: Combat state (RULE 508). ``attacking`` marks a creature declared
         #: as an attacker this combat; ``combat_defender`` is *what* it is
@@ -1741,6 +1743,7 @@ class GameObject:
         self.has_dealt_damage = False
         self.damage_marked = 0
         self.counters = {}
+        self.counter_timestamps = {}
         self.attacking = False
         self.combat_defender = None
         self.activated_loyalty_this_turn = False

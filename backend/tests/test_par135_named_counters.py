@@ -230,9 +230,9 @@ def test_asymmetric_counter_is_its_own_kind_not_a_plus_one_counter():
     assert spec.params["kind"] == "-0/-1" and spec.params["count"] == 2
 
 
-def test_symmetric_counters_keep_their_old_reading():
+def test_symmetric_counters_keep_their_actual_kind_and_count():
     [spec] = match_clause("put a +2/+2 counter on target creature")
-    assert spec.params["kind"] == "+1/+1" and spec.params["count"] == 2
+    assert spec.params["kind"] == "+2/+2" and spec.params["count"] == 1
     [spec] = match_clause("put a −1/−1 counter on target creature")
     assert spec.params["kind"] == "-1/-1"
 

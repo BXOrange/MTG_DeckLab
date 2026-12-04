@@ -1552,6 +1552,9 @@ class GameState:
         # RULE 613.7b: stamp a timestamp on entry so the layer engine can order
         # multiple effects within the same layer (newest applies last).
         obj.timestamp = self.next_timestamp()
+        # RULE 613.7c: replacement counters entering with this permanent
+        # participate in the same entry event, rather than a prior zone visit.
+        obj.counter_timestamps = {kind: obj.timestamp for kind, n in obj.counters.items() if n > 0}
         # "As long as ~ entered the battlefield this turn" conditions (The
         # Wandering Emperor-shaped, `game/condition_query.py`).
         obj.turn_entered = self.internal_turn.number
@@ -1719,6 +1722,7 @@ class GameState:
         EventType.RETURNED_TO_HAND, EventType.PUT_INTO_LIBRARY,
         # RULE 603.2c: "one or more permanents become tapped" counts one simultaneous tap action as one batch.
         EventType.TAPPED,
+        EventType.COUNTER,
     })
 
     @contextmanager
@@ -1875,6 +1879,7 @@ class GameState:
                 self._flush_batches()
 
     def _flush_batches(self) -> None:
+        from .counter_events import announce_counter_placements
         buffered, self._batch_buffer = list(getattr(self, "_batch_buffer", [])), []
         by_type: dict[str, list[GameEvent]] = {}
         for event in buffered:
@@ -1882,6 +1887,7 @@ class GameState:
         for batch_of, members in by_type.items():
             self.fire_event(GameEvent(EventType.EVENT_BATCH, batch_of=batch_of, members=members))
             self._announce_damage_per_recipient(batch_of, members)
+            announce_counter_placements(self, batch_of, members)
         exits, self._graveyard_exits = list(getattr(self, "_graveyard_exits", [])), []
         if exits:
             self.fire_event(GameEvent(EventType.CARDS_LEFT_GRAVEYARD, cards=exits))
@@ -1966,6 +1972,8 @@ class GameState:
                 self.fire_event(GameEvent(EventType.EVENT_BATCH, batch_of=event.type,
                                           members=[event]))
                 self._announce_damage_per_recipient(event.type, [event])
+                from .counter_events import announce_counter_placements
+                announce_counter_placements(self, event.type, [event])
         return event
 
     #: The `EVENT_BATCH` ``batch_of`` for damage grouped by who was dealt it.

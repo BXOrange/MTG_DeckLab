@@ -386,6 +386,7 @@ _INSTRUCTION_TYPES: dict[str, str] = {
     "delay_return_dying_subject": "create_delayed_trigger",
     "adapt": "adapt",
     "add_counters": "put_counter",
+    "copy_placed_counters": "put_counter",  # event kind/amount are operands of the same instruction
     "add_counters_up_to_capped": "put_counter",
     "add_entry_counters": "put_counter",
     "add_mana": "add_mana",
@@ -987,6 +988,9 @@ _CONTINUATION_TYPES: dict[str, str] = {
     "infernal_denizen_offer": "608.2d",
     "suspended_sacrifice_offer": "118.3",
 
+    # Counter-kind choices and untargeted allocations are made at resolution.
+    "existing_counter_kinds": "608.2d",
+    "move_group_counters": "608.2d",
 
     "alternative_payment": "118.3",  # choose and finish a payable cost before its payoff
     "amplify_entry": "702.38a",  # reveal choices before entry counters
