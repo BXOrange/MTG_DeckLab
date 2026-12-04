@@ -78,6 +78,69 @@ def test_counter_distribution_finishes_every_recipient_after_replacement_choices
         assert not branch.state.pending_choice and not branch.state.deferred_effects
 
 
+def test_invoke_justice_targets_the_player_and_chooses_recipients_at_resolution():
+    engine, player, opponent = game('Invoke Justice')
+    first, second = vanilla(engine, 'p2', 'First'), vanilla(engine, 'p2', 'Second')
+    excluded = vanilla(engine, 'p1', 'Excluded')
+    returned = GameObject(excluded.card, player.id, Zone.GRAVEYARD)
+    player.graveyard.append(returned)
+    spell, = player.hand
+    assert parse_oracle(spell.card).modeled
+    assert requirements(spell.spell_effects) == []
+
+    player.mana_pool.add('W', 1)
+    cast(engine, player, spell, targets=[returned, opponent])
+    assert returned in engine.state.permanents()
+    choice = engine.state.pending_choice
+    assert choice['player_id'] == player.id
+    assert {option['label'] for option in choice['options']} == {'First', 'Second', 'Keine'}
+    engine.resolve_pending_choice('0')
+    assert not first.counters and not second.counters
+
+    clone = GameEngine(engine.state.clone())
+    for branch in [engine, clone]:
+        for answer in ['0', '0', '1']:
+            branch.resolve_pending_choice(answer)
+        assert branch.state.find_object(first.instance_id).counters == {'+1/+1': 3}
+        assert branch.state.find_object(second.instance_id).counters == {'+1/+1': 1}
+        assert not branch.state.pending_choice
+
+
+def test_vastwood_hydra_distributes_its_last_known_counter_total():
+    engine, player, _ = game('Vastwood Hydra')
+    recipient = vanilla(engine, 'p1', 'Recipient')
+    hydra, = player.hand
+    assert parse_oracle(hydra.card).modeled
+    cast(engine, player, hydra, x=2)
+    assert hydra.counters == {'+1/+1': 2}
+
+    engine.rules.destroy(hydra)
+    engine.resolve_until_stable()
+    choice = engine.state.pending_choice
+    if choice['kind'] != 'counter_distribution':
+        engine.resolve_pending_choice(next(option['id'] for option in choice['options'] if option['id'] != 'decline'))
+    assert engine.state.pending_choice['remaining'] == 2
+    engine.resolve_pending_choice('0')
+    engine.resolve_pending_choice('0')
+    assert recipient.counters == {'+1/+1': 2}
+
+
+@pytest.mark.parametrize(('name', 'clause', 'count', 'target_filter'), [
+    ('Cleopatra, Exiled Pharaoh', 'put a +1/+1 counter on each of up to 2 other target legendary creatures',
+     2, {'card_type': 'creature', 'legendary': True}),
+    ('Katsumasa, the Animator', 'put a +1/+1 counter on each of up to 3 target noncreature artifacts',
+     3, {'card_type': 'artifact', 'without_card_type': 'creature'}),
+])
+def test_filtered_up_to_targets_each_receive_a_counter(name, clause, count, target_filter):
+    from tests.support.card_cache import get_cached_card
+
+    assert parse_oracle(get_cached_card(name)).modeled
+    spec, = match_clause(clause)
+    assert spec.params['target_count'] == count and spec.params['optional']
+    assert not spec.params.get('divided')
+    assert spec.params['creature_filter'] == target_filter
+
+
 def trigger_distribution():
     engine, player, _ = game('Verdurous Gearhulk')
     first, second = vanilla(engine, 'p1', 'First'), vanilla(engine, 'p1', 'Second')

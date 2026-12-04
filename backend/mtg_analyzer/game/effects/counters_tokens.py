@@ -400,35 +400,9 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
             )
             if not chosen:
                 return
-            if self.divided:
-                total = amount if isinstance(amount, int) else 0
-                base, extra = divmod(total, len(chosen))
-                shares = [base + (1 if i < extra else 0) for i in range(len(chosen))]
-            else:
-                shares = [amount] * len(chosen)
-            for target, share in zip(chosen, shares):
-                if share > 0:
-                    context.add_counters(target, share, self.kind, source=self.source)
-            return
-        if self.previous_subject and self.divided:
-            # "…then distribute three stun counters among any number of
-            # `<the creatures a previous clause just tapped>`" (Crashing
-            # Wave, PAR-30) — a ``divided`` pool split across every object
-            # `GameContext.previous_targets` carries, no fresh RULE 115
-            # target. **Documented simplification:** "…your opponents
-            # control" is dropped (a caster taps opponents' creatures to
-            # stun them; stun on your own is strictly a downside), and the
-            # split is auto-even rather than an interactive "any number of"
-            # choice — the same call `divided`'s own targeted branch makes.
-            prev = [t for t in context.previous_targets if t is not None]
-            if not prev:
-                return
-            total = amount if isinstance(amount, int) else 0
-            base, extra = divmod(total, len(prev))
-            for i, one in enumerate(prev):
-                share = base + (1 if i < extra else 0)
-                if share > 0:
-                    context.add_counters(one, share, self.kind, source=self.source)
+            if amount > 0:
+                for target in chosen:
+                    context.add_counters(target, amount, self.kind, source=self.source)
             return
         if self.target_spec is not None:
             target = targets[0] if targets else None

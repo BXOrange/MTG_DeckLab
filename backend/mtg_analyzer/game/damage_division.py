@@ -43,7 +43,9 @@ def _is_damage_division(effect):
     from .effects.damage_draw import DealDamageEffect
     from .effects.counters_tokens import AddCountersEffect
 
-    return isinstance(effect, (DealDamageEffect, AddCountersEffect)) and getattr(effect, 'divided', False)
+    if isinstance(effect, AddCountersEffect):
+        return effect.announce_trigger_division
+    return isinstance(effect, DealDamageEffect) and effect.divided
 
 
 def announced_total(effect, state):

@@ -9,15 +9,8 @@ def _crashing_wave() -> list[AbilitySpec]:
     Tap up to X target creatures, then distribute three stun counters among
     any number of tapped creatures your opponents control.
 
-    — `tap` up to X targets (`TargetSpec.count_selector="source_x_paid"`,
-    resolved at announce time off `x_paid`) → `add_counters` ``divided`` +
-    ``previous_subject`` (a 3-stun-counter pool auto-split across the
-    creatures this spell just tapped). **Documented simplification:** the
-    stun distribution isn't a RULE 115 target (the printed text has no
-    "target" for it — it's "any number of tapped creatures your opponents
-    control"), so it's modeled as "the creatures this spell tapped", split
-    evenly, rather than a fresh interactive "distribute among any number
-    of" choice restricted to opponent-controlled creatures.
+    The tap uses the announced X. The counter pool uses all tapped creatures
+    opponents control when the spell resolves (RULE 608.2d).
     """
     return [
         AbilitySpec(
@@ -29,7 +22,10 @@ def _crashing_wave() -> list[AbilitySpec]:
                 }),
                 EffectSpec("add_counters", {
                     "kind": "stun", "amount": 3, "divided": True,
-                    "previous_subject": True,
+                    "group": {
+                        "zone": "battlefield", "of": "opponents",
+                        "filter": {"card_type": "creature", "tapped": True},
+                    },
                 }),
             ],
             additional_cost={"waterbend": "x"},

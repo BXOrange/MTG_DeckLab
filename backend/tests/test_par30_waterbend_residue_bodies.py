@@ -223,14 +223,25 @@ def test_crashing_wave_taps_x_and_distributes_three_stun():
     p1 = eng.state.player_by_id("p1")
     opp = [obj_on_battlefield(eng.state, eng, creature(f"OppBear{i}", power=2, toughness=2),
                               controller="p2") for i in range(2)]
+    already_tapped = obj_on_battlefield(eng.state, eng, creature("Already tapped"), controller="p2")
+    already_tapped.tapped = True
+    own = obj_on_battlefield(eng.state, eng, creature("Own creature"))
+    own.tapped = True
     o = _hand_bound(eng, _spell("Crashing Wave"))
     p1.mana_pool.add("U", 20)
     eng.cast_spell(p1, o, x=2, targets=[opp[0], opp[1]])
     eng.resolve_until_stable()
-    # both tapped, and 3 stun counters split across the two just-tapped
     assert all(b.tapped for b in opp)
-    assert sum(b.counters.get("stun", 0) for b in opp) == 3
-    assert {b.counters.get("stun", 0) for b in opp} == {1, 2}
+    for recipient in [opp[0], already_tapped, already_tapped]:
+        pending = eng.state.pending_choice
+        assert pending["kind"] == "counter_distribution"
+        assert "Own creature" not in {option["label"] for option in pending["options"]}
+        entry = next(option for option in pending["options"] if option["label"] == recipient.name)
+        eng.rules.resolve_choice(entry["id"])
+        eng.resolve_until_stable()
+    assert opp[0].counters == {"stun": 1}
+    assert already_tapped.counters == {"stun": 2}
+    assert not opp[1].counters and not own.counters
 
 
 # --- Water Tribe Rallier ---------------------------------

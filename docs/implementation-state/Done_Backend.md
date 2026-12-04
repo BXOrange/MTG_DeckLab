@@ -4736,6 +4736,10 @@ threshold (RULE 715.2b). Focused tests: `test_star_trek_one_offs_l.py` and
   or trigger records the selected shares before resolution. Copies retain
   those shares, and an illegal target loses only its own share. The same
   allocation form serves spells that divide damage or counters.
+- **Untargeted distributions:** Players choose shares during resolution from
+  the eligible permanents, including groups scoped to a targeted player. The
+  engine applies the final shares together and retains them across cloned
+  choices. Measured pools can use the source's last-known counter total.
 
 `add_counters` can apply to filtered combat-damage contributors or an Aura's
 attached host without announcing a target. `max_mana_value` target bounds can

@@ -616,6 +616,9 @@ add_counters_multi_target
 distribute_counters
 distribute_counters_range
 distribute_counters_up_to
+distribute_counters_group
+distribute_measured_counters_group
+counters_on_each_of_up_to
 add_loyalty_counter_garruk_group
 add_pt_counter_group
 add_counters_selector

@@ -759,7 +759,7 @@ _DISTRIBUTE_COUNTERS_RE = compile_clause(
 )
 
 
-def _distribution(m, **quantifier):
+def _counter_target_group(m, **quantifier):
     parsed = parse_object_phrase(m.group('group'), plural=True)
     if parsed is None:
         return None
@@ -770,15 +770,59 @@ def _distribution(m, **quantifier):
         kind = 'other_creature_you_control'
     params = {
         'count': count_or_x_of(m.group('n')), 'kind': _counter_kind_and_multiplier(m.group('ckind'))[0],
-        'target_kind': kind, 'divided': True, 'division_required': True, **quantifier,
+        'target_kind': kind, **quantifier,
     }
     if filt != {'card_type': 'creature'}:
         params['creature_filter'] = filt
     return [EffectSpec('add_counters', params)]
 
 
+def _distribution(m, **quantifier):
+    return _counter_target_group(m, divided=True, division_required=True, **quantifier)
+
+
 def _distribute_counters(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return _distribution(m, target_count=1, any_number=True, optional=True)
+
+
+_DISTRIBUTE_COUNTERS_GROUP_RE = compile_clause(
+    rf"distribute (?P<n>\d+|x) (?P<ckind>{_COUNTER_LIST_KIND}) counters among any number of "
+    r"(?P<other>other )?(?P<group>.+)"
+)
+_DISTRIBUTE_MEASURED_COUNTERS_GROUP_RE = compile_clause(
+    rf"distribute a number of (?P<ckind>{_COUNTER_LIST_KIND}) counters equal to "
+    r"(?P<amount>.+?) among any number of (?P<other>other )?(?P<group>.+)"
+)
+
+
+def _distribute_counters_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    group = mass_group_params(m.group("group"), "all")
+    if group is None:
+        return None
+    amount = m.groupdict().get("amount")
+    if amount is None:
+        quantity = {"count": count_or_x_of(m.group("n"))}
+    else:
+        selector = parse_amount_phrase(amount)
+        if selector is None or (
+            isinstance(selector, str) and selector.startswith(_EFFECT_PRODUCED_AMOUNT_PREFIXES)
+        ):
+            return None
+        quantity = {"amount": {"kind": "count_selector", "selector": selector}}
+    return [EffectSpec("add_counters", {
+        "kind": _counter_kind_and_multiplier(m.group("ckind"))[0], **quantity,
+        "divided": True, **group, **({"group_other": True} if m.group("other") else {}),
+    })]
+
+
+_COUNTERS_ON_EACH_OF_UP_TO_RE = compile_clause(
+    rf"put {COUNT_X} (?P<ckind>{_COUNTER_LIST_KIND}) counters? on each of up to "
+    r"(?P<cap>\d+) (?P<other>other )?target (?P<group>.+)"
+)
+
+
+def _counters_on_each_of_up_to(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    return _counter_target_group(m, target_count=int(m.group("cap")), optional=True)
 
 
 #: ENG-30: "distribute N +1/+1 counters among 1 or 2 target creatures[ you
@@ -1663,6 +1707,9 @@ ROWS: list[EffectHandler] = [
     EffectHandler(
         "distribute_counters_up_to", _DISTRIBUTE_COUNTERS_UP_TO_RE, _distribute_counters_up_to,
     ),
+    EffectHandler("distribute_counters_group", _DISTRIBUTE_COUNTERS_GROUP_RE, _distribute_counters_group),
+    EffectHandler("distribute_measured_counters_group", _DISTRIBUTE_MEASURED_COUNTERS_GROUP_RE, _distribute_counters_group),
+    EffectHandler("counters_on_each_of_up_to", _COUNTERS_ON_EACH_OF_UP_TO_RE, _counters_on_each_of_up_to),
     # Garruk's Wolf token carries this printed death-trigger body (RULE 111.3).
     # PAR-169 (kept): no card in the pool reaches this row; covered by tests/game/catalogue/cards/test_squirreled_away_deck.py (Garruk's Wolf, a hand-registered card whose text the parser still reads).
     EffectHandler(
