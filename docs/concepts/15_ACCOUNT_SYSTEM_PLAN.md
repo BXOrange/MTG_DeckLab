@@ -14,6 +14,11 @@ the **Delivered** paragraphs and the 9e decisions in section 7 say what was actu
 Items marked **[decided]** come from the product owner; **[proposal]** is a recommendation to
 confirm or overrule during the sub-ticket that owns it.
 
+**Singleplay is already available separately:** `--singleplay` uses an Offline player,
+opens no player database and allows use, creation and editing of global decks only.
+Preserve this database-free mode when introducing accounts; it must not become an
+automatic local account. Current configuration: [Operations](../Reference/OPERATIONS.md#processes-and-network).
+
 ## 1. Scope and decisions
 
 Local username/password accounts, server-issued sessions, account-owned saved decks, authenticated
@@ -25,7 +30,7 @@ opaque, immutable **`player_uuid`** (the `account_id`) that abstracts the name: 
 assets, sessions, replays and logs reference the UUID, never the name, so a rename cannot change who
 owns what. `Deck.author` stays descriptive credit (free text, not an identity).
 
-- **Run modes [decided].** Three startup modes replace today's "loopback unless `--host`":
+- **Account run modes [decided].** Three account-enabled startup modes replace today's "loopback unless `--host`"; the separate account-free Singleplay mode remains available:
 
   | Mode | Start | Reachable from | Transport | Notes |
   | --- | --- | --- | --- | --- |
@@ -36,8 +41,8 @@ owns what. `Deck.author` stays descriptive credit (free text, not an identity).
 - **Default-localuser [decided].** In `--localdev` a built-in player account (`local`) is signed in
   automatically for loopback requests and can play without a login. It can log out and be replaced by
   a real player login. It exists and is accepted **only** in `--localdev`; in LAN/online it is
-  unreachable (cannot log in, no automatic session). The login-free path is opt-in, so every other
-  mode behaves as a real multi-account server. Reserved names (`local`, `admin`, bot names) cannot be
+  unreachable (cannot log in, no automatic session). The automatic account path is opt-in;
+  LAN/online behave as real multi-account servers. Reserved names (`local`, `admin`, bot names) cannot be
   registered.
 - **Admin surface [decided].** Admin and player identities are separate, admin is not a player
   superset (matrix in §6). The admin entrypoint is a plain **`/admin` page** on the one listener

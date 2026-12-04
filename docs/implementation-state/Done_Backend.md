@@ -15,6 +15,15 @@ behavioral limitation.
 
 ## Configuration & Persistence
 
+### Singleplay without player storage
+
+- `--singleplay` enables global deck reads and loopback-only creation and
+  editing without opening account or player asset databases. The watchdog
+  sweeps sessions without an account store; profile, lobby, multiplayer seats and lobby
+  sockets are not registered. The bot catalogue remains available to Solo.
+- `/api/runtime-config` tells clients which mode is active. Tests exercise startup
+  with a forbidden player-store constructor, global deck CRUD and mode isolation.
+
 ### Configuration: centralized on-disk paths and runtime constants
 
 - **What:** Consolidated previously hard-coded module constants (cache/data dirs, DB paths, Scryfall User-Agent/rate limit) into `mtg_analyzer/config.py`, overridable via `…
@@ -4728,7 +4737,7 @@ departed targets. Effect-added lore counters fire every crossed Saga chapter
 threshold (RULE 715.2b). Focused tests: `test_star_trek_one_offs_l.py` and
 `test_mec108_keyword_counters.py`.
 
-### Batch-contributor and attached-host counter placement
+### Batch and referenced counter placement
 
 - **Placement copies and announced distributions (PAR-300):** Copying a
   placement retains the kinds and quantities placed together, the placing
@@ -4750,6 +4759,20 @@ attached host without announcing a target. `max_mana_value` target bounds can
 measure counters among controlled permanents. `died_this_turn` filters graveyard
 cards by their current death incarnation, excluding milling and later zone
 changes. Regressions: `test_turtle_power_deck.py`.
+
+Placement-event copies (`copy_placed_counters`, PAR-300, v921–922) retain each
+kind and quantity actually placed, independently of later changes to the donor.
+Simultaneous kinds produce one trigger per recipient and placing player;
+compound counter instructions use simultaneous sequence composition. Optional
+targets, source exclusions and exact source visits remain enforced. Explicitly
+instructed players retain their placement triggers and replacements. Recipient
+subtype conditions are checked when triggering and resolving, using last-known
+battlefield characteristics after departure. Continuous characteristics are
+refreshed before placement-trigger matching, including type changes made active
+by the new counters. From-among kind choices reuse the
+ordinary counter-kind choice. Tests in `test_par300_placement_counter_copy.py`
+execute Aragorn, Bold Plagiarist, Captain Marvel and a real Unexpected Fangs cast,
+including replacement-order choices, cloning and separate-instruction boundaries.
 
 ### Counter placement prohibitions (RULE 101.2 / 122)
 
@@ -4878,7 +4901,9 @@ Gameplay regressions are in
 
 ### Keyword counters (MEC-108, RULE 122.1b, PARSER_VERSION 556, +52 covered, 0 regressed)
 
-- **What:** a `flying`/`first strike`/`double strike`/`deathtouch`/`haste`/`hexproof`/`indestructible`/`lifelink`/`menace`/`reach`/`shadow`/`trample`/`vigilance` counter makes its permanent gain that keyword. The reader is one layer-6 pass in `continuous.recompute` (`KEYWORD_COUNTER_SLUGS`, kind as printed → the underscore slug every other grant uses) that re-derives the grant from `obj.counters` each pass, so taking the last counter off takes the keyword straight back with no cleanup, and a `static_trace` line names "Keyword counter". `decayed`/`exalted` (also in 122.1b) are left out on purpose: nothing reads them as a combat keyword, so they stay fail-closed in the parser too. The parser's own copy of the list (`counters.KEYWORD_COUNTER_KINDS`; `parser/` may not import `game/`) is pinned to the engine's by a test.
+- **Triggered keyword counters and timestamp ordering (PAR-300, v920):** Exalted and Decayed now use the same triggered-ability builders as printed or granted keywords. Each Exalted counter supplies an independent trigger; Decayed prevents blocking and uses the existing exact-visit delayed-sacrifice primitive at end of combat. Removing the keyword after the attack trigger resolves does not cancel that delayed ability. Counter kinds carry RULE 613.7c timestamps, refreshed for every same-kind counter on another placement, and participate in the ordinary layer-6 ordering against ability loss. Clone/undo retains these timestamps; zone changes clear them. The canonical reader is `game/keyword_counters.py`, re-exported by `continuous.py`; parser/engine vocabularies remain pinned together. Shared target quantities distinguish mandatory X from explicit up-to-X. Regression tests execute energy and graveyard costs, real attacks, replacement/ability-loss ordering, cloning and blinking.
+
+- **What:** supported keyword counters grant their abilities through the ordinary layer-6 machinery. Grants are re-derived from `obj.counters`, so removing the last counter removes its grant. `game/keyword_counters.py` supplies the canonical vocabulary, re-exported by `continuous.py`; `counters.KEYWORD_COUNTER_KINDS` is its independently pinned parser counterpart. Exalted and Decayed include their triggered abilities as described above.
 - **Parser rows:** the thirteen kinds join `_NAMED_COUNTER_KINDS` (single, group and `remove all` forms for free); a compound list ("a +1/+1 counter and a lifelink counter on target creature", 2+ items) is one `add_counters` per kind — the first carries the recipient, later ones read it back (`previous_subject`), so one RULE 115 target serves the list, and `segmenter._stamp_counters_on_referent` now stamps a whole list of "…on it"; "remove a menace counter from ~" is `remove_counters` with a new exact-`count` (every other mode strips all); "enters with …" accepts a two-word kind and a compound (`extra_counters` on `entry_counters_condition`, placed in `_apply_entry_counters`); "return … to the battlefield with a `<keyword>`/+1/+1 counter on it" widens the old `-1/-1` rider onto the existing `return_from_graveyard.extra_counters`.
 - **"Your choice of …":** two shapes, two mechanisms. *At resolution* (Assaultron Dominator, Inspirit): `AddCountersEffect.kind_options` (`[{kind, count}]` — options carry their own amount, "a +1/+1 counter or 2 charge counters") opens a `counter_kind` choice (`RulesEngine._request_counter_kind_choice`/`_resume_counter_kind`), which parks the effect, its gathered targets and the RULE 608.2 `previous_targets`, then runs a copy with the picked kind/amount — subject and target handling stay `AddCountersEffect`'s own. *As it enters* (Boot Nipper, Helica Glider, Wingfold Pteron, …): `ChooseEnterCounterReplacement` (`choose_enter_counter`, a sixth `enter_choice_effects` sibling next to choose-color/-type/…) is offered by `_offer_enter_choices` before the permanent joins the battlefield, so the counter is there when ENTERS_BATTLEFIELD fires. Like every entry in that family it is offered only on the hard-cast path (`_resolve_permanent_spell`); a card put onto the battlefield some other way (reanimated, flickered) enters without the pick — the same documented limit as "as ~ enters, choose a color". Both choices are mandatory (a bad answer takes the first option); the ISA continuation ceiling went 82 → 83 for `choose_enter_counter`.
 - **Follow-up:** the residue this turned up (a non-targeted pick, negated counter conditions, the type-addition rider, remove-a-counter-then) is closed by PAR-140 below.

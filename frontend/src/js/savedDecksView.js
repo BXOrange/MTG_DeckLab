@@ -1,3 +1,4 @@
+import { isSingleplay } from './runtimeConfig.js';
 // "Gespeicherte Decks" tab: browse, load, and delete decks saved via
 // POST /api/decks/save (mtg_analyzer DeckDatabase). Lazy by design, same
 // as cachedCardsView.js: nothing is fetched until the tab is opened.
@@ -386,7 +387,13 @@ function renderDeckRow(deck, loggedIn = true) {
   const idAttr = escapeHtml(deck.id);
   const loginHint = escapeHtml(t('savedDecks.copyNeedsLogin'));
   // Logged out (PLR-18): a global deck can be analysed and played, never copied or edited.
-  const actions = isGlobal && !loggedIn
+  const actions = isSingleplay()
+    ? `
+        <div class="saved-deck-actions-row">
+          <button type="button" class="load-deck-btn" data-deck-id="${idAttr}">${t('savedDecks.editDeck')}</button>
+          <button type="button" class="analyze-deck-btn" data-deck-id="${idAttr}">${t('savedDecks.analyzeDeck')}</button>
+        </div>`
+    : isGlobal && !loggedIn
     ? `
         <div class="saved-deck-actions-row">
           <button type="button" class="analyze-deck-btn" data-deck-id="${idAttr}">${t('savedDecks.analyzeDeck')}</button>

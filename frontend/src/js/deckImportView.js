@@ -13,6 +13,7 @@ import { renderCardTile, renderCardTilePlaceholder, renderCardTileNotFound, esca
 import { openDeckPrintingDialog } from './deckPrintingDialog.js';
 import { setDeckPrintingScope } from './cardHoverDetail.js';
 import { t } from './i18n.js';
+import { isSingleplay } from './runtimeConfig.js';
 
 /**
  * @param {{onDeckLoaded?: () => void}} [options]
@@ -84,6 +85,7 @@ export function renderDeckImportView(container, { onDeckLoaded } = {}) {
   const authorInput = container.querySelector('#deck-author-input');
   const cubeCheckbox = container.querySelector('#deck-cube-checkbox');
   const sleeveSelect = container.querySelector('#deck-sleeve-select');
+  sleeveSelect.hidden = isSingleplay();
   const archetype1Select = container.querySelector('#deck-archetype-1-select');
   const archetype2Select = container.querySelector('#deck-archetype-2-select');
   const saveStatusEl = container.querySelector('#save-status');
@@ -185,7 +187,7 @@ export function renderDeckImportView(container, { onDeckLoaded } = {}) {
   function updateSaveButtons() {
     // "Aktualisieren" only makes sense once there's a saved deck to target.
     // PLR-18: saving is login-only; logged out the buttons stay off with a hint.
-    const loggedIn = getAuth().authenticated;
+    const loggedIn = isSingleplay() || getAuth().authenticated;
     updateDeckBtn.disabled = savedDeckId == null || !loggedIn;
     updateDeckBtn.title = !loggedIn
       ? t('deckImport.saveNeedsLogin')
@@ -394,7 +396,7 @@ export function renderDeckImportView(container, { onDeckLoaded } = {}) {
       name: nameInput.value,
       author: authorInput.value.trim() || null,
       isCube: cubeCheckbox.checked,
-      sleeveId: sleeveSelect.value || null,
+      sleeveId: isSingleplay() ? undefined : sleeveSelect.value || null,
       archetypes: [archetype1Select.value, archetype2Select.value].filter(Boolean),
       favoriteCards: [...favoriteCards],
       ...(!update || printingsChanged ? { cardPrintings: Object.fromEntries(cardPrintings) } : {}),

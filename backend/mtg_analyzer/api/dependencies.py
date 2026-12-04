@@ -12,6 +12,9 @@ from __future__ import annotations
 from functools import lru_cache
 
 import httpx2 as httpx
+from fastapi import HTTPException
+
+from mtg_analyzer import config
 
 from mtg_analyzer.config import (
     ACCOUNTS_DB_PATH,
@@ -168,6 +171,8 @@ def get_lobby() -> Lobby:
 
 
 def get_player_asset_store() -> PlayerAssetStore:
+    if config.SINGLEPLAY:
+        raise HTTPException(404, {"code": "not_found"})
     return _player_asset_store()
 
 

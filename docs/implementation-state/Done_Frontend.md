@@ -14,6 +14,15 @@ Delivered fixes and separate scope boundaries are distinguished below. A
 backend modeled/authored verdict does not establish that an excluded UI path
 or interaction redesign has been delivered.
 
+## Singleplay with global decks
+
+- The frontend reads the backend mode before mounting views. Singleplay uses the
+  fixed Offline name, hides profile/multiplayer/sleeve controls and skips player
+  assets and favorite-deck requests. Global deck creation and editing are retained;
+  Goldfish and Solo use the shared deck list.
+- Browser coverage checks deck creation, editing, reload persistence, both deck
+  pickers and absence of player-store requests.
+
 ## Custom table emoji reactions
 
 - The “☺️＋” chat button opens a click-only emoji palette with six categories:

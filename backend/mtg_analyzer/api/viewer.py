@@ -76,7 +76,7 @@ class Viewer:
     @property
     def player_name(self) -> str:
         """The name a session seats this viewer under: the account name, else the fallback."""
-        return self.account_name or FALLBACK_PLAYER_NAME
+        return self.account_name or ("Offline" if config.SINGLEPLAY else FALLBACK_PLAYER_NAME)
 
     @property
     def anonymous(self) -> bool:

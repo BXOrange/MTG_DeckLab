@@ -7,6 +7,7 @@
 // Nothing is stored in localStorage.
 
 import { getServerUrl } from './settings.js';
+import { isSingleplay } from './runtimeConfig.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -55,7 +56,7 @@ export function getAccountName() {
 
 /** The name to show for this browser's player: the account name, else the fallback. */
 export function displayPlayerName() {
-  return getAccountName() || FALLBACK_PLAYER_NAME;
+  return getAccountName() || (isSingleplay() ? 'Offline' : FALLBACK_PLAYER_NAME);
 }
 
 export function isAuthReady() {

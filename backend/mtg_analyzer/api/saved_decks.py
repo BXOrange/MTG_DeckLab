@@ -12,8 +12,10 @@ from __future__ import annotations
 from typing import Optional
 
 import httpx2 as httpx
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
+from mtg_analyzer import config
+from mtg_analyzer.services import network_gate
 from mtg_analyzer.i18n import api_error, localize_validation, request_lang
 from mtg_analyzer.api.auth import AuthContext, current_account
 from mtg_analyzer.api.cards import coverage_for
@@ -111,13 +113,31 @@ def save_deck(
     account (PLR-9b): a client never names it. An `id` that is global is read-only
     here (403, copy it first); a foreign private or unknown id is the same 404.
     """
-    owner = ctx.account.player_uuid
+    return _save_deck(request, database, ctx.account.player_uuid)
+
+
+singleplay_router = APIRouter(prefix="/api/decks", include_in_schema=False)
+
+
+@singleplay_router.post("/save")
+def save_singleplay_deck(
+    request: SaveDeckRequest,
+    http_request: Request,
+    database: DeckDatabase = Depends(get_deck_database),
+) -> dict[str, object]:
+    peer = http_request.client.host if http_request.client else None
+    if config.RUN_MODE != "localdev" or not network_gate.is_local_request(peer, dict(http_request.headers)):
+        raise api_error(403, "singleplay_local_only")
+    return _save_deck(request, database, None)
+
+
+def _save_deck(request: SaveDeckRequest, database: DeckDatabase, owner: Optional[str]) -> dict[str, object]:
     existing = None
     if request.id:
-        existing = database.get_deck(request.id, owner)
+        existing = database.get_global(request.id) if owner is None else database.get_deck(request.id, owner)
         if existing is None:
             raise deck_not_found(request.id)
-        if existing.scope == SCOPE_GLOBAL:
+        if owner is not None and existing.scope == SCOPE_GLOBAL:
             raise global_read_only()
     text_changed = existing is None or (
         existing.commander_text,
@@ -181,9 +201,14 @@ def save_deck(
             None if text_changed else (existing.unmodeled_coverage_version if existing else None)
         ),
     )
-    if not database.save_private(deck, owner, update_printings=request.card_printings is not None):
+    if owner is None:
+        saved = database.save_global(deck)
+        deck.scope, deck.owner = SCOPE_GLOBAL, None
+    else:
+        saved = database.save_private(deck, owner, update_printings=request.card_printings is not None)
+        deck.scope, deck.owner = "private", owner
+    if not saved:
         raise deck_not_found(deck.id)
-    deck.scope, deck.owner = "private", owner
     return deck_view(deck)
 
 

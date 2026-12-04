@@ -54,6 +54,12 @@ To stop the app, press Ctrl+C in the terminal where it's running.
 
 ## Finding your way around
 
+For singleplay without a player database, run `start.bat --singleplay`
+(Linux/macOS: `./start.sh --singleplay`). You play as **Offline** and can use,
+edit and create global decks. Goldfish, Solo against bots and Puzzle/Replay
+remain available. Profile, favorite decks, custom images/sleeves and multiplayer
+are hidden in this mode.
+
 The sidebar on the left is grouped into sections:
 
 - **Deck-Management** (deck management)

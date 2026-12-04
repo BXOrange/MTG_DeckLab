@@ -13,6 +13,7 @@ import { apiFetch } from './auth.js';
 import { t } from './i18n.js';
 import { serverErrorText } from './serverError.js';
 import { getPlayerIdentity, setPlayerIdentity } from './playerIdentity.js';
+import { isSingleplay } from './runtimeConfig.js';
 
 /**
  * Whether the configured backend address is reachable (GET /api/health).
@@ -795,6 +796,7 @@ export function tokenImageUrl(tokenName) {
 
 /** @returns {Promise<Array<{token_name: string, updated_at: string}> | null>} null on failure */
 export async function listTokenImages() {
+  if (isSingleplay()) return [];
   let response;
   try {
     response = await apiFetch(`${getServerUrl()}/api/me/token-images`);
@@ -831,6 +833,7 @@ export function sleeveImageUrl(sleeveId) {
 
 /** @returns {Promise<Array<{sleeve_id: string, label: string, updated_at: string}> | null>} null on failure */
 export async function listSleeves() {
+  if (isSingleplay()) return [];
   let response;
   try {
     response = await apiFetch(`${getServerUrl()}/api/me/sleeves`);
@@ -864,6 +867,7 @@ export async function deleteSleeve(sleeveId) {
 
 /** @returns {Promise<string[] | null>} deck ids, null on failure */
 export async function listFavoriteDecks() {
+  if (isSingleplay()) return [];
   let response;
   try {
     response = await apiFetch(`${getServerUrl()}/api/me/favorite-decks`);

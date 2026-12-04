@@ -198,6 +198,9 @@ def _cfg_bool(env: str, section: str, key: str, default: bool) -> bool:
 
 # -- Paths ------------------------------------------------------------
 
+# Login-free offline play uses only the shared deck store, never player data.
+SINGLEPLAY = _cfg_bool("MTG_SINGLEPLAY", "server", "singleplay", False)
+
 #: Root of the on-disk, lazily-populated card cache (Scryfall data,
 #: entirely disposable — deleting it just means the next lookup re-fetches
 #: from Scryfall). Gitignored; see docs/Reference/08_CARD_CACHE_EXPORT_IMPORT.md.

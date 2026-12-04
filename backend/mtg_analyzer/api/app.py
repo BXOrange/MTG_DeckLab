@@ -46,7 +46,7 @@ from mtg_analyzer.api.stats import router as stats_router
 
 from mtg_analyzer.api.request_guard import LOCAL_DEV_ORIGIN_REGEX as _LOCAL_DEV_ORIGIN_REGEX
 from mtg_analyzer.api.request_guard import RequestGuardMiddleware
-from mtg_analyzer.api.auth import router as auth_router
+from mtg_analyzer.api.auth import current_context, router as auth_router
 from mtg_analyzer.security_headers import SecurityHeadersMiddleware
 
 logger = logging.getLogger(__name__)
@@ -185,23 +185,26 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     else in the app needs a background task, so this is the whole lifespan.
     """
     _apply_server_thread_workers()
-    _require_account_store()
-    _seed_initial_admin()
+    if not config.SINGLEPLAY:
+        _require_account_store()
+        _seed_initial_admin()
     admin_listener = None
-    if config.ADMIN_PORT:  # PLR-19: loopback-only admin socket of this same process
+    if config.ADMIN_PORT and not config.SINGLEPLAY:  # PLR-19: loopback-only admin socket of this same process
         from mtg_analyzer.api.admin_listener import AdminListener
         admin_listener = AdminListener(app, config.ADMIN_PORT, log_level=config.LOG_LEVEL.lower())
         await admin_listener.start()
     task = asyncio.create_task(
-        sweeper(get_lobby(), get_game_session_manager(), get_account_store())
+        sweeper(get_lobby(), get_game_session_manager(), None if config.SINGLEPLAY else get_account_store())
     )
-    deletion_task = asyncio.create_task(_deletion_sweeper())
+    tasks = [task]
+    if not config.SINGLEPLAY:
+        tasks.append(asyncio.create_task(_deletion_sweeper()))
     try:
         yield
     finally:
-        for running in (task, deletion_task):
+        for running in tasks:
             running.cancel()
-        for running in (task, deletion_task):
+        for running in tasks:
             with contextlib.suppress(asyncio.CancelledError):
                 await running
         if admin_listener is not None:
@@ -231,9 +234,15 @@ def create_app() -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware)
     from mtg_analyzer.api.console_status import router as console_status_router
     app.include_router(console_status_router)
-    app.include_router(auth_router)
-    app.include_router(admin_router)
+    if config.SINGLEPLAY:
+        app.dependency_overrides[current_context] = lambda: None
+    else:
+        app.include_router(auth_router)
+        app.include_router(admin_router)
     app.include_router(decks_router)
+    if config.SINGLEPLAY:
+        from mtg_analyzer.api.saved_decks import singleplay_router
+        app.include_router(singleplay_router)
     app.include_router(saved_decks_router)
     app.include_router(archetypes_router)
     app.include_router(cards_router)
@@ -243,18 +252,29 @@ def create_app() -> FastAPI:
     app.include_router(bug_reports_router)
     app.include_router(game_router)
     app.include_router(dynamic_analysis_router)
-    app.include_router(player_assets_router)
+    if not config.SINGLEPLAY:
+        app.include_router(player_assets_router)
     app.include_router(import_external_router)
-    app.include_router(multiplayer_router)
-    app.include_router(mcp_seat_router)
-    app.include_router(mcp_settings_router)
-    app.include_router(multiplayer_ws_router)
+    if not config.SINGLEPLAY:
+        app.include_router(multiplayer_router)
+        app.include_router(mcp_seat_router)
+        app.include_router(multiplayer_ws_router)
+    else:
+        # Solo against bots needs the catalogue, but no lobby or player identity.
+        from mtg_analyzer.api.multiplayer import list_bots
+        app.add_api_route("/api/multiplayer/bots", list_bots, methods=["GET"])
+    if not config.SINGLEPLAY:
+        app.include_router(mcp_settings_router)
     app.include_router(solo_router)
     app.include_router(stats_router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/runtime-config")
+    def runtime_config() -> dict[str, object]:
+        return {"singleplay": config.SINGLEPLAY}
 
     # Must be included last: its catch-all `/{path:path}` route would
     # otherwise shadow every route above it (see frontend_proxy.py).
