@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_analyzer.models.game.events import EventType, GameEvent
 from mtg_analyzer.parser.oracle import parse_oracle
 from mtg_analyzer.parser.oracle.normalize import normalize
 from tests.support.card_cache import get_cached_card
@@ -159,3 +160,121 @@ def test_dwarven_armorer_lets_the_controller_pick_the_counter_kind():
 
     assert bear.counters.get("+1/+0") == 1 and not bear.counters.get("+0/+1")
     assert (bear.power, bear.toughness) == (3, 2)
+
+
+@pytest.mark.parametrize("protector_is_opponent, expected", [(True, 3), (False, 5)])
+def test_portent_tracker_adds_or_removes_defense_by_the_battles_protector(protector_is_opponent, expected):
+    engine, player, opponent = game()
+    tracker = on_battlefield(engine, player.id, "Portent Tracker")
+    # RULE 310.11a: a Siege is protected by an opponent of its controller, so the controller decides who that is.
+    controller, protector = (player, opponent) if protector_is_opponent else (opponent, player)
+    battle = on_battlefield(engine, controller.id, "Invasion of Zendikar // Awakened Skyclave")
+    battle.protector_id = protector.id
+    battle.counters["defense"] = 4
+    engine.activate_ability(player, tracker, 1, targets=[battle])
+    engine.resolve_until_stable()
+
+    assert battle.counters["defense"] == expected
+
+
+@pytest.mark.parametrize("face, doubled_second", [(None, False), ("overload", True)])
+def test_fangs_of_kalonia_doubles_only_the_creatures_that_received_a_counter(face, doubled_second):
+    engine, player, _ = game("Fangs of Kalonia")
+    first = vanilla(engine, player.id, "First Bear")
+    second = vanilla(engine, player.id, "Second Bear")
+
+    if face is None:
+        cast(engine, player, player.hand[0], targets=[first])
+    else:
+        cast(engine, player, player.hand[0], face=face)
+
+    assert first.counters.get("+1/+1") == 2
+    assert second.counters.get("+1/+1", 0) == (2 if doubled_second else 0)
+
+
+def test_spectacular_showdown_goads_the_creature_that_received_the_counter():
+    engine, player, opponent = game("Spectacular Showdown")
+    target = vanilla(engine, opponent.id, "Target Bear")
+    other = vanilla(engine, opponent.id, "Other Bear")
+
+    cast(engine, player, player.hand[0], targets=[target])
+
+    assert target.counters.get("double strike") == 1
+    assert player.id in target.goaded_by and not other.goaded_by
+
+
+def _suspend(engine, player, name, counters):
+    """The card waiting in exile with ``counters`` time counters, as Suspend leaves it (RULE 702.62b)."""
+    card = on_battlefield(engine, player.id, name)
+    engine.rules.exile(card)
+    engine.rules.add_counters(card, counters, "time")
+    return card
+
+
+def _answer_yes(engine):
+    pending = engine.state.pending_choice
+    assert pending is not None
+    engine.resolve_pending_choice(pending["options"][0]["id"])
+    engine.resolve_until_stable()
+    return pending
+
+
+def test_pardic_dragon_asks_the_casting_opponent_for_a_time_counter():
+    engine, player, opponent = game("Lightning Bolt")
+    dragon = _suspend(engine, opponent, "Pardic Dragon", 2)
+
+    cast(engine, player, player.hand[0], targets=[opponent])
+    pending = _answer_yes(engine)
+
+    assert pending["player_id"] == player.id
+    assert dragon.counters["time"] == 3
+
+
+def test_nihilith_loses_a_time_counter_when_an_opponents_card_hits_the_graveyard():
+    engine, player, opponent = game()
+    nihilith = _suspend(engine, player, "Nihilith", 3)
+    bear = on_battlefield(engine, opponent.id, "Grizzly Bears")
+
+    engine.rules.put_into_graveyard(bear)
+    engine.resolve_until_stable()
+    _answer_yes(engine)
+
+    assert nihilith.counters["time"] == 2
+
+
+def _next_own_upkeep(engine, player):
+    for _ in range(40):  # bounded walk across the opponent's turn
+        engine.advance_step()
+        engine.resolve_until_stable()
+        if engine.state.current_step == "upkeep" and engine.state.active_player is player:
+            return
+    raise AssertionError("never reached the next own upkeep")
+
+
+@pytest.mark.parametrize("name", ["Wiitigo", "Shape of the Wiitigo"])
+def test_wiitigo_counts_only_combat_since_the_previous_upkeep(name):
+    engine, player, opponent = game(via_steps=True, stop_at="declare_attackers")
+    stock_library(engine, player.id, 6)
+    stock_library(engine, opponent.id, 6)
+    if name == "Wiitigo":
+        creature = on_battlefield(engine, player.id, name)
+    else:
+        creature = vanilla(engine, player.id, power=3, toughness=3)
+        aura = on_battlefield(engine, player.id, name)
+        aura.attached_to = creature.instance_id
+    engine.rules.add_counters(creature, 3, "+1/+1")
+    engine.resolve_until_stable()
+    engine.state.pending_choice = None
+    start = creature.counters["+1/+1"]
+
+    if name == "Wiitigo":
+        # RULE 509.1: a block by this creature, logged as the combat engine logs it.
+        engine.state.fire_event(GameEvent(EventType.BLOCKS, instance_id=creature.instance_id,
+                                          instance_zone_incarnation=creature.zone_incarnation))
+    else:
+        attack(engine, player, creature)
+    _next_own_upkeep(engine, player)
+    assert creature.counters["+1/+1"] == start + 1
+
+    _next_own_upkeep(engine, player)
+    assert creature.counters["+1/+1"] == start

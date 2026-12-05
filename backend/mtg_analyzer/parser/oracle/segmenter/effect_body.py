@@ -20,7 +20,8 @@ from dataclasses import replace
 from ..catalogue.effect_rows.costs_mana_limits import MAY_COST_THEN_CLAUSE
 from ..catalogue.effect_rows.counters_blocking import (
     allocated_counter_removal_specs, fixed_delayed_counter_removal_specs, linked_counter_recipient_specs,
-    random_missing_counter_specs,
+    random_missing_counter_specs, battle_defense_specs, counter_recipient_action_specs,
+    since_upkeep_counter_specs,
 )
 from ..catalogue.effect_rows.search_control_attach import SEARCH_OTHER_LIBRARY_LEAD_RE
 from typing import Any, Optional
@@ -370,6 +371,15 @@ def _parse_effect_body_stamped(
     delayed_removal = allocated_counter_removal_specs(body, lambda clause: match_clause(clause, reading=reading))
     if delayed_removal is not None:
         return delayed_removal
+    recipient_action = counter_recipient_action_specs(body, lambda clause: match_clause(clause, reading=reading))
+    if recipient_action is not None:
+        return recipient_action
+    since_upkeep = since_upkeep_counter_specs(body)
+    if since_upkeep is not None:
+        return since_upkeep
+    battle_defense = battle_defense_specs(body)
+    if battle_defense is not None:
+        return battle_defense
     random_counter = random_missing_counter_specs(body)
     if random_counter is not None:
         return random_counter

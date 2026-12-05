@@ -553,6 +553,84 @@ _RANDOM_MISSING_COUNTER_RE = compile_clause(
 )
 
 
+#: PAR-300, RULE 310.8 / 608.2c: "Choose target battle. If an opponent protects it, remove N defense counters from it.
+#: Otherwise, put N defense counters on it." (Etched Host Doombringer, Portent Tracker).
+_BATTLE_DEFENSE_RE = re.compile(
+    r"choose target battle\. if an opponent protects it, remove (?P<n>an?|\d+) defense counters? from it\. "
+    r"otherwise, put (?P=n) defense counters? on it\.?"
+)
+
+
+def battle_defense_specs(body):
+    match = _BATTLE_DEFENSE_RE.fullmatch(body.strip())
+    if match is None:
+        return None
+    count = count_of(match.group("n"))
+    return [
+        EffectSpec("choose_targets", {"kinds": ["battle"]}),
+        EffectSpec("if_else", {
+            "condition": {"kind": "protected_by_opponent", "of": "previous_target"},
+            "then": [{"type": "remove_counters",
+                      "params": {"previous_subject": True, "kind": "defense", "exact_count": count}}],
+            "else": [{"type": "add_counters",
+                      "params": {"previous_subject": True, "kind": "defense", "count": count}}],
+        }),
+    ]
+
+
+#: PAR-300, RULE 608.2c: a placement followed by an action on whatever received it -- "..., then double the number of
+#: +1/+1 counters on each creature that had a +1/+1 counter put on it this way" (Fangs of Kalonia) / "then goad each
+#: creature that had a double strike counter put on it this way" (Spectacular Showdown). Overload reads "each".
+_RECIPIENT_ACTION_RE = re.compile(
+    r"(?P<put>put an? (?P<kind>\+1/\+1|double strike) counter on (?:target|each) creature(?: you control)?), then "
+    r"(?:(?P<double>double the number of (?P=kind) counters on)|goad) "
+    r"each creature that had an? (?P=kind) counter put on it this way\.?"
+)
+
+
+def counter_recipient_action_specs(body, match_placement):
+    match = _RECIPIENT_ACTION_RE.fullmatch(body.strip())
+    if match is None:
+        return None
+    placement = match_placement(match.group("put"))
+    if not placement:
+        return None
+    return [
+        EffectSpec("mark_event_log", {}),
+        *placement,
+        EffectSpec("counter_recipients_action", {
+            "action": "double" if match.group("double") else "goad", "kind": match.group("kind"),
+        }),
+    ]
+
+
+#: PAR-300, RULE 506 / 603.4: "put a +1/+1 counter on ~ if it has blocked or been blocked since your last upkeep.
+#: Otherwise, remove a +1/+1 counter from it." (Wiitigo) and the enchanted-creature, attacked-or-blocked spelling
+#: (Shape of the Wiitigo).
+_SINCE_UPKEEP_RE = re.compile(
+    r"put a \+1/\+1 counter on (?P<who>~|enchanted creature) if it "
+    r"(?:(?P<defensive>has blocked or been blocked)|attacked or blocked) since your last upkeep\. "
+    r"otherwise, remove a \+1/\+1 counter from it\.?"
+)
+
+
+def since_upkeep_counter_specs(body):
+    match = _SINCE_UPKEEP_RE.fullmatch(body.strip())
+    if match is None:
+        return None
+    attached = match.group("who") != "~"
+    host = {"target_kind": "attached_permanent"} if attached else {}
+    return [EffectSpec("if_else", {
+        "condition": {
+            "kind": "combat_since_your_last_upkeep", "of": "attached" if attached else "source",
+            "roles": ["blocks", "becomes_blocked"] if match.group("defensive") else ["attacks", "blocks"],
+        },
+        "then": [{"type": "add_counters", "params": {"count": 1, "kind": "+1/+1", **host}}],
+        "else": [{"type": "remove_counters", "params": {
+            "kind": "+1/+1", "count": 1, **(host or {"self_only": True})}}],
+    })]
+
+
 def random_missing_counter_specs(body):
     match = _RANDOM_MISSING_COUNTER_RE.fullmatch(body.strip().rstrip("."))
     if match is None:

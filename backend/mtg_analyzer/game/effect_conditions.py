@@ -158,6 +158,10 @@ CONTEXT_CONDITION_KINDS: frozenset[str] = frozenset(
         # pre-set value still distinguishes a first exert from a repeat.
         "already_exerted",
         "milled_land_this_way",
+        # RULE 506: the creature ``of`` names attacked / blocked / was blocked since the controller's previous upkeep.
+        "combat_since_your_last_upkeep",
+        # RULE 310.8: the battle ``of`` names is protected by an opponent of the ability's controller.
+        "protected_by_opponent",
         # RULE 601.2: "if this spell is the first spell you've cast this game" (First Contact) -- the resolving spell's own
         # cast ordinal, so spells cast in response after it do not disturb the answer.
         "source_is_first_spell_cast_this_game",
@@ -241,6 +245,26 @@ COMBINATOR_KINDS: frozenset[str] = frozenset({"all", "any", "not"})
 EFFECT_CONDITION_KINDS: frozenset[str] = (
     CONTEXT_CONDITION_KINDS | COMBINATOR_KINDS | static_conditions.STATIC_CONDITION_KINDS
 )
+
+
+def _in_combat_since_upkeep(state: Any, creature: Any, player_id: Optional[str], roles: set) -> bool:
+    """Whether the log shows ``creature`` (this battlefield visit) in one of the combat ``roles`` after
+    ``player_id``'s most recent upkeep of an earlier turn."""
+    wanted = {event_type for role, event_type in (
+        ("attacks", EventType.ATTACKS), ("blocks", EventType.BLOCKS), ("becomes_blocked", EventType.BECOMES_BLOCKED),
+    ) if role in roles}
+    own_turns = {e.turn for e in state.event_log
+                 if e.type == EventType.TURN_BEGIN and e.get("player_id") == player_id}
+    current = state.internal_turn.number
+    for event in reversed(state.event_log):
+        if (event.type == EventType.STEP_BEGIN and event.get("step") == "upkeep"
+                and event.turn < current and event.turn in own_turns):
+            return False
+        visit = event.get("instance_zone_incarnation", event.get("zone_incarnation", creature.zone_incarnation))
+        if (event.type in wanted and event.get("instance_id") == creature.instance_id
+                and visit == creature.zone_incarnation):
+            return True
+    return False
 
 
 def _controller_id(source: Any, context: "GameContext") -> Optional[str]:
@@ -566,6 +590,21 @@ def _context_holds(
 
     if kind == "source_is_first_spell_cast_this_game":
         return getattr(source, "cast_game_ordinal", None) == 1
+
+    if kind == "combat_since_your_last_upkeep":
+        creature = subject_of(str(condition.get("of") or "source"), context, source, targets)
+        if creature is None:
+            return None
+        return _in_combat_since_upkeep(
+            context.state, creature, _controller_id(source, context), set(condition.get("roles") or ()),
+        )
+
+    if kind == "protected_by_opponent":
+        battle = subject_of(str(condition.get("of") or "target"), context, source, targets)
+        if battle is None:
+            return None
+        protector = getattr(battle, "protector_id", None)
+        return protector is not None and protector != _controller_id(source, context)
 
     if kind == "milled_land_this_way":
         milled = getattr(context, "milled_objects", None)

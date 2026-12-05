@@ -62,7 +62,10 @@ class RemoveCountersEffect(GameEffect):
         #: removed this way." (Nexus Mentality, PAR-60) — the controller
         #: draws N, where N is the positive-counter total actually stripped.
         self.draw_per_removed = bool(draw_per_removed)
-        self.target_spec = TargetSpec(kind=target_kind, optional=optional) if target_kind is not None else None
+        #: RULE 303.4m: "remove a counter from enchanted creature" names the host without targeting it.
+        self.attached_host = target_kind == "attached_permanent"
+        self.target_spec = (TargetSpec(kind=target_kind, optional=optional)
+                            if target_kind is not None and not self.attached_host else None)
         #: "Remove all charge counters from ~." (Coalition Relic/Ventifact
         #: Bottle, PAR-66) — untargeted (RULE 115 never applies to an
         #: ability naming its own source), unlike ``target_spec`` above.
@@ -105,6 +108,12 @@ class RemoveCountersEffect(GameEffect):
         if (self.self_only and self.source is not None and context.resolving_source_incarnation is not None
                 and self.source.zone_incarnation != context.resolving_source_incarnation):
             return  # RULE 400.7: the source's later zone visit is a different object.
+        if self.attached_host:
+            host_id = getattr(self.source, "attached_to", None)
+            host = context.state.find_object(host_id) if host_id is not None else None
+            if host is not None and host in context.state.permanents():
+                context.counters_removed_this_way += self._strip(context, host)
+            return
         if self.exact_count is not None:
             # RULE 608.2d: the resolving ability's controller chooses the kind.
             if self.self_only:

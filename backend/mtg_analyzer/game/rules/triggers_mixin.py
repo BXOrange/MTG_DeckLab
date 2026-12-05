@@ -1226,18 +1226,18 @@ class TriggerCollectionMixin:
         necessary here regardless of Delay, since Suspend can be *granted*
         mid-game with nothing printed on the card to bind at load time.
         """
-        if event.type != EventType.STEP_BEGIN or event.get("step") != "upkeep":
-            return
-        active_id = self.state.active_player.id
+        upkeep = event.type == EventType.STEP_BEGIN and event.get("step") == "upkeep"
+        active_id = self.state.active_player.id if upkeep else None
         for player in self.state.players:
             for obj in list(player.exile):
                 if not _has_suspend(obj) or obj.counters.get("time", 0) <= 0:
                     continue
+                # RULE 113.6k: a suspended card's own printed abilities watch every event, not only the upkeep.
                 for printed in obj.triggered_abilities:
                     if (getattr(printed, "functions_while_suspended", False)
                             and printed.check_trigger(event, self.context)):
                         self._queue_firing(printed, event, obj)
-                if obj.owner_id != active_id:
+                if not upkeep or obj.owner_id != active_id:
                     continue
                 ability = TriggeredAbility(
                     trigger_event=EventType.STEP_BEGIN,

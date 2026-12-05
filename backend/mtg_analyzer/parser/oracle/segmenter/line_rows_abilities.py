@@ -737,6 +737,32 @@ def line_phase_trigger(ctx: LineContext) -> Optional[Segment]:
     return None
 
 
+#: PAR-300 / RULE 113.6k, 702.62b: "<trigger>, if this card is suspended, ..." (Pardic Dragon, Nihilith).
+_SUSPENDED_TRIGGER_RE = re.compile(
+    r"(?P<head>when(?:ever)? [^,]+), if (?:~|this card) is suspended, (?P<who>you|that player) may "
+    r"(?:(?P<put>put a time counter on)|remove a time counter from) (?:~|this card)\.?"
+)
+
+
+def line_suspended_card_trigger(ctx: LineContext) -> Optional[Segment]:
+    """An ability of the suspended card: it functions from exile, and the head is whatever the ordinary trigger
+    grammar reads."""
+    match = _SUSPENDED_TRIGGER_RE.fullmatch(ctx.line)
+    if match is None:
+        return None
+    probe = segment_line_unsplit(f"{match['head']}, draw a card.", allow_spell_effect=False, provenance=ctx.provenance)
+    if not probe.claimed or probe.spec is None or probe.spec.trigger is None:
+        return None
+    effect = (EffectSpec("add_counters", {"count": 1, "kind": "time"}) if match["put"] else
+              EffectSpec("remove_counters", {"self_only": True, "kind": "time", "exact_count": 1}))
+    chooser = {"of": "event_player", "as": "controller"} if match["who"] == "that player" else "you"
+    return Segment(raw=ctx.raw, spec=AbilitySpec(
+        "triggered", effects=[EffectSpec("optional", {"effects": [effect.to_dict()], "player": chooser})],
+        trigger={**probe.spec.trigger, "functions_while_suspended": True},
+        raw_text=ctx.raw, parser=ctx.provenance,
+    ), claimed=True)
+
+
 def line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
     raw = ctx.raw
     allow_spell_effect = ctx.allow_spell_effect

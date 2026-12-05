@@ -4107,6 +4107,10 @@ Greenleaf's restriction no longer reads as a "Legola" subtype); damage "to you" 
 to a later-named target equal to the source's counters; "+1/+1 counter on each of
 them" after attack and combat-damage batches; "a spell that's white, blue, black,
 or red"; "don't untap" for standing groups; "a <kind> counter or a <kind> counter".
+"1156": PAR-300 (RULE 113.6k, 310.8, 506, 608.2c, 702.62b) — four two-card counter
+families. Battle defense counters by protector; placements followed by doubling or
+goading the actual recipients; abilities of a suspended card (which now watch every
+event, not only the upkeep); "attacked / blocked since your last upkeep".
 ```
 708: PAR-175 M1 -- "you may X. If you do, Y." behind a trigger head stays one `optional` (`peel_optional` keeps the
      "you may" when the peeled body cannot be read and the sentence pair can; RULE 608.2c outcome linkage), and a

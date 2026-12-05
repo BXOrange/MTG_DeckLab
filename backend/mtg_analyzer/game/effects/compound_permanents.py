@@ -233,6 +233,34 @@ class MarkEventLogEffect(GameEffect):
             self.source.window_event_mark = len(context.state.event_log)
 
 
+class CounterRecipientsActionEffect(GameEffect):
+    """RULE 608.2c: "each creature that had a <kind> counter put on it this way" -- exactly the creatures the log
+    shows receiving that kind since `mark_event_log`, so a prohibited placement (RULE 101.2) leaves its creature out.
+    ``action`` "double" doubles that kind on them (RULE 701.10e); "goad" goads them (RULE 701.15a)."""
+
+    def __init__(self, action: str, kind: str, source=None):
+        super().__init__(source)
+        self.action = action
+        self.kind = kind
+
+    def apply(self, context, targets=None):
+        start = getattr(self.source, "window_event_mark", None)
+        player = _controller_of(self.source, context)
+        if start is None or player is None:
+            return
+        ids = {e.get("target_id") for e in context.state.event_log[start:]
+               if e.type == EventType.COUNTER and e.get("kind") == self.kind and not e.get("is_player")
+               and e.get("recipient_is_creature") and int(e.get("amount", 0) or 0) > 0}
+        recipients = [obj for obj in context.state.permanents() if obj.instance_id in ids]
+        for obj in recipients:
+            if self.action == "goad":
+                context.goad(obj, player.id)
+                continue
+            held = int(obj.counters.get(self.kind, 0))
+            if held > 0:
+                context.add_counters(obj, held, self.kind, source=self.source)
+
+
 class AcceptOfferEffect(GameEffect):
     """Record that the acting player took an offer: "Each opponent may <X>. For each opponent who does, <Y>." (the Tempt
     cycle, Tempting Contract). Runs first in the accepted body of the opponent's `optional`, which stamps that
@@ -570,6 +598,10 @@ class CastExiledWithSourceEffect(GameEffect):
 
 
 EffectRegistry.register("mark_event_log", lambda p: MarkEventLogEffect())
+EffectRegistry.register(
+    "counter_recipients_action",
+    lambda p: CounterRecipientsActionEffect(action=p["action"], kind=p["kind"]),
+)
 EffectRegistry.register("accept_offer", lambda p: AcceptOfferEffect())
 EffectRegistry.register(
     "discarded_this_way_riders",

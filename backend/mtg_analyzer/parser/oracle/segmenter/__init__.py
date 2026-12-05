@@ -114,6 +114,7 @@ from .line_rows_abilities import (
     line_saga_chapter,
     line_spell_cost_static,
     line_spell_effect_imperative,
+    line_suspended_card_trigger,
     line_triggered_ability,
 )
 from .defending_player_trigger import line_defending_player_trigger
@@ -131,6 +132,7 @@ LINE_MATCHERS: tuple[LineMatcher, ...] = (
     LineMatcher("kw_labeled", line_kw_labeled),
     LineMatcher("equip_dash", line_equip_dash),
     LineMatcher("equip_once_each_turn", line_equip_once_each_turn),
+    LineMatcher("suspended_card_trigger", line_suspended_card_trigger),
     LineMatcher("etb_and_cast", line_etb_and_cast),
     LineMatcher("split_heads", line_split_heads),
     LineMatcher("play_with_top_revealed", line_play_with_top_revealed),
