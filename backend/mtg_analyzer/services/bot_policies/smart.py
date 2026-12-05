@@ -455,8 +455,8 @@ class SmartBot(GreedyBot):
         Once per card and turn, so an unexpected refusal cannot burn sources.
         """
         from mtg_analyzer.services.bot_strategy import cost_requirements, normalize
-        sources = [a for a in actions if a['type'] == 'activate_hand_mana' or (
-            a['type'] == 'tap_for_mana' and 'sacrifice' in str(a.get('cost_label', '')).casefold())]
+        sources = [a for a in actions if not a.get('discards_hand') and (a['type'] == 'activate_hand_mana' or (
+            a['type'] == 'tap_for_mana' and 'sacrifice' in str(a.get('cost_label', '')).casefold()))]
         if not sources:
             return None
         me = self._mine(view)

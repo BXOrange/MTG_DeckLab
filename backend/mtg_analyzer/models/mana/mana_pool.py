@@ -53,6 +53,8 @@ AllowsRestriction = Callable[[dict], bool]
 #: ``pay``): colorless first so colored mana is preserved for later
 #: colored costs, then the five colors.
 MANA_TYPES: tuple[str, ...] = ("C", "W", "U", "B", "R", "G")
+#: Restriction kind of mana that can't pay generic pips (Jegantha, RULE 107.4); the parser tags it, this pool enforces it.
+NO_GENERIC_PIPS_KIND = "no_generic_pips"
 
 #: When mana that "doesn't empty as steps and phases end" finally does: the end of the combat phase, or the
 #: end of the turn (the cleanup step, after which nothing is left to keep).
@@ -303,6 +305,19 @@ class ManaPool:
             return []
         return [lot for lot in self.restricted if allows_restriction(lot["restriction"])]
 
+    @staticmethod
+    def _pips_only(lot: dict) -> bool:
+        """Mana that "can't be spent to pay generic mana costs" (Jegantha): coloured / colorless pips only."""
+        return lot["restriction"].get("kind") == NO_GENERIC_PIPS_KIND
+
+    def _generic_banned(self, usable_lots: list[dict]) -> dict[str, int]:
+        banned: dict[str, int] = {}
+        for lot in usable_lots:
+            if self._pips_only(lot):
+                for mana_type, amount in lot["amounts"].items():
+                    banned[mana_type] = banned.get(mana_type, 0) + amount
+        return banned
+
     def _merged_available(
         self, usable_lots: list[dict], require_source_kind: Optional[str] = None,
     ) -> dict[str, int]:
@@ -365,7 +380,9 @@ class ManaPool:
         """
         usable = self._usable_lots(allows_restriction)
         available = self._merged_available(usable, require_source_kind)
-        return self._find_payment(available, cost, life_available, wildcard, extra_life_color) is not None
+        return self._find_payment(
+            available, cost, life_available, wildcard, extra_life_color, self._generic_banned(usable),
+        ) is not None
 
     def pay(
         self,
@@ -386,8 +403,12 @@ class ManaPool:
                 (call ``can_pay`` first to avoid this).
         """
         usable = self._usable_lots(allows_restriction)
+        # Pips-only lots go first so a coloured pip uses them up, as the solver assumes.
+        usable.sort(key=lambda lot: not self._pips_only(lot))
         available = self._merged_available(usable, require_source_kind)
-        solution = self._find_payment(available, cost, life_available, wildcard, extra_life_color)
+        solution = self._find_payment(
+            available, cost, life_available, wildcard, extra_life_color, self._generic_banned(usable),
+        )
         if solution is None:
             raise ValueError(f"cannot pay {cost!r} from {self.pool!r}")
         self.last_payment_by_kind = {}
@@ -397,7 +418,9 @@ class ManaPool:
 
         for color in colored_spends:
             self._consume(color, 1, usable, require_source_kind)
-        spent_generic = self._spend_generic(generic_needed, usable, require_source_kind)
+        spent_generic = self._spend_generic(
+            generic_needed, [lot for lot in usable if not self._pips_only(lot)], require_source_kind,
+        )
         self._trim_kept()
         # Lots a payment fully drained are dropped rather than left as
         # empty husks (`add` would otherwise keep merging into them forever).
@@ -550,6 +573,7 @@ class ManaPool:
         life_available: int,
         wildcard: Optional[str] = None,
         extra_life_color: Optional[str] = None,
+        generic_banned: Optional[dict[str, int]] = None,
     ) -> Optional[tuple[list[str], int, int]]:
         """Solve payment. Returns (colored spends, generic needed, life) or None.
 
@@ -569,6 +593,7 @@ class ManaPool:
         spends: list[str] = []
         result = ManaPool._solve(
             pool, constrained, 0, generic_needed, life_available, spends, wildcard, extra_life_color,
+            generic_banned,
         )
         return result
 
@@ -582,9 +607,15 @@ class ManaPool:
         spends: list[str],
         wildcard: Optional[str] = None,
         extra_life_color: Optional[str] = None,
+        generic_banned: Optional[dict[str, int]] = None,
     ) -> Optional[tuple[list[str], int, int]]:
         if index == len(constrained):
-            if sum(pool.values()) >= generic_needed:
+            # What is left of pips-only mana (after the pips above used it first) can't pay generic.
+            locked = sum(
+                min(pool.get(mana_type, 0), max(0, amount - spends.count(mana_type)))
+                for mana_type, amount in (generic_banned or {}).items()
+            )
+            if sum(pool.values()) - locked >= generic_needed:
                 return list(spends), generic_needed, 0
             return None
 
@@ -632,6 +663,7 @@ class ManaPool:
                     found = ManaPool._solve(
                         pool, constrained, index + 1,
                         generic_needed + extra_generic, life_available, spends, wildcard, extra_life_color,
+                        generic_banned,
                     )
                     spends.pop()
                     pool[cand] += 1
@@ -644,7 +676,7 @@ class ManaPool:
                 found = ManaPool._solve(
                     pool, constrained, index + 1,
                     generic_needed + extra_generic,
-                    life_available - life_cost, spends, wildcard, extra_life_color,
+                    life_available - life_cost, spends, wildcard, extra_life_color, generic_banned,
                 )
                 if found is not None:
                     colored, generic, life = found

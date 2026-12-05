@@ -102,3 +102,4 @@ from . import benthic_explorers  # noqa: F401
 from . import bloodletter  # noqa: F401
 
 from . import by_invitation_only  # noqa: F401
+from . import benevolent_geist  # noqa: F401

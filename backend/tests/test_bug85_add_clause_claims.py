@@ -37,7 +37,6 @@ def _real(name):
     "{t}: add {t}{t}. activate only once each turn.",                           # Sole Performer
     "{t}: add {∞}.",                                                            # Mox Lotus
     "sacrifice a creature or land: add {hr}.",                                  # Mons's Goblin Waiters
-    "{t}: add x mana in any combination of colors, where x is the number of creatures you control with defender.",
     "sacrifice a land: add one mana of any type the sacrificed land could produce.",   # Squandered Resources
 ])
 def test_an_add_clause_the_builder_cannot_read_is_not_claimed(line):
@@ -57,6 +56,7 @@ def test_an_add_clause_the_builder_cannot_read_is_not_claimed(line):
     "{t}: add 1 mana of any type that a gate you control could produce.",
     "{t}: add x mana in any combination of colors, where x is the greatest power among creatures you control.",
     "{t}: add x mana in any combination of colors, where x is the number of elves you control.",
+    "{t}: add x mana in any combination of colors, where x is the number of creatures you control with defender.",
     "{t}, sacrifice x goats: add x mana of any one color. you gain x life.",
 ])
 def test_a_readable_add_clause_stays_claimed(line):
@@ -67,7 +67,7 @@ def test_a_readable_add_clause_stays_claimed(line):
 
 @pytest.mark.parametrize("name", [
     "Sole Performer",
-    "Axebane Guardian", "Mox Lotus", "Mons's Goblin Waiters", "Squandered Resources",
+    "Mox Lotus", "Mons's Goblin Waiters", "Squandered Resources",
 ])
 def test_cards_with_an_unreadable_add_clause_are_unmodeled(name):
     printed = _real(name)

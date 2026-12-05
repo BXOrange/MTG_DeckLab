@@ -526,6 +526,9 @@ class ActivationCost:
     #: declared." — `only_during_your_turn` plus a step cut-off, see
     #: `GameEngine._before_attackers_declared_ok`.
     only_before_attackers: bool = False
+    #: RULE 602.5e "Activate only as an instant." on a mana ability (Lion's Eye Diamond): never while another
+    #: instruction waits on a choice or payment.
+    only_as_instant: bool = False
     #: RULE 602.5d's converse — "You can't activate this ability during
     #: combat." (PAR-30, Djinn of Infinite Deceits) — a *narrower* window
     #: than `sorcery_speed_only`: still legal at instant speed with a

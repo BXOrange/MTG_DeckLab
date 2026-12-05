@@ -100,7 +100,7 @@ class GreedyBot(Bot):
         if chosen is not None:
             return chosen
 
-        mana = [a for a in actions if a["type"] == "tap_for_mana"]
+        mana = [a for a in actions if a["type"] == "tap_for_mana" and not a.get("discards_hand")]
         if mana:
             return self._tap_for_mana(view, mana[0])
         return None

@@ -356,6 +356,8 @@ export default {
   'bd.restrict.creatureSpell': "only to cast a creature spell",
   'bd.restrict.commanderSpell': "only for your commander",
   'bd.restrict.legendarySpell': "only for legendary spells",
+  'bd.restrict.noGeneric': "not for generic costs",
+  'bd.restrict.faceUp': "only to turn permanents face up",
   'bd.restrict.instantSorcery': "only for instants/sorceries",
   'bd.restrict.typeSpellAbility': "only for {types} spells/abilities",
   'bd.restrict.typeSpell': "only for {types} spells",

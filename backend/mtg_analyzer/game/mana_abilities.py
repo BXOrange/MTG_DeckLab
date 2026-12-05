@@ -88,6 +88,9 @@ from ..parser.oracle.mana_riders import (
     TWO_DISTINCT_MANA_RE,
     X_COUNTER_MANA_RE,
     NONARTIFACT_CAST_BAN_KIND,
+    NO_GENERIC_PIPS_KIND,
+    INSTEAD_SAME_TYPE_RE,
+    opponents_life_rider,
     PLAYER_COUNTER_RIDER_RE,
     SOURCE_COUNTER_RIDER_RE,
     _MANA_ACTIVATION_LIMIT_RE,
@@ -429,6 +432,10 @@ def _parse_combination_selector(
         count_selector = _selector_from_subject(count_subject)
         if count_selector is not None:
             return count_selector, combination_colors
+        # A filtered subject ("creatures you control with defender") is the shared count grammar's.
+        counted = parse_amount_phrase(subject)
+        if counted is not None:
+            return {"kind": "count_selector", "selector": counted}, combination_colors
         return None
     n = _NUMBER_WORDS.get(amount_word)
     return ({"kind": "literal", "n": n}, combination_colors) if n is not None else None
@@ -557,6 +564,8 @@ class ManaAbility:
     #: Talisman, Black Tom Cassidy); no stack.
     gain_life: int = 0
     gain_life_when: Optional[dict[str, Any]] = None
+    #: Grove of the Burnwillows: life each opponent gains as the ability resolves (RULE 605.1a).
+    opponents_gain_life: int = 0
     #: MEC-175: "Draw a card." as part of the ability (Chromatic Sphere, the Eggs) and "Draw a card at the beginning of
     #: the next turn's upkeep." (Astrolabe, Barbed Sextant), a delayed triggered ability (RULE 603.7) on the stack.
     draw_cards: int = 0
@@ -720,6 +729,8 @@ def _apply_mana_activation_limit(cost: ActivationCost, effect_text: str) -> None
         cost.only_before_attackers = True
     if "once each turn" in matched:
         cost.once_per_turn = True
+    if "as an instant" in matched:
+        cost.only_as_instant = True
 
 
 
@@ -757,7 +768,7 @@ def resolve_restriction_owner(restriction: Optional[dict[str, Any]], player_id: 
 
 def _restriction_allows_cast(restriction: dict[str, Any], obj: Any, has_x: bool) -> bool:
     kind = restriction.get("kind")
-    if kind == ANY_SPELL_KIND:
+    if kind in (ANY_SPELL_KIND, NO_GENERIC_PIPS_KIND):
         return True
     if kind == X_SPELL_KIND:
         return has_x  # RULE 107.3: a spell whose cost has {X}; unlike contains_x, no ability qualifies
@@ -829,7 +840,7 @@ def _restriction_allows_activation(restriction: dict[str, Any], source: Any, has
         # MEC-174: "...or activate an ability [of <source>]" -- any ability, or only one of a source of the named types.
         types = restriction.get("ability_types")
         return True if types is None else _matches_any_type_word(source, types)
-    if kind == NONARTIFACT_CAST_BAN_KIND:
+    if kind in (NONARTIFACT_CAST_BAN_KIND, NO_GENERIC_PIPS_KIND):
         return True  # not a cast: any ability may be paid with Powerstone mana
     if kind == "creature_spell":
         return bool(getattr(source, "is_creature", False))
@@ -945,10 +956,16 @@ def _line_riders(folded_effect: str, name: Optional[str]) -> dict[str, Any]:
     fields: dict[str, Any] = {}
     for sentence in split_sentences(folded_effect)[1:]:
         replacement = instead_rider(sentence, name)
-        if replacement is not None:
+        same_type = INSTEAD_SAME_TYPE_RE.match(replacement.clause) if replacement is not None else None
+        if same_type is not None:
+            fields["instead_same_type"], fields["instead_when"] = int(same_type.group("n")), replacement.condition
+        elif replacement is not None:
             built = _parse_mana_ability_lines(f"{{T}}: Add {instead_production_clause(replacement.clause)}.", name)
             if built:
                 fields["instead"], fields["instead_when"] = built[0], replacement.condition
+        shared = opponents_life_rider(sentence, name)
+        if shared is not None:
+            fields["opponents_gain_life"] = shared
         life = life_rider(sentence, name)
         if life is not None:
             fields["gain_life"], fields["gain_life_when"] = life.amount, life.condition
@@ -969,7 +986,13 @@ def _tag_line_abilities(produced: list["ManaAbility"], skips_untap: bool, extras
         if skips_untap:
             ability.skips_next_untap = True
         for key, value in extras.items():
-            setattr(ability, key, value)
+            if key == "instead_same_type":
+                # "... add N mana of that type instead": this very ability, N times over (RULE 608.2c).
+                ability.instead = dataclass_replace(
+                    ability, amount_selector={"kind": "literal", "n": value}, instead=None, instead_when=None,
+                )
+            else:
+                setattr(ability, key, value)
 
 
 def _parse_mana_ability_lines(
@@ -1469,6 +1492,7 @@ def mana_abilities_for(obj: Any, state: Optional[Any] = None, *, resolve_amounts
             amount_from_sacrificed_creature=ability.amount_from_sacrificed_creature,
             instead=ability.instead, instead_when=ability.instead_when,
             gain_life=ability.gain_life, gain_life_when=ability.gain_life_when,
+            opponents_gain_life=ability.opponents_gain_life,
             draw_cards=ability.draw_cards, delayed_draw_cards=ability.delayed_draw_cards,
             sacrifice_when_no_counters=ability.sacrifice_when_no_counters,
         )

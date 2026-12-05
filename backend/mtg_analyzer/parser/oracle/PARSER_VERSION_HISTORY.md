@@ -5327,3 +5327,5 @@ Closes Back on Track, Broodheart Engine, Fire Nation Salvagers (`that_player_` s
 "1139": PAR-300 (RULE 601.2d, 603.3d): Undercity Upheaval freezes the graveyard count for its cast-time counter allocation. Lathiel can leave part of the announced life-gain budget unused. The shared division walker preserves conditional wrappers while announcing their inner pools.
 
 "1140": PAR-300 (RULE 400.7, 603.12, 608.2h, 610.3, 717.2b): Yannik chooses an untargeted creature to exile, then announces a distinct counter-distribution trigger based on that creature's last battlefield power. Bulwark Ox and Tyrant Guard grant protection to controlled creatures with actual counters.
+
+"1158": BUG-91 (RULE 106.6, 602.5e, 605.1a): mana riders for uncounterable spend payoffs, "activate only as an instant", "of that type instead", opponents' life gain, pips-only and face-up-only mana, and a filtered "where X" count.

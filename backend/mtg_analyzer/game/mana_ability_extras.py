@@ -26,6 +26,10 @@ def apply_mana_ability_extras(rules: Any, player: Any, source: Any, ability: Any
         or static_conditions.condition_holds(ability.gain_life_when, state, source=source, controller_id=player.id)
     ):
         rules.gain_life(player, ability.gain_life)
+    if ability.opponents_gain_life:
+        for opponent in state.living_players_apnap():
+            if opponent.id != player.id:
+                rules.gain_life(opponent, ability.opponents_gain_life)
     if ability.draw_cards:
         rules.draw(player, ability.draw_cards)
     if ability.delayed_draw_cards:

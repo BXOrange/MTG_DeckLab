@@ -46,7 +46,6 @@ def test_an_unknown_sentence_after_the_add_clause_leaves_the_line_unclaimed():
     "activate only as a sorcery.",                      # a real timing limit with no flag on the cost
     "if there are no depletion counters on ~, exile it.",
     "spend this mana only to cast a spell with devoid.",           # outside the restriction vocabulary
-    "spend this mana only to cast a legendary spell, and that spell can't be countered.",   # half is unread
     "if the moon is full, add {g}{g} instead.",          # a condition the vocabulary cannot read
     "if you control a creature with power 4 or greater, add {g}{g} instead of {g}.",
 ])
@@ -56,7 +55,7 @@ def test_riders_the_builder_does_not_read_are_not_claimed(rider):
 
 
 @pytest.mark.parametrize("name", [
-    "Codie, Vociferous Codex", "Ether", "Foraging Wickermaw", "Altar of the Pantheon", "Incubation Druid",
+    "Codie, Vociferous Codex", "Ether", "Foraging Wickermaw", "Altar of the Pantheon",
 ])
 def test_cards_whose_rider_the_builder_never_reads_are_no_longer_modeled(name):
     card_ = _real(name)
@@ -102,6 +101,12 @@ def test_cards_whose_rider_is_executed_or_not_a_mana_line_stay_modeled(name):
     "if ~ has a luck counter on it, instead add 1 mana of any color.",
     "when you spend this mana to cast a dragon creature spell, you gain 2 life.",
     "if that mana is spent on a creature spell, it gains haste until end of turn.",
+    # BUG-91
+    "spend this mana only to cast a legendary spell, and that spell can't be countered.",
+    "if that mana is spent on an instant or sorcery spell, that spell can't be countered.",
+    "each opponent gains 1 life.",
+    "activate only as an instant.",
+    "this mana can't be spent to pay generic mana costs.",
 ])
 def test_riders_the_engine_executes_are_claimed(rider):
     assert is_executed_rider(rider)
@@ -209,8 +214,11 @@ def _carried_by(abilities, sentence):
     from mtg_analyzer.parser.oracle import mana_riders as R
 
     text = sentence.strip()
-    if text.lower().startswith("spend this mana only") or R._CANT_CAST_NONARTIFACT_RE.fullmatch(text):
+    if (text.lower().startswith("spend this mana only") or R._CANT_CAST_NONARTIFACT_RE.fullmatch(text)
+            or R._CANT_PAY_GENERIC_RE.fullmatch(text)):
         return any(a.restriction for a in abilities)
+    if R.opponents_life_rider(text) is not None:
+        return any(a.opponents_gain_life for a in abilities)
     if R._SELF_DAMAGE_SENTENCE_RE.fullmatch(text):
         return any(a.self_damage for a in abilities)
     if R._RAD_SENTENCE_RE.fullmatch(text):
@@ -224,7 +232,7 @@ def _carried_by(abilities, sentence):
     if R._MANA_ACTIVATION_LIMIT_RE.fullmatch(text) or R._ACTIVATE_ONLY_IF_RE.fullmatch(text):
         return any(
             a.cost.once_per_turn or a.cost.only_during_your_turn or a.cost.only_before_attackers
-            or a.cost.activation_condition for a in abilities
+            or a.cost.only_as_instant or a.cost.activation_condition for a in abilities
         )
     if R.instead_rider(text) is not None:
         return any(a.instead for a in abilities)

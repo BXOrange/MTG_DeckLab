@@ -15,6 +15,8 @@ import re
 from typing import Any, NamedTuple, Optional
 
 from ...models.cards.subtype_types import SUBTYPES_BY_CARD_TYPE
+from ...models.mana.mana_pool import NO_GENERIC_PIPS_KIND
+from .catalogue.count_phrase import parse_amount_phrase
 from .catalogue.effect_rows.costs_mana_limits import activation_condition_dict
 from .normalize import normalize
 
@@ -76,7 +78,9 @@ _SELF_DAMAGE_RE = re.compile(
 _MANA_ACTIVATION_LIMIT_RE = re.compile(
     r"activate only during your turn, before attackers are declared\.|"
     r"activate only during your turn(?: and only once each turn)?\.|"
-    r"activate only once each turn\.",
+    r"activate only once each turn\.|"
+    # RULE 602.5e (Lion's Eye Diamond): only when an instant could be cast, so never while paying a cost.
+    r"activate only as an instant\.",
     re.IGNORECASE,
 )
 
@@ -85,11 +89,10 @@ _MANA_ACTIVATION_LIMIT_RE = re.compile(
 #: The whole restriction sentence's own clause, captured separately from the
 #: "Add ..." clause since they're two sentences on the same cost line.
 _RESTRICTION_CLAUSE_RE = re.compile(r"spend this mana only (?:to|on)\s+(?P<clause>.+?)\.", re.IGNORECASE)
-#: RULE 601.2c's "and that spell can't be countered" rider, printed on some
+#: RULE 106.6's "and that spell can't be countered" rider, printed on some
 #: of these (Cavern of Souls, Delighted Halfling) — stripped before
 #: classifying the clause below; the "can't be countered" half isn't a
-#: spend restriction at all and isn't modeled here (a resolve-time
-#: property of the cast spell, not the mana that paid for it).
+#: spend restriction but a rider on the spent mana (`counter_mana_riders`).
 _CANT_BE_COUNTERED_TAIL_RE = re.compile(r",\s*and that spell can'?t be countered$", re.IGNORECASE)
 #: "... or activate an ability of a(n) <source>" / "... or activate
 #: abilities of <source>(s)" — peeled off the end of a clause (Castle
@@ -166,6 +169,22 @@ _CANT_CAST_NONARTIFACT_RE = re.compile(
 )
 #: Restriction kind for the above (see `_restriction_allows_cast`).
 NONARTIFACT_CAST_BAN_KIND = "no_nonartifact_spell"
+
+#: Jegantha (RULE 605.3a / 107.4): the mana pays any pip except generic ones; `ManaPool` enforces the pip half.
+_CANT_PAY_GENERIC_RE = re.compile(r"this mana can'?t be spent to pay generic mana costs\.?", re.IGNORECASE)
+#: Overgrown Zealot (RULE 116.2b): the special action of turning a permanent face up and nothing else.
+_FACE_UP_ONLY_RE = re.compile(r"^turn permanents face up$", re.IGNORECASE)
+FACE_UP_ONLY_KIND = "face_up_only"
+
+#: Delighted Halfling / Cavern of Souls (tail of the restriction) and Boseiju (a conditional sentence of its own).
+_UNCOUNTERABLE_TAIL_PAYOFF_RE = re.compile(r"spend this mana only [^.]*, and that spell can'?t be countered")
+_UNCOUNTERABLE_IF_PAYOFF_RE = re.compile(
+    r"if that mana is spent on an instant or sorcery spell, that spell can'?t be countered"
+)
+UNCOUNTERABLE_RIDER_KIND = "cant_be_countered"
+
+#: Grove of the Burnwillows (RULE 605.1a): "Each opponent gains N life."
+_OPPONENTS_LIFE_RIDER_RE = re.compile(r"^each opponent gains (?P<n>\d+) life\.$")
 
 
 # --- MEC-174: the wider spend-restriction vocabulary -----------------------------------------------------------
@@ -352,10 +371,14 @@ def parse_restriction(effect_text: str) -> Optional[dict[str, Any]]:
         return {
             "kind": NONARTIFACT_CAST_BAN_KIND, "allow_ability": True, "allow_unlock": True, "allow_face_up": True,
         }
+    if _CANT_PAY_GENERIC_RE.search(effect_text):
+        return {"kind": NO_GENERIC_PIPS_KIND, "allow_ability": True, "allow_unlock": True, "allow_face_up": True}
     m = _RESTRICTION_CLAUSE_RE.search(effect_text)
     if m is None:
         return None
     clause = _CANT_BE_COUNTERED_TAIL_RE.sub("", m.group("clause").strip())
+    if _FACE_UP_ONLY_RE.match(clause):
+        return {"kind": FACE_UP_ONLY_KIND, "allow_face_up": True}
     allow_ability = False
     wider_clause = clause
     ability_source = None
@@ -459,6 +482,10 @@ def _spent_payoff_riders(text: str) -> tuple[Optional[dict], Optional[dict]]:
 def counter_mana_riders(text: str) -> tuple[Optional[dict], Optional[dict]]:
     """RULE 106.6: attach conditional payoffs to this mana, not its source's tap."""
     text = text.lower()
+    if _UNCOUNTERABLE_TAIL_PAYOFF_RE.search(text):
+        return {"kind": UNCOUNTERABLE_RIDER_KIND}, None  # the restriction already limits what it is spent on
+    if _UNCOUNTERABLE_IF_PAYOFF_RE.search(text):
+        return {"kind": UNCOUNTERABLE_RIDER_KIND, "instant_or_sorcery": True}, None
     payoff = _spent_payoff_riders(text)
     if payoff != (None, None):
         return payoff
@@ -550,13 +577,10 @@ def is_executed_rider(sentence: str) -> bool:
         return True
     lowered = text.lower()
     if lowered.startswith("spend this mana only"):
-        # RULE 605.3a. "...and that spell can't be countered" is not read by the engine (the restriction is built
-        # from the clause alone), so a restriction that carries it is only half modelled.
-        return (
-            not _CANT_BE_COUNTERED_TAIL_RE.search(lowered.rstrip("."))
-            and _RESTRICTION_CLAUSE_RE.fullmatch(text) is not None
-            and parse_restriction(text) is not None
-        )
+        # RULE 605.3a. A "...and that spell can't be countered" tail is the spend rider `counter_mana_riders` reads.
+        return _RESTRICTION_CLAUSE_RE.fullmatch(text) is not None and parse_restriction(text) is not None
+    if _CANT_PAY_GENERIC_RE.fullmatch(text) or opponents_life_rider(text) is not None:
+        return True
     if _CANT_CAST_NONARTIFACT_RE.fullmatch(text):
         return True
     if _SELF_DAMAGE_SENTENCE_RE.fullmatch(text) or _RAD_SENTENCE_RE.fullmatch(text):
@@ -580,7 +604,18 @@ def is_executed_rider(sentence: str) -> bool:
 
 def mana_riders_executed(effect_text: str) -> bool:
     """Whether every sentence after the leading ``Add`` clause of ``effect_text`` is one the engine executes."""
-    return all(is_executed_rider(sentence) for sentence in split_sentences(effect_text)[1:])
+    sentences = split_sentences(effect_text)
+    # "... N mana of that type instead" is built only over a base ability that picks a land's type (RULE 106.7).
+    picks_type = bool(sentences) and _ANY_TYPE_READABLE_RE.search(sentences[0].lower()) is not None
+    return all(
+        is_executed_rider(sentence) and (picks_type or not _repeats_base_type(sentence))
+        for sentence in sentences[1:]
+    )
+
+
+def _repeats_base_type(sentence: str) -> bool:
+    replacement = instead_rider(sentence)
+    return replacement is not None and INSTEAD_SAME_TYPE_RE.match(replacement.clause) is not None
 
 
 # --- MEC-175: conditions, amount overrides, life, draws and counter exhaustion ----------------------------------------
@@ -666,8 +701,17 @@ _INSTEAD_RE = re.compile(
 )
 #: The replacement clauses `game/mana_abilities` builds a production from: symbols, or a counted any-colour clause.
 _INSTEAD_CLAUSE_RE = re.compile(
-    r"^(?:(?:\{[wubrgc]\})+|(?:\d+ )?mana of any (?:1 |one )?colou?r(?: in your commander's colou?r identity)?)$"
+    r"^(?:(?:\{[wubrgc]\})+|(?:\d+ )?mana of any (?:1 |one )?colou?r(?: in your commander's colou?r identity)?"
+    r"|\d+ mana of that type)$"
 )
+#: Incubation Druid: "add three mana of that type instead" repeats the base ability's own chosen type.
+INSTEAD_SAME_TYPE_RE = re.compile(r"^(?P<n>\d+) mana of that type$")
+
+
+def opponents_life_rider(sentence: str, name: Optional[str] = None) -> Optional[int]:
+    """The life each opponent gains from an "Each opponent gains N life." rider, or ``None``."""
+    match = _OPPONENTS_LIFE_RIDER_RE.match(rider_text(sentence, name))
+    return None if match is None else int(match.group("n"))
 
 
 class InsteadRider(NamedTuple):
@@ -807,6 +851,7 @@ def add_clause_readable(cost_text: str, effect_text: str) -> bool:
         if _REMOVE_X_COUNTERS_COST_RE.search(cost):
             return bool(SELF_COUNTER_X_COST_RE.search(cost) and X_COUNTER_MANA_RE.fullmatch(clause.removeprefix("add ")))
         subject = _X_COMBINATION_SUBJECT_RE.search(clause)
-        if subject is not None and _X_COMBINATION_SUBJECT_READABLE_RE.fullmatch(subject.group("subject")) is None:
+        if (subject is not None and _X_COMBINATION_SUBJECT_READABLE_RE.fullmatch(subject.group("subject")) is None
+                and parse_amount_phrase(subject.group("subject")) is None):
             return False
     return True

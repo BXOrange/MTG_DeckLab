@@ -31,6 +31,7 @@ def matches(rider, spell, state=None):
         not rider.get('multicolored') or len(spell.colors) > 1) and (
         not rider.get('commander') or (spell.is_commander and spell.owner_id == rider['controller_id'])) and (
         not rider.get('legendary') or spell.is_legendary) and (
+        not rider.get('instant_or_sorcery') or spell.is_instant or spell.is_sorcery) and (
         # MEC-175: "a spell with mana value N or greater" (Gilanra) / "a spell with {X} in its mana cost" (Brass
         # Infiniscope, RULE 107.3).
         spell.mana_value >= rider.get('min_mana_value', 0)) and (
@@ -133,7 +134,9 @@ def apply_cast_riders(rules, item, event):
             rider = dict(rider, count=item.x // HALF_X_DIVISOR)  # RULE 107.3: the announced X, halved, rounded down
         elif rider.get('triggered') and rider.get('count') == 'commander_casts':
             rider = dict(rider, count=item.mana_rider_commander_cast_count)
-        if rider['kind'] == 'grant_keyword':
+        if rider['kind'] == 'cant_be_countered':
+            spell.cast_uncounterable = True  # RULE 106.6, applied as the spell is cast
+        elif rider['kind'] == 'grant_keyword':
             grant_entry_keyword(rules.state, spell, rider)  # RULE 611.2a: applied as the spell is cast
         elif rider.get('triggered'):
             effect = ManaRiderEffect(rider, spell, source)

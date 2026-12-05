@@ -1456,6 +1456,8 @@ class LegalActionsMixin:
                     continue
                 if ability.cost.only_before_attackers and not self._before_attackers_declared_ok(player):
                     continue
+                if ability.cost.only_as_instant and self.state.pending_choice is not None:
+                    continue
                 if ability.cost.once_per_turn and ability_index in source.mana_abilities_activated_this_turn:
                     continue
                 # Existence-only check here (no chosen tap_others yet — the
@@ -1483,6 +1485,8 @@ class LegalActionsMixin:
                         for i, opt in enumerate(ability.options)
                     ],
                 }
+                if ability.cost.discard == DISCARD_HAND:
+                    action["discards_hand"] = True  # bots never take this on their own (Lion's Eye Diamond)
                 if ability.x_scaled:
                     # ENG-51: "Add X mana …" (Springjack Pasture) — the board
                     # asks for X like an {X} activated ability.

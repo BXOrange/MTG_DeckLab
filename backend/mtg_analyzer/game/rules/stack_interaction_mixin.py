@@ -383,6 +383,8 @@ class StackInteractionMixin:
                     continue
                 if effect.scope == "creature_spells_you_control" and not is_creature:
                     continue
+                if effect.scope == "noncreature_spells_you_control" and is_creature:
+                    continue
                 if (
                     effect.scope == "creature_or_enchantment_spells_you_control"
                     and not (is_creature or is_enchantment)

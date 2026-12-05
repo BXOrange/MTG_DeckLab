@@ -159,6 +159,8 @@ class ManaMixin:
             raise ValueError(f"{source.name}'s mana ability can only be activated during your turn")
         if cost.only_before_attackers and not self._before_attackers_declared_ok(player):
             raise ValueError(f"{source.name}'s mana ability can only be activated before attackers are declared")
+        if cost.only_as_instant and self.state.pending_choice is not None:
+            raise ValueError(f"{source.name}'s mana ability can only be activated as an instant")
         if cost.once_per_turn and ability_index in source.mana_abilities_activated_this_turn:
             raise ValueError(f"{source.name}'s mana ability has already been activated this turn")
         if not self._can_pay_activation_cost(

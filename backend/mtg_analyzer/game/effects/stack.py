@@ -1089,7 +1089,7 @@ class GrantCantBeCounteredEffect(GameEffect):
     `static_effects` marker on the granting permanent itself, scanned by
     `RulesEngine._is_cant_be_countered` for every spell as it's cast
     (never expires while the permanent is in play). ``scope`` is
-    ``"you"`` (every spell) or ``"creature_spells_you_control"`` (RULE
+    ``"you"`` (every spell), ``"noncreature_spells_you_control"`` or ``"creature_spells_you_control"`` (RULE
     502-area creature-only grants — Rionya/Sarkhan Unbroken-shaped).
     """
 

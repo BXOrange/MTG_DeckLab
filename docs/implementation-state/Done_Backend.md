@@ -279,6 +279,17 @@ life / scry / draw, granted haste and Brass Infiniscope's X payoff (Arena of Glo
 Ancestry via `shares_type_with_commander`). The rest are MEC-175 rows in `singletons.md`. Tests:
 `test_mec175_mana_riders.py`; the BUG-73 / BUG-85 parity tests carry every new field.
 
+Global-deck mana gaps (BUG-91, parser 1158, +12 with the two back faces, 0 lost): a `cant_be_countered`
+spend rider (Delighted Halfling, Cavern of Souls, Boseiju; RULE 106.6); `ActivationCost.only_as_instant`
+(Lion's Eye Diamond, Diamond Lion; refused while a choice is open, and `discards_hand` offers are skipped by
+bots; RULE 602.5e); "N mana of that type instead" repeats the base ability (Incubation Druid);
+`ManaAbility.opponents_gain_life` (Grove of the Burnwillows); filtered "where X is" counts through
+`count_phrase` (Axebane Guardian); restriction kinds `face_up_only` (Overgrown Zealot) and `no_generic_pips`,
+enforced pip by pip in `ManaPool` (Jegantha, hand-authored: its companion line is inert in a starting deck).
+The back faces Benevolent Geist and Tamiyo, Seasoned Scholar added the uncounterable scope
+`noncreature_spells_you_control` and `create_turn_trigger` `duration: your_next_turn` (RULE 611.2b). Tests:
+`test_bug91_global_deck_mana.py`.
+
 ### Mana cost model: Hybrid and Phyrexian mana
 
 - **What:** A real per-symbol mana cost model (`ManaCost.parse` → `ManaSymbol`s tagged generic/variable/color/colorless/hybrid/mono-hybrid/Phyrexian, exposing `payment_opti…

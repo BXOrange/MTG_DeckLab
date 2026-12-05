@@ -117,7 +117,10 @@ def test_the_commanders_color_identity_override_reads_its_count():
 
 def test_an_unreadable_override_condition_or_clause_is_not_claimed():
     assert instead_rider("if the moon is full, add {g}{g} instead.") is None
-    assert instead_rider("if you control 4 or more creatures, add 3 mana of that type instead.") is None
+    # "of that type" needs a base ability that picks a type; over a fixed {G} nothing would repeat (BUG-91).
+    assert not _claimed("{t}: add {g}. if you control 4 or more creatures, add 3 mana of that type instead.")
+    assert _claimed("{t}: add 1 mana of any type that a land you control could produce. "
+                    "if you control 4 or more creatures, add 3 mana of that type instead.")
     assert instead_rider("if you control 4 or more creatures, add {g}{g} instead.") is not None
     assert not is_executed_rider("if you control a flurb, add {g}{g} instead.")
     assert not _claimed("{t}: add {g}. if the moon is full, add {g}{g} instead.")

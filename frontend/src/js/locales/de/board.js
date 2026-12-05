@@ -356,6 +356,8 @@ export default {
   'bd.restrict.creatureSpell': "nur um einen Kreaturenzauber zu wirken",
   'bd.restrict.commanderSpell': "nur für deinen Commander",
   'bd.restrict.legendarySpell': "nur für legendäre Zaubersprüche",
+  'bd.restrict.noGeneric': "nicht für generische Kosten",
+  'bd.restrict.faceUp': "nur zum Aufdecken verdeckter Permanents",
   'bd.restrict.instantSorcery': "nur für Spontanzauber/Hexereien",
   'bd.restrict.typeSpellAbility': "nur für {types}-Zaubersprüche/-Fähigkeiten",
   'bd.restrict.typeSpell': "nur für {types}-Zaubersprüche",
