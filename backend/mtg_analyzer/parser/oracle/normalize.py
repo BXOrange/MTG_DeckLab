@@ -510,7 +510,17 @@ def _fold_first_name_trigger_subject(text: str, name: str) -> str:
     if "," in name or len(words) < 2 or not words[0].isalpha() or not words[0][0].isupper():
         return text
     pattern = re.compile(r"\b((?:When|Whenever|when|whenever) )" + re.escape(words[0]) + _FIRST_NAME_TRIGGER_TAIL)
-    return pattern.sub(lambda m: m.group(1) + SELF, text)
+    text = pattern.sub(lambda m: m.group(1) + SELF, text)
+    # PAR-300: "put a +1/+1 counter on Legolas." -- a clause-final counter recipient can only be the card too.
+    recipient = re.compile(r"\b([Cc]ounters? on )" + re.escape(words[0]) + r"(?=[.,;]|$)", re.MULTILINE)
+    text = recipient.sub(lambda m: m.group(1) + SELF, text)
+    # "Legolas can't be blocked …" / "During your turn, Zurgo has indestructible": the singular verb after a
+    # line-opening name marks the card; read as a subtype ("Legola") it would silently restrict other creatures.
+    subject = re.compile(
+        r"^((?:[Dd]uring your turn, )?)" + re.escape(words[0]) + r"(?= (?:can't|has|attacks|gets|can|doesn't) )",
+        re.MULTILINE,
+    )
+    return subject.sub(lambda m: m.group(1) + SELF, text)
 
 
 #: A given-name-prefix occurrence *not* to fold: preceded by a tribal/scope
@@ -647,6 +657,18 @@ def _fold_each_opponent_dig_that_player(text: str) -> str:
     return _EACH_OPPONENT_DIG_THAT_PLAYER_RE.sub(lambda m: f"{m.group('head')}they have exiled", text)
 
 
+#: PAR-300 / RULE 105.2: "a spell that's white, blue, black, or red" (Quirion Dryad) is "a white, blue, black, or red
+#: spell". Folded before the trigger head is split off, because the relative clause's commas would end the head early.
+_SPELL_COLOR_LIST_RE = re.compile(
+    r"\ba spell that's (?P<colors>(?:white|blue|black|red|green), (?:(?:white|blue|black|red|green), )*or "
+    r"(?:white|blue|black|red|green))\b"
+)
+
+
+def _fold_spell_color_list(text: str) -> str:
+    return _SPELL_COLOR_LIST_RE.sub(lambda m: f"a {m.group('colors')} spell", text)
+
+
 def normalize(text: str, name: Optional[str] = None, keywords: Optional[list[str]] = None) -> str:
     """Canonicalise ``text`` for the segmenter and handler table (docs/09).
 
@@ -677,6 +699,7 @@ def normalize(text: str, name: Optional[str] = None, keywords: Optional[list[str
     text = _NUMBER_WORD_RE.sub(lambda m: _NUMBER_WORDS[m.group(1).lower()], text)
     text = _fold_shared_damage_draw(text)
     text = _fold_each_opponent_dig_that_player(text)
+    text = _fold_spell_color_list(text)
     # Collapse horizontal whitespace only; keep '\n' as the ability separator.
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r" *\n *", "\n", text)

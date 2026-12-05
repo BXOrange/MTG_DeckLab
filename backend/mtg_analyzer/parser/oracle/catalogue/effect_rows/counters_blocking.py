@@ -46,6 +46,7 @@ from .shared import (
     mass_group_params,
     NAMED_COUNTER_KIND,
     PLACEMENT_NAMED_COUNTER_KIND,
+    PLACEMENT_COUNTER_KIND_PATTERN,
     PT_COUNTER_KIND_PATTERN,
     optional_param,
     PT_DELTA,
@@ -528,8 +529,16 @@ _ADD_COUNTER_CHOICE_RE = compile_clause(
 )
 
 
+#: PAR-300 / RULE 122.1, 608.2d: the same resolution-time pick printed without "your choice of" -- "put a +0/+1 counter or
+#: a +1/+0 counter on target creature" (Dwarven Armorer). Every option must spell out its own "counter".
+_ADD_COUNTER_EITHER_RE = compile_clause(
+    rf"put (?P<items>an? {PLACEMENT_COUNTER_KIND_PATTERN} counter or an? {PLACEMENT_COUNTER_KIND_PATTERN} counter)"
+    rf" on (?:{TARGET}|(?P<selfref>{SELF_SUBJECT}))"
+)
+
+
 def _add_counter_choice(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
-    if ' and ' in m.group('items') and not m.group('among'):
+    if ' and ' in m.group('items') and not m.groupdict().get('among'):
         return None
     options = parse_counter_choice_items(m.group("items"))
     if options is None:
@@ -1775,6 +1784,7 @@ ROWS: list[EffectHandler] = [
     EffectHandler("add_counter_pick", _ADD_COUNTER_PICK_RE, _add_counter_pick),
     EffectHandler("add_counter_list", _ADD_COUNTER_LIST_RE, _add_counter_list, reading_aware=True),
     EffectHandler("add_counter_choice", _ADD_COUNTER_CHOICE_RE, _add_counter_choice, reading_aware=True),
+    EffectHandler("add_counter_either", _ADD_COUNTER_EITHER_RE, _add_counter_choice, reading_aware=True),
     EffectHandler("add_counters_up_to_capped", _ADD_COUNTERS_UP_TO_CAPPED_RE, _add_counters_up_to_capped),
     EffectHandler(
         "remove_named_counter_self", _REMOVE_NAMED_COUNTER_SELF_RE, _remove_named_counter_self, reading_aware=True,

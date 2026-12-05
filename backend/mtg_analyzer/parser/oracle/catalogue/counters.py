@@ -64,7 +64,7 @@ def counter_choice_list(kinds: str, *, conjunction: str = 'or') -> str:
     return rf"(?P<items>{item}(?:, {item})*,? {conjunction} {item})"
 
 
-_CHOICE_OPTION_RE = re.compile(r"(?:(?P<n>a|an|\d+) )?(?P<kind>\+1/\+1|[a-z]+(?: strike)?)(?: counters?)?$")
+_CHOICE_OPTION_RE = re.compile(r"(?:(?P<n>a|an|\d+) )?(?P<kind>\+\d/\+\d|[a-z]+(?: strike)?)(?: counters?)?$")
 
 
 def parse_counter_choice_items(items: str) -> Optional[list[dict[str, Any]]]:

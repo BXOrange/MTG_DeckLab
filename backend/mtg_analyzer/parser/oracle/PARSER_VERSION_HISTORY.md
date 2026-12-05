@@ -4100,6 +4100,13 @@ Venerated Loxodon and Zephyr Singer use the convoke receipt.
 "1154": PAR-300 (RULE 702.32, 702.87) — the shared object phrase recognizes
 Fading and Level Up, and group placements accept fade and level counters.
 Parallax Inhibitor and Venerated Teacher filter for the live keyword.
+"1155": PAR-300 (RULE 104.3d, 105.2, 201.5, 502.3, 603.2c, 608.2d) — eight small
+counter families. Poison on the previous target's or damage source's controller; a
+comma-less legendary's first name as counter recipient or line subject (Legolas
+Greenleaf's restriction no longer reads as a "Legola" subtype); damage "to you" or
+to a later-named target equal to the source's counters; "+1/+1 counter on each of
+them" after attack and combat-damage batches; "a spell that's white, blue, black,
+or red"; "don't untap" for standing groups; "a <kind> counter or a <kind> counter".
 ```
 708: PAR-175 M1 -- "you may X. If you do, Y." behind a trigger head stays one `optional` (`peel_optional` keeps the
      "you may" when the peeled body cannot be read and the sentence pair can; RULE 608.2c outcome linkage), and a

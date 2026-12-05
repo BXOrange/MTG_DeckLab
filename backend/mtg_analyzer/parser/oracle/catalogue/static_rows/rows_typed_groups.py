@@ -72,7 +72,8 @@ _CLAUSES: tuple[tuple[str, "re.Pattern[str]"], ...] = tuple(
         ("mana_value_pt", r"(?:has|have) base power and (?:base )?toughness each equal to its mana value"),
         ("mana_value_creature", r"(?:is|are) (?:an? )?(?P<words>[a-z]+(?: [a-z]+)*?) creature with power and toughness "
                                 r"each equal to its mana value"),
-        ("no_untap", r"doesn'?t untap during its controller'?s untap step"),
+        # RULE 502.3: the host singular and the standing-group plural ("don't untap during their controllers' untap steps").
+        ("no_untap", r"(?:doesn'?t|don'?t) untap during (?:its|their) controller(?:'s|s'|s)? untap steps?"),
         ("force_attack", r"attacks? each combat if able"),
         ("quote", r'(?:has|have) "(?P<inner>[^"]+)"'),
         ("addition", rf"(?:is|are) (?:an? )?(?P<words>{_WORD_LIST}) in addition to (?:its|their) other "
@@ -88,7 +89,7 @@ _CLAUSES: tuple[tuple[str, "re.Pattern[str]"], ...] = tuple(
 
 #: A subject head: the verb that opens the predicate. "has"/"have" can sit inside a subject only as part of a "with"
 #: qualifier, which the shared object grammar owns, so the first verb word splits subject from predicate.
-_SPLIT_RE = re.compile(r"^(?P<subject>.+?) (?P<predicate>(?:gets?|has|have|is|are|loses?|attacks?) .+)$")
+_SPLIT_RE = re.compile(r"^(?P<subject>.+?) (?P<predicate>(?:gets?|has|have|is|are|loses?|attacks?|doesn'?t untap|don'?t untap) .+)$")
 #: RULE 303.4 / 301.5: the printed subjects that mean the host of an Aura or Equipment (not a group).
 _ATTACHED_SUBJECT_RE = re.compile(rf"(?:{ATTACHED_SUBJECT_PATTERN})")
 #: A ward cost this grammar can carry: mana symbols or a life payment (RULE 702.21a). Anything longer is not a cost.
@@ -312,8 +313,6 @@ def _build(
             specs.append(EffectSpec("type_change", {
                 "affects": affects, "set_types": [*types, "creature"], "pt_selector": _MANA_VALUE_SELECTOR}))
         elif name == "no_untap":
-            if not attached:
-                return None
             specs.append(EffectSpec("no_untap", {"affects": affects}))
         elif name == "base_toughness":
             # RULE 613.4b: only the toughness is set; the power half keeps its earlier-layer value.

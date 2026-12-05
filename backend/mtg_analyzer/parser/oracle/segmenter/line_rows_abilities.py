@@ -1086,6 +1086,28 @@ def line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
                          **({"limit": True} if limit else {})},
                 optional=optional, raw_text=raw, parser=provenance,
             ), claimed=True)
+        # PAR-300 / RULE 603.2c: "each of them / those creatures" after a batch head is the creatures of that batch,
+        # carried on the firing event (attack heads capture theirs, damage heads list every damage dealer).
+        batch_counters = re.fullmatch(
+            rf"put (?P<count>an?|\d+) (?P<kind>{PLACEMENT_COUNTER_KIND_PATTERN}) counters? "
+            r"on each of (?:them|those creatures)(?P<draw> and draw a card)?\.?", body,
+        ) if event in ("ATTACKERS_DECLARED", "CREATURES_DEALT_COMBAT_DAMAGE_TO_PLAYER") and (
+            "attackers_declared" in head_trigger or "contributors" in head_trigger
+        ) else None
+        if batch_counters is not None:
+            members = (condition or {}).get("filter") if event == "CREATURES_DEALT_COMBAT_DAMAGE_TO_PLAYER" else None
+            effects = [EffectSpec("add_counters", {
+                "amount": count_of(batch_counters["count"]), "kind": batch_counters["kind"].replace("−", "-"),
+                "trigger_contributors": members or True,
+            })]
+            if batch_counters["draw"]:
+                effects.append(EffectSpec("draw", {"count": 1}))
+            return Segment(raw=raw, spec=AbilitySpec(
+                "triggered", effects=effects,
+                trigger={**head_trigger, "event": event, "condition": condition,
+                         **({"limit": True} if limit else {})},
+                optional=optional, raw_text=raw, parser=provenance,
+            ), claimed=True)
         counter_copy = placement_counter_copy(body) if event == 'COUNTER' else None
         if counter_copy is not None:
             # RULE 603.2c: unqualified kinds belong to the whole simultaneous

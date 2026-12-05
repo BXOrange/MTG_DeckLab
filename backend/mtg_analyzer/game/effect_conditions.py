@@ -118,7 +118,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 #: choice against would be a guess baked into a whitelisted vocabulary.
 EFFECT_SUBJECTS: frozenset[str] = frozenset(
     {"target", "previous_target", "previous_player", "previous_subject", "iteration", "created", "remembered",
-     "chosen", "entering", "trigger_subject", "self", "event_player", "damaged_player", "counter_recipient", "revealed",
+     "chosen", "entering", "trigger_subject", "self", "event_player", "damaged_player", "damage_source_controller", "counter_recipient", "revealed",
      "attacked_player", "attacking_player", "trigger_player", "active_player", "first_drawn_this_turn", "chosen_player",
      "enchanted_player", "previous_entry_controller", "defending_player", "former_controller"}
 )
@@ -304,6 +304,10 @@ def subject_of(
     if of == "damaged_player":
         event = getattr(context, "trigger_event", None) or {}
         return _player_by_id(context, event.get("target_id")) if event.get("is_player") else None
+    if of == "damage_source_controller":
+        # RULE 608.2h: "that source's controller" -- the DAMAGE event records it, so it survives the source leaving.
+        event = getattr(context, "trigger_event", None) or {}
+        return _player_by_id(context, event.get("source_controller_id"))
     if of == "event_player":
         # The player the firing event itself names (whoever cast the spell / drew the card).
         event = getattr(context, "trigger_event", None) or {}

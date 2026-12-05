@@ -242,6 +242,8 @@ lose_life_spell_mv_that_player
 add_player_counters_half_x
 add_player_counters
 add_player_counters_selector
+add_player_counters_previous_controller
+add_player_counters_damage_source_controller
 lose_all_player_counters
 rad_counters_equal_dying_power
 you_lose_the_game
@@ -605,6 +607,7 @@ add_named_counter_group
 add_counter_pick
 add_counter_list
 add_counter_choice
+add_counter_either
 add_counters_up_to_capped
 remove_named_counter_self
 add_counters_from_trigger_amount

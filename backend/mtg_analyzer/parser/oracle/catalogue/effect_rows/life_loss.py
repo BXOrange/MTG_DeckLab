@@ -619,6 +619,16 @@ def _add_rad_counters_selector(m: re.Match[str]) -> list[EffectSpec]:
     })]
 
 
+def _add_counters_to_controller_of(referent: str):
+    def build(m: re.Match[str]) -> list[EffectSpec]:
+        return [EffectSpec("add_player_counters", {
+            "amount": _rad_counter_amount(m.group("n")), "kind": m.group("kind"),
+            "player": {"of": referent, "as": "controller"},
+        })]
+
+    return build
+
+
 #: "target player loses all rad counters" (Survivor's Med Kit's RadAway
 #: mode) — the removal sibling, always ``target player`` in practice (no
 #: real card grants this to "you" untargeted), so ``target_kind`` is
@@ -995,6 +1005,19 @@ ROWS: list[EffectHandler] = [
         "add_player_counters_selector",
         compile_clause(rf"(?P<selector>each player|each opponent) gets? (?P<n>a|an|x|\d+) (?P<kind>rad|poison) counters?"),
         _add_rad_counters_selector,
+    ),
+    # PAR-300, RULE 608.2c/h: "Destroy target creature. Its controller gets a poison counter." (Pistus Strike) and
+    # "that source's controller gets a poison counter" (Reaper of Sheoldred) name another object's controller.
+    EffectHandler(
+        "add_player_counters_previous_controller",
+        compile_clause(rf"its controller gets (?P<n>a|an|\d+) (?P<kind>rad|poison) counters?"),
+        _add_counters_to_controller_of("previous_target"),
+        requires=ClauseReading(previous_subject=True),
+    ),
+    EffectHandler(
+        "add_player_counters_damage_source_controller",
+        compile_clause(rf"that source'?s controller gets (?P<n>a|an|\d+) (?P<kind>rad|poison) counters?"),
+        _add_counters_to_controller_of("damage_source_controller"),
     ),
     # "target player loses all rad counters" (Survivor's Med Kit).
     # PAR-169 (kept): no card in the pool reaches this row; covered by tests/test_rad_counters.py (RULE 122 player-counter wipe clause).

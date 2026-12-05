@@ -47,7 +47,7 @@ from .late import register
 #: The recipients an "equal to <count>" damage clause may name: a target, a player, or (PAR-296: Thundercloud Shaman,
 #: Skyreaping, Call Forth the Tempest) a battlefield group "each [non-]<type> [with/without <keyword>] [<scope>]".
 _DAMAGE_RECIPIENT = (
-    r"(?:any target|target [a-z ]+?|each opponent|each player|that player"
+    r"(?:any target|target [a-z ]+?|each opponent|each player|that player|you"
     r"|each (?:other )?(?:non-?[a-z]+ |[a-z]+ )?[a-z]+(?: with(?:out)? [a-z]+)?(?: (?:your opponents|an opponent|you) control)?)"
 )
 
@@ -461,6 +461,9 @@ _AMONG_THOSE_RE = re.compile(
 _SOURCE_SUBJECT_BODY_RE = re.compile(r"^~ (?!.*\btarget (?!(?:[a-z/-]+ )*?[a-z]+s\b))", re.IGNORECASE)
 
 
+_SOURCE_DEALS_RE = re.compile(r"~ deals?", re.IGNORECASE)
+
+
 def _body_it_is_source(body: str) -> bool:
     """Whether "it" in this body's where-X phrase names the source (see `_SOURCE_SUBJECT_BODY_RE`)."""
     return _SOURCE_SUBJECT_BODY_RE.match(body.strip()) is not None
@@ -639,8 +642,13 @@ def _where_x_specs_raw(
         minus = _MINUS_TAIL_RE.search(phrase)
         if minus is not None:
             phrase = phrase[: minus.start()]
+        # PAR-300 / RULE 608.2c: in "~ deals damage equal to the number of counters on it to target X" the pronoun is
+        # printed before any target, so its only antecedent is the dealing source.
+        it_precedes_target = (m.re is _EQUAL_TO_RE and bool(m.group("tail")) and not reading.previous_subject
+                              and _SOURCE_DEALS_RE.fullmatch(m.group("verb")) is not None)
         amount = count_amount(phrase, reading=ClauseReading(
-            self_subject=reading.self_subject or _body_it_is_source(rest), referents=reading.referents_of(TARGET, PLAYER)))
+            self_subject=reading.self_subject or it_precedes_target or _body_it_is_source(rest),
+            referents=reading.referents_of(TARGET, PLAYER)))
         if amount is None and " plus the number of " in phrase:
             # "…the number of caves you control **plus the number of** cave cards in your graveyard" (Calamitous
             # Cave-In): a sum of counts, which the amount grammar reads as one expression.

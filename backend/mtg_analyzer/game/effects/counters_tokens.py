@@ -399,7 +399,8 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
             from .. import combat  # local: combat imports effects lazily
 
             member_filter = self.trigger_contributors if isinstance(self.trigger_contributors, dict) else None
-            for iid in event.get("contributor_ids") or []:
+            # RULE 508.3a / 603.2c: an attack head captures `matching_attacker_ids`, a damage batch lists `contributor_ids`.
+            for iid in event.get("matching_attacker_ids", event.get("contributor_ids")) or []:
                 obj = context.state.find_object(iid)
                 if obj is None or obj not in context.state.battlefield or amount <= 0:
                     continue
