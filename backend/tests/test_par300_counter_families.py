@@ -278,3 +278,54 @@ def test_wiitigo_counts_only_combat_since_the_previous_upkeep(name):
 
     _next_own_upkeep(engine, player)
     assert creature.counters["+1/+1"] == start
+
+
+@pytest.mark.parametrize("choice, expected", [(0, 3), (1, 1)])
+def test_plague_boiler_puts_or_removes_one_counter(choice, expected):
+    engine, player, _ = game()
+    boiler = on_battlefield(engine, player.id, "Plague Boiler")
+    boiler.counters["plague"] = 2
+    player.mana_pool.add_many({"C": 1, "B": 1, "G": 1})
+    index = next(i for i, a in enumerate(boiler.activated_abilities) if "{1}{b}{g}" in str(a.cost).lower()) \
+        if len(boiler.activated_abilities) > 1 else 0
+
+    engine.activate_ability(player, boiler, index)
+    engine.resolve_until_stable()
+    engine.resolve_pending_choice(engine.state.pending_choice["options"][choice]["id"])
+    engine.resolve_until_stable()
+
+    # three counters trigger the Boiler's own sacrifice (its state trigger), so the count is read before it leaves
+    if expected >= 3:
+        assert boiler not in engine.state.battlefield
+    else:
+        assert boiler.counters.get("plague") == expected
+
+
+def test_police_captain_hands_over_only_its_plus_one_counters():
+    engine, player, _ = game()
+    captain = on_battlefield(engine, player.id, "Selfless Police Captain")
+    bear = vanilla(engine, player.id)
+    captain.counters.update({"+1/+1": 2, "shield": 1})
+
+    engine.rules.exile(captain)
+    engine.resolve_until_stable()
+    if engine.state.pending_choice:
+        engine.resolve_pending_choice(bear.instance_id)
+        engine.resolve_until_stable()
+
+    assert bear.counters.get("+1/+1") == 2 and not bear.counters.get("shield")
+
+
+def test_joraga_peach_moves_the_counters_it_had_when_it_was_sacrificed():
+    engine, player, _ = game()
+    peach = on_battlefield(engine, player.id, "Joraga Peach")
+    bear = vanilla(engine, player.id)
+    peach.counters["+1/+1"] = 3
+    player.mana_pool.add_many({"C": 2})
+
+    engine.activate_ability(player, peach, 0, targets=[bear])
+    engine.resolve_until_stable()
+
+    assert peach not in engine.state.battlefield
+    assert bear.counters.get("+1/+1") == 3
+    assert player.life == 23

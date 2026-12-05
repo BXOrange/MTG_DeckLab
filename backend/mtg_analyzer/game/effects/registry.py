@@ -3675,6 +3675,7 @@ EffectRegistry.register(
     lambda p: TransferEventCountersEffect(
         target_kind=p.get("target_kind", "creature"),
         optional=bool(p.get("optional", False)),
+        kind=p.get("kind"),
     ),
 )
 EffectRegistry.register(

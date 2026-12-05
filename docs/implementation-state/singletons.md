@@ -24,6 +24,79 @@ into a real ticket instead of hand-authored alone. Delete a row once its
 card is closed (hand-authored or, having gained a sibling, promoted) —
 same "closing = deleting" discipline as `BACKLOG.md`.
 
+### PAR-300 · isolated counter shapes (64 cards)
+
+Left over when PAR-300 closed (PARSER_VERSION 1157): cards whose only open fragments were counter clauses that no other card shares. Re-run the blocked check before authoring one.
+
+| Card | Gap | Notes |
+| --- | --- | --- |
+| Aether Vial | put a creature card from hand with mana value equal to this artifact's charge counters | {T} activation; popular card |
+| Arwen, Mortal Queen | two counter kinds on both the target and the source in one instruction |  |
+| Beta Ray Bill | first targeting each turn: counter on self and up to one target God |  |
+| Bribe Taker | for each counter kind you control, a repeated optional kind choice |  |
+| Celestial Regulator | chosen creature stays tapped only if you control a creature with a counter |  |
+| Cheering Crowd | adds mana per counter after an optional step |  |
+| Craig Boone, Novac Guard | reflexive damage by quest counters with a redirect option |  |
+| Delif's Cube | delayed unblocked-attacker replacement that places a cube counter |  |
+| Discordant Spirit | counters for each damage dealt to you this turn, opponents' turns only |  |
+| Diseased Vermin | damage by infection counters to a previously damaged opponent |  |
+| Dismantle | move a destroyed artifact's counter total onto your artifact as either kind |  |
+| Drizzt Do'Urden | counters equal to the power difference of a dead creature |  |
+| ED-E, Lonesome Eyebot | attack trigger comparing attacker count with quest counters |  |
+| Energy Vortex | upkeep damage unless the chosen player pays {1} per vortex counter |  |
+| Etched Slith | reflexive counter removal from another permanent or opponent |  |
+| Experiment Kraj | has the activated abilities of each other creature with a +1/+1 counter |  |
+| Faithbound Judge // Sinner's Judgment | back face: three judgment counters make the enchanted player lose |  |
+| Gatewatch Beacon | move a loyalty counter onto an entering planeswalker |  |
+| Giant Beaver | counter on a target creature that saddled it this turn |  |
+| Haldir, Lórien Lieutenant | group pump per +1/+1 counter on the source |  |
+| Infinite Authority | delayed counter if the blocked creature was destroyed this way |  |
+| Invasion of Gobakhan // Lightshield Array | back face: counter on each creature that attacked this turn |  |
+| Invasion of New Capenna // Holy Frazzle-Cannon | back face: counter on the attacker and each creature sharing a type |  |
+| Jhoira, Ageless Innovator | counters then put an artifact with mana value up to that count |  |
+| Kalain, Reclusive Painter | extra entry counters per Treasure mana spent |  |
+| Lesser Werewolf | conditional shrink plus a -0/-1 counter on a blocking/blocked creature |  |
+| Maelstrom Djinn | turned face up: time counters and gains vanishing |  |
+| Magnetic Web | magnet-counter attack and block requirements | two clauses |
+| Monk of the Open Hand | flurry-of-blows ability-word head on a second-spell trigger |  |
+| Musician | grants a music-counter upkeep payment ability if absent |  |
+| Mutated Cultist | cast trigger removing all counters from a permanent or opponent |  |
+| Omarthis, Ghostfire Initiate | manifest as many cards as counters it had |  |
+| Perrie, the Pulverizer | pump by the number of different counter kinds |  |
+| Pious Kitsune | life per devotion counter if a named creature is present |  |
+| Pip-Boy 3000 | perk mode line placing a counter on the equipped creature |  |
+| Quest for the Nihil Stone | hellbent opponent upkeep with a quest-counter threshold |  |
+| Reluctant Role Model | tapped at second main: choose a flying, lifelink or +1/+1 counter |  |
+| Rimefeather Owl | permanents with ice counters are snow |  |
+| Rise and Shine | counters on each artifact that became a creature this way |  |
+| She-Hulk, Wallbreaker | counters on the blocked Hero per blocker |  |
+| Sheltering Ancient | cumulative upkeep paid with a counter on an opponent's creature |  |
+| Sigurd, Jarl of Ravensthorpe | boast: add a lore counter to a target Saga or remove one | untargeted form is built (`put_or_remove_counter`) |
+| Slippery Bogbonder | move any number of counters from among your creatures |  |
+| Sludge Monster | non-Horrors with slime counters lose abilities and become 2/2 |  |
+| Sovereign Okinec Ahau | counters equal to power above base power, per creature |  |
+| Stalwart Successor | first counter placement on each creature per turn |  |
+| Strength of Will | granted damage trigger placing that many counters |  |
+| Strixhaven Stadium | ten point counters: remove all and that player loses |  |
+| Study the Classics | life by the +1/+1 counters on the previous creature |  |
+| Talus Paladin | two independent optional instructions on an Ally entry |  |
+| Tam, the Possibility | proliferate X times by planeswalker types |  |
+| Temporal Distortion | remove all hourglass counters from that player's permanents | upkeep clause |
+| That Which Was Taken | divinity counter on a permanent other than itself |  |
+| The Triumph of Anax | chapter pump by lore counters |  |
+| Toph, Hardheaded Teacher | additional counter when the spell is a Lesson |  |
+| Torrent Sculptor // Flamethrower Sonata | counters equal to half a card's mana value, rounded up |  |
+| Turtle Van | type-gated doubling of +1/+1 counters |  |
+| Unbreakable Formation | addendum counters plus vigilance on the previous group |  |
+| Valgavoth's Onslaught | manifest dread X times, then X counters on each |  |
+| Veiled Ascension | face-down creatures enter with a flying counter |  |
+| Vengeful Villagers | stun counter on the chosen creature after an optional step |  |
+| Voodoo Doll | X defined by pin counters across both abilities |  |
+| Willowdusk, Essence Seer | counters by the greater of life gained or lost |  |
+| Yorvo, Lord of Garenbrig | second counter if the entering creature is bigger |  |
+
+Not queued, outside Commander legality: Aetherflux Car, Autumn Willow and Baron Sengir, B-I-N-G-O, Goblin S.W.A.T. Team, Jumbo Imp, Moth Herb Elixir, Orcish Catapult, Phyrexian Seedling, Takesies // Backsies, Tenacious Pup, The Knight of Weeks, The Spike Cactus, Two by Four, Unclaimed Blessing.
+
 ### Commander Cube (36 cards)
 
 Saved-deck audit on 2026-11-12. Newly found gaps are requested intake; recheck shared parser shapes before treating them as confirmed singletons.

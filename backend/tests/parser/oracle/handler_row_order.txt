@@ -607,6 +607,7 @@ add_named_counter_group
 add_counter_pick
 add_counter_list
 add_counter_choice
+put_or_remove_counter
 add_counter_either
 add_counters_up_to_capped
 remove_named_counter_self

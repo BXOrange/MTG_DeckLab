@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 from .core import GameEffect
 from .counter_distribution import CounterDistributionMixin, schedule_counter_removal
-from .. import copy_mechanics
+from .. import copy_mechanics, effect_conditions
+from ...models.game.events import EventType
 from ..counter_kinds import counter_totals
 from ._runtime import install, register
 
@@ -79,11 +80,16 @@ class BecomePreparedEffect(GameEffect):
 
 
 class TransferEventCountersEffect(GameEffect):
-    """Put each kind of counter from a departing object's snapshot on a target."""
+    """Put each kind of counter from a departing object's snapshot on a target; ``kind`` narrows it to one kind.
+
+    For an activated ability (the source was sacrificed as its cost) the snapshot is the source visit's last known
+    information (RULE 608.2h).
+    """
 
     def __init__(self, target_kind: str = "creature", optional: bool = False,
-                 source: Optional["GameObject"] = None) -> None:
+                 source: Optional["GameObject"] = None, kind: Optional[str] = None) -> None:
         super().__init__(source)
+        self.kind = kind
         self.created = target_kind == "created"
         self.target_spec = None if self.created else TargetSpec(kind=target_kind, optional=optional)
 
@@ -92,9 +98,12 @@ class TransferEventCountersEffect(GameEffect):
                   else (targets[0] if targets else None))
         if target is None:
             return
-        counters = counter_totals((context.trigger_event or {}).get("counters") or {})
-        for kind, amount in counters.items():
-            if int(amount) > 0:
+        event = context.trigger_event
+        snapshot = (event or {}).get("counters")
+        if snapshot is None and (event is None or event.type == EventType.ACTIVATED_ABILITY):
+            snapshot = effect_conditions.source_counters(context, self.source)
+        for kind, amount in counter_totals(snapshot or {}).items():
+            if int(amount) > 0 and self.kind in (None, kind):
                 context.add_counters(target, int(amount), kind, source=self.source)
         context.recompute()
 

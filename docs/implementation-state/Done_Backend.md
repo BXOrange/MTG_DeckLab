@@ -4739,6 +4739,27 @@ threshold (RULE 715.2b). Focused tests: `test_star_trek_one_offs_l.py` and
 
 ### Batch and referenced counter placement
 
+- **Closing the counters package (PAR-300, v1155–v1157):**
+  - Poison can go to the previous object's controller or a damage
+    source's controller (`damage_source_controller` referent).
+  - A legendary naming itself by first name folds to `~` before
+    restrictions and counter references, so it is not read as a subtype.
+  - "Each of them" after a batch attack or combat-damage trigger uses the
+    trigger's contributors.
+  - Standing groups can be kept from untapping (counter-qualified locks).
+  - Counter-kind picks accept any `+N/+N` and the "a K counter or a K
+    counter" wording. "Put or remove a counter" is a resolution choice.
+  - `counter_recipients_action` doubles or goads exactly the creatures
+    that received the placement.
+  - Battle defense counters depend on the battle's protector
+    (`protected_by_opponent`); `combat_since_your_last_upkeep` reads the
+    combat history since the previous upkeep (RULE 506).
+  - Suspended cards' abilities watch every event, not only the upkeep
+    (RULE 113.6k, 702.62b).
+  - `transfer_event_counters` can move one kind only, and reads the last
+    known counters of a source sacrificed as a cost (RULE 608.2h).
+  - Regressions: `test_par300_counter_families.py`.
+
 - **Placement copies and announced distributions (PAR-300):** Copying a
   placement retains the kinds and quantities placed together, the placing
   player, and the recipient's last-known characteristics. A divided spell

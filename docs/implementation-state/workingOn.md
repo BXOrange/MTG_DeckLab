@@ -47,15 +47,3 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
-
-## PAR-300 · Counters
-
-- **Started / last update:** 2026-12-01 / 2026-12-05.
-- **Goal:** Complete the measured `P2 Marken` package and validate its gameplay.
-- **Done:** Player-scoped and measured placement, exact P/T kinds, loyalty/lore, keyword timestamps, counter kind and recipient choices, placement copies, announced and resolving distributions, delayed removal, and counter-gated actions. Placement and movement preserve original zone visits and account for replacements.
-- **Done:** Individual last-counter and batch removal events, exact and optional group payments, counter transfers, paid reanimation (Magnanimous Magistrate), and removal tallies feeding follow-up effects. Confront the Past and Aid the Fallen reuse planeswalker target filters.
-- **Done:** Kicked Jace copies with one starting loyalty, Roalesk's independent proliferations, non-hand cast riders, exact-visit Convoke receipts, and live Fading/Level Up recipient filters. Parser changes are tracked in `PARSER_VERSION_HISTORY.md`.
-- **Verification:** v1154: full backend run with `--full-cache` passed (29,714 passed, 14 skipped). Overall 27,605 / 35,444, Commander-legal 27,041 / 32,595, 40 additional supported cards with zero losses against v1131 on the same pool.
-- **Residue:** The v1154 full-pool scan assigned 231 fragments on 215 cards to `P2 Marken`, with 101 cards assigned only to this package. In-scope clusters include poison counters for previous-object and damage-source controllers. Orcish Catapult is Astral-only and outside Commander, but its random target count, target selection and divisional assignment are still in the full-pool package. Face-up counter replacements are assigned to PAR-302.
-- **Next step:** Continue the controller-scoped poison cluster with Pistus Strike and Reaper of Sheoldred. Keep controller and zone-visit semantics when the source or recipient changes zones.
-- **Validation environment:** Use the isolated card cache and a refreshed raw legality store. The configuration regression requires the example at the default local path in an isolated test checkout. Keep HTTP tests serial. Native Windows can time out in dynamic-analysis multiprocessing.

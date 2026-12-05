@@ -182,14 +182,36 @@ def _add_counters(m: re.Match[str], reading: ClauseReading) -> Optional[list[Eff
 
 
 _TRANSFER_EVENT_COUNTERS_RE = compile_clause(
-    r"put (?:those|its) counters on (?P<optional>up to 1 )?target creature(?P<you> you control)?"
+    r"put (?:(?:those|its) counters|its (?P<ckind>\+1/\+1) counters) on(?:to)? "
+    r"(?P<optional>up to 1 )?target creature(?P<you> you control)?"
 )
 
 
 def _transfer_event_counters(m: re.Match[str]) -> list[EffectSpec]:
-    return [EffectSpec("transfer_event_counters", {
+    params = {
         "target_kind": "creature_you_control" if m.group("you") else "creature",
         "optional": bool(m.group("optional")),
+    }
+    if m.group("ckind"):
+        params["kind"] = m.group("ckind")  # only this kind moves; the others stay behind
+    return [EffectSpec("transfer_event_counters", params)]
+
+
+#: PAR-300 / RULE 122.1, 608.2d: "put a K counter on ~ or remove a [K] counter from it" (Plague Boiler, Jinxed Choker) --
+#: the controller picks one of the two instructions as the ability resolves.
+_PUT_OR_REMOVE_COUNTER_RE = compile_clause(
+    rf"put an? (?P<ckind>{PLACEMENT_COUNTER_KIND_PATTERN}) counter on ~ or remove (?:an? (?P=ckind) counter|1) from it"
+)
+
+
+def _put_or_remove_counter(m: re.Match[str]) -> list[EffectSpec]:
+    kind = m.group("ckind")
+    return [EffectSpec("choose_effect_on_resolution", {
+        "options": [
+            [{"type": "add_counters", "params": {"count": 1, "kind": kind}}],
+            [{"type": "remove_counters", "params": {"self_only": True, "kind": kind, "count": 1}}],
+        ],
+        "descriptions": [f"{kind}-Marke darauflegen", f"{kind}-Marke entfernen"],
     })]
 
 
@@ -1862,6 +1884,7 @@ ROWS: list[EffectHandler] = [
     EffectHandler("add_counter_pick", _ADD_COUNTER_PICK_RE, _add_counter_pick),
     EffectHandler("add_counter_list", _ADD_COUNTER_LIST_RE, _add_counter_list, reading_aware=True),
     EffectHandler("add_counter_choice", _ADD_COUNTER_CHOICE_RE, _add_counter_choice, reading_aware=True),
+    EffectHandler("put_or_remove_counter", _PUT_OR_REMOVE_COUNTER_RE, _put_or_remove_counter),
     EffectHandler("add_counter_either", _ADD_COUNTER_EITHER_RE, _add_counter_choice, reading_aware=True),
     EffectHandler("add_counters_up_to_capped", _ADD_COUNTERS_UP_TO_CAPPED_RE, _add_counters_up_to_capped),
     EffectHandler(

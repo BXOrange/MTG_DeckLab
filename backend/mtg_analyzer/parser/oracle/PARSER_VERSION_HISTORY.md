@@ -4111,6 +4111,9 @@ or red"; "don't untap" for standing groups; "a <kind> counter or a <kind> counte
 families. Battle defense counters by protector; placements followed by doubling or
 goading the actual recipients; abilities of a suspended card (which now watch every
 event, not only the upkeep); "attacked / blocked since your last upkeep".
+"1157": PAR-300 (RULE 122.1, 608.2d/h) — "put a K counter on ~ or remove one from it" is a pick
+made on resolution; "put its +1/+1 counters on target creature" moves only that kind, from the
+leaving object's snapshot or the sacrificed source's last known counters.
 ```
 708: PAR-175 M1 -- "you may X. If you do, Y." behind a trigger head stays one `optional` (`peel_optional` keeps the
      "you may" when the peeled body cannot be read and the sentence pair can; RULE 608.2c outcome linkage), and a
