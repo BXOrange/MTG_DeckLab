@@ -84,7 +84,8 @@ def begin_division(rules, item, after=-1):
     for index, effect, raw, targets in _pools(item):
         if index <= after:
             continue
-        if len(targets) < 2:
+        allows_partial = getattr(effect, 'allow_partial_division', False)
+        if not targets or (len(targets) == 1 and not allows_partial):
             _store(effect, raw, [effect.announced_total] if targets else [])
             continue
         _ask(rules, item, index, effect, targets, [], effect.announced_total)
@@ -119,10 +120,14 @@ def _resume_division(rules, choice, amount):
                                      if pool[0] == choice.get('requirement_index', 0))
     shares = [*choice['shares'], amount]
     remaining = choice['remaining'] - amount
-    if len(shares) < len(targets) - 1:
+    allows_partial = getattr(effect, 'allow_partial_division', False)
+    automatic_last = not allows_partial and len(shares) == len(targets) - 1
+    if automatic_last:
+        shares.append(remaining)
+    if len(shares) < len(targets):
         _ask(rules, item, index, effect, targets, shares, remaining)
         return
-    _store(effect, raw, [*shares, remaining])
+    _store(effect, raw, shares)
     begin_division(rules, item, after=index)
     if rules.state.pending_choice is None:
         queue = rules._pending_trigger_queue

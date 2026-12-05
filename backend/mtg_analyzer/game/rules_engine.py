@@ -270,7 +270,6 @@ class RulesEngine(
         self._pending_keyword_choice: Optional[dict[str, Any]] = None
         #: PAR-140: the "put a counter on a creature you control" pick awaiting its recipient —
         #: see `RulesEngine._request_counter_recipient_choice`.
-        self._pending_counter_recipient: Optional[dict[str, Any]] = None
         #: Backing state for an optional "exile this card. If you do, …"
         #: resolution.  Unlike an activation cost the source can already be
         #: in a graveyard when this is offered (Greenwarden of Murasa), so it
@@ -660,7 +659,8 @@ class RulesEngine(
                 # next individual draw of the already-modified event.
                 if event is not None:
                     self._finish_single_draw(callback["event"].get("player_id"),
-                                             callback["event"].get("first_in_draw_step", False), event)
+                                             callback["event"].get("first_in_draw_step", False), event,
+                                             callback.get("receipt"))
                     if self.state.pending_choice:
                         self.state.pending_choice.setdefault("replacement_tails", []).append(callback)
                         return
@@ -679,7 +679,7 @@ class RulesEngine(
             elif callback["kind"] == "player_loss":
                 self._finish_player_loss_event(callback["player_id"], callback["reason"], event)
             elif callback["kind"] == "single_draw":
-                self._finish_single_draw(callback["player_id"], callback["first_in_draw_step"], event)
+                self._finish_single_draw(callback["player_id"], callback["first_in_draw_step"], event, callback.get("receipt"))
             elif callback["kind"] == "draw_instruction":
                 self._finish_draw_instruction(callback['player_id'], callback['count'], event)
             elif callback["kind"] == "mill":

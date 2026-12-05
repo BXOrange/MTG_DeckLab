@@ -106,10 +106,11 @@ def _apply_changes(rules, frame, selected, choose_delta=False, source=None):
 
 
 class _CounterKindChange(GameEffect):
-    def __init__(self, recipient, kind, choose_delta=False, source=None, amount=1, only_missing=False):
+    def __init__(self, recipient, kind, choose_delta=False, source=None, amount=1, only_missing=False, placement_log=None):
         super().__init__(source)
         self.recipient, self.kind, self.choose_delta, self.amount = recipient, kind, choose_delta, amount
         self.only_missing = only_missing
+        self.placement_log = placement_log
 
     def apply(self, context, targets=None):
         obj = _recipient(context.state, self.recipient)
@@ -125,7 +126,8 @@ class _CounterKindChange(GameEffect):
         elif 'player_id' in self.recipient:
             context.add_player_counters(obj, self.amount, self.kind, source=self.source)
         else:
-            context.add_counters(obj, self.amount, self.kind, source=self.source)
+            context.engine.add_counters(obj, self.amount, self.kind, source=self.source,
+                                        placement_log=self.placement_log)
 
 
 @choice('existing_counter_kind', rule='122.1')

@@ -1182,7 +1182,21 @@ def _pump_previous_selector(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("pump", {"keywords": keywords, "selector": "previous_selector"})]
 
 
+_PUMP_PER_REMOVED_COUNTER_RE = compile_clause(
+    r"for each counter removed this way, ~ gets \+(?P<power>\d+)/\+0 until end of turn"
+)
+
+
+def _pump_per_removed_counter(match: re.Match[str]) -> list[EffectSpec]:
+    return [EffectSpec("pump", {
+        "dynamic_amount": {"kind": "this_way", "tally": "counters_removed_this_way",
+                           "multiply": int(match.group("power"))},
+        "amount_from_count_selector_axis": "power",
+    })]
+
+
 ROWS: list[EffectHandler] = [
+    EffectHandler("pump_per_removed_counter", _PUMP_PER_REMOVED_COUNTER_RE, _pump_per_removed_counter),
     # "target <c1> or <c2> creature gets +N/+M / gains <kw> until end of
     # turn" (the Weaver cycle) — `TargetSpec.colors` OR narrowing; a
     # dedicated row since the shared `TARGET` macro has no colour slot.

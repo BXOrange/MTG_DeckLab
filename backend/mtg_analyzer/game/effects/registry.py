@@ -5,7 +5,7 @@ from .core import EffectRegistry, SetDayNightEffect
 from .amount_payment import AmountPaymentEffect
 from .hand_entry import GroupHandEntryEffect
 from ..targeting import SPELL_FILTER_EXTRA_KEYS
-from .group_counter_movement import MoveGroupCountersEffect
+from .group_counter_movement import MoveGroupCountersEffect, RemoveGroupCountersEffect
 from .existing_counter_kinds import ExistingCounterKindsEffect
 from .placement_counter_copy import CopyPlacedCountersEffect
 from .random_control import RandomNonlandControlEffect
@@ -724,6 +724,7 @@ EffectRegistry.register(
         count_selector=p.get("count_selector"),
         source_only=bool(p.get("source_only", False)), source_incarnation=p.get("source_incarnation"),
         previous_subject=bool(p.get("previous_subject", False)),
+        remember_attached_controller=bool(p.get("remember_attached_controller", False)),
         trigger_related=bool(p.get("trigger_related", False)), related_filter=p.get("related_filter"),
     ),
 )
@@ -1431,6 +1432,7 @@ EffectRegistry.register(
         exile_counters=p.get("exile_counters"),
         then_trigger=p.get("then_trigger"),
         then_trigger_condition=p.get("then_trigger_condition"),
+        then_trigger_exiled_power=bool(p.get("then_trigger_exiled_power")),
     ),
 )
 EffectRegistry.register(
@@ -2079,6 +2081,7 @@ EffectRegistry.register(
         any_number=bool(p.get("any_number", False)),
         total_power_max=p.get("total_power_max"),
         total_mana_value_max=p.get("total_mana_value_max"),
+        counter_choices_on_return=p.get("counter_choices_on_return"),
         shuffle_after=bool(p.get("shuffle_after", False)),
         subtype=p.get("subtype"),
         max_mana_value=p.get("max_mana_value"),
@@ -2264,6 +2267,7 @@ EffectRegistry.register(
         x_color=p.get("x_color"),
         x_from_trigger_event=p.get("x_from_trigger_event"),
         pay_life_x=bool(p.get("pay_life_x", False)),
+        remove_counter_kind_for_x=p.get("remove_counter_kind_for_x"),
         x_cap_from_trigger_event=p.get("x_cap_from_trigger_event"),
         x_cap_selector=p.get("x_cap_selector"),
     ),
@@ -2959,6 +2963,7 @@ EffectRegistry.register(
         reference=p.get("reference"),
         all_or_nothing=bool(p.get("all_or_nothing", False)),
         record_referent=bool(p.get("record_referent", False)),
+        requires_source_permanent=bool(p.get("requires_source_permanent")),
     ),
 )
 EffectRegistry.register(
@@ -3622,7 +3627,13 @@ EffectRegistry.register(
     "add_counters",
     lambda p: AddCountersEffect(
         division=p.get('division'), division_required=bool(p.get('division_required')),
+        include_required_source=bool(p.get('include_required_source')),
+        remove_allocated_at=p.get('remove_allocated_at') if p.get('remove_allocated_at') in ('end', 'cleanup') else None,
+        delayed_removal_count=max(0, int(p.get('delayed_removal_count', 0)))
+        if p.get('remove_allocated_at') in ('end', 'cleanup') else None,
         announced_total=p.get('announced_total'),
+        announced_amount=p.get('announced_amount'),
+        allow_partial_division=bool(p.get('allow_partial_division')),
         amount=p.get("amount", p.get("count", 1)),
         target_kind=p.get("target_kind"),
         kind=p.get("kind", "+1/+1"),
@@ -3648,6 +3659,7 @@ EffectRegistry.register(
         previous_selector=bool(p.get("previous_selector", False)),
         group=p.get("group"),
         kind_options=p.get("kind_options"),
+        random_missing_kind=bool(p.get("random_missing_kind")),
         choose_existing_kind=bool(p.get("choose_existing_kind", False)),
         choose_one=bool(p.get("choose_one", False)),
         group_other=bool(p.get("group_other", False)),
@@ -3911,6 +3923,7 @@ EffectRegistry.register(
         target_optional=bool(p.get("target_optional", p.get("optional", False))),
         set_power=p.get("set_power"),
         set_toughness=p.get("set_toughness"),
+        set_loyalty=p.get("set_loyalty"),
         set_colors=p.get("set_colors"),
         add_colors=p.get("add_colors"),
         extra_temp_keywords=p.get("extra_temp_keywords"),
@@ -4026,6 +4039,10 @@ EffectRegistry.register(
         max_casts=p.get("max_casts"), rest_to_bottom=bool(p.get("rest_to_bottom", False)),
         face_down_pool=bool(p.get("face_down_pool", False)), life_payment=bool(p.get("life_payment", False)),
     ),
+)
+EffectRegistry.register(
+    "draw_reveal_one_then",
+    lambda p: DrawRevealOneThenEffect(then=p.get("then", [])),
 )
 EffectRegistry.register(
     "draw_reveal_cast_one_free",
@@ -4294,7 +4311,8 @@ EffectRegistry.register(
     # Inert-shaped "remove up to N counters") switches to the interactive
     # chosen-amount shape instead — see `RemoveCountersEffect`.
     "remove_counters",
-    lambda p: RemoveCountersEffect(
+    lambda p: RemoveGroupCountersEffect(p["group"], p["kind"], p.get("max_count"), bool(p.get("exact_group")))
+    if p.get("group") is not None else RemoveCountersEffect(
         target_kind=p.get("target_kind"), max_count=p.get("max_count"),
         draw_per_removed=bool(p.get("draw_per_removed", False)),
         self_only=bool(p.get("self_only", False)), kind=p.get("kind"),

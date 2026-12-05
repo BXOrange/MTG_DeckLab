@@ -597,6 +597,18 @@ CREATURE_FILTER_KEYWORD_WORDS: dict[str, str] = {
 #: ``suffix`` so the same fragment can appear twice in one regex (a compound
 #: "with power 4 or greater and flying" filter — two independent clauses
 #: joined by "and", RULE 115/601.2c) without a group-name collision.
+def creature_counter_filter_phrase(suffix: str) -> str:
+    """The RULE 122 counter qualification, shared by one- and two-target effects."""
+    return rf"(?:a (?P<ctrkind{suffix}>-1/-1|\+1/\+1) counter on it|a (?P<ctrany{suffix}>counter) on it)"
+
+
+def creature_counter_filter(groups: dict, suffix: str) -> Optional[dict]:
+    kind = groups.get(f"ctrkind{suffix}")
+    if kind:
+        return {"has_counter_kind": kind}
+    return {"has_counter": True} if groups.get(f"ctrany{suffix}") else None
+
+
 def _creature_filter_clause(suffix: str) -> str:
     return (
         rf"power (?P<pwr{suffix}>\d+|x) or (?P<pwr_cmp{suffix}>greater|less)"
@@ -605,8 +617,7 @@ def _creature_filter_clause(suffix: str) -> str:
         # "with a -1/-1 counter on it" (Liliana, Death Wielder's -3 —
         # `TargetSpec.creature_filter` ``has_counter_kind``) / the kindless
         # "with a counter on it" (``has_counter``). Longer alternative first.
-        rf"|a (?P<ctrkind{suffix}>-1/-1|\+1/\+1) counter on it"
-        rf"|a (?P<ctrany{suffix}>counter) on it"
+        rf"|{creature_counter_filter_phrase(suffix)}"
     )
 
 
@@ -616,7 +627,7 @@ def _creature_filter_clause(suffix: str) -> str:
 #: clauses (the real-card ceiling found so far); a third would need a third
 #: suffixed group set.
 CREATURE_FILTER_SUFFIX = (
-    rf"with (?:{_creature_filter_clause('')})"
+    rf"(?:with|that has) (?:{_creature_filter_clause('')})"
     rf"(?: and (?:with )?(?:{_creature_filter_clause('2')}))?"
 )
 
@@ -654,11 +665,7 @@ def _creature_quality_filter_clause(groups: dict, suffix: str) -> Optional[dict]
         return {"min_toughness": n} if groups[f"tough_cmp{suffix}"] == "greater" else {"max_toughness": n}
     if groups.get(f"kw{suffix}"):
         return {"keyword": CREATURE_FILTER_KEYWORD_WORDS[groups[f"kw{suffix}"]]}
-    if groups.get(f"ctrkind{suffix}"):
-        return {"has_counter_kind": groups[f"ctrkind{suffix}"]}
-    if groups.get(f"ctrany{suffix}"):
-        return {"has_counter": True}
-    return None
+    return creature_counter_filter(groups, suffix)
 
 
 def creature_quality_filter(m: re.Match[str]) -> Optional[dict]:
@@ -1299,6 +1306,7 @@ _GROUP = (
     # (Iroh, Dragon of the West) — a counter-presence filter on the
     # controller-scoped creature set; tried before the bare
     # "each creature you control" alternative below.
+    r"|(?:all )?creatures you control with counters on them"
     r"|each creature you control with a counter on it"
     # PAR-74: "each other creature you control gets …" (Kodama of the South
     # Tree) — the distributive-singular phrasing of "other creatures you

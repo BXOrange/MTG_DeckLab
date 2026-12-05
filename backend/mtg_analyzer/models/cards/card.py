@@ -593,6 +593,7 @@ class Card:
         set_colors: Optional[list[str]] = None,
         add_ability_lines: Optional[list[str]] = None,
         remove_keywords: Optional[list[str]] = None,
+        set_loyalty: Optional[int] = None,
     ) -> "Card":
         """This card's *copiable values* (RULE 706.2), as a fresh `Card`.
 
@@ -732,7 +733,7 @@ class Card:
             is_land=self.is_land,
             power=power,
             toughness=toughness,
-            loyalty=self.loyalty,
+            loyalty=self.loyalty if set_loyalty is None else set_loyalty,
             defense=self.defense,
             vehicle_power=vehicle_power,
             vehicle_toughness=vehicle_toughness,

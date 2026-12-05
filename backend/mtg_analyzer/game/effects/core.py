@@ -611,12 +611,14 @@ class GameContext:
         add_ability_lines: Optional[list[str]] = None,
         remove_keywords: Optional[list[str]] = None,
         only_types: Optional[list[str]] = None,
+        set_loyalty: Optional[int] = None,
     ) -> list[Any]:
         # Returns what it made, same as `create_token` — see `created_objects`.
         return self.engine.copy_permanent(
             controller_id, source, count,
             add_types=add_types, add_subtypes=add_subtypes, not_legendary=not_legendary,
             set_power=set_power, set_toughness=set_toughness, set_colors=set_colors, add_keywords=add_keywords,
+            set_loyalty=set_loyalty,
             add_colors=add_colors, on_created=on_created, add_ability_lines=add_ability_lines,
             remove_keywords=remove_keywords, only_types=only_types,
         )

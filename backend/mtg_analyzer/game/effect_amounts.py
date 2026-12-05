@@ -711,6 +711,12 @@ def _base(
         return 0  # a battle, or something with no defensive stat
 
     if kind == "x_paid":
+        # RULE 107.3m / 608.2h: a permanent's ability retains the X from
+        # its original battlefield visit if that permanent has left.
+        visit = getattr(context, "resolving_source_incarnation", None)
+        if (source is not None and subject is source and visit is not None
+                and visit != source.zone_incarnation):
+            subject = context.state.zone_visit_sources.get((source.instance_id, visit))
         return int(getattr(subject, "x_paid", 0) or 0)
 
     if kind == "counters_removed_as_cost":

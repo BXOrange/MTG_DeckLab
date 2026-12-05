@@ -12,7 +12,8 @@ from . import effect_conditions
 
 
 def _walk(effects):
-    from .effects.composition import IfElseEffect, _build
+    from .effects.composition import IfElseEffect
+    from .effects.game_status import ConditionalEffect
 
     for effect in effects:
         if isinstance(effect, IfElseEffect):
@@ -21,6 +22,10 @@ def _walk(effects):
                 specs = effect.then_specs if decided else effect.else_specs
                 yield from _walk_specs(specs, effect.source)
                 continue
+        elif isinstance(effect, ConditionalEffect):
+            if effect_conditions.announced_state(effect.condition, effect.source) is not False:
+                yield from _walk([effect.inner])
+            continue
         elif hasattr(effect, 'inner_specs'):
             yield from _walk_specs(effect.inner_specs, effect.source)
             continue
@@ -100,12 +105,20 @@ def _copy_effect(effect):
             setattr(cloned, field, copy.deepcopy(getattr(effect, field)))
     if isinstance(getattr(effect, 'effects', None), list):
         cloned.effects = [_copy_effect(child) for child in effect.effects]
+    from .effects.game_status import ConditionalEffect
+    if isinstance(effect, ConditionalEffect):
+        cloned.inner = _copy_effect(effect.inner)
     return cloned
 
 
 def preserve_bound_announcements(effect):
     """Keep private parser specs in sync with announced runtime operands."""
+    from .effects.game_status import ConditionalEffect
+
     children = getattr(effect, 'effects', []) or []
+    if isinstance(effect, ConditionalEffect):
+        children = [effect.inner]
+        effect.target_spec = effect.inner.target_spec
     for child in children:
         preserve_bound_announcements(child)
     bound = getattr(effect, '_bound_spec', None)

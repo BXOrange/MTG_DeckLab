@@ -173,6 +173,10 @@ def peel_optional(body: str) -> tuple[str, bool]:
             # PAR-208: a mandatory-action outcome chain (`seq` + ``if_you_do_from``) reading the peeled remainder is
             # the same unit "you may <action>. If you do, ..." already had as one `optional` node.
             if rest_specs is None or (
+                rest.startswith(("remove a ", "remove an "))
+                and len(rest_specs) == 1
+                and rest_specs[0].type == "choose_objects"
+            ) or (
                 len(rest_specs) == 1 and rest_specs[0].type == "seq" and "if_you_do_from" in rest_specs[0].params
                 and re.search(r"\.\s+if you do\b", rest, re.I)
             ):

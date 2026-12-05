@@ -701,6 +701,7 @@ class ReturnFromGraveyardEffect(GameEffect):
         any_number: bool = False,
         total_power_max: Optional[int] = None,
         total_mana_value_max: Optional[int] = None,
+        counter_choices_on_return: Optional[list[dict[str, Any]]] = None,
         shuffle_after: bool = False,
         subtype: Optional[str] = None,
         haste: bool = False,
@@ -742,6 +743,7 @@ class ReturnFromGraveyardEffect(GameEffect):
         exclude_sacrificed: bool = False,
     ) -> None:
         super().__init__(source)
+        self.counter_choices_on_return = list(counter_choices_on_return or [])
         self.target = target
         #: RULE 205.3m: the mass mode's creature-type *union* ("all Klingon and Warrior creature cards"): a card
         #: qualifies when it has any listed type (`subtype` is the single-type form).
@@ -1085,7 +1087,12 @@ class ReturnFromGraveyardEffect(GameEffect):
                 options['attach_to'] = (host.instance_id, host.zone_incarnation)
             else:
                 cards = [obj for obj in cards if context.engine._attachment_kind(obj) != 'enchant']
-        after = []
+        from .counters_tokens import AddCountersEffect
+
+        after = [AddCountersEffect(
+            amount=choice["count"], kind=choice["kind"], source=self.source,
+            previous_subject=True, previous_group=True, choose_one=True,
+        ) for choice in self.counter_choices_on_return]
         if self.haste:
             after.append(GrantUntilEffect(static={'type': 'grant_keyword', 'params': {'keywords': ['haste']}},
                 duration='end_of_turn', target_kind=None, previous_subject=True, source=self.source))
@@ -1364,6 +1371,10 @@ class ReturnFromGraveyardEffect(GameEffect):
             target = context.state.find_object(obj_id) if obj_id is not None else None
             if target is None or getattr(target, "zone", None) != Zone.GRAVEYARD:
                 return  # the card must still be in a graveyard (RULE 400.7: otherwise it is a new object)
+            if self.trigger_subject_key == "instance_id":
+                visit = (context.trigger_event or {}).get("graveyard_incarnation")
+                if visit is not None and target.zone_incarnation != visit:
+                    return
             self._apply_one(context, target)
             return
         if self.count_selector or self.target_spec.any_number or self.target_spec.effective_count != 1:

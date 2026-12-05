@@ -11,9 +11,9 @@ from ..catalogue.cost_text import scan_cost_text
 from ..catalogue.count_phrase import parse_amount_phrase
 from ..catalogue.clause_primitives import ACTION_ONCE_PER_TURN_MARKER, ACTIVATE_ONLY_ONCE_MARKER
 from ..catalogue.flicker_sequences import delayed_dying_return_specs
-from ..catalogue.effect_rows.shared import DEFENDING_PLAYER_COMBAT_EVENTS
+from ..catalogue.effect_rows.shared import DEFENDING_PLAYER_COMBAT_EVENTS, PLACEMENT_COUNTER_KIND_PATTERN
 from ..catalogue.effect_rows.delayed_steps import DELAYED_STEP_LINE_RE
-from ..catalogue.effect_rows.end_of_combat import END_COMBAT_STEP, NEEDS_BLOCK_HEAD
+from ..catalogue.effect_rows.end_of_combat import END_COMBAT_STEP, NEEDS_BLOCK_HEAD, next_end_step_self_counter_specs
 from ..catalogue.effect_rows.pump_stats import DELAYED_SAC_EXILE_TAIL_RE
 from ..catalogue.placement_counter_copy import placement_counter_copy
 from ..catalogue.referent_condition import parse_referent_condition
@@ -488,6 +488,58 @@ _END_OF_COMBAT_TRIGGER_RE = re.compile(
 )
 
 
+_DEATH_TALLY_ALLOCATION_RE = re.compile(
+    r"^you gain that much life and (?P<pool>distribute that many .+)$"
+)
+
+
+def _death_tally_allocation(body: str, gate: Optional[dict[str, Any]]) -> Optional[list[EffectSpec]]:
+    """RULE 608.2h: both instructions use one count of the deaths named by the gate."""
+    if not gate or gate.get("kind") != "event_this_turn" or gate.get("trigger", {}).get("event") != "DIES":
+        return None
+    match = _DEATH_TALLY_ALLOCATION_RE.fullmatch(body)
+    if match is None:
+        return None
+    pool_text = match.group("pool").replace("distribute that many ", "distribute 1 ", 1)
+    pool_specs = parse_effect_body(pool_text)
+    if not pool_specs or len(pool_specs) != 1:
+        return None
+    pool = pool_specs[0]
+    if pool.type != "add_counters" or not pool.params.get("group") or not pool.params.get("divided"):
+        return None
+    return [EffectSpec("bind", {
+        "name": "deaths",
+        "amount": {"kind": "event_count", "trigger": gate["trigger"]},
+        "effects": [
+            EffectSpec("gain_life", {"amount": "$deaths"}).to_dict(),
+            EffectSpec(pool.type, {**pool.params, "count": "$deaths"}).to_dict(),
+        ],
+    })]
+
+
+_LIFE_GAIN_PARTIAL_ALLOCATION_RE = re.compile(r"^distribute up to that many (?P<pool>.+)$")
+
+
+def _life_gain_partial_allocation(body: str, gate: Optional[dict[str, Any]]) -> Optional[list[EffectSpec]]:
+    """RULE 603.3d / 601.2d: the life tally caps the announced shares without requiring the whole pool."""
+    if gate != {"kind": "gained_life_this_turn"}:
+        return None
+    match = _LIFE_GAIN_PARTIAL_ALLOCATION_RE.fullmatch(body)
+    if match is None:
+        return None
+    effects = parse_effect_body(f"distribute 1 {match.group('pool')}")
+    if not effects or len(effects) != 1:
+        return None
+    effect = effects[0]
+    if effect.type != "add_counters" or not effect.params.get("target_kind") or not effect.params.get("divided"):
+        return None
+    return [EffectSpec(effect.type, {
+        **effect.params,
+        "amount": {"kind": "count_selector", "selector": "life_gained_this_turn"},
+        "allow_partial_division": True,
+    })]
+
+
 def line_phase_trigger(ctx: LineContext) -> Optional[Segment]:
     raw = ctx.raw
     provenance = ctx.provenance
@@ -631,6 +683,9 @@ def line_phase_trigger(ctx: LineContext) -> Optional[Segment]:
                 effects = step_player_difference_specs(body) or active_player_phase_body(body) or parse_effect_body(body, reading=phase_reading)
         else:
             effects = step_player_difference_specs(body) or active_player_phase_body(body) or parse_effect_body(body, reading=phase_reading)
+        if effects is None:
+            effects = (_death_tally_allocation(body, phase_active_if)
+                       or _life_gain_partial_allocation(body, phase_active_if))
         if effects is None and phase_active_if is None:
             # RULE 603.4: any other leading "if `<state>`," of a phase trigger is an intervening
             # if too — read through the shared state-predicate vocabulary (`static_condition`)
@@ -760,14 +815,25 @@ def line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
             r"a (?P<kind>time) counter is removed from (?:~|this card) while it'?s exiled",
             cond_text.strip(), re.IGNORECASE,
         )
-        if counter_removed:
+        # RULE 603.2c: the counter primitive emits a separate event for each counter removed.
+        battlefield_counter_removed = re.fullmatch(
+            rf"(?:an?|(?P<last>the last)) (?P<kind>{PLACEMENT_COUNTER_KIND_PATTERN}) counter is removed from ~",
+            cond_text.strip(),
+        )
+        removal = counter_removed or battlefield_counter_removed
+        if removal:
             body, optional = peel_optional(trig.group("body"))
             effects = parse_effect_body(body, reading=ClauseReading(self_subject=True))
+            if effects is None and battlefield_counter_removed:
+                effects = next_end_step_self_counter_specs(body)
             if effects is None:
                 return Segment(raw=raw)
+            filters = {"kind": removal.group("kind").lower().replace("−", "-"),
+                       "zone": "exile" if counter_removed else "battlefield"}
+            if battlefield_counter_removed and battlefield_counter_removed.group("last"):
+                filters["last_of_kind"] = True
             spec = AbilitySpec("triggered", effects=effects,
-                trigger={"event": "COUNTER_REMOVED", "condition": {"subject": "self"},
-                         "filter": {"kind": counter_removed.group("kind").lower(), "zone": "exile"}},
+                trigger={"event": "COUNTER_REMOVED", "condition": {"subject": "self"}, "filter": filters},
                 optional=optional, raw_text=raw, parser=provenance)
             return Segment(raw=raw, spec=spec, claimed=True)
 
@@ -1057,6 +1123,25 @@ def line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
         )
         if damage_pronoun is not None and damage_pronoun.group("obj") and not recipient_delayed:
             return Segment(raw=raw)
+        measured_counter_return = re.fullmatch(
+            r"if its mana value was (?P<minimum>\d+) or greater, you may remove that many "
+            r"(?P<kind>[a-z]+) counters from ~\.\s*if you do, return that card to the battlefield "
+            r"under its owner's control\.?", body,
+        ) if event == "DIES" and (condition or {}).get("subject") == "group" else None
+        if measured_counter_return is not None:
+            returning = EffectSpec("return_from_graveyard", {"trigger_subject_key": "instance_id"})
+            payment = EffectSpec("pay_cost_then", {
+                "remove_counter_kind_for_x": measured_counter_return.group("kind"),
+                "x_from_trigger_event": "mana_value", "effects": [returning.to_dict()],
+            }, condition={"kind": "source_on_battlefield"})
+            filters = dict(head_trigger.get("filter") or {})
+            minimum = int(measured_counter_return.group("minimum"))
+            filters["event_minimums"] = {**filters.get("event_minimums", {}), "mana_value": minimum}
+            return Segment(raw=raw, spec=AbilitySpec(
+                "triggered", effects=[payment],
+                trigger={**head_trigger, "event": event, "condition": condition, "filter": filters},
+                raw_text=raw, parser=provenance,
+            ), claimed=True)
         death_counter_branch = (
             LEAVING_COUNTER_IF_ELSE_RE.fullmatch(body)
             if event == "DIES" and (condition or {}).get("subject") == "self"

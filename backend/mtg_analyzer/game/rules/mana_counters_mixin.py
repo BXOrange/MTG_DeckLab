@@ -604,6 +604,7 @@ class ManaCountersMixin:
     def add_counters(
         self, obj: GameObject, amount: int, kind: str = "+1/+1", source: Optional[GameObject] = None,
         *, as_enters: bool = False, placer_id: Optional[str] = None,
+        placement_log: Optional[list[tuple[int, int, str, int]]] = None,
     ) -> None:
         """Put ``amount`` counters of ``kind`` on ``obj`` (RULE 122).
 
@@ -655,12 +656,15 @@ class ManaCountersMixin:
             snapshot = dict(instance_id=obj.instance_id, kind=kind,
                             zone=obj.zone.value, zone_incarnation=obj.zone_incarnation,
                             controller_id=obj.owner_id if obj.zone == Zone.EXILE else obj.controller_id)
-            for _ in range(removed):
-                self.state.fire_event(GameEvent(EventType.COUNTER_REMOVED, **snapshot))
+            emptied = removed > 0 and before == removed
+            for index in range(removed):
+                self.state.fire_event(GameEvent(
+                    EventType.COUNTER_REMOVED, last_of_kind=emptied and index == removed - 1, **snapshot,
+                ))
             if removed:
                 # RULE 122.6 / 603.2c: "N or more counters are removed" reads the whole removal, once.
                 self.state.fire_event(GameEvent(EventType.COUNTERS_REMOVED, amount=removed, **snapshot))
-            if removed and kind == "time" and before == removed and obj.zone in (Zone.BATTLEFIELD, Zone.EXILE):
+            if emptied and kind == "time" and obj.zone in (Zone.BATTLEFIELD, Zone.EXILE):
                 self.state.fire_event(GameEvent(EventType.LAST_TIME_COUNTER_REMOVED, **snapshot))
             return
 
@@ -691,6 +695,7 @@ class ManaCountersMixin:
             "kind": "permanent_counters", "instance_id": obj.instance_id,
             "visit": obj.zone_incarnation, "counter_kind": kind, "amount": amount,
             "object": obj,  # prospective entrants may not be in a zone yet
+            "placement_log": placement_log,
             # Entry counters belong to the upcoming battlefield visit (RULE
             # 122.6), not the stack/graveyard visit used to prepare entry.
             "history_incarnation": obj.zone_incarnation + int(as_enters and obj.zone != Zone.BATTLEFIELD),
@@ -711,7 +716,11 @@ class ManaCountersMixin:
             obj.plus_one_counters += amount
         else:
             obj.add_counters(kind, amount)
-        if obj.counters.get(kind, 0) > before:
+        placed = obj.counters.get(kind, 0) - before
+        if placed > 0:
+            placement_log = receipt.get("placement_log")
+            if placement_log is not None:
+                placement_log.append((obj.instance_id, obj.zone_incarnation, kind, placed))
             # RULE 613.7c: placing another counter refreshes the timestamp
             # of every counter of that kind, including counters already here.
             obj.counter_timestamps[kind] = self.state.next_timestamp()
@@ -882,55 +891,59 @@ class ManaCountersMixin:
         self.check_state_based_actions()
 
     def _request_counter_recipient_choice(
-        self, effect: AddCountersEffect, amount: int, candidates: list[GameObject]
+        self, effect: AddCountersEffect, amount: int, candidates: list[GameObject], *, keep_pool: bool = False,
     ) -> None:
-        """"Put a menace counter on a creature you control" (RULE 122.1 — PAR-140): the effect's
-        controller picks which eligible permanent receives the counters. Degenerate cases resolve
-        without asking (the `bolster`/`populate` idiom): nobody eligible → nothing, exactly one →
-        straight onto it. Otherwise a `counter_recipient` `pending_choice`, answered by
-        `_resume_counter_recipient`."""
-        controller_id = getattr(effect.source, "controller_id", None)
-        if controller_id is None or amount <= 0 or not candidates:
+        """Choose a recipient at resolution without targeting (RULE 608.2d)."""
+        from ..effects.core import _controller_of
+
+        controller = _controller_of(effect.source, self.context)
+        if controller is None or amount <= 0 or not candidates:
             return
-        source = effect.source
         if len(candidates) == 1:
-            self.add_counters(candidates[0], amount, effect.kind, source=source)
+            self.add_counters(candidates[0], amount, effect.kind, source=effect.source)
             return
-        self._pending_counter_recipient = {
-            "kind": effect.kind, "amount": amount, "source": source,
-            "candidate_ids": [o.instance_id for o in candidates],
-            # The remainder of the resolution parks at this depth once the choice is open.
-            "deferred_depth": len(self.state.deferred_effects),
-        }
         self.open_choice({
             "kind": "counter_recipient",
-            "player_id": controller_id,
+            "player_id": controller.id,
             "prompt": f"Auf welches Permanent {amount}× {effect.kind}-Marke(n)?",
             "options": [
                 {"id": str(o.instance_id), "label": o.name, "instance_id": o.instance_id}
                 for o in candidates
             ],
+            "recipient_frame": {
+                "kind": effect.kind, "amount": amount,
+                "source_id": getattr(effect.source, "instance_id", None),
+                "candidate_visits": [(obj.instance_id, obj.zone_incarnation) for obj in candidates],
+                "deferred_depth": len(self.state.deferred_effects),
+                "keep_pool": keep_pool,
+            },
         })
+
     @continuations.choice("counter_recipient", answer=continuations.ANSWER_INT, rule="122.1")
     def _resume_counter_recipient(self, choice: dict[str, Any], instance_id: Optional[int]) -> None:
-        """Answer a pending `counter_recipient` choice. Mandatory (no decline option), so a missing
-        or unknown answer takes the first eligible permanent, like every other mandatory pick."""
-        pending, self._pending_counter_recipient = self._pending_counter_recipient, None
+        """Resolve the mandatory choice on the original battlefield visit."""
+        pending = choice.get("recipient_frame")
         if pending is None:
             return
-        ids = pending["candidate_ids"]
-        chosen_id = instance_id if instance_id in ids else ids[0]
-        chosen = self._object_by_instance_id(chosen_id)
-        if chosen is not None and chosen in self.state.battlefield:
-            self.add_counters(chosen, pending["amount"], pending["kind"], source=pending["source"])
-            # RULE 608.2h: "Put three +1/+1 counters on a Cave you control. It becomes ..." -- the parked remainder
-            # (which sits at the depth recorded when the choice opened) reads the pick as "it".
+        candidates = [
+            obj for iid, visit in pending["candidate_visits"]
+            if (obj := self.state.find_object(iid)) is not None
+            and obj in self.state.battlefield and obj.zone_incarnation == visit
+        ]
+        if not candidates:
+            return
+        chosen = next((obj for obj in candidates if obj.instance_id == instance_id), candidates[0])
+        source = self.state.find_object(pending["source_id"])
+        self.add_counters(chosen, pending["amount"], pending["kind"], source=source)
+        if not pending["keep_pool"]:
+            # An ordinary singular pick becomes the referent of a later "it".
             depth = pending["deferred_depth"]
             if len(self.state.deferred_effects) > depth:
                 frame = self.state.deferred_effects[depth]
                 if frame.get("kind", self.DEFERRED_TAIL) == self.DEFERRED_TAIL:
                     frame["previous_targets"] = [chosen]
-        self.check_state_based_actions()
+            self.check_state_based_actions()
+
     def bolster(
         self, player: Player, amount: int, source: Optional[GameObject] = None
     ) -> None:
@@ -1192,10 +1205,14 @@ class ManaCountersMixin:
         if choice.get("counter_kind"):
             kind = choice["counter_kind"]
             take = min(amount, _counter_totals(target).get(kind, 0))
-            self._remove_target_counters(target, -take, kind)
+            self._remove_target_counters(target, -take, kind, resuming=True)
             return
-        self._continue_remove_counters(target, amount, self.state.player_by_id(choice["player_id"]))
-    def _remove_target_counters(self, target: Union[GameObject, Player], amount: int, kind: str) -> None:
+        self._continue_remove_counters(
+            target, amount, self.state.player_by_id(choice["player_id"]), resuming=True,
+        )
+    def _remove_target_counters(
+        self, target: Union[GameObject, Player], amount: int, kind: str, *, resuming: bool = False,
+    ) -> None:
         """Remove ``-amount`` counters of ``kind`` from ``target`` — routes a
         `Player` target (PAR-2) through `add_player_counters` instead of the
         permanent-only `add_counters`."""
@@ -1204,10 +1221,16 @@ class ManaCountersMixin:
             self.add_player_counters(target, amount, kind)
         else:
             self.add_counters(target, amount, kind)
-        self.context.counters_removed_this_way += max(0, before - _counter_totals(target).get(kind, 0))
+        removed = max(0, before - _counter_totals(target).get(kind, 0))
+        if resuming and self.state.deferred_effects:
+            frame = self.state.deferred_effects[-1]
+            frame["counters_removed_this_way"] = frame.get("counters_removed_this_way", 0) + removed
+        else:
+            self.context.counters_removed_this_way += removed
 
     def _continue_remove_counters(
-        self, target: Union[GameObject, Player], remaining: int, chooser: Optional[Player] = None
+        self, target: Union[GameObject, Player], remaining: int, chooser: Optional[Player] = None,
+        *, resuming: bool = False,
     ) -> None:
         totals = _counter_totals(target)
         kinds = sorted(k for k, v in totals.items() if v > 0)
@@ -1215,7 +1238,7 @@ class ManaCountersMixin:
             return
         if len(kinds) == 1:
             take = min(remaining, totals.get(kinds[0], 0))
-            self._remove_target_counters(target, -take, kinds[0])
+            self._remove_target_counters(target, -take, kinds[0], resuming=resuming)
             return
         self._pending_remove_counters_target = target
         self._pending_remove_counters_remaining = remaining
@@ -1249,8 +1272,8 @@ class ManaCountersMixin:
             return
         if getattr(target, "zone_incarnation", None) != choice.get("target_visit"):
             return
-        self._remove_target_counters(target, -1, kind)
+        self._remove_target_counters(target, -1, kind, resuming=True)
         if remaining > 1:
             self._continue_remove_counters(
-                target, remaining - 1, self.state.player_by_id(choice["player_id"])
+                target, remaining - 1, self.state.player_by_id(choice["player_id"]), resuming=True,
             )

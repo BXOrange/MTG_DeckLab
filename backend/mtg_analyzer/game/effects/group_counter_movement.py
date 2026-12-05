@@ -69,21 +69,56 @@ class MoveGroupCountersEffect(GameEffect):
             _offer(context.engine, frame)
 
 
+
+class RemoveGroupCountersEffect(GameEffect):
+    """Choose removal amounts across a battlefield pool before removing any counters."""
+
+    def __init__(self, group, kind, maximum=None, exact=False, source=None):
+        super().__init__(source)
+        self.group, self.kind = group, kind
+        self.maximum, self.exact = maximum, exact
+
+    def apply(self, context, targets=None):
+        from ..continuous import group_selector_objects
+
+        player = _controller_of(self.source, context)
+        if player is None:
+            return
+        members = group_selector_objects(context.state, player.id, self.group, src=self.source)
+        pairs = [
+            {'from': _visit(obj), 'available': obj.counters[self.kind], 'counter_kind': self.kind}
+            for obj in members if obj.counters.get(self.kind, 0) > 0
+        ]
+        if pairs and (not self.exact or sum(pair["available"] for pair in pairs) >= self.maximum):
+            _offer(context.engine, {
+                'kind': 'group_counter_move', 'player_id': player.id, 'pairs': pairs,
+                'allocations': [], 'remove': True, 'maximum': self.maximum, 'exact': self.exact,
+            })
+
+
 def _offer(rules, frame):
     from ..continuous import counters_prohibited_for
 
     used = Counter((tuple(frame['pairs'][i]['from']), frame['pairs'][i]['counter_kind']) for i in frame['allocations'])
+    removing = frame.get('remove', False)
     options = []
     for i, pair in enumerate(frame['pairs']):
-        donor, recipient = _object(rules.state, pair['from']), _object(rules.state, pair['to'])
-        if (donor is None or recipient is None
+        donor = _object(rules.state, pair['from'])
+        recipient = None if removing else _object(rules.state, pair['to'])
+        if (donor is None or (not removing and recipient is None)
                 or used[tuple(pair['from']), pair['counter_kind']] >= min(pair['available'], donor.counters.get(pair['counter_kind'], 0))
-                or counters_prohibited_for(rules.state, recipient, pair['counter_kind'])):
+                or (recipient is not None and counters_prohibited_for(rules.state, recipient, pair['counter_kind']))):
             continue
-        options.append({'id': str(i), 'label': f"{pair['counter_kind']}: {donor.name} → {recipient.name}"})
-    if len(frame['allocations']) >= frame.get('minimum', 0) or not options:
+        label = f"{pair['counter_kind']}: {donor.name}"
+        if recipient is not None:
+            label += f" → {recipient.name}"
+        options.append({'id': str(i), 'label': label})
+    if frame.get('exact'):
+        options.append({'id': 'done', 'label': 'Überspringen'})
+    elif len(frame['allocations']) >= frame.get('minimum', 0) or not options:
         options.append({'id': 'done', 'label': 'Fertig'})
-    rules.open_choice({**frame, 'prompt': 'Welche Marken verschieben?', 'options': options})
+    prompt = 'Welche Marken entfernen?' if removing else 'Welche Marken verschieben?'
+    rules.open_choice({**frame, 'prompt': prompt, 'options': options})
 
 
 @choice('group_counter_move', rule='122.5')
@@ -92,9 +127,34 @@ def _resume_group_counter_move(rules, frame, answer):
         rules.open_choice(frame)
         raise ValueError('Ungültige Markenauswahl')
     if answer != 'done':
-        _offer(rules, {**frame, 'allocations': [*frame['allocations'], int(answer)]})
+        frame = {**frame, 'allocations': [*frame['allocations'], int(answer)]}
+        if len(frame['allocations']) != frame.get('maximum'):
+            _offer(rules, frame)
+            return
+    allocation = Counter(frame['allocations'])
+    if frame.get('remove'):
+        if frame.get('exact') and sum(allocation.values()) != frame['maximum']:
+            return
+        _commit_removal(rules, frame, allocation)
+    else:
+        _commit(rules, frame, allocation)
+
+
+def _commit_removal(rules, frame, allocation):
+    removals = []
+    for index, count in allocation.items():
+        pair = frame['pairs'][index]
+        donor = _object(rules.state, pair['from'])
+        if donor is not None:
+            kind = pair['counter_kind']
+            take = min(count, max(0, donor.counters.get(kind, 0)))
+            if take:
+                removals.append((donor, kind, take))
+    if frame.get('exact') and sum(take for _, _, take in removals) != frame['maximum']:
         return
-    _commit(rules, frame, Counter(frame['allocations']))
+    with rules.state.simultaneous():
+        for donor, kind, take in removals:
+            rules._remove_target_counters(donor, -take, kind, resuming=True)
 
 
 def _commit(rules, frame, allocation):

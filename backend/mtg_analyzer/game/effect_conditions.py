@@ -785,6 +785,10 @@ def _evaluate(
             return False
         condition = {**condition, 'subtype': chosen}
     of = condition.get("of") or "source"
+    if kind in ("source_on_battlefield", "source_controlled_by_you") and of == "source":
+        visit = getattr(context, "resolving_source_incarnation", None)
+        if source is not None and visit is not None and visit != source.zone_incarnation:
+            return False  # RULE 400.7: the old permanent is gone even if its card returned.
     if kind == 'source_counters' and of == 'source' and source is not None:
         from copy import copy
         snapshot = copy(source)

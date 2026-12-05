@@ -765,7 +765,11 @@ def _copy_self(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     params: dict = {"target_kind": None, "referent": "source", **head}
     tail = m.groupdict().get("except_tail")
     if tail:
-        extra = parse_copy_except_tail(tail)
+        loyalty = re.search(r"(?:^| and )its starting loyalty is (?P<amount>\d+)$", tail)
+        if loyalty is not None:
+            params["set_loyalty"] = int(loyalty.group("amount"))
+            tail = tail[:loyalty.start()]
+        extra = parse_copy_except_tail(tail) if tail else {}
         if extra is None:
             return None
         params.update(extra)

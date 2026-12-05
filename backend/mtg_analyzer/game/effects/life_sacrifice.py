@@ -109,6 +109,7 @@ class DestroyEffect(GameEffect):
         source_only: bool = False,
         source_incarnation: Optional[int] = None,
         previous_subject: bool = False,
+        remember_attached_controller: bool = False,
         trigger_related: bool = False,
         related_filter: Optional[dict] = None,
     ) -> None:
@@ -117,6 +118,7 @@ class DestroyEffect(GameEffect):
         self.related_filter = related_filter or {}
         self.target = target
         self.attached_subject = target_kind == "attached_permanent"
+        self.remember_attached_controller = remember_attached_controller
         #: "Target opponent chooses a creature they control. Destroy **that creature**." (Imperial Edict) -- RULE 608.2c's
         #: referent: the object a preceding choose-step stamped as `GameContext.previous_targets`, with no RULE 115
         #: target of its own.
@@ -194,7 +196,23 @@ class DestroyEffect(GameEffect):
                     context.destroy(obj, can_be_regenerated=self.can_be_regenerated)
             return
         if self.attached_subject:
-            host = context.state.find_object(getattr(self.source, "attached_to", None))
+            source_visit = context.resolving_source_incarnation
+            if self.source is not None and self.source.zone == Zone.BATTLEFIELD and source_visit in (
+                None, self.source.zone_incarnation,
+            ):
+                host = context.state.find_object(self.source.attached_to)
+            else:
+                host = None
+            last_host = None
+            if host is None:
+                relationship = getattr(context.resolving_stack_item, "source_attachment_lki", None)
+                host = context.state.find_object(relationship[0]) if relationship is not None else None
+                if host is not None and host.zone_incarnation != relationship[1]:
+                    host = None
+                last_host = context.state.zone_visit_sources.get(relationship)
+            if self.remember_attached_controller:
+                controller = getattr(host or last_host, "controller_id", None)
+                context.previous_targets = [context.state.player_by_id(controller)] if controller else []
             if host is not None and host.zone == Zone.BATTLEFIELD:
                 context.destroy(host, can_be_regenerated=self.can_be_regenerated)
             return

@@ -483,3 +483,84 @@ def test_exiled_creature_card_is_not_a_creature_permanent_for_roaming_throne():
     assert len(eng.rules.pending_triggers) == 1
     eng.resolve_until_stable()
     assert len(eng.state.player_by_id('p1').hand) == 1
+
+
+def test_only_the_removal_that_empties_a_kind_is_marked_last():
+    eng = _engine()
+    obj = _put(eng, _db_card('Aeon Chronicler'), 'p1', Zone.EXILE)
+    obj.add_counters('time', 3)
+    obj.add_counters('charge', 1)
+
+    eng.rules.add_counters(obj, -1, 'time')
+    eng.rules.add_counters(obj, -5, 'time')
+    eng.rules.add_counters(obj, -1, 'time')
+
+    removals = [event for ability, event in eng.rules.pending_triggers
+                if ability.trigger_event == EventType.COUNTER_REMOVED]
+    assert [event.get('last_of_kind') for event in removals] == [False, False, True]
+    assert obj.counters['charge'] == 1
+
+
+def test_last_counter_trigger_routes_only_the_removal_that_empties_the_kind():
+    from mtg_analyzer.models.cards.card import Card
+
+    eng = _engine()
+    card = Card(id="last-ore", name="Last Ore", type_line="Artifact",
+                oracle_text="When the last ore counter is removed from this artifact, you gain 2 life.")
+    obj = _put(eng, card, 'p1', Zone.BATTLEFIELD)
+    player = eng.state.player_by_id('p1')
+    life_before = player.life
+    obj.add_counters('ore', 3)
+    obj.add_counters('charge', 1)
+
+    eng.rules.add_counters(obj, -1, 'charge')
+    eng.rules.add_counters(obj, -1, 'ore')
+    assert not eng.rules.pending_triggers
+
+    eng.rules.add_counters(obj, -3, 'ore')
+    eng.rules.add_counters(obj, -1, 'ore')
+    assert len(eng.rules.pending_triggers) == 1
+    eng.resolve_until_stable()
+    assert player.life == life_before + 2
+
+
+def test_last_counter_removed_as_a_self_activation_cost_still_triggers():
+    from mtg_analyzer.models.cards.card import Card
+
+    engine = _engine()
+    card = Card(id="ore-cost", name="Ore Cost", type_line="Artifact", oracle_text=(
+        "Remove an ore counter from this artifact: You gain 1 life.\n"
+        "When the last ore counter is removed from this artifact, you gain 2 life."
+    ))
+    obj = _put(engine, card, "p1", Zone.BATTLEFIELD)
+    player = engine.state.player_by_id("p1")
+    before = player.life
+    obj.add_counters("ore", 2)
+
+    engine.activate_ability(player, obj, 0)
+    engine.resolve_until_stable()
+    assert player.life == before + 1
+    engine.activate_ability(player, obj, 0)
+    engine.resolve_until_stable()
+    assert player.life == before + 4
+
+
+def test_last_loyalty_counter_paid_as_a_cost_triggers_before_the_source_leaves():
+    from mtg_analyzer.models.cards.card import Card
+
+    engine = _engine()
+    card = Card(id="loyalty-cost", name="Loyalty Cost", type_line="Legendary Planeswalker — Test",
+                loyalty=1, oracle_text=(
+                    "−1: You gain 1 life.\n"
+                    "When the last loyalty counter is removed from this planeswalker, you gain 2 life."
+                ))
+    obj = _put(engine, card, "p1", Zone.BATTLEFIELD)
+    player = engine.state.player_by_id("p1")
+    before = player.life
+    assert obj.counters["loyalty"] == 1
+
+    engine.activate_ability(player, obj, 0)
+    engine.resolve_until_stable()
+
+    assert obj.zone == Zone.GRAVEYARD
+    assert player.life == before + 3

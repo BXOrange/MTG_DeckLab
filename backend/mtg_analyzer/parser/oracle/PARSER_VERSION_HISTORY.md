@@ -4060,6 +4060,34 @@ MEC-110: Empower Jace, including quantities bound by the shared X grammar.
      that no cached clause reached were retired, twelve dead rows deleted; previous-selector replay ("those
      creatures") now reads group-form add_counters / damage; a leading-"if" casting window is claimed; the
      target-adjective filter survives a "that player controls" tail; "N mana of any 1 color" is one pick again.
+"1141": PAR-300 — counter-qualified destruction and fight targets, and
+resolution payments that remove a counter from a controlled permanent or
+a fixed number of named counters from the source.
+"1142": PAR-300 — battlefield triggers for removal of the last counter of
+a named kind, and destruction of an enchanted permanent followed by damage
+to its controller.
+"1143": PAR-300 — choose any number of counters to remove from a target,
+and measure self power boosts from the counters actually removed across
+resolution choices.
+"1144": PAR-300 — choose a controlled permanent as a source of a counter
+while resolving, then apply the payoff only after actual removal.
+"1145": PAR-300 — remove one named counter from each of a fixed number
+of different controlled permanents, with complete selection before payment.
+"1146": PAR-300 — remove one named counter from each of any number of
+controlled permanents and grant a same-turn play window to the top cards
+exiled in proportion to actual removals.
+"1147": PAR-300 — allocate any number of a named counter among eligible
+donors before removing the batch, then place counters on the original
+source visit using the actual removal tally.
+"1148": PAR-300 — bounded group counter removal with a measured draw,
+and exact optional group removal that creates a reflexive trigger only
+after full payment.
+"1149": PAR-300 — reveal the actual card drawn by an instruction and
+remove a measured number of counters from the source. The draw receipt
+survives replacement decisions.
+"1150": PAR-300 — a token copying the source can override its starting
+loyalty as a copiable value. Recognize normalized self-reference in the
+Kicker gate so Jace, Mirror Mage binds both abilities and its ETB.
 ```
 708: PAR-175 M1 -- "you may X. If you do, Y." behind a trigger head stays one `optional` (`peel_optional` keeps the
      "you may" when the peeled body cannot be read and the sentence pair can; RULE 608.2c outcome linkage), and a
@@ -5255,3 +5283,21 @@ Closes Back on Track, Broodheart Engine, Fire Nation Salvagers (`that_player_` s
 "1130": PAR-300 adds resolution-time allocations for untargeted counter pools, including target-player groups and measured amounts, plus filtered placement on each of up to N targets.
 
 "1131": PAR-300 adds optional any-number placements, attached and prior-group counter doubling, a Delirium gate for triggered allocations, optional counter removal and transformation, and time counters on cards with Suspend exiled by a play-window effect.
+
+"1132": PAR-300 (RULE 603.2c, 603.7, 513.1a): recognize self counter-removal triggers on the battlefield and schedule counter instructions on the same permanent at the next end step. Protean Hydra gets a separate delayed placement for each counter removed.
+
+"1133": PAR-300 (RULE 115.1a): keep the unbounded each-of target pool instead of routing it through the capped multi-target row. This removes a full-cache handler shadowing conflict.
+
+"1134": PAR-300 scopes delayed self-counter suffixes to the battlefield self-removal trigger. A spell such as Systems Override still requires explicit binding to its earlier target.
+
+"1135": PAR-300 (RULE 603.7c, 608.2c, 514.3a): allocations with a delayed-removal rider record each recipient visit and the counters actually placed after replacements. Shambling Swarm removes those quantities at the next end step and Bounty of the Hunt at the next cleanup.
+
+"1136": PAR-300 (RULE 118.12, 400.7, 603.7c, 608.2c): Systems Override binds the type gate and fixed delayed removal to its earlier target. Crystalline Giant randomly selects a missing kind from its printed list at resolution using the replayable game RNG.
+
+"1137": PAR-300 (RULE 400.7, 608.2b/d): Wicked Slumber and Call of the Death-Dweller choose each counter recipient from the same prior pool. Return riders see only successful battlefield visits and pending recipient choices survive clone/undo.
+
+"1138": PAR-300 (RULE 107.3m, 400.7, 603.4, 608.2c/d/h): Feast of the Victorious Dead counts the gate's deaths once for life gain and allocation. Stumpsquall Hydra allocates its original cast X at resolution, including its original battlefield visit when present and any chosen battlefield commanders.
+
+"1139": PAR-300 (RULE 601.2d, 603.3d): Undercity Upheaval freezes the graveyard count for its cast-time counter allocation. Lathiel can leave part of the announced life-gain budget unused. The shared division walker preserves conditional wrappers while announcing their inner pools.
+
+"1140": PAR-300 (RULE 400.7, 603.12, 608.2h, 610.3, 717.2b): Yannik chooses an untargeted creature to exile, then announces a distinct counter-distribution trigger based on that creature's last battlefield power. Bulwark Ox and Tyrant Guard grant protection to controlled creatures with actual counters.

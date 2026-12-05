@@ -794,6 +794,54 @@ class CastWindowFromExiledPoolEffect(GameEffect):
                 obj.exile_after_free_cast = True  # dropped again if the window lapses uncast (permission sweep)
 
 
+class DrawRevealOneThenEffect(GameEffect):
+    """Draw one card, reveal the actual draw, and resolve its dependent instructions."""
+
+    def __init__(self, then, source=None):
+        super().__init__(source)
+        self.then = then
+
+    def apply(self, context, targets=None):
+        from .core import _apply_effects_partitioned
+
+        player = _controller_of(self.source, context)
+        if player is None:
+            return
+        receipt = []
+        effects = [_DrawWithReceipt(player.id, receipt), _RevealDrawReceipt(player.id, receipt, self.then, self.source)]
+        _apply_effects_partitioned(effects, context, None, None, source=self.source)
+
+
+class _DrawWithReceipt(GameEffect):
+    def __init__(self, player_id, receipt):
+        super().__init__()
+        self.player_id, self.receipt = player_id, receipt
+
+    def apply(self, context, targets=None):
+        context.engine.draw(context.state.player_by_id(self.player_id), receipt=self.receipt)
+
+
+class _RevealDrawReceipt(GameEffect):
+    def __init__(self, player_id, receipt, then, source):
+        super().__init__(source)
+        self.player_id, self.receipt, self.then = player_id, receipt, then
+
+    def apply(self, context, targets=None):
+        from ...parser.oracle.spec import EffectSpec
+        from ..binding.core import build_effects
+        from .core import _apply_effects_partitioned
+
+        if not self.receipt:
+            return
+        card_id, visit = self.receipt[0]
+        card = context.state.find_object(card_id)
+        if card is None or card.zone != Zone.HAND or card.zone_incarnation != visit:
+            return
+        context.state.reveal_card(card, self.player_id)
+        effects = build_effects([EffectSpec(**spec) for spec in self.then], self.source)
+        _apply_effects_partitioned(effects, context, None, None, source=self.source, revealed_card=card)
+
+
 class DrawRevealCastOneFreeEffect(GameEffect):
     """"Draw N cards and reveal them. You may cast one of them without
     paying its mana cost." (RULE 121/601.3b combo — Dungeon of the Mad

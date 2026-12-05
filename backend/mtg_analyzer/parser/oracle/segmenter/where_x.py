@@ -933,6 +933,10 @@ def _bind_announced_count(inner: "list[EffectSpec]", amount: "dict[str, Any]") -
             return None  # a trigger has no "as you cast" moment: only a spell announces a division total
         params.update(amount=0, announced_amount=selector, division_required=True)
         return [EffectSpec("damage", params)]
+    if (inner[0].type == "add_counters" and params.get("divided") and params.get("target_kind")
+            and params.get("count") == "x" and selector.get("kind") != "trigger_event"):
+        params.update(count=0, announced_amount=selector, division_required=True)
+        return [EffectSpec("add_counters", params)]
     keys = [k for k in _X_TARGET_COUNT_KEYS if params.get(k) == "source_x_paid"]
     if len(keys) != 1 or any(params.get(k) in ("x", "-x") for k in _X_PARAM_KEYS):
         return None

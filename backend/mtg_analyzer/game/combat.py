@@ -31,6 +31,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
+from .counter_kinds import COUNTER_DESIGNATIONS
 from ..models.cards.card_query import name_matches
 from .attack_scope import attacks_opponent_of
 from ..parser.oracle.spec import ARRIVAL_ANYWHERE
@@ -980,7 +981,8 @@ def matches_object_filter(
     ) < int(counter_min):
         return False
     if filt.get("has_counter") and not any(
-        v > 0 for v in (getattr(obj, "counters", {}) or {}).values()
+        amount > 0 and kind not in COUNTER_DESIGNATIONS
+        for kind, amount in (getattr(obj, "counters", {}) or {}).items()
     ):
         return False
     # "…without a +1/+1 counter on it" / "…that doesn't have a flying counter on it" (PAR-140) — the
@@ -992,7 +994,8 @@ def matches_object_filter(
         return False
     # "…with no counters on them" (Damning Verdict, PAR-128) — the negation of ``has_counter``.
     if filt.get("no_counters") and any(
-        v > 0 for v in (getattr(obj, "counters", {}) or {}).values()
+        amount > 0 and kind not in COUNTER_DESIGNATIONS
+        for kind, amount in (getattr(obj, "counters", {}) or {}).items()
     ):
         return False
     keyword_any = filt.get("keyword_any")

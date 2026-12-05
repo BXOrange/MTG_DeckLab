@@ -18,6 +18,10 @@ from ..catalogue.clause_reading import (
 )
 from dataclasses import replace
 from ..catalogue.effect_rows.costs_mana_limits import MAY_COST_THEN_CLAUSE
+from ..catalogue.effect_rows.counters_blocking import (
+    allocated_counter_removal_specs, fixed_delayed_counter_removal_specs, linked_counter_recipient_specs,
+    random_missing_counter_specs,
+)
 from ..catalogue.effect_rows.search_control_attach import SEARCH_OTHER_LIBRARY_LEAD_RE
 from typing import Any, Optional
 from ..catalogue.count_phrase import parse_amount_phrase
@@ -48,6 +52,7 @@ from ..catalogue.zone_ability_sequences import exile_grant_specs
 from ..catalogue.effect_rows.shared import ANY_NUMBER_TARGET_CAP
 from ..catalogue.handlers import match_clause
 from ..catalogue.static_handlers import static_condition
+from ..catalogue.referent_condition import parse_referent_condition
 from ..catalogue.subgrammars import OTHER_TARGET_PART_RE
 from ..spec import EffectSpec, ParserProvenance, TARGET_CHOOSER_OPPONENT
 from .optional_peel import (
@@ -174,6 +179,12 @@ from .referents import (
 )
 from .pronoun_stamping import EVENT_READS, bind_attack_count
 from .conditions import (
+    unless_remove_counter_specs,
+    remove_controlled_counter_specs,
+    remove_among_then_replace_specs,
+    bounded_counter_removal_specs,
+    draw_reveal_remove_counters_specs,
+    rescope_referent_condition,
     CONDITION_PREFIXES,
     CONDITION_SUFFIXES,
     GATED_REST_REFERENT_KINDS,
@@ -301,6 +312,12 @@ OPTIONAL_BITE_BACK_HIT_RE = re.compile(
 )
 
 
+_DESTROY_ENCHANTED_DAMAGE_CONTROLLER_RE = re.compile(
+    r"destroy enchanted (?P<subject>land|creature|artifact|enchantment|permanent) "
+    r"and ~ deals (?P<amount>\d+) damage to that (?P=subject)'s controller\.?$"
+)
+
+
 def parse_effect_body(
     body: str, *, reading: ClauseReading = STANDALONE,
 ) -> Optional[list[EffectSpec]]:
@@ -309,12 +326,87 @@ def parse_effect_body(
     return open_this_way_window(respell_effect_produced_referents(specs)) if specs else specs
 
 
+_EXILE_PICK_REFLEXIVE_ALLOCATION_RE = re.compile(
+    r"^exile another creature you control until ~ leaves the battlefield\. when you do, "
+    r"(?P<allocation>distribute x [^.]+), where x is the exiled creature's power\.?$"
+)
+
+
+def _exile_pick_reflexive_allocation(body: str) -> Optional[list[EffectSpec]]:
+    """RULE 610.3 / 603.12: choose a creature now, then announce the separate counter trigger."""
+    match = _EXILE_PICK_REFLEXIVE_ALLOCATION_RE.fullmatch(body.strip())
+    if match is None:
+        return None
+    effects = parse_effect_body(match.group("allocation"))
+    if not effects or len(effects) != 1:
+        return None
+    allocation = effects[0]
+    if (allocation.type != "add_counters" or allocation.params.get("count") != "x"
+            or not allocation.params.get("target_kind") or not allocation.params.get("divided")):
+        return None
+    payoff = EffectSpec(allocation.type, {
+        **{key: value for key, value in allocation.params.items() if key != "count"},
+        "amount": {"kind": "trigger_event", "field": "exiled_power"},
+    })
+    exile = EffectSpec("exile", {
+        "target_kind": "previous_target", "until_source_leaves": True,
+        "then_trigger": [payoff.to_dict()], "then_trigger_exiled_power": True,
+    })
+    return [EffectSpec("choose_objects", {
+        "action": "select_only", "what": "creature", "count": 1, "exclude_self": True,
+        "requires_source_permanent": True, "then": [exile.to_dict()],
+    })]
+
+
 def _parse_effect_body_stamped(
     body: str, *, reading: ClauseReading = STANDALONE,
 ) -> Optional[list[EffectSpec]]:
     """`_parse_effect_body_unstamped`, then PAR-175's created-pronoun pass over the finished spec list (so a row that
     emits a whole multi-sentence sequence is covered exactly like the sentence-by-sentence loop)."""
     body = colour_adjective_target(name_counted_counters_referent(name_sacrificed_object_pronoun(body)))
+    linked_recipients = linked_counter_recipient_specs(body, lambda clause: match_clause(clause, reading=reading))
+    if linked_recipients is not None:
+        return linked_recipients
+    delayed_removal = allocated_counter_removal_specs(body, lambda clause: match_clause(clause, reading=reading))
+    if delayed_removal is not None:
+        return delayed_removal
+    random_counter = random_missing_counter_specs(body)
+    if random_counter is not None:
+        return random_counter
+    if reading.previous_subject and not reading.self_subject:
+        def previous_condition(text):
+            condition = parse_referent_condition(text)
+            return rescope_referent_condition(condition, "previous_target") if condition is not None else None
+
+        fixed_removal = fixed_delayed_counter_removal_specs(body, previous_condition)
+        if fixed_removal is not None:
+            return fixed_removal
+    exile_allocation = _exile_pick_reflexive_allocation(body)
+    if exile_allocation is not None:
+        return exile_allocation
+    destroy_enchanted = _DESTROY_ENCHANTED_DAMAGE_CONTROLLER_RE.fullmatch(body)
+    if destroy_enchanted:
+        return [
+            EffectSpec("destroy", {"target_kind": "attached_permanent", "remember_attached_controller": True}),
+            EffectSpec("damage", {"amount": int(destroy_enchanted.group("amount")),
+                                  "recipient_subject": "previous_subject_player"}),
+        ]
+
+    counter_payment = unless_remove_counter_specs(body)
+    if counter_payment is not None:
+        return counter_payment
+    draw_removal = draw_reveal_remove_counters_specs(body)
+    if draw_removal is not None:
+        return draw_removal
+    bounded_removal = bounded_counter_removal_specs(body, reading=reading)
+    if bounded_removal is not None:
+        return bounded_removal
+    allocated_removal = remove_among_then_replace_specs(body)
+    if allocated_removal is not None:
+        return allocated_removal
+    controlled_removal = remove_controlled_counter_specs(body, reading=reading)
+    if controlled_removal is not None:
+        return controlled_removal
     payment = amount_payment_specs(body, lambda clause: match_clause(clause, reading=reading))
     if payment is not None:
         return payment

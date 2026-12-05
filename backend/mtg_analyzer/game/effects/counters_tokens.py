@@ -4,7 +4,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from .core import GameEffect
-from .counter_distribution import CounterDistributionMixin
+from .counter_distribution import CounterDistributionMixin, schedule_counter_removal
 from .. import copy_mechanics
 from ..counter_kinds import counter_totals
 from ._runtime import install, register
@@ -137,7 +137,12 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
         divided: bool = False,
         division: Optional[list[int]] = None,
         division_required: bool = False,
+        remove_allocated_at: Optional[str] = None,
+        include_required_source: bool = False,
+        delayed_removal_count: Optional[int] = None,
         announced_total: Optional[int] = None,
+        announced_amount: Optional[dict] = None,
+        allow_partial_division: bool = False,
         creature_filter: Optional[dict] = None,
         count_selector: Optional[str] = None,
         ring_bearer: bool = False,
@@ -148,6 +153,7 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
         group: Optional[dict] = None,
         previous_group_scope: Optional[str] = None,
         kind_options: Optional[list[dict[str, Any]]] = None,
+        random_missing_kind: bool = False,
         choose_existing_kind: bool = False,
         choose_one: bool = False,
         group_other: bool = False,
@@ -157,6 +163,12 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
         grantor_subject: bool = False,
     ) -> None:
         super().__init__(source)
+        self.announced_amount = announced_amount
+        self.frozen_amount = None
+        self.allow_partial_division = allow_partial_division
+        self.remove_allocated_at = remove_allocated_at
+        self.include_required_source = include_required_source
+        self.delayed_removal_count = delayed_removal_count
         self.capture_grantor = bool(grantor_subject)
         self.grantor = None
         self.grantor_incarnation = None
@@ -190,6 +202,7 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
             {"kind": str(o["kind"]), "count": max(1, int(o.get("count", 1)))}
             for o in (kind_options or [])
         ] or None
+        self.random_missing_kind = random_missing_kind
         self.choose_existing_kind = bool(choose_existing_kind)
         #: ``"not_you"`` — "put a stun counter on each of those creatures **you don't control**"
         #: (Lost in the Maze): `previous_group` narrowed to the objects another player controls.
@@ -306,6 +319,19 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
             chosen.choose_existing_kind = False
             chosen.kind_options = options
             context.engine._request_counter_kind_choice(chosen, context, targets)
+            return
+        if self.random_missing_kind:
+            source = self.source
+            incarnation = context.resolving_source_incarnation
+            if (source in context.state.permanents()
+                    and (incarnation is None or source.zone_incarnation == incarnation)):
+                # RULE 608.2c: choose among the kinds missing at resolution.
+                missing = list(dict.fromkeys(option["kind"] for option in self.kind_options or []
+                                             if not source.counters.get(option["kind"], 0)))
+                kind = context.engine.random_choice(missing)
+                if kind is not None:
+                    context.add_counters(source, 1, kind, source=source)
+                    context.recompute()
             return
         if self.kind_options:
             context.engine._request_counter_kind_choice(self, context, targets)
@@ -457,6 +483,11 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
             if amount > 0:
                 mine = getattr(self.source, "controller_id", None)
                 members = list(context.previous_targets) or list(context.created_objects)
+                if self.choose_one:
+                    candidates = [obj for obj in dict.fromkeys(context.previous_targets)
+                                  if obj in context.state.permanents()]
+                    context.engine._request_counter_recipient_choice(self, amount, candidates, keep_pool=True)
+                    return
                 for one in members:
                     if getattr(one, "instance_id", None) is None:
                         continue
@@ -484,6 +515,15 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
             target = self.source
 
         if target is not None and amount > 0:
+            if self.delayed_removal_count:
+                from ..continuous import counters_prohibited_for
+                if target not in context.state.permanents() or counters_prohibited_for(context.state, target, self.kind):
+                    return
+                # RULE 118.12 / 603.7c: starting the placement arms a fixed
+                # removal on this visit, even if a replacement changes the amount placed.
+                schedule_counter_removal(context, self.source, self.remove_allocated_at, [
+                    (target.instance_id, target.zone_incarnation, self.kind, self.delayed_removal_count),
+                ])
             context.add_counters(target, amount, self.kind, source=self.source)
 
 
@@ -3902,6 +3942,7 @@ class CopyPermanentEffect(GameEffect):
         add_ability_lines: Optional[list[str]] = None,
         remove_keywords: Optional[list[str]] = None,
         only_types: Optional[list[str]] = None,
+        set_loyalty: Optional[int] = None,
     ) -> None:
         super().__init__(source)
         self.only_types = list(only_types or [])
@@ -3984,6 +4025,7 @@ class CopyPermanentEffect(GameEffect):
         #: through the same way ``add_types``/``add_subtypes`` are.
         self.set_power = set_power
         self.set_toughness = set_toughness
+        self.set_loyalty = set_loyalty
         #: "…except it's a 4/4 **black** zombie" (PAR-18 residue — the
         #: Anikthea/Ardyn/God-Pharaoh's Gift/Hour of Eternity reanimator-
         #: token cycle): replace the copied card's colour identity outright
@@ -4226,7 +4268,7 @@ class CopyPermanentEffect(GameEffect):
             set_colors=self.set_colors, add_colors=self.add_colors,
             add_ability_lines=self.add_ability_lines, remove_keywords=self.remove_keywords,
             add_keywords=self.add_keywords + (["Haste"] if self.haste else []), on_created=payload,
-            only_types=self.only_types or None,
+            only_types=self.only_types or None, set_loyalty=self.set_loyalty,
         )
 
     def _finish_creation(self, context, made, payload):

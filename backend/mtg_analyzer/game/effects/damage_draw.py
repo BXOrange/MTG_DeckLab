@@ -599,6 +599,11 @@ class DealDamageEffect(GameEffect):
             if host is not None and getattr(host, "zone", None) == Zone.BATTLEFIELD:
                 context.deal_damage(host, self._amount_for(host, context), self.source)
             return
+        if self.recipient_subject == "previous_subject_player":
+            recipient = context.previous_targets[0] if context.previous_targets else None
+            if recipient in context.state.players:
+                context.deal_damage(recipient, self._amount_for(recipient, context), self.source)
+            return
         if self.recipient_subject == "previous_subject_object":
             # "~ deals N damage to **that creature**" (Spiked Pit Trap's results rows): the object an earlier
             # clause (or the header, RULE 601.2c) chose. Damage goes to it only while it is still on the

@@ -33,6 +33,8 @@ from .shared import (
     ATTACHED_SUBJECT,
     CAST_WINDOW_COLORS,
     compile_clause,
+    creature_counter_filter,
+    creature_counter_filter_phrase,
     EffectHandler,
     except_by_restriction,
     fight_kind,
@@ -2272,10 +2274,11 @@ def _fight(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if fighter is None or other is None:
         return None
     params: dict = {"fighter_kind": fighter, "other_kind": other}
-    for slot, key in (("target", "fighter_filter"), ("target_b", "other_filter")):
-        filt = resolve_target_creature_state_filter(m[slot])
-        if filt:
-            params[key] = filt
+    for slot, key, counter_slot in (("target", "fighter_filter", "_fighter"), ("target_b", "other_filter", "_other")):
+        state = resolve_target_creature_state_filter(m[slot]) or {}
+        counters = creature_counter_filter(m.groupdict(), counter_slot) or {}
+        if state or counters:
+            params[key] = {**state, **counters}
     if target_is_optional(m):
         params["fighter_optional"] = True
     if target_is_optional(m, "_b"):
@@ -2338,7 +2341,10 @@ def _fight_previous_pair(m: re.Match[str]) -> list[EffectSpec]:
             {"fighter_kind": "previous_target", "other_kind": "previous_target_2"},
         )
     ]
-_FIGHT_TWO_TARGETS_RE = compile_clause(rf"{TARGET} fights {_ANOTHER_B}{TARGET_B}")
+_FIGHT_TWO_TARGETS_RE = compile_clause(
+    rf"{TARGET}(?: (?:with|that has) {creature_counter_filter_phrase('_fighter')})?"
+    rf" fights {_ANOTHER_B}{TARGET_B}(?: (?:with|that has) {creature_counter_filter_phrase('_other')})?"
+)
 _FIGHT_SELF_RE = compile_clause(rf"(?:have )?{re.escape(SELF)} fights? {_ANOTHER}{TARGET}")
 # "it" / a personified legendary's "he"/"she"/"they" — all name the source
 # creature (RULE 109.5), never a player (MTG writes "they" for players only

@@ -1124,7 +1124,7 @@ def _remove_all_named_counters_self(m: re.Match[str]) -> list[EffectSpec]:
 #: artifact_creature_planeswalker_or_opponent` — is claimed the same way
 #: any other TARGET-shaped clause is.
 _REMOVE_COUNTERS_CHOICE_RE = compile_clause(
-    rf"remove up to (?P<n>\d+|x) (?:(?P<ckind>{PLACEMENT_NAMED_COUNTER_KIND}|[+\-−]\d+/[+\-−]\d+) )?counters? from {TARGET}"
+    rf"remove (?:up to (?P<n>\d+|x)|any number of) (?:(?P<ckind>{PLACEMENT_NAMED_COUNTER_KIND}|[+\-−]\d+/[+\-−]\d+) )?counters? from {TARGET}"
 )
 
 
@@ -1132,10 +1132,14 @@ def _remove_counters_choice(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     kind = resolve_target_kind(m.group("target"))
     if kind is None:
         return None
+    qty = m.group("n")
+    counter = m.group("ckind")
+    counter = counter.replace("−", "-") if counter else None
+    maximum = (count_or_x_of(qty) if qty is not None
+               else {"kind": "counters", "counter": counter or "*", "of": "target"})
     return [EffectSpec(
-        "remove_counters", {"target_kind": kind, "max_count": count_or_x_of(m.group("n")),
-                            **optional_param(m),
-                            **({"kind": m.group("ckind").replace("−", "-")} if m.group("ckind") else {})},
+        "remove_counters", {"target_kind": kind, "max_count": maximum, **optional_param(m),
+                            **({"kind": counter} if counter else {})},
     )]
 
 

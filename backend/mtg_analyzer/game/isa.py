@@ -1073,6 +1073,7 @@ _CONTINUATION_TYPES: dict[str, str] = {
     "exile_opponents_graveyards_impulsive_cast": "601.2b",
     "exile_own_graveyard_cards": "601.2b",
     "exile_top_from_each_player_cast_free": "601.2b",
+    "draw_reveal_one_then": "121",
     "draw_reveal_cast_one_free": "601.2b",
     "each_player_pay_or": "118.3",
     "enter_as_copy": "614.1c",

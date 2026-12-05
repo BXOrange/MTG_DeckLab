@@ -536,6 +536,23 @@ def _add_counter_choice(m: re.Match[str], reading: ClauseReading) -> Optional[li
     return _add_counters_target_params(m, {"kind_options": options}, reading)
 
 
+_RANDOM_MISSING_COUNTER_RE = compile_clause(
+    r"choose a kind of counter at random that ~ doesn'?t have on it from among "
+    + counter_choice_list(NAMED_COUNTER_KIND, conjunction="and")
+    + r"\. put a counter of that kind on ~"
+)
+
+
+def random_missing_counter_specs(body):
+    match = _RANDOM_MISSING_COUNTER_RE.fullmatch(body.strip().rstrip("."))
+    if match is None:
+        return None
+    options = parse_counter_choice_items(match.group("items"))
+    if not options or any(option["count"] != 1 for option in options):
+        return None
+    return [EffectSpec("add_counters", {"kind_options": options, "random_missing_kind": True})]
+
+
 #: MEC-108: "remove a menace counter from ~" / "remove 2 charge counters from
 #: this creature" — the effect-side sibling of the `remove N <kind> counters`
 #: *cost* (`cost_text._REMOVE_COUNTERS_RE`); untargeted, the source's own
@@ -722,6 +739,10 @@ def _choose_creature_type_until_eot(m: re.Match[str]) -> Optional[list[EffectSpe
 #: ``target_count`` is a deliberately distinct `EffectSpec` key from
 #: ``count``/``amount`` (both already mean the *counter* amount here).
 def _add_counters_multi_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    # The unbounded form belongs to counters_on_each_of. The shared fixed
+    # multi-target helper represents it with a cap, losing the any-number pick.
+    if m.group("any_number"):
+        return None
     mt = multi_target_params(m)
     if mt is None or not target_kind_allowed(
         mt["target_kind"], ("creature", "permanent", *SINGLE_TYPE_PERMANENT_KINDS),
@@ -783,6 +804,26 @@ def _distribution(m, **quantifier):
 
 def _distribute_counters(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return _distribution(m, target_count=1, any_number=True, optional=True)
+
+
+_DISTRIBUTE_SOURCE_AND_GROUP_RE = compile_clause(
+    rf"distribute (?P<n>\d+|x) (?P<ckind>{_COUNTER_LIST_KIND}) counters among "
+    r"(?P<source>it|~) and any number of (?P<group>.+)"
+)
+
+
+def _distribute_source_and_group(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    if m.group("source") == "it" and (reading.previous_subject or reading.group_clause or reading.attached_subject):
+        return None
+    group = mass_group_params(m.group("group"), "all")
+    if group is None or "group_player" in group:
+        return None
+    kind = _counter_kind_and_multiplier(m.group("ckind"))[0]
+    amount = count_or_x_of(m.group("n"))
+    return [EffectSpec("add_counters", {
+        **group, "kind": kind, "divided": True, "include_required_source": True,
+        "amount": {"kind": "x_paid", "of": "source"} if amount == "x" else amount,
+    })]
 
 
 _DISTRIBUTE_COUNTERS_GROUP_RE = compile_clause(
@@ -875,6 +916,92 @@ def _distribute_counters_range(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if bounds is None:
         return None
     return _distribution(m, target_count=bounds[0], target_count_max=bounds[1])
+
+
+# RULE 603.7c: the removal follows the actual placement, even when a
+# replacement changes the amount. Both counter-kind references must agree.
+_ALLOCATED_COUNTER_REMOVAL_RE = compile_clause(
+    rf"(?P<allocation>distribute [^.]+)\. for each (?P<put>{_COUNTER_LIST_KIND}) counter you put on a creature this way, "
+    r"remove a (?P=put) counter from that creature at the beginning of the next (?P<step>end|cleanup) step"
+)
+
+
+def allocated_counter_removal_specs(body, match_allocation):
+    match = _ALLOCATED_COUNTER_REMOVAL_RE.fullmatch(body.strip().rstrip("."))
+    if match is None:
+        return None
+    effects = match_allocation(match.group("allocation"))
+    if not effects or len(effects) != 1:
+        return None
+    effect = effects[0]
+    params = effect.params
+    if (effect.type != "add_counters" or not params.get("divided") or not params.get("target_kind")
+            or params.get("group") or not params["target_kind"].startswith(("creature", "other_creature"))
+            or params["kind"] != _counter_kind_and_multiplier(match.group("put"))[0]):
+        return None
+    return [EffectSpec(effect.type, {**params, "remove_allocated_at": match.group("step")})]
+
+
+# RULE 118.12: a fixed removal is contingent on starting the placement,
+# while its printed amount does not inherit the placement replacement.
+_FIXED_DELAYED_COUNTER_REMOVAL_RE = compile_clause(
+    rf"(?:if (?P<gate>[^,.]+), )?put (?P<amount>a|an|\d+) (?P<kind>{_COUNTER_LIST_KIND}) counters? on it\. "
+    r"if you do, remove (?P<remove>a|an|\d+) (?P=kind) counters? from it "
+    r"at the beginning of the next (?P<step>end|cleanup) step"
+)
+
+
+def fixed_delayed_counter_removal_specs(body, condition_for_referent):
+    match = _FIXED_DELAYED_COUNTER_REMOVAL_RE.fullmatch(body.strip().rstrip("."))
+    if match is None:
+        return None
+    condition = None
+    if match.group("gate"):
+        condition = condition_for_referent(match.group("gate"))
+        if condition is None:
+            return None
+    return [EffectSpec("add_counters", {
+        "count": count_of(match.group("amount")),
+        "kind": _counter_kind_and_multiplier(match.group("kind"))[0],
+        "previous_subject": True,
+        "remove_allocated_at": match.group("step"),
+        "delayed_removal_count": count_of(match.group("remove")),
+    }, condition=condition)]
+
+
+_EITHER_COUNTER_RE = compile_clause(
+    rf"(?:then )?put {COUNT} (?P<kind>{_COUNTER_LIST_KIND}) counters? on either of them"
+)
+
+
+def linked_counter_recipient_specs(body, match_lead):
+    """RULE 608.2c/d: each placement independently chooses from the same pair."""
+    lead, sep, tail = body.strip().rstrip(".").partition(". ")
+    if not sep or not lead.startswith(("return ", "tap ")):
+        return None
+    choices = []
+    for clause in tail.split(". "):
+        match = _EITHER_COUNTER_RE.fullmatch(clause)
+        if match is None:
+            return None
+        choices.append({
+            "count": count_of(match.group("n")),
+            "kind": _counter_kind_and_multiplier(match.group("kind"))[0],
+        })
+    effects = match_lead(lead)
+    if not effects or len(effects) != 1:
+        return None
+    effect = effects[0]
+    params = effect.params
+    if params.get("count") != 2 or not params.get("target_kind") or params.get("count_max") not in (None, 2):
+        return None
+    if effect.type == "return_from_graveyard" and params.get("destination") == "battlefield":
+        return [EffectSpec(effect.type, {**params, "counter_choices_on_return": choices}, effect.condition)]
+    if effect.type == "tap" and not params.get("untap") and effect.condition is None:
+        return [effect, *(EffectSpec("add_counters", {
+            **choice, "previous_subject": True, "previous_group": True, "choose_one": True,
+        }) for choice in choices)]
+    return None
 
 
 #: "put N +1/+1 counters on each creature you control" (RULE 601.2c mass
@@ -1729,6 +1856,8 @@ ROWS: list[EffectHandler] = [
     EffectHandler(
         "distribute_counters_up_to", _DISTRIBUTE_COUNTERS_UP_TO_RE, _distribute_counters_up_to,
     ),
+    EffectHandler("distribute_source_and_group", _DISTRIBUTE_SOURCE_AND_GROUP_RE, _distribute_source_and_group,
+                  reading_aware=True),
     EffectHandler("distribute_counters_group", _DISTRIBUTE_COUNTERS_GROUP_RE, _distribute_counters_group),
     EffectHandler("distribute_measured_counters_group", _DISTRIBUTE_MEASURED_COUNTERS_GROUP_RE, _distribute_counters_group),
     EffectHandler("counters_on_each_of", _COUNTERS_ON_EACH_OF_RE, _counters_on_each_of),

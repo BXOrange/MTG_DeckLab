@@ -725,7 +725,9 @@ class ObjectSelectionMixin:
                     unpicked_rest = [iid for iid in choice["rest_ids"] if iid not in picked]
                     self._handle_rest_inspected(player, unpicked_rest, choice["rest_destination"])
             outer_controller = self.context.resolving_controller_id
+            outer_visit = self.context.resolving_source_incarnation
             self.context.resolving_controller_id = choice.get("effect_controller_id")
+            self.context.resolving_source_incarnation = choice.get("source_incarnation")
             try:
                 if picked:
                     # RULE 601.2c: "if you do, …" only fires when something was
@@ -746,6 +748,7 @@ class ObjectSelectionMixin:
                     self._apply_effect_specs(list(choice["else_specs"]), source)
             finally:
                 self.context.resolving_controller_id = outer_controller
+                self.context.resolving_source_incarnation = outer_visit
             return
         next_choice = self._choose_objects_choice(
             player, remaining_pool, choice["action"], choice["count"],

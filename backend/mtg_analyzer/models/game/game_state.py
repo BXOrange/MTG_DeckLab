@@ -1946,9 +1946,13 @@ class GameState:
                 relationship = ((host.instance_id, host.zone_incarnation)
                                 if host is not None else None)
                 for item in self.stack:
-                    if (getattr(item.source, "instance_id", None) == departed.instance_id
-                            and item.source_zone_incarnation == departed.zone_incarnation):
+                    if getattr(item.source, "zone_incarnation", None) != item.source_zone_incarnation:
+                        continue
+                    if item.source is departed and relationship is not None:
                         item.source_attachment_lki = relationship
+                    elif getattr(item.source, "attached_to", None) == departed.instance_id:
+                        # Preserve the enchanted permanent's visit when it leaves before its Aura.
+                        item.source_attachment_lki = (departed.instance_id, departed.zone_incarnation)
         entry_events = getattr(self, "_deferred_entry_events", None)
         if entry_events is not None and event.type in (
             EventType.ENTERS_BATTLEFIELD, EventType.SAGA_CHAPTER, EventType.CLASS_LEVEL,

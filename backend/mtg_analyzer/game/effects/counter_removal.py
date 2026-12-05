@@ -107,7 +107,12 @@ class RemoveCountersEffect(GameEffect):
             return  # RULE 400.7: the source's later zone visit is a different object.
         if self.exact_count is not None:
             # RULE 608.2d: the resolving ability's controller chooses the kind.
-            target = self.source if self.self_only else targets[0] if targets else None
+            if self.self_only:
+                target = self.source
+            elif self.previous_subject:
+                target = next((obj for obj in context.previous_targets if obj in context.state.permanents()), None)
+            else:
+                target = targets[0] if targets else None
             if target is not None:
                 context.engine._continue_remove_counters(
                     target, self._measured(self.exact_count, context, targets), _controller_of(self.source, context)

@@ -39,23 +39,39 @@ _SELF_RIDER_PARAMS: dict[str, frozenset[str]] = {
 
 _DELAYED_SELF_RIDER_RE = compile_clause(r"(?P<body>(?:put|remove) .+?) at end of combat")
 
+# RULE 603.7 / 513.1a: this suffix is only read in a body whose pronoun is
+# bound to the trigger source. A spell's pronoun can name its previous target.
+_DELAYED_SELF_COUNTER_END_STEP_RE = compile_clause(
+    r"(?P<body>(?:put|remove) .+?) at the beginning of the next end step"
+)
 
-def _delayed_self_rider(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
-    """"remove a +1/+1 counter from it at end of combat" (Clockwork Beetle), "put a +1/+1 counter on ~ at end of
-    combat" (Frostweb Spider), "put a -1/-1 counter on it at end of combat" (Wicker Warcrawler), "put it on top of
-    its owner's library at end of combat" (Saprazzan Outrigger)."""
-    body = parse_effect_body(m.group("body"), reading=reading)
-    if not body or len(body) != 1:
+
+def _delay_self_rider(body: str, reading: ClauseReading, step: str) -> Optional[list[EffectSpec]]:
+    effects = parse_effect_body(body, reading=reading)
+    if not effects or len(effects) != 1:
         return None
-    effect = body[0]
+    effect = effects[0]
     allowed = _SELF_RIDER_PARAMS.get(effect.type)
     if allowed is None or effect.condition is not None or not set(effect.params) <= allowed:
         return None
     if effect.params.get("target_kind") is not None:
         return None
+    if step != END_COMBAT_STEP and effect.type == "return_to_library":
+        return None
     return [EffectSpec("create_delayed_trigger", {
-        "step": END_COMBAT_STEP, "scope": "any", "capture": "self", "effects": [effect.to_dict()],
+        "step": step, "scope": "any", "capture": "self", "effects": [effect.to_dict()],
     })]
+
+
+def _delayed_self_rider(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    return _delay_self_rider(m.group("body"), reading, END_COMBAT_STEP)
+
+
+def next_end_step_self_counter_specs(body: str) -> Optional[list[EffectSpec]]:
+    match = _DELAYED_SELF_COUNTER_END_STEP_RE.fullmatch(body.strip().rstrip("."))
+    if match is None:
+        return None
+    return _delay_self_rider(match.group("body"), ClauseReading(self_subject=True), "end")
 
 
 #: RULE 611.2b: "gain control of all creatures blocking ~ for as long as you control ~" (The Wretched) — the

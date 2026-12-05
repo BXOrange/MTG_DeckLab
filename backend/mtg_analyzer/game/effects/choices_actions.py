@@ -1199,6 +1199,7 @@ class PayCostThenEffect(GameEffect):
         x_color: Optional[str] = None,
         x_from_trigger_event: Optional[str] = None,
         pay_life_x: bool = False,
+        remove_counter_kind_for_x: Optional[str] = None,
         x_cap_from_trigger_event: Optional[str] = None,
         x_cap_selector: Optional[str] = None,
     ) -> None:
@@ -1213,6 +1214,7 @@ class PayCostThenEffect(GameEffect):
         #: The cost is "Pay X life" with X from ``x_from_trigger_event`` (a literal ``"x"`` in a cost dict would be
         #: rewritten by the composition layer's X substitution before this effect ever ran).
         self.pay_life_x = bool(pay_life_x)
+        self.remove_counter_kind_for_x = remove_counter_kind_for_x
         #: "…you may pay X life, where X is that spell's mana value. If you do, … X +1/+1 counters …" (G'raha Tia) —
         #: X is a field of the firing event (``mana_value``): it prices a ``Pay X life`` cost and binds the branch's
         #: ``"$x"`` sentinel, measured when the trigger resolves.
@@ -1397,6 +1399,10 @@ class PayCostThenEffect(GameEffect):
             cost.pay_life = trigger_x if trigger_x is not None else int(getattr(self.source, "x_paid", 0) or 0)
         elif self.pay_life_x and trigger_x is not None:
             cost.pay_life = trigger_x
+        if self.remove_counter_kind_for_x is not None:
+            if not trigger_x or self.source not in context.state.permanents():
+                return
+            cost.remove_counters = (self.remove_counter_kind_for_x, trigger_x)
         if self.sacrifice_or_discard:
             cost.sacrifice_or_discard = True
         # "…its controller may pay 1 life. If they do, **they** draw a card." (Gix) — the paid branch is
@@ -1660,11 +1666,13 @@ class ChooseObjectsEffect(GameEffect):
         reference: Optional[str] = None,
         all_or_nothing: bool = False,
         record_referent: bool = False,
+        requires_source_permanent: bool = False,
     ) -> None:
         super().__init__(source)
         #: RULE 608.2h + 603.12 (MEC-171): record each pick as last-known information on the source, for the reflexive
         #: "When you do, ... that creature's power / the tapped creature's power" that follows (`cost_referents`).
         self.record_referent = bool(record_referent)
+        self.requires_source_permanent = requires_source_permanent
         #: "return exactly N … or else" (Bull Elephant's "sacrifice it unless you return two Forests"): the controller
         #: either commits to the whole ``count`` or does none of it; fewer than ``count`` candidates is the same as
         #: declining, and ``else_effects`` follows. See `_request_choose_objects`.
@@ -1722,6 +1730,11 @@ class ChooseObjectsEffect(GameEffect):
                 and obj.zone_incarnation == expected)
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        if self.requires_source_permanent:
+            visit = context.resolving_source_incarnation
+            if (self.source not in context.state.permanents()
+                    or (visit is not None and visit != self.source.zone_incarnation)):
+                return  # RULE 610.3b: the duration has already ended.
         pooled = self.pool_candidates(context, targets)
         if pooled is None:
             return

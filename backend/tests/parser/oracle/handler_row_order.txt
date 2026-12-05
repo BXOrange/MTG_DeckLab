@@ -616,6 +616,7 @@ add_counters_multi_target
 distribute_counters
 distribute_counters_range
 distribute_counters_up_to
+distribute_source_and_group
 distribute_counters_group
 distribute_measured_counters_group
 counters_on_each_of
@@ -649,6 +650,7 @@ choose_existing_counter_kind
 choose_counter_from_group_for_group
 choose_counter_from_group_for_target
 copy_source_counter_kinds
+pump_per_removed_counter
 pump_target_two_color
 pump_x_nonland_permanents
 pump_x

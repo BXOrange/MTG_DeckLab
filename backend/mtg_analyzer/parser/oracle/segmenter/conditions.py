@@ -8,7 +8,7 @@ from ..catalogue.clause_reading import ClauseReading, PLAYER, REVEALED, SELECTOR
 from typing import Any, Optional
 from ..catalogue.referent_condition import PRONOUN_NOUN_ALT, parse_referent_condition
 from ..catalogue.static_handlers import static_condition
-from ..catalogue.subgrammars import OTHER_TARGET_PART_RE
+from ..catalogue.subgrammars import COUNT, OTHER_TARGET_PART_RE, count_of
 from ..spec import EffectSpec
 from .trigger_heads import ADAMANT_MANA_SPENT_IF_RE, adamant_mana_spent_condition
 from .activation_clauses import (
@@ -277,7 +277,7 @@ def group_pronoun_condition(
         # An "unless <cond>" row hands over no condition of its own (the shared vocabulary missed the phrase), so the
         # referent grammar's reading of the phrase is negated here to keep the "unless" (Insubordination).
         referent = {"kind": "not", "condition": referent} if negated else referent
-        return _rescope_to_trigger_subject(referent, "attached")
+        return rescope_referent_condition(referent, "attached")
     library_card = next((r for r in reading.referents if r.kind == REVEALED), None)
     if (
         condition is None and library_card is not None and not reading.self_subject and not reading.previous_subject
@@ -295,7 +295,7 @@ def group_pronoun_condition(
         condition = parse_referent_condition(cond_text)
         if condition is not None and condition.get('kind') == 'source_counters' and re.search(r'\bhad\b', cond_text):
             return {**condition, 'kind': 'trigger_event_counters'}
-    return None if condition is None else _rescope_to_trigger_subject(condition)
+    return None if condition is None else rescope_referent_condition(condition)
 
 #: The condition kinds that talk about one object (the ``of`` referent), rather than the board or a
 #: player — the ones "it"/"that creature" can be the subject of.
@@ -308,7 +308,7 @@ _SUBJECT_SCOPED_CONDITION_KINDS: frozenset[str] = frozenset({
 })
 
 
-def _rescope_to_trigger_subject(condition: dict[str, Any], of: str = "trigger_subject") -> dict[str, Any]:
+def rescope_referent_condition(condition: dict[str, Any], of: str = "trigger_subject") -> dict[str, Any]:
     """PAR-123: a condition about "it" under a group trigger is about the object that fired it.
 
     The condition vocabulary reads the ability's own source unless told otherwise (or, for a few
@@ -320,10 +320,10 @@ def _rescope_to_trigger_subject(condition: dict[str, Any], of: str = "trigger_su
     kind = condition.get("kind")
     if kind in ("all", "any"):
         return {**condition, "conditions": [
-            _rescope_to_trigger_subject(sub, of) for sub in condition.get("conditions") or []
+            rescope_referent_condition(sub, of) for sub in condition.get("conditions") or []
         ]}
     if kind == "not" and isinstance(condition.get("condition"), dict):
-        return {**condition, "condition": _rescope_to_trigger_subject(condition["condition"], of)}
+        return {**condition, "condition": rescope_referent_condition(condition["condition"], of)}
     if kind in _SUBJECT_SCOPED_CONDITION_KINDS and condition.get("of") in (None, "source", "previous_target"):
         return {**condition, "of": of}
     return condition
@@ -418,7 +418,7 @@ def peel_condition(
         ):
             # RULE 303.4 / 301.5 (PAR-323): "destroy that creature if it didn't attack this turn" -- the pronoun is the
             # attached host, not the Aura / Equipment the shared rows read by default.
-            condition = _rescope_to_trigger_subject(condition, "attached")
+            condition = rescope_referent_condition(condition, "attached")
         if (
             condition is not None and reading.previous_subject and not reading.self_subject and not reading.group_subject
             and _PRONOUN_CONDITION_RE.match(match.groupdict().get("cond") or "") is not None
@@ -426,7 +426,7 @@ def peel_condition(
             # PAR-135: "it"/"that creature" after a clause that chose a target is that pick. The shared rows
             # read the ability's source unless they name a pick themselves, so "tap target creature. If it's
             # tapped, …" gated on the *source* being tapped — the wrong object, silently.
-            condition = _rescope_to_trigger_subject(condition, "previous_target")
+            condition = rescope_referent_condition(condition, "previous_target")
         if condition is not None and reading.self_subject and not reading.previous_subject and not reading.group_subject:
             # PAR-142: "when ~ dies, if it was a creature / wasn't a Demon, …" — "it" is the source, but these
             # pronoun rows read ``previous_target`` (a pick an earlier clause made), which no clause made here.
@@ -471,6 +471,176 @@ def peel_condition(
         )
         return True, (gated + more if more is not None else None)
     return False, None
+
+
+_UNLESS_REMOVE_COUNTER_RE = re.compile(
+    r"^(?P<failure>sacrifice ~|return ~ to its owner'?s hand) unless you "
+    r"(?P<cost>remove (?P<count>a|an|\d+) (?:(?P<kind>[a-z]+|[+\-]\d+/[+\-]\d+) )?counters?) "
+    r"from (?P<subject>~|it|a (?:permanent|creature|artifact|land) you control)\.?$"
+)
+
+
+def unless_remove_counter_specs(body: str) -> Optional[list[EffectSpec]]:
+    """RULE 118.12a: offer to remove the counters, or apply the consequence."""
+    match = _UNLESS_REMOVE_COUNTER_RE.fullmatch(body.strip())
+    if match is None:
+        return None
+    failure = parse_effect_body(match.group("failure"), reading=ClauseReading(self_subject=True))
+    if not failure:
+        return None
+    original_visit = {"kind": "source_on_battlefield"}
+    failure = [EffectSpec(effect.type, effect.params, condition=original_visit).to_dict() for effect in failure]
+    if match.group("subject") in {"~", "it"}:
+        if not match.group("kind"):
+            return None  # The source payment must name the counter kind.
+        return [EffectSpec("pay_cost_then", {
+            "cost": f'{match.group("cost")} from ~', "effects": [], "else_effects": failure,
+        }, condition=original_visit)]
+    if match.group("count") not in {"a", "an", "1"}:
+        return None  # A single-counter filter cannot promise a larger payment.
+    kind = match.group("kind")
+    payment = {"previous_subject": True, **({"kind": kind, "count": 1} if kind else {"exact_count": 1})}
+    return [EffectSpec("choose_objects", {
+        "what": match.group("subject").split()[1], "action": "select_only", "count": 1, "optional": True,
+        "permanent_filter": {"has_counter_kind": kind} if kind else {"has_counter": True},
+        "then": [EffectSpec("remove_counters", payment).to_dict()], "else_effects": failure,
+    })]
+
+
+
+_REMOVE_CONTROLLED_COUNTER_RE = re.compile(
+    r"(?P<optional>you may )?remove an? (?:(?P<counter>[+\-]\d+/[+\-]\d+|[a-z]+) )?counter from "
+    rf"(?:a (?P<subject>creature or planeswalker|creature|planeswalker|permanent|artifact|land)"
+    rf"|each of (?:{COUNT}|(?P<unbounded>any number of)) (?P<group>creatures|planeswalkers|permanents|artifacts|lands)) you control"
+    r"(?:\.\s*if you do, (?P<reward>.+)|"
+    r"(?P<exile>\.\s*exile that many cards from the top of your library\.\s*you may play them this turn\.?)|\.?)$",
+    re.S,
+)
+
+
+def remove_controlled_counter_specs(body: str, *, reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    """RULE 608.2d: select a donor while resolving and consume one of its counters."""
+    match = _REMOVE_CONTROLLED_COUNTER_RE.fullmatch(body)
+    if match is None:
+        return None
+    group = match.group("group")
+    counter = match.group("counter")
+    if group and counter is None:
+        return None
+    unbounded = bool(match.group("unbounded"))
+    count = count_of(match.group("n") or "a")
+    if count == 0 or (unbounded and match.group("reward")):
+        return None
+    subject = group.removesuffix("s") if group else match.group("subject").replace(" ", "_")
+    removal = {"kind": counter, "count": 1} if counter else {"exact_count": 1}
+    effects = [EffectSpec("remove_counters", {"previous_subject": True, **removal})]
+    if match.group("exile"):
+        effects.extend([
+            EffectSpec("exile_top_of_library", {
+                "count": {"kind": "this_way", "tally": "counters_removed_this_way"},
+            }),
+            EffectSpec("grant_play_window_previous_exiled", {"same_turn_only": True}),
+        ])
+    reward = match.group("reward")
+    if reward:
+        reward = re.sub(r"^(draw (?:a|\d+) cards?) and (?=create )", r"\1. ", reward)
+        payoff = parse_effect_body(reward, reading=reading)
+        if payoff is None:
+            return None
+        effects.append(EffectSpec("seq", {"effects": [effect.to_dict() for effect in payoff]}, condition={
+            "kind": "amount_compare", "op": "ge", "right": {"kind": "fixed", "amount": count},
+            "left": {"kind": "this_way", "tally": "counters_removed_this_way"},
+        }))
+    return [EffectSpec("choose_objects", {
+        "what": subject, "action": "select_only", "count": "all" if unbounded else count,
+        "optional": unbounded or bool(match.group("optional")), "all_or_nothing": bool(group) and not unbounded,
+        "permanent_filter": {"has_counter_kind": counter} if counter else {"has_counter": True},
+        "then": [EffectSpec("seq", {"effects": [effect.to_dict() for effect in effects]}).to_dict()],
+    })]
+
+
+
+_REMOVE_AMONG_THEN_REPLACE_RE = re.compile(
+    r"you may remove any number of (?P<kind>[+\-]\d+/[+\-]\d+|[a-z]+) counters "
+    r"from among (?P<group>creatures|artifacts|lands|permanents) you control\.\s*if you do, "
+    r"put (?P<twice>twice )?that many (?P<placement>[+\-]\d+/[+\-]\d+|[a-z]+) counters on ~\.?"
+)
+
+
+def remove_among_then_replace_specs(body: str) -> Optional[list[EffectSpec]]:
+    match = _REMOVE_AMONG_THEN_REPLACE_RE.fullmatch(body)
+    if match is None:
+        return None
+    permanent_type = match.group("group").removesuffix("s")
+    group = {"zone": "battlefield", "of": "you",
+             "filter": {} if permanent_type == "permanent" else {"card_type": permanent_type}}
+    return [
+        EffectSpec("remove_counters", {"kind": match.group("kind"), "group": group}),
+        EffectSpec("add_counters", {
+            "kind": match.group("placement"),
+            "amount": {"kind": "this_way", "tally": "counters_removed_this_way",
+                       "multiply": 2 if match.group("twice") else 1},
+        }, condition={"kind": "source_on_battlefield"}),
+    ]
+
+
+_BOUNDED_COUNTER_REMOVAL_RE = re.compile(
+    rf"(?:(?P<before>.+?)\.\s*then )?you may remove (?P<upto>up to )?{COUNT} "
+    r"(?P<kind>[+\-]\d+/[+\-]\d+|[a-z]+) counters? from among "
+    r"(?P<group>all permanents|(?:permanents|creatures|lands|artifacts) you control)\.\s*(?P<after>.+)",
+    re.S,
+)
+
+
+def bounded_counter_removal_specs(body: str, *, reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    match = _BOUNDED_COUNTER_REMOVAL_RE.fullmatch(body)
+    if match is None:
+        return None
+    count, kind = count_of(match.group("n")), match.group("kind")
+    if count <= 0:
+        return None
+    before = match.group("before")
+    effects = parse_effect_body(before, reading=reading) if before else []
+    if effects is None:
+        return None
+    who = match.group("group")
+    permanent_type = who.split()[0].removesuffix("s") if who != "all permanents" else "permanent"
+    group = {"zone": "battlefield", "of": "any" if who == "all permanents" else "you",
+             "filter": {} if permanent_type == "permanent" else {"card_type": permanent_type}}
+    exact = not match.group("upto")
+    removal = EffectSpec("remove_counters", {"kind": kind, "group": group,
+                                            "max_count": count, "exact_group": exact})
+    after = match.group("after")
+    tally = {"kind": "this_way", "tally": "counters_removed_this_way"}
+    if not exact and re.fullmatch(rf"draw cards equal to the number of {re.escape(kind)} counters removed this way\.?", after):
+        return [*effects, removal, EffectSpec("draw", {"count": tally})]
+    if exact and after.startswith("when you do, "):
+        reward = parse_effect_body(after.removeprefix("when you do, "), reading=reading)
+        if reward is not None:
+            return [*effects, removal, EffectSpec(
+                "reflexive_trigger", {"then_trigger": [effect.to_dict() for effect in reward]},
+                condition={"kind": "amount_compare", "op": "eq", "left": tally,
+                           "right": {"kind": "fixed", "amount": count}},
+            )]
+    return None
+
+
+
+_DRAW_REVEAL_REMOVE_COUNTERS_RE = re.compile(
+    r"draw a card and reveal it\.\s*remove a number of (?P<kind>[a-z]+) counters "
+    r"equal to that card's mana value from ~\.?"
+)
+
+
+def draw_reveal_remove_counters_specs(body: str) -> Optional[list[EffectSpec]]:
+    match = _DRAW_REVEAL_REMOVE_COUNTERS_RE.fullmatch(body)
+    if match is None:
+        return None
+    removal = EffectSpec("remove_counters", {
+        "self_only": True, "kind": match.group("kind"),
+        "count": {"kind": "characteristic", "characteristic": "mana_value", "of": "revealed"},
+    })
+    return [EffectSpec("draw_reveal_one_then", {"then": [removal.to_dict()]})]
 
 
 def with_after_tail(

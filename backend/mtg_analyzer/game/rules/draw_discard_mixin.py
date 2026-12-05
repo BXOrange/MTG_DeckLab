@@ -193,7 +193,7 @@ MILL_CAUSE = "mill"
 class DrawDiscardMixin:
     """Draw, mill, discard."""
 
-    def draw(self, player: Player, count: int = 1) -> None:
+    def draw(self, player: Player, count: int = 1, *, receipt: Optional[list] = None) -> None:
         if count <= 0:
             return
         if count == 1:
@@ -218,9 +218,9 @@ class DrawDiscardMixin:
             # `dredge` `pending_choice`. If it opens, the draw is deferred:
             # `GameEngine._resume_dredge` either mills+returns the
             # dredged card or falls back to `_single_draw`.
-            if self._maybe_offer_dredge(player):
+            if self._maybe_offer_dredge(player, receipt=receipt):
                 return
-            self._single_draw(player)
+            self._single_draw(player, receipt=receipt)
             return
         # MEC-32: fire one event for the whole "draw `count` cards"
         # instruction *before* splitting it into individual card moves
@@ -268,7 +268,7 @@ class DrawDiscardMixin:
             if self.state.pending_choice:
                 self.state.pending_choice.setdefault('draw_instruction_tails', []).extend(tails[index + 1:])
                 return
-    def _single_draw(self, player: Player) -> None:
+    def _single_draw(self, player: Player, *, receipt: Optional[list] = None) -> None:
         # RULE 121.5-adjacent "each player can't draw more than N cards each
         # turn." (Spirit of the Labyrinth) — a cap checked *before* this draw
         # even starts (the extra draw simply doesn't happen, no replacement
@@ -294,6 +294,7 @@ class DrawDiscardMixin:
 
         self.apply_replacements(event, on_resolved={
             "kind": "single_draw", "player_id": player.id, "first_in_draw_step": first_in_draw_step,
+            "receipt": receipt,
         })
 
     def _offer_optional_draw_dig(self, event, effect, applied, callback):
@@ -304,6 +305,7 @@ class DrawDiscardMixin:
             "kind": "optional_draw_batch", "event": event,
             "remaining": max(0, int(event.get("count", 1)) - 1),
             "applied": prior, "callback": callback,
+            "receipt": callback.get("receipt") if isinstance(callback, dict) else None,
         }
         categories = effect.optional_draw_dig.get("categories", "land_nonland")
         kinds = ([{"id": "mana_base", "label": "Mana base"}, {"id": "removal", "label": "Removal"},
@@ -344,16 +346,16 @@ class DrawDiscardMixin:
         else:
             self._finish_replacement_continuation(choice["callback"], None)
 
-    def _finish_single_draw(self, player_id, first_in_draw_step, resolved):
+    def _finish_single_draw(self, player_id, first_in_draw_step, resolved, receipt=None):
         player = self.state.player_by_id(player_id)
         if player is None or player.has_lost or resolved is None:
             return
         if resolved.type == EventType.MILL:
             self.mill(player, resolved.get("count", 1))
         else:
-            self._finish_draw_batch(player, resolved.get("count", 1), first_in_draw_step)
+            self._finish_draw_batch(player, resolved.get("count", 1), first_in_draw_step, receipt=receipt)
 
-    def _finish_draw_batch(self, player, count, first_in_draw_step=False):
+    def _finish_draw_batch(self, player, count, first_in_draw_step=False, *, receipt=None):
         # A DRAW event (possibly with a bumped count).
         n = count
         if len(player.library) < n:
@@ -381,6 +383,8 @@ class DrawDiscardMixin:
                                 and prior.get("draw_step_ordinal") is not None):
                             ordinal += int(prior.get("count", 1))
                 for index, card in enumerate(drawn):
+                    if receipt is not None:
+                        receipt.append((card.instance_id, card.zone_incarnation))
                     self.state.fire_event(GameEvent(
                         EventType.DRAW, player_id=player.id, count=1,
                         instance_ids=[card.instance_id],
@@ -394,7 +398,7 @@ class DrawDiscardMixin:
                 return
             first_in_draw_step = False
 
-    def _maybe_offer_dredge(self, player: Player) -> bool:
+    def _maybe_offer_dredge(self, player: Player, *, receipt: Optional[list] = None) -> bool:
         """RULE 702.52a-c — if ``player`` would draw a card and has one or
         more Dredge cards in their graveyard with at least that card's N in
         their library, open a `dredge` `pending_choice` and return ``True``
@@ -424,6 +428,7 @@ class DrawDiscardMixin:
             "player_id": player.id,
             "prompt": "Statt zu ziehen aufmahlen (Dredge)?",
             "options": options,
+            "draw_receipt": receipt,
         })
         return True
     @continuations.choice("dredge", answer=continuations.ANSWER_STR, rule="702.52")
@@ -434,7 +439,7 @@ class DrawDiscardMixin:
         card from the graveyard to its owner's hand."""
         player = self.state.player_by_id(choice["player_id"])
         if answer in (None, "draw", "decline"):
-            self._single_draw(player)
+            self._single_draw(player, receipt=choice.get("draw_receipt"))
             return
         try:
             card = self.state.find_object(int(answer))
@@ -442,7 +447,7 @@ class DrawDiscardMixin:
             card = None
         n = _dredge_value(card) if card is not None else None
         if card is None or n is None or card.zone != Zone.GRAVEYARD:
-            self._single_draw(player)
+            self._single_draw(player, receipt=choice.get("draw_receipt"))
             return
         self.state.pending_dredge_return = {"player_id": player.id, "instance_id": card.instance_id,
                                             "incarnation": card.zone_incarnation}

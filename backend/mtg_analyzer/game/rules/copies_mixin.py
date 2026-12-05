@@ -218,6 +218,7 @@ class CopiesMixin:
         add_ability_lines: Optional[list[str]] = None,
         remove_keywords: Optional[list[str]] = None,
         only_types: Optional[list[str]] = None,
+        set_loyalty: Optional[int] = None,
     ) -> list[GameObject]:
         """Create ``count`` token copies of ``source`` (RULE 707.2 / 111.5).
 
@@ -257,10 +258,12 @@ class CopiesMixin:
             only_types = [*supertypes, *only_types]
             add_subtypes = list(dict.fromkeys([*retained, *(add_subtypes or [])]))
         if (only_types or add_types or add_subtypes or not_legendary or set_power is not None
-                or set_toughness is not None or set_colors is not None or add_keywords or add_ability_lines or remove_keywords):
+                or set_toughness is not None or set_colors is not None or set_loyalty is not None
+                or add_keywords or add_ability_lines or remove_keywords):
             copiable = copiable.as_copy(
                 add_types=add_types, add_subtypes=add_subtypes, not_legendary=not_legendary,
                 set_power=set_power, set_toughness=set_toughness, set_colors=set_colors, add_keywords=add_keywords,
+                set_loyalty=set_loyalty,
                 add_ability_lines=add_ability_lines, remove_keywords=remove_keywords, only_types=only_types,
             )
             if set_colors is not None:

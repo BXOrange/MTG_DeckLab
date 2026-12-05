@@ -103,6 +103,7 @@ class ExileEffect(GameEffect):
         exile_counters: Optional[dict[str, int]] = None,
         then_trigger: Optional[list[dict[str, Any]]] = None,
         then_trigger_condition: Optional[dict[str, Any]] = None,
+        then_trigger_exiled_power: bool = False,
     ) -> None:
         super().__init__(source)
         self.target = target
@@ -134,6 +135,7 @@ class ExileEffect(GameEffect):
         self.bend_kind = bend_kind
         self.then_trigger_specs = list(then_trigger or [])
         self.then_trigger_condition = then_trigger_condition
+        self.then_trigger_exiled_power = then_trigger_exiled_power
         #: "exile target `<c1>` or `<c2>` permanent" (Celestial Purge) —
         #: `TargetSpec.colors`' OR narrowing, offer-time (`_color_ok`).
         self.colors = tuple(colors) if colors else None
@@ -288,7 +290,16 @@ class ExileEffect(GameEffect):
         if copies:
             _apply_effects_partitioned(copies, context, None, None, source=self.source)
         if self.then_trigger_specs and len(context.exiled_objects) > before:
-            context.enqueue_reflexive_trigger(self.then_trigger_specs, self.source, condition=self.then_trigger_condition)
+            event = None
+            if self.then_trigger_exiled_power:
+                # RULE 608.2h / 603.12: the reflexive trigger's announced
+                # pool reads the exiled creature's last battlefield power.
+                obj, exile_visit = context.latest_exiled_visits[0]
+                snapshot = context.state.zone_visit_characteristics.get((obj.instance_id, exile_visit - 1), {})
+                parent = context.trigger_event or GameEvent(EventType.SPELL_RESOLVED)
+                event = parent.copy_with(exiled_power=max(0, snapshot.get("power", 0)))
+            context.enqueue_reflexive_trigger(self.then_trigger_specs, self.source, event=event,
+                                              condition=self.then_trigger_condition)
 
     def _apply_exile(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         if self.until_source_leaves:

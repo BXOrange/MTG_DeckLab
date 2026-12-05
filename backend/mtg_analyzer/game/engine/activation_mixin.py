@@ -2333,12 +2333,8 @@ class ActivationMixin:
             plan = self._counter_removal_plan(player, source, cost, x, counter_choice) or []
             amount = 0
             for holder, kind, n in plan:
-                if cost.remove_counters_from:
-                    # PAR-247 / RULE 122.6: counters taken off another permanent (or a suspended card) go through the
-                    # rules primitive so removal triggers fire -- the last time counter off a suspended card (RULE 702.62a).
-                    self.rules.add_counters(holder, -n, kind)
-                else:
-                    holder.add_counters(kind, -n)
+                # Actual removals can trigger abilities regardless of who supplied the counters.
+                self.rules.add_counters(holder, -n, kind)
                 amount += n
             # PAR-67 (Sage of Hours): "for each five counters removed this
             # way, take an extra turn" reads this amount back at *resolve*
@@ -2393,12 +2389,13 @@ class ActivationMixin:
     def _pay_loyalty_cost(self, obj: GameObject, change: int) -> None:
         """RULE 606.4 / 606.5c: a loyalty ability's cost puts (+N) or removes (-N) loyalty counters.
 
-        It changes loyalty directly, as it always has (no counter replacement is offered on this path), but it is
-        still counters being put on / removed from the planeswalker, so "whenever you put one or more loyalty
-        counters on a planeswalker" and "N or more loyalty counters are removed from ~" see it (RULE 122.6, 603.2c).
+        Positive loyalty changes use the existing placement path. Removal uses the ordinary
+        counter primitive, including its per-counter and last-counter events.
         """
         kind = "loyalty"
-        before = obj.counters.get(kind, 0)
+        if change < 0:
+            self.rules.add_counters(obj, change, kind)
+            return
         obj.add_counters(kind, change)
         if change > 0:
             self.state.fire_event(GameEvent(
@@ -2408,13 +2405,6 @@ class ActivationMixin:
                 recipient_is_artifact=obj.is_artifact, recipient_is_planeswalker=obj.is_planeswalker,
                 target_zone_incarnation=obj.zone_incarnation,
             ))
-        elif change < 0:
-            removed = before - obj.counters.get(kind, 0)
-            if removed:
-                self.state.fire_event(GameEvent(
-                    EventType.COUNTERS_REMOVED, amount=removed, instance_id=obj.instance_id, kind=kind,
-                    zone=obj.zone.value, zone_incarnation=obj.zone_incarnation, controller_id=obj.controller_id,
-                ))
 
     def _activation_reserved_taps(self, player, source, ability, x=0, tap_choices=None):
         """RULE 118.3: the same tap cannot pay mana and a nonmana cost."""

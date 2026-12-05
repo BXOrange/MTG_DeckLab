@@ -5,6 +5,7 @@ from collections import Counter
 from dataclasses import replace
 
 from ..continuations import choice
+from .core import GameEffect
 
 
 class CounterDistributionMixin:
@@ -62,7 +63,7 @@ class CounterDistributionMixin:
             raise ValueError('counter shares must retain their original target slots')
         _place_shares(context, self.source, self.kind, (
             (_receipt(target), share) for target, share in zip(picks, shares) if target is not None and share > 0
-        ))
+        ), remove_at=self.remove_allocated_at)
         return True
 
     def _choose_counter_distribution(self, context, targets, amount):
@@ -86,16 +87,32 @@ class CounterDistributionMixin:
         recipients = list(dict.fromkeys(
             obj for obj in candidates if obj in permanents and (not self.group_other or obj is not self.source)
         ))
+        visit = context.resolving_source_incarnation
+        source = self.source
+        # RULE 400.7: "it and any number" includes the original source
+        # if it is still here. A new visit can qualify only through the group.
+        required = (self.include_required_source and source in permanents
+                    and (visit is None or visit == source.zone_incarnation))
+        if required and source not in recipients:
+            recipients.insert(0, source)
+        selected = [recipients.index(source)] if required else []
+        if required and len(recipients) == 1:
+            _place_shares(context, source, self.kind, [(_receipt(source), amount)])
+            return
         if recipients:
-            _offer_distribution(context.engine, {
+            frame = {
                 'kind': 'counter_distribution',
                 'player_id': player.id,
-                'source_id': getattr(self.source, 'instance_id', None),
+                'source_id': getattr(source, 'instance_id', None),
                 'counter_kind': self.kind,
-                'remaining': amount,
+                'remaining': amount - len(selected),
                 'recipients': [_receipt(obj) for obj in recipients],
-                'selected': [],
-            })
+                'selected': selected,
+            }
+            if frame['remaining']:
+                _offer_distribution(context.engine, frame)
+            else:
+                _finish_distribution(context.engine, frame)
 
 
 def _offer_distribution(rules, frame):
@@ -128,6 +145,10 @@ def _resume_counter_distribution(rules, frame, answer):
     if frame['remaining']:
         _offer_distribution(rules, frame)
         return
+    _finish_distribution(rules, frame)
+
+
+def _finish_distribution(rules, frame):
     source = rules.state.find_object(frame['source_id'])
     _place_shares(rules.context, source, frame['counter_kind'], (
         (frame['recipients'][i], count) for i, count in Counter(frame['selected']).items()
@@ -135,11 +156,44 @@ def _resume_counter_distribution(rules, frame, answer):
     rules.context.recompute()
 
 
-def _place_shares(context, source, kind, shares):
+def schedule_counter_removal(context, source, step, placements):
+    from ...models.game.game_state import DelayedTrigger
+    from .core import _controller_of
+    from .existing_counter_kinds import _CounterKindChange
+
+    if not placements:
+        return
+    effects = [
+        _CounterKindChange({'instance_id': iid, 'visit': visit}, kind, source=source, amount=-amount)
+        for iid, visit, kind, amount in placements
+    ]
+    context.state.delayed_triggers.append(DelayedTrigger(
+        _controller_of(source, context).id, step, effects, scope='any',
+        description='Remove the counters placed by this effect',
+    ))
+
+
+class _ScheduleAllocatedCounterRemoval(GameEffect):
+    """RULE 603.7c: one delayed ability remembers the actual placements and zone visits."""
+
+    def __init__(self, source, step, placements):
+        super().__init__(source)
+        self.step = step
+        self.placements = placements
+
+    def apply(self, context, targets=None):
+        schedule_counter_removal(context, self.source, self.step, self.placements)
+
+
+def _place_shares(context, source, kind, shares, *, remove_at=None):
     from .core import _apply_effects_partitioned
     from .existing_counter_kinds import _CounterKindChange
 
-    effects = [_CounterKindChange(receipt, kind, source=source, amount=share) for receipt, share in shares]
+    placements = [] if remove_at else None
+    effects = [_CounterKindChange(receipt, kind, source=source, amount=share, placement_log=placements)
+               for receipt, share in shares]
+    if remove_at:
+        effects.append(_ScheduleAllocatedCounterRemoval(source, remove_at, placements))
     # RULE 608.2b / 122.1: illegal slots lose their shares. Replacement
     # choices preserve both the other shares and the simultaneous batch.
     depth, held = len(context.state.deferred_effects), context.state._batch_hold

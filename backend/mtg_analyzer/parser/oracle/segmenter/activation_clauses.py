@@ -534,7 +534,7 @@ def stamp_previous_player(effects: list[EffectSpec]) -> "Optional[list[EffectSpe
 #: target/full clause of its own), so it fails closed here too rather than
 #: needing a separate check.
 KICKED_CONDITION_RE = re.compile(
-    r"^if (?:this spell|it) was (?P<kind>kicked(?: twice)?|bargained),\s*(?P<rest>.+)$",
+    r"^if (?:this spell|it|~) was (?P<kind>kicked(?: twice)?|bargained),\s*(?P<rest>.+)$",
     re.IGNORECASE,
 )
 
