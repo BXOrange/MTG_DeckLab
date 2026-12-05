@@ -305,6 +305,10 @@ def has(obj: "GameObject", keyword: str) -> bool:
             or any(_normalize(str(k)) == slug for k in getattr(obj, "removed_keywords", ()))
             or any(_normalize(str(k)) == slug for k in getattr(obj, "temp_removed_keywords", ()))):
         return False
+    # RULE 702.87: Level Up is a cost-bearing keyword rather than a numeric one.
+    if slug == "level_up":
+        params = (getattr(obj, "parametric_keywords", None) or {}).get(slug)
+        return isinstance(params, dict) and params.get("cost") is not None
     # RULE 702: number-bearing abilities (e.g. toxic) are still keywords,
     # even though they are stored separately from combat's flag keywords.
     getter = getattr(obj, "parametric_keyword_value", None)

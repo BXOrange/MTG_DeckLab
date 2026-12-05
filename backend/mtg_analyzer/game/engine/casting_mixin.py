@@ -2720,7 +2720,7 @@ class CastingMixin:
             remaining, helpers = self._convoke_payment_plan(player, obj, cost)
             for creature in helpers:
                 self.rules.set_tapped(creature, True, tapper_id=player.id)
-                obj.convoked_by_ids.append(creature.instance_id)
+                obj.convoker_visits.append((creature.instance_id, creature.zone_incarnation))
             return remaining
         pool = iter(self._cast_help_pool(player, obj))
         # RULE 601.2h / 603.2c: paying the cost is one action, so every card delve
@@ -2737,8 +2737,6 @@ class CastingMixin:
                     self.state.track_exiled_with(obj, res, obj.zone_incarnation + 1)
                 else:
                     self.rules.set_tapped(res, True)  # RULE 702.51c/702.126b
-                    if self._help_pay_keyword(obj) == "convoke":
-                        obj.convoked_by_ids.append(res.instance_id)  # "each creature that convoked this spell"
                 cost = cost.reduce_generic(1)
         return cost
 

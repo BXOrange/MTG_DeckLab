@@ -4088,6 +4088,18 @@ survives replacement decisions.
 "1150": PAR-300 — a token copying the source can override its starting
 loyalty as a copiable value. Recognize normalized self-reference in the
 Kicker gate so Jace, Mirror Mage binds both abilities and its ETB.
+"1151": PAR-300 — opponent-controlled planeswalkers and planeswalker cards
+in graveyards reuse the shared target vocabulary. Confront the Past uses
+the announced X for its graveyard ceiling and twice X for loyalty removal.
+"1152": PAR-300 — recognize sequential proliferation with two independent
+choices and cast-origin riders that require a real cast from outside the hand.
+Roalesk, Otterball Antics and Antiquities on the Loose use these shared forms.
+"1153": PAR-300 (RULE 400.7d, 702.51c) — a permanent's entry ability can
+place counters on the original battlefield visits that convoked its spell.
+Venerated Loxodon and Zephyr Singer use the convoke receipt.
+"1154": PAR-300 (RULE 702.32, 702.87) — the shared object phrase recognizes
+Fading and Level Up, and group placements accept fade and level counters.
+Parallax Inhibitor and Venerated Teacher filter for the live keyword.
 ```
 708: PAR-175 M1 -- "you may X. If you do, Y." behind a trigger head stays one `optional` (`peel_optional` keeps the
      "you may" when the peeled body cannot be read and the sentence pair can; RULE 608.2c outcome linkage), and a

@@ -900,6 +900,7 @@ NOT_YOU_TARGET_KINDS: dict[str, str] = {
     "artifact_or_creature": "artifact_or_creature_you_dont_control",
     "artifact_creature_or_enchantment": "artifact_creature_or_enchantment_you_dont_control",
     "creature_or_planeswalker": "creature_or_planeswalker_you_dont_control",
+    "planeswalker": "planeswalker_you_dont_control",
 }
 #: Batch 4: a target kind → the same pool scoped to permanents you control (`targeting.TARGET_FRAMES`'
 #: ``SCOPE_YOU`` over that kind's pool; `tests/test_par102_...`-style sync test in `test_batch4_token_copy`).

@@ -901,7 +901,7 @@ GRAVEYARD_TYPE_WORD = (
     # PAR-285: the bare "instant card" ("target blue instant card", Nucklavee) -- after the unions that begin with it.
     r"instant or sorcery|instant|sorcery|nonland permanent|rebel permanent|"
     r"mercenary permanent|artifact (?:and|or) enchantment|artifact or creature|creature or land|creature|artifact|"
-    r"non-aura enchantment|enchantment|land|permanent|"
+    r"non-aura enchantment|enchantment|land|planeswalker|permanent|"
     # Star Trek (PAR-262): the artifact-creature intersection, the Spacecraft subtype and its "and/or" union, and the
     # non-Doctor permanent card.
     r"artifact creature|creature and/or spacecraft|spacecraft|non-doctor permanent|"

@@ -160,6 +160,7 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
         per_recipient_stat: Optional[str] = None,
         group_player: Optional[str] = None,
         trigger_contributors: Any = False,
+        convoked: bool = False,
         grantor_subject: bool = False,
     ) -> None:
         super().__init__(source)
@@ -169,6 +170,7 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
         self.remove_allocated_at = remove_allocated_at
         self.include_required_source = include_required_source
         self.delayed_removal_count = delayed_removal_count
+        self.convoked = convoked
         self.capture_grantor = bool(grantor_subject)
         self.grantor = None
         self.grantor_incarnation = None
@@ -383,6 +385,14 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
             host = context.state.find_object(host_id) if host_id is not None else None
             if host is not None and amount > 0:
                 context.add_counters(host, amount, self.kind, source=self.source)
+            return
+        if self.convoked:
+            # RULE 400.7d / 702.51c: the ETB records which exact battlefield visits paid for its spell.
+            visits = set((context.trigger_event or {}).get("convoker_visits", ()))
+            recipients = [obj for obj in context.state.permanents() if (obj.instance_id, obj.zone_incarnation) in visits]
+            with context.state.simultaneous():
+                for obj in recipients:
+                    context.add_counters(obj, amount, self.kind, source=self.source)
             return
         if self.trigger_contributors:
             event = context.trigger_event or {}

@@ -69,6 +69,7 @@ _GRAVEYARD_TYPE_FILTERS: dict[str, Any] = {
     "basic_land": lambda o: bool(o.is_land) and o.has_supertype("basic"),
     "artifact": lambda o: bool(o.is_artifact),
     "enchantment": lambda o: bool(o.is_enchantment),
+    "planeswalker": lambda o: bool(o.is_planeswalker),
     # "exile up to one target non-Aura enchantment card from your graveyard"
     # (Anikthea, Hand of Erebos — PAR-30 reanimator-token residue): an
     # enchantment whose printed type line carries no "Aura" subtype.
@@ -544,6 +545,7 @@ ALLOWED_TARGET_KINDS: frozenset[str] = frozenset(
         # controls" (Bite Down, Dreadbore's scoped siblings — PAR-127) — the
         # opponent-scoped sibling of the bare union just above.
         "creature_or_planeswalker_you_dont_control",
+        "planeswalker_you_dont_control",
         # "a creature or planeswalker you control" (Spark Double's own
         # enter-as-copy candidate pool) — the controller-scoped sibling of
         # the bare union kind just above.
@@ -577,6 +579,7 @@ _GRAVEYARD_TYPE_LABELS: dict[str, str] = {
     "artifact_or_enchantment": "Artefakt- oder Verzauberungskarte",
     "artifact_or_creature": "Artefakt- oder Kreaturenkarte",
     "enchantment": "Verzauberungskarte",
+    "planeswalker": "Planeswalkerkarte",
     "non_aura_enchantment": "Nicht-Aura-Verzauberungskarte",
     "instant_or_sorcery": "Spontanzauber- oder Hexereikarte",
     "instant": "Spontanzauberkarte",
@@ -919,6 +922,7 @@ class TargetSpec:
             "another_creature_or_planeswalker_you_control":
                 "andere Kreatur oder Planeswalker unter deiner Kontrolle",
             "planeswalker_you_control": "Planeswalker unter deiner Kontrolle",
+            "planeswalker_you_dont_control": "Planeswalker unter der Kontrolle eines Gegners",
             "targetable_creature_or_planeswalker_you_control":
                 "Kreatur oder Planeswalker unter deiner Kontrolle",
             "artifact_creature_or_land_you_control": "Artefakt, Kreatur oder Land unter deiner Kontrolle",
@@ -1834,6 +1838,7 @@ TARGET_FRAMES: dict[str, TargetFrame] = {
     "another_creature_or_land_you_control": TargetFrame("creature_or_land", SCOPE_YOU, exclude_source=True),
     "another_creature_or_planeswalker_you_control": TargetFrame("creature_or_planeswalker", SCOPE_YOU, exclude_source=True),
     "planeswalker_you_control": TargetFrame("planeswalker", SCOPE_YOU, exclude_source=False),
+    "planeswalker_you_dont_control": TargetFrame("planeswalker", SCOPE_NOT_YOU_STRICT, exclude_source=False),
     "targetable_creature_or_planeswalker_you_control": TargetFrame(
         "creature_or_planeswalker", SCOPE_YOU, exclude_source=False),
     "artifact_creature_or_land_you_control": TargetFrame(

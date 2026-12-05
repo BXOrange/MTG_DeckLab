@@ -107,6 +107,7 @@ KEYWORD_WORDS: dict[str, str] = {
     "vigilance": "vigilance", "double strike": "double strike", "infect": "infect",
     "persist": "persist", "undying": "undying", "changeling": "changeling",
     "flashback": "flashback", "disturb": "disturb",
+    "fading": "fading", "level up": "level up",
     # RULE 702.164: Toxic N is a keyword ability; `combat.has` reads its parametric value, so the bare word matches any N.
     "toxic": "toxic",
     # PAR-282: the evasion/combat keywords the static blocker filters used to keep in a private table.

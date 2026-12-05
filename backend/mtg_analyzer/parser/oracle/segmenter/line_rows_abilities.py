@@ -20,6 +20,7 @@ from ..catalogue.referent_condition import parse_referent_condition
 from ..catalogue.replacements import replacement_clause_specs, standing_ability_kind
 from ..catalogue.saga import CHAPTER_LINE_RE, parse_chapter_token
 from ..catalogue.static_handlers import enter_choice_specs, static_condition, static_effect_specs
+from ..catalogue.subgrammars import count_of
 from ..spec import AbilitySpec, EffectSpec, GROUP_SUBJECT_KEY_SENTINEL
 from ..mana_riders import add_clause_readable, mana_riders_executed
 from .segment_types import Segment
@@ -1072,6 +1073,19 @@ def line_triggered_ability(ctx: LineContext) -> Optional[Segment]:
                 event, condition, head_trigger = head.event, head.condition, head.trigger
                 composed_head = True
         body, optional = peel_optional(trig.group("body"))
+        convoked = re.fullmatch(
+            rf"put (?P<count>an?|\d+) (?P<kind>{PLACEMENT_COUNTER_KIND_PATTERN}) counters? "
+            r"on each creature that convoked (?:it|~)\.?", body,
+        ) if event == "ENTERS_BATTLEFIELD" and condition == {"subject": "self"} else None
+        if convoked is not None:
+            kind = convoked["kind"].replace("−", "-")
+            effect = EffectSpec("add_counters", {"amount": count_of(convoked["count"]), "kind": kind, "convoked": True})
+            return Segment(raw=raw, spec=AbilitySpec(
+                "triggered", effects=[effect],
+                trigger={**head_trigger, "event": event, "condition": condition,
+                         **({"limit": True} if limit else {})},
+                optional=optional, raw_text=raw, parser=provenance,
+            ), claimed=True)
         counter_copy = placement_counter_copy(body) if event == 'COUNTER' else None
         if counter_copy is not None:
             # RULE 603.2c: unqualified kinds belong to the whole simultaneous

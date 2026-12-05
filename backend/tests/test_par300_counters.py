@@ -907,3 +907,275 @@ def test_kicked_jace_creates_a_nonlegendary_copy_with_one_starting_loyalty():
     assert not token.is_legendary
     assert jace.counters["loyalty"] == 4
     assert len(token.activated_abilities) == 2
+
+
+@pytest.mark.parametrize("answer", ["pay", "decline", None])
+def test_magistrate_offers_the_full_death_mana_value_in_reprieve_counters(answer):
+    from mtg_analyzer.models.game.game_object import Zone
+    from tests.support.star_trek import cast, game, on_battlefield
+
+    engine, player, opponent = game("Magnanimous Magistrate")
+    [magistrate] = player.hand
+    assert parse_oracle(magistrate.card).modeled
+    cast(engine, player, magistrate)
+    assert magistrate.counters["reprieve"] == 5
+
+    creature = on_battlefield(engine, opponent.id, "Grizzly Bears")
+    creature.controller_id = player.id
+    if answer is None:
+        engine.rules.add_counters(magistrate, -4, "reprieve")
+    before = magistrate.counters["reprieve"]
+    engine.rules.put_into_graveyard(creature)
+    engine.resolve_until_stable()
+
+    if answer is None:
+        assert engine.state.pending_choice is None
+    else:
+        assert engine.state.pending_choice["kind"] == "pay_cost_then"
+        engine.resolve_pending_choice(answer)
+        engine.resolve_until_stable()
+
+    assert magistrate.counters["reprieve"] == before - (2 if answer == "pay" else 0)
+    assert creature.zone == (Zone.BATTLEFIELD if answer == "pay" else Zone.GRAVEYARD)
+    if answer == "pay":
+        assert creature.controller_id == opponent.id
+
+
+@pytest.mark.parametrize("moved", ["source", "creature"])
+def test_magistrate_keeps_the_original_battlefield_and_graveyard_visits(moved):
+    from mtg_analyzer.models.game.game_object import Zone
+    from tests.support.star_trek import cast, game, on_battlefield
+
+    engine, player, _ = game("Magnanimous Magistrate")
+    [magistrate] = player.hand
+    cast(engine, player, magistrate)
+    creature = on_battlefield(engine, player.id, "Grizzly Bears")
+    engine.rules.put_into_graveyard(creature)
+    if moved == "source":
+        engine.rules.exile(magistrate)
+        engine.rules.return_from_exile(magistrate, magistrate.zone_incarnation)
+    else:
+        engine.rules.exile(creature)
+        engine.rules.put_into_graveyard(creature)
+
+    engine.resolve_until_stable()
+    if moved == "source":
+        assert engine.state.pending_choice is None
+        assert magistrate.counters["reprieve"] == 5
+    else:
+        assert engine.state.pending_choice["kind"] == "pay_cost_then"
+        engine.resolve_pending_choice("pay")
+        engine.resolve_until_stable()
+        assert magistrate.counters["reprieve"] == 3
+    assert creature.zone == Zone.GRAVEYARD
+
+
+@pytest.mark.parametrize("x", [0, 1, 3])
+def test_confront_the_past_removes_only_twice_x_loyalty_from_an_opponents_planeswalker(x):
+    from mtg_analyzer.models.game.game_object import Zone
+    from tests.support.star_trek import cast, game
+
+    engine, player, opponent = game("Confront the Past")
+    engine.state._physical_cast_validation = True
+    [spell] = player.hand
+    assert parse_oracle(spell.card).modeled
+    own_walker = _planeswalker(engine.state, player.id, loyalty=5, name="Own walker")
+    enemy_walker = _planeswalker(engine.state, opponent.id, loyalty=5, name="Enemy walker")
+    engine.rules.add_counters(enemy_walker, 1, "charge")
+
+    with pytest.raises(ValueError, match="(?:illegal targets|no legal target)"):
+        cast(engine, player, spell, mode=[1], x=x, targets=[own_walker])
+    cast(engine, player, spell, mode=[1], x=x, targets=[enemy_walker])
+
+    assert own_walker.counters["loyalty"] == 5
+    if 2 * x >= 5:
+        assert enemy_walker.zone == Zone.GRAVEYARD
+    else:
+        assert enemy_walker.counters == {"loyalty": 5 - 2 * x, "charge": 1}
+
+
+def test_confront_the_past_returns_a_planeswalker_at_the_announced_mana_value_ceiling():
+    from mtg_analyzer.models.game.game_object import Zone
+    from tests.support.star_trek import cast, game, on_battlefield
+
+    engine, player, _ = game("Confront the Past")
+    engine.state._physical_cast_validation = True
+    [spell] = player.hand
+    jace = on_battlefield(engine, player.id, "Jace, Mirror Mage")
+    bear = on_battlefield(engine, player.id, "Grizzly Bears")
+    engine.rules.put_into_graveyard(jace)
+    engine.rules.put_into_graveyard(bear)
+
+    with pytest.raises(ValueError, match="(?:illegal targets|no legal target)"):
+        cast(engine, player, spell, mode=[0], x=2, targets=[jace])
+    with pytest.raises(ValueError, match="(?:illegal targets|no legal target)"):
+        cast(engine, player, spell, mode=[0], x=3, targets=[bear])
+    cast(engine, player, spell, mode=[0], x=3, targets=[jace])
+
+    assert jace.zone == Zone.BATTLEFIELD and jace.counters["loyalty"] == 4
+    assert bear.zone == Zone.GRAVEYARD
+
+
+def test_roalesk_proliferates_twice_with_independent_recipient_choices():
+    from tests.support.star_trek import game, on_battlefield
+
+    assert match_clause("proliferate, then proliferate again and draw a card") is None
+    engine, player, opponent = game()
+    roalesk = on_battlefield(engine, player.id, "Roalesk, Apex Hybrid")
+    own_land = on_battlefield(engine, player.id, "Forest")
+    enemy_land = on_battlefield(engine, opponent.id, "Island")
+    assert parse_oracle(roalesk.card).modeled
+    for land in (own_land, enemy_land):
+        engine.rules.add_counters(land, 1, "charge")
+
+    engine.rules.put_into_graveyard(roalesk)
+    engine.resolve_until_stable()
+
+    assert engine.state.pending_choice["kind"] == "proliferate"
+    engine.resolve_pending_choice([f"object:{own_land.instance_id}"])
+    assert engine.state.pending_choice["kind"] == "proliferate"
+    assert own_land.counters["charge"] == 2 and enemy_land.counters["charge"] == 1
+    engine.resolve_pending_choice([f"object:{enemy_land.instance_id}"])
+    engine.resolve_until_stable()
+
+    assert not engine.state.pending_choice
+    assert own_land.counters["charge"] == enemy_land.counters["charge"] == 2
+
+
+@pytest.mark.parametrize(
+    ("name", "subtype", "tokens_per_cast", "expected_counters"),
+    [
+        ("Otterball Antics", "Otter", 1, [0, 0, 1]),
+        ("Antiquities on the Loose", "Spirit", 2, [1, 1, 1, 1, 1, 1]),
+    ],
+)
+def test_non_hand_cast_counter_riders_check_the_original_spell(name, subtype, tokens_per_cast, expected_counters):
+    from tests.support.star_trek import cast, game
+
+    engine, player, _ = game(name)
+    [spell] = player.hand
+    assert parse_oracle(spell.card).modeled
+
+    def tokens():
+        return [obj for obj in engine.state.battlefield if obj.is_token and obj.has_subtype(subtype)]
+
+    cast(engine, player, spell)
+    assert len(tokens()) == tokens_per_cast
+    assert all(not obj.counters for obj in tokens())
+
+    player.mana_pool.add_many({"C": 4, "U": 1, "W": 2})
+    engine.cast_spell(player, spell)
+    assert engine.rules.copy_spell(spell, player.id)
+    engine.rules.resolve_top_of_stack()
+    assert len(tokens()) == 2 * tokens_per_cast
+    assert all(not obj.counters for obj in tokens())
+
+    engine.resolve_until_stable()
+    assert [obj.counters.get("+1/+1", 0) for obj in tokens()] == expected_counters
+
+
+def test_aid_the_fallen_returns_both_distinct_card_types_to_hand():
+    from tests.support.star_trek import cast, game, on_battlefield
+
+    engine, player, _ = game("Aid the Fallen")
+    [spell] = player.hand
+    assert parse_oracle(spell.card).modeled
+    jace = on_battlefield(engine, player.id, "Jace, Mirror Mage")
+    bear = on_battlefield(engine, player.id, "Grizzly Bears")
+    engine.rules.put_into_graveyard(jace)
+    engine.rules.put_into_graveyard(bear)
+
+    cast(engine, player, spell, mode="both", targets=[bear, jace])
+
+    assert bear in player.hand and jace in player.hand
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "mana"),
+    [
+        ("Venerated Loxodon", "+1/+1", {"W": 1, "C": 2}),
+        ("Zephyr Singer", "flying", {"U": 2}),
+    ],
+)
+def test_convoke_entry_counters_follow_only_the_creatures_that_paid(name, kind, mana):
+    from tests.support.star_trek import game, on_battlefield
+
+    engine, player, opponent = game(name)
+    [spell] = player.hand
+    helpers = [on_battlefield(engine, player.id, "Grizzly Bears") for _ in range(2)]
+    outsider = on_battlefield(engine, opponent.id, "Grizzly Bears")
+    assert parse_oracle(spell.card).modeled
+
+    player.mana_pool.add_many(mana)
+    engine.cast_spell(player, spell, help_pay=True)
+    assert spell.convoked_by_ids == [obj.instance_id for obj in helpers]
+    assert all(obj.tapped for obj in helpers) and not outsider.tapped
+    engine.rules.resolve_top_of_stack()
+
+    original, returned = helpers
+    engine.rules.blink(returned)
+    engine.resolve_until_stable()
+
+    assert original.counters[kind] == 1
+    assert not returned.counters and not outsider.counters
+    assert not spell.counters
+
+
+def test_a_noncast_convoke_entrant_has_no_contributors():
+    from tests.support.star_trek import game, on_battlefield
+
+    engine, player, _ = game("Venerated Loxodon")
+    [spell] = player.hand
+    helper = on_battlefield(engine, player.id, "Grizzly Bears")
+    player.mana_pool.add_many({"W": 1, "C": 3})
+    engine.cast_spell(player, spell, help_pay=True)
+    engine.resolve_until_stable()
+    assert helper.counters["+1/+1"] == 1
+
+    engine.rules.blink(spell)
+    engine.resolve_until_stable()
+    assert helper.counters["+1/+1"] == 1
+
+
+@pytest.mark.parametrize('abilities_removed', [False, True])
+def test_venerated_teacher_gives_level_counters_to_its_controllers_levelers(abilities_removed):
+    from tests.support.star_trek import cast, game, on_battlefield
+
+    engine, player, opponent = game("Venerated Teacher")
+    [teacher] = player.hand
+    student = on_battlefield(engine, player.id, "Student of Warfare")
+    enemy = on_battlefield(engine, opponent.id, "Student of Warfare")
+    bear = on_battlefield(engine, player.id, "Grizzly Bears")
+    engine.rules.add_counters(bear, 1, "level")
+
+    assert parse_oracle(teacher.card).modeled
+    if abilities_removed:
+        player.mana_pool.add_many({"C": 2, "U": 1})
+        engine.cast_spell(player, teacher)
+        engine.rules.resolve_top_of_stack()
+        on_battlefield(engine, opponent.id, "Dress Down")
+        engine.resolve_until_stable()
+    else:
+        cast(engine, player, teacher)
+
+    assert student.counters.get("level", 0) == (0 if abilities_removed else 2)
+    assert "level" not in enemy.counters
+    assert bear.counters["level"] == 1
+
+
+def test_parallax_inhibitor_gives_fade_counters_to_its_controllers_fading_permanents():
+    from tests.support.star_trek import cast, game, on_battlefield
+
+    engine, player, opponent = game("Parallax Inhibitor")
+    [inhibitor] = player.hand
+    own = on_battlefield(engine, player.id, "Tangle Wire")
+    enemy = on_battlefield(engine, opponent.id, "Tangle Wire")
+    bear = on_battlefield(engine, player.id, "Grizzly Bears")
+
+    assert parse_oracle(inhibitor.card).modeled
+    cast(engine, player, inhibitor)
+    engine.activate_ability(player, inhibitor, 0)
+    engine.resolve_until_stable()
+
+    assert own.counters["fade"] == 1
+    assert "fade" not in enemy.counters and "fade" not in bear.counters

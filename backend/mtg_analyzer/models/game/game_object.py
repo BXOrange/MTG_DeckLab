@@ -474,7 +474,7 @@ class GameObject:
         self.sneak_defender: Optional[dict[str, Any]] = None
         #: RULE 702.51c — instance ids of the creatures tapped to pay this spell's Convoke ("each creature that
         #: convoked this spell …", Lethal Scheme). Stamped by `_consume_cast_help`; reset as a new object.
-        self.convoked_by_ids: list = []
+        self.convoker_visits: list[tuple[int, int]] = []
         #: RULE 601.2a — the zone this object was cast from ("graveyard", "hand", …); ``None`` if never cast.
         #: Stamped at cast time and carried on its `ENTERS_BATTLEFIELD` event as ``cast_from_zone`` ("…or was cast
         #: from a graveyard", Kotis, Sibsig Champion).
@@ -1586,6 +1586,11 @@ class GameObject:
             self.parametric_keywords = {}
             bind_from_catalogue(self)
 
+    @property
+    def convoked_by_ids(self) -> list[int]:
+        """Instance IDs of the battlefield visits used to pay for this spell."""
+        return [instance_id for instance_id, _ in self.convoker_visits]
+
     def reset_as_new_object(self) -> None:
         """Wipe every field RULE 400.7 says a "new object" remembers nothing
         of — called by `RulesEngine.blink`/`return_from_graveyard` right
@@ -1718,7 +1723,7 @@ class GameObject:
         self.cipher_encoded_on = None
         self.cast_via_sneak = False
         self.sneak_defender = None
-        self.convoked_by_ids = []
+        self.convoker_visits = []
         self.cast_from_zone = None
         self.cast_permission_cost = None
         self.greatest_creature_power_as_cast = 0

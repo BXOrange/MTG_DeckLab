@@ -4749,10 +4749,40 @@ threshold (RULE 715.2b). Focused tests: `test_star_trek_one_offs_l.py` and
   the eligible permanents, including groups scoped to a targeted player. The
   engine applies the final shares together and retains them across cloned
   choices. Measured pools can use the source's last-known counter total.
+- **Delayed removal:** Allocation riders record the recipient's battlefield
+  visit and the counters actually placed after replacements. Shambling Swarm
+  removes them at the next end step and Bounty of the Hunt at the next
+  cleanup. Systems Override instead schedules the fixed printed amount for
+  its original target.
+- **Removal events and payments:** The counter removal primitive reports the
+  individual removal that empties a kind and a separate batch total. The
+  last-time-counter event still drives Suspend. Exact group payments collect
+  the full selection before removing anything, and payoffs can measure the
+  actual removal total.
 - **Counter doublings and thresholds:** Doubling can read an Aura's or
   Equipment's host or a previously announced group. A threshold can gate
   the single choice to remove its counters and transform. An exile-and-play
   window can add time counters specifically to its exiled cards with Suspend.
+- **Measured optional payment (Magnanimous Magistrate):** The death event
+  supplies the creature's last battlefield mana value. The controller may
+  pay that many counters from the source's original battlefield visit.
+  Payment returns the card under its owner's control if it is still in the
+  original graveyard visit. Gameplay tests cover declining, insufficient
+  counters and changes to either visit.
+- **Planeswalker targets:** Confront the Past uses the announced X as the
+  graveyard mana-value ceiling and removes twice X loyalty from an opponent's
+  planeswalker. The graveyard target vocabulary also covers Aid the Fallen.
+- **Repeated proliferation and cast origin:** Roalesk opens an independent
+  recipient selection for each proliferation. Otterball Antics and
+  Antiquities on the Loose check the actual cast origin before placing
+  counters. A spell copy on the stack has no cast origin.
+- **Convoke contributors:** Venerated Loxodon and Zephyr Singer place
+  their entry counters only on the battlefield visits that helped pay for
+  the spell. An entry without a cast has no contributors. Lethal Scheme
+  reuses the same payment receipt when it makes its contributors connive.
+- **Keyword-qualified placements:** Venerated Teacher and Parallax Inhibitor
+  use the shared group selector for permanents with Level Up or Fading.
+  Selection checks the live ability and controller when the effect resolves.
 
 `add_counters` can apply to filtered combat-damage contributors or an Aura's
 attached host without announcing a target. `max_mana_value` target bounds can

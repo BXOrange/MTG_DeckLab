@@ -2359,7 +2359,7 @@ class ConniveEffect(GameEffect):
         super().__init__(source)
         self.previous_subject = bool(previous_subject)
         #: "Each creature that convoked this spell connives" (Lethal Scheme, RULE 702.51c): the subjects are
-        #: the still-on-battlefield creatures recorded in the source spell's `convoked_by_ids`.
+        #: the original battlefield visits recorded in the source spell's `convoker_visits`.
         self.convoked = bool(convoked)
         #: How many times to connive: a number or an `effect_amounts` operand ("connive X, where X
         #: is the number of …", "that many").
@@ -2398,8 +2398,8 @@ class ConniveEffect(GameEffect):
         if self.target_spec is not None:
             subjects = list(targets or [])
         elif self.convoked:
-            ids = set(getattr(self.source, "convoked_by_ids", None) or [])
-            subjects = [o for o in context.state.battlefield if o.instance_id in ids]
+            visits = set(self.source.convoker_visits) if self.source is not None else set()
+            subjects = [o for o in context.state.permanents() if (o.instance_id, o.zone_incarnation) in visits]
         elif self.previous_subject:
             subjects = [
                 obj for obj in context.previous_targets

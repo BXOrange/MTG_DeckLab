@@ -2396,11 +2396,10 @@ ROWS: list[EffectHandler] = [
         compile_clause(rf"(?P<verb>manifest|cloak) the top (?:{COUNT} )?cards? of your library"),
         _manifest,
     ),
-    # "proliferate twice" / "proliferate N times" (RULE 701.30) — tried
-    # before the bare `proliferate` row below since it's a strict superset.
+    # RULE 701.34: "proliferate, then proliferate again" also makes two independent selections.
     EffectHandler(
         "proliferate_n_times",
-        compile_clause(r"proliferate (?:(?P<twice>twice)|(?P<n>\d+) times)"),
+        compile_clause(r"proliferate(?: twice| (?P<n>\d+) times|, then proliferate again)"),
         _proliferate_n_times,
     ),
     # "proliferate" (RULE 701.30) — bare.

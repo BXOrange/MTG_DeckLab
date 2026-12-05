@@ -1139,6 +1139,11 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
      lambda m: {"kind": "flag", "flag": "was_cast_from_graveyard"}),
     (re.compile(r"this spell wasn'?t cast from your hand", re.I),
      lambda m: {"kind": "not", "condition": {"kind": "flag", "flag": "was_cast_from_hand"}}),
+    (re.compile(r"this spell was cast from anywhere other than your hand", re.I),
+     lambda m: {"kind": "all", "conditions": [
+         {"kind": "flag", "flag": "was_cast"},
+         {"kind": "not", "condition": {"kind": "flag", "flag": "was_cast_from_hand"}},
+     ]}),
     # RULE 601.2b/702.143d: the spell's own cast-time records -- "if this spell was bargained / foretold / its
     # additional cost was paid" (Kellan's Lightblades, Starnheim Unleashed, Cinder Strike).
     (re.compile(r"this spell was bargained", re.I), lambda m: {"kind": "flag", "flag": "bargained"}),

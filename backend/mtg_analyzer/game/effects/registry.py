@@ -3666,6 +3666,7 @@ EffectRegistry.register(
         per_recipient_stat=p.get("per_recipient_stat"),
         group_player=p.get("group_player"),
         trigger_contributors=p.get("trigger_contributors", False),
+        convoked=bool(p.get("convoked")),
         grantor_subject=bool(p.get("grantor_subject", False)),
     ),
 )

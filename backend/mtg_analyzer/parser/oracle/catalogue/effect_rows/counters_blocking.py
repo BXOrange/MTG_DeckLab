@@ -360,7 +360,8 @@ _ADD_NAMED_COUNTER_RE = compile_clause(
 _ADD_NAMED_COUNTER_GROUP_RE = compile_clause(
     # RULE 122.1e: the mass loyalty instruction uses the ordinary counter
     # primitive just as the source/attached loyalty instructions do.
-    rf"put {COUNT_X} (?P<ckind>{_PLACEMENT_COUNTER_KIND}) counters? on each (?P<other>other )?(?P<group>[a-z' -]+?)"
+    # RULE 702.32 / 702.87: fade and level placements use the same group operation.
+    rf"put {COUNT_X} (?P<ckind>{_PLACEMENT_COUNTER_KIND}|fade|level) counters? on each (?P<other>other )?(?P<group>[a-z' -]+?)"
 )
 
 #: Batch 5: the +1/+1 / -1/-1 sibling over the same group grammar — "put a +1/+1 counter on each creature you
@@ -1523,6 +1524,7 @@ def _defender_attack_turn(m: re.Match[str], reading: ClauseReading) -> Optional[
 _MOVE_PERMANENT_KINDS = frozenset({
     "permanent", "permanent_you_control", "creature", "creature_you_control", "creature_you_dont_control",
     "artifact", "land", "land_you_control", "nonland_permanent", "enchantment", "planeswalker", "battle",
+    "planeswalker_you_dont_control",
 })
 _MOVE_COUNTERS_HEAD = (
     r"move (?P<qty>an? |\d+ |x |all |any number of |1 or more )"
