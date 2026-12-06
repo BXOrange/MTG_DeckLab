@@ -47,3 +47,15 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## PAR-298 · Choices
+
+- **Started / last update:** 2026-12-06 / 2026-12-06
+- **Goal of this run:** Work the measured `P2 Wahl` package cluster by cluster (largest card unlock per effort first), including the named residue in the backlog text (vote tallies, chosen-card-type reveals, piles, Temporal Firestorm); route isolated shapes to their owning ticket or `singletons.md`.
+- **Done:** nothing yet.
+- **In progress:** nothing.
+- **Next step:** Sub-cluster the package's only-cards in the v1158 scan (`P2 Wahl (choose/vote/random/benennen)` rows of the zuordnung JSONL below) by head and body, rank by solo count, confirm the top shapes with `parser_probe.py blocked`, record them under Baselines, then build the largest.
+- **Decisions:** Selected by the orchestrator: passed over twice in the run (PAR-297 → 299 → 300), and highest `only` count among open backlog tickets.
+- **Baselines / artefacts:** PARSER_VERSION 1158. v1158 full-pool scan (`find_fragments.py --all-cards --axes`, `backend/data/exports/offene-fragmente-2026-12-06-v1158-vollpool{,-achsen.md,-zuordnung.jsonl,-gruppen.md}`): pool 35,493, covered 27,651, open 6,496; `P2 Wahl` 857 / 740 / 159 (backlog text: 998 / 854 / 203 from the v912 scan).
+- **Known failures:** Baseline 2026-12-06 (`run_tests.py -q`): 29,275 passed, 518 skipped, 1 failed: `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (needs the Git-ignored `backend/mtg_analyzer/config.json`; environmental, pre-existing, not ours).
+- **Residue:** —
