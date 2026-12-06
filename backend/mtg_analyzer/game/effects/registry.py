@@ -2965,6 +2965,7 @@ EffectRegistry.register(
         all_or_nothing=bool(p.get("all_or_nothing", False)),
         record_referent=bool(p.get("record_referent", False)),
         requires_source_permanent=bool(p.get("requires_source_permanent")),
+        rest_destination=p.get("rest_destination"),
     ),
 )
 EffectRegistry.register(

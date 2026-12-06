@@ -87,6 +87,7 @@ damage_selector
 damage_each_creature_keyword
 damage_target_player_and_group
 damage_selector_devotion
+choose_keep_destroy_rest
 edict_sequence
 optional_edict
 repeat_edict

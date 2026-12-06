@@ -13,7 +13,9 @@ from .late import parse_effect_body
 MAY_HAVE_TARGET_GET_RE = re.compile(
     r"(\byou may )have (?P<subject>target (?:[a-z-]+ )*?creature(?: you control)?|target [a-z]+(?: you control)?"
     r"|it|that creature|~"
-    r"|(?:other |all )?(?:[a-z]+ )?creatures(?: you control)?) (?P<verb>get|gain) "
+    r"|(?:other |all )?(?:[a-z]+ )?creatures(?: you control)?) (?P<verb>get|gain|discard|sacrifice|lose|draw|mill) "
+    # PAR-298: the same optional wording over a player target ("you may have target opponent discard a card at random" /
+    # "sacrifice a creature of their choice"): RULE 608.2d, the controller decides whether the instruction happens.
     r"(?![^.]*\.\s*if you do\b)",
     re.IGNORECASE,
 )

@@ -125,11 +125,13 @@ def test_real_cards_become_modeled():
         assert result.modeled, f"{name}: {result.unclaimed}"
 
 
-def test_dire_undercurrents_and_yorvo_stay_unmodeled_on_unrelated_gaps():
-    for name in ("Dire Undercurrents", "Yorvo, Lord of Garenbrig"):
-        card = _db().get_card(name)
-        result = parse_oracle(card)
-        assert result.coverage is UNMODELED
+def test_yorvo_stays_unmodeled_on_an_unrelated_gap():
+    assert parse_oracle(_db().get_card("Yorvo, Lord of Garenbrig")).coverage is UNMODELED
+
+
+def test_dire_undercurrents_is_modeled_once_you_may_have_target_player_is_read():
+    # PAR-298: its only open gap was "you may have target player draw / discard a card".
+    assert parse_oracle(_db().get_card("Dire Undercurrents")).modeled
 
 
 # ---------------------------------------------------------------------------

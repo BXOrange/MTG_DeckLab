@@ -371,6 +371,10 @@ SELECTOR_WORD_MAP: dict[str, str] = {
     "each player": "each_player",
     "each opponent": "each_opponent",
     "a random opponent": "random_opponent",
+    # PAR-298 (RULE 706): "an opponent chosen at random" (Zaffai, Thunder Conductor) is the same one random opponent.
+    "an opponent chosen at random": "random_opponent",
+    "a creature an opponent controls chosen at random": "random_opponent_creature",
+    "any target chosen at random": "random_any_target",
     # "each of your opponents" (Aurelia, the Law Above) — the same group, spelled for a trigger controlled by "you".
     "each of your opponents": "each_opponent",
     # Symmetric mass-damage board wipes (RULE 601.2c) — the global-scope

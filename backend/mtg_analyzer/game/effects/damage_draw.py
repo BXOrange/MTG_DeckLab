@@ -79,6 +79,9 @@ class AssignNoCombatDamageEffect(PreventCombatDamageDealtEffect):
 #: vocabulary `library.py`'s power-damage effect shares): the attacker's defender and the random-opponent picks.
 _DAMAGE_OTHER_SELECTORS: frozenset[str] = frozenset({
     "attacked_object", "random_opponent", "random_opponent_or_planeswalker",
+    # PAR-298 (RULE 706): "a creature an opponent controls chosen at random" (Cinderheart Giant) and "any target chosen
+    # at random" (Goblin Test Pilot): the engine RNG picks among the legal recipients, nothing is targeted.
+    "random_opponent_creature", "random_any_target",
     # RULE 608.2d / 109.5: the player the body runs as -- the chooser of an "unless <player> has ~ deal N damage to
     # them" punisher (`OptionalEffect` with ``acting="chooser"`` stamps `GameContext.acting_player_id`).
     "acting_player",
@@ -855,6 +858,18 @@ class DealDamageEffect(GameEffect):
             # the Fierce) — RULE 706's reproducible pick among the controller's living opponents.
             opponents = [p for p in context.state.living_players() if p.id != controller_id]
             victim = context.engine.random_choice(opponents)
+            if victim is not None:
+                context.deal_damage(victim, amount, self.source)
+            return
+        if self.selector in ("random_opponent_creature", "random_any_target"):
+            # RULE 120.3 / 115.4: "any target" is a creature, player, planeswalker or battle; here none is announced.
+            if self.selector == "random_opponent_creature":
+                pool: list[Any] = [o for o in context.state.permanents()
+                                   if o.is_creature and o.controller_id != controller_id]
+            else:
+                pool = [*context.state.living_players(), *(o for o in context.state.permanents()
+                        if o.is_creature or o.is_planeswalker or getattr(o, "is_battle", False))]
+            victim = context.engine.random_choice(pool)
             if victim is not None:
                 context.deal_damage(victim, amount, self.source)
             return

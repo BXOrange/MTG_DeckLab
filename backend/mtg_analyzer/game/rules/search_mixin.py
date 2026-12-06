@@ -4003,6 +4003,13 @@ class SearchMixin:
                 treasure = default_token_database().get_token("Treasure")
                 if treasure is not None:
                     self.create_token(player.id, treasure, count=len(objs))
+        elif destination == "destroy":
+            # PAR-298 (RULE 701.8, 608.2c): "choose N, then destroy the rest" -- the unpicked candidates are destroyed
+            # together, each still subject to indestructible and regeneration.
+            with self.state.simultaneous():
+                for o in objs:
+                    if o.zone == Zone.BATTLEFIELD:
+                        self.destroy(o)
         elif destination == "exile":
             # RULE 406.1: only the unchosen members of this inspected pool
             # are exiled; choosing no card exiles the entire bounded group.

@@ -429,7 +429,37 @@ def _own_pool_pick(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("sacrifice", params)]
 
 
+#: PAR-298 (RULE 608.2c, 701.8): "choose [up to N | a] <creatures [or planeswalkers]>, then destroy the rest / all other
+#: <those>" (Mount Doom, Selfless Glyphweaver // Deadly Vanity): the spell's controller picks across every player's
+#: permanents, then everything of that kind that was not picked is destroyed together (`choose_objects` with
+#: ``rest_destination="destroy"``). "Up to" makes the pick optional.
+_CHOOSE_KEEP_TYPES: dict[str, tuple[str, list[str]]] = {
+    "creatures": ("creature", []), "a creature": ("creature", []),
+    "a creature or planeswalker": ("permanent", ["creature", "planeswalker"]),
+    "creatures and planeswalkers": ("permanent", ["creature", "planeswalker"]),
+}
+_CHOOSE_KEEP_DESTROY_RE = compile_clause(
+    r"choose (?:(?P<upto>up to )?(?P<n>\d+) (?P<many>creatures)|(?P<one>a creature or planeswalker|a creature)), "
+    r"then destroy (?:the rest|all other (?P<others>creatures and planeswalkers|creatures))"
+)
+
+
+def _choose_keep_destroy_rest(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    pool_word = m.group("many") or m.group("one")
+    what, types = _CHOOSE_KEEP_TYPES[pool_word]
+    if m.group("others") and _CHOOSE_KEEP_TYPES[m.group("others")] != (what, types):
+        return None  # the destroyed group must be the very group the pick was made from
+    params: dict = {
+        "action": "select_only", "what": what, "pool_player_selector": "all", "rest_destination": "destroy",
+        "count": int(m.group("n")) if m.group("n") else 1, "optional": bool(m.group("upto")),
+    }
+    if types:
+        params["card_types_any"] = types
+    return [EffectSpec("choose_objects", params)]
+
+
 ROWS: list[EffectHandler] = [
+    EffectHandler("choose_keep_destroy_rest", _CHOOSE_KEEP_DESTROY_RE, _choose_keep_destroy_rest),
     EffectHandler("edict_sequence", _EDICT_SEQUENCE_RE, _edict_sequence),
     EffectHandler("optional_edict", _OPTIONAL_EDICT_RE, _optional_edict),
     EffectHandler("repeat_edict", _REPEAT_EDICT_RE, _repeat_edict),

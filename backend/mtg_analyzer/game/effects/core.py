@@ -841,6 +841,8 @@ class GameContext:
         minimum_card_types: int = 0,
         all_or_nothing: bool = False,
         record_referent: bool = False,
+        rest_ids: Optional[list[int]] = None,
+        rest_destination: Optional[str] = None,
     ) -> None:
         """Open the general "which of these objects?" choice — see
         `RulesEngine._request_choose_objects`."""
@@ -851,7 +853,7 @@ class GameContext:
             else_specs=else_specs, then_that_many=then_that_many,
             distinct_card_types=distinct_card_types, pick_slots=pick_slots,
             minimum_card_types=minimum_card_types, all_or_nothing=all_or_nothing,
-            record_referent=record_referent,
+            record_referent=record_referent, rest_ids=rest_ids, rest_destination=rest_destination,
         )
 
     def impulsive_look(

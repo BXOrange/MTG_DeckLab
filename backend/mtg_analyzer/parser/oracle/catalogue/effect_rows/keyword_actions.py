@@ -1116,8 +1116,11 @@ def _chaos_ensues(m: re.Match[str]) -> list[EffectSpec]:
 # below). Only the 2-option majority form here — 3+-option votes
 # (Council Guardian) and "vote for a permanent/card" (Council's Judgment)
 # stay UNMODELED, fail-closed.
+#: PAR-298: "Secret council" spells print "each player secretly votes for A or B, then those votes are revealed" without
+#: "starting with you" (Truth or Consequences). RULE 701.38: the tally is the same; only who sees a ballot early differs.
 _VOTE_HEADER_RE = compile_clause(
-    r"starting with you, each player votes for (?P<opts>[a-z][a-z, /'-]+?)\.\s+(?P<rest>.+)"
+    r"(?:starting with you, )?each player (?:secretly )?votes for (?P<opts>[a-z][a-z, /'-]+?)"
+    r"(?:, then those votes are revealed)?\.\s+(?P<rest>.+)"
 )
 _VOTE_MAJORITY_BODY_RE = re.compile(
     r"^if (?P<a>[a-z'-]+) gets more votes, (?P<x>.+?)\.\s*"
@@ -1174,10 +1177,51 @@ def _vote_majority(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: Effect`'s `per_vote_specs` then multiplies that ``count``/``amount`` by
 #: the option's vote total at resolve time.
 _VOTE_PER_VOTE_SEG_RE = re.compile(
-    r"(?P<body>.+?)\s+for each (?P<opt>[a-z'-]+) votes?"
+    r"(?P<body>.+?)\s+for each (?P<opt>[a-z'-]+) votes?(?P<twice> \(twice\))?"
     r"(?:\s*\.\s*|\s*,\s*(?:and\s+)?|\s+and\s+|\s*$)",
     re.IGNORECASE,
 )
+
+
+#: PAR-298 (RULE 701.38): the spelled amount "<verb> a number of <nouns> [on ...] equal to [twice] the number of <A> votes"
+#: (Emissary Green) and "<verb> cards equal to the number of <A> votes" (Truth or Consequences) are the per-vote form
+#: "<verb> a <noun> for each <A> vote", ×2 for "twice" (carried as a "(twice)" marker the segment reader turns into `scale`).
+_VOTE_AMOUNT_PLURALS: dict[str, str] = {"tokens": "token", "counters": "counter", "cards": "card"}
+_VOTE_NUMBER_OF_RE = re.compile(
+    r"(?P<head>[^.]*?)\ba number of (?P<noun>[a-z+/0-9 -]+?) (?P<tail>(?:on [^.]*?)?)\s*"
+    r"equal to (?P<twice>twice )?the number of (?P<opt>[a-z'-]+) votes",
+    re.IGNORECASE,
+)
+_VOTE_CARDS_EQUAL_RE = re.compile(
+    r"(?P<head>[^.]*?)\b(?P<verb>draw) cards equal to the number of (?P<opt>[a-z'-]+) votes", re.IGNORECASE,
+)
+#: "Then choose an opponent at random. ~ deals N damage to that player for each A vote." (Truth or Consequences): one random
+#: opponent takes the whole scaled amount, which is the engine's `random_opponent` selector.
+_VOTE_RANDOM_OPPONENT_RE = re.compile(
+    r"(?:then )?choose an opponent at random\.\s*(?P<src>~) deals (?P<n>\d+) damage to that player for each", re.IGNORECASE,
+)
+#: Messenger Jays: "... draw a card for each quill vote. For each card drawn this way, discard a card."
+_VOTE_DISCARD_PER_DRAW_RE = re.compile(r"\.\s*for each card drawn this way, discard a card\.?$", re.IGNORECASE)
+_VOTE_DRAW_SEGMENT_RE = re.compile(r"draw a card for each (?P<opt>[a-z'-]+) vote", re.IGNORECASE)
+
+
+def _vote_amount_rewrite(rest: str) -> str:
+    """``rest`` with the spelled-amount, random-opponent and per-draw-discard idioms put in the per-vote form."""
+    def number_of(mm: re.Match[str]) -> str:
+        noun = " ".join(_VOTE_AMOUNT_PLURALS.get(w, w) for w in mm.group("noun").split())
+        tail = f" {mm.group('tail').strip()}" if mm.group("tail").strip() else ""
+        twice = " (twice)" if mm.group("twice") else ""
+        return f"{mm.group('head')}a {noun}{tail} for each {mm.group('opt')} vote{twice}"
+
+    rest = _VOTE_NUMBER_OF_RE.sub(number_of, rest)
+    rest = _VOTE_CARDS_EQUAL_RE.sub(lambda mm: f"{mm.group('head')}draw a card for each {mm.group('opt')} vote", rest)
+    rest = _VOTE_RANDOM_OPPONENT_RE.sub(
+        lambda mm: f"~ deals {mm.group('n')} damage to a random opponent for each", rest)
+    drawn = _VOTE_DRAW_SEGMENT_RE.search(rest)
+    if drawn is not None and _VOTE_DISCARD_PER_DRAW_RE.search(rest):
+        # RULE 608.2c: each card drawn this way is one quill vote, so the discards scale with that same tally.
+        rest = _VOTE_DISCARD_PER_DRAW_RE.sub(f" and discard a card for each {drawn.group('opt')} vote.", rest)
+    return rest
 
 
 def _vote_per_vote(m: re.Match[str]) -> Optional[list[EffectSpec]]:
@@ -1186,7 +1230,7 @@ def _vote_per_vote(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if len(options) != 2:
         return None
     lowered = [o.lower() for o in options]
-    rest = m.group("rest").strip()
+    rest = _vote_amount_rewrite(m.group("rest").strip())
     segments = list(_VOTE_PER_VOTE_SEG_RE.finditer(rest))
     if not segments:
         return None
@@ -1246,7 +1290,7 @@ def _vote_per_vote(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         per_vote.append({
             "option": lowered.index(opt),
             "effects": [s.to_dict() for s in body_specs],
-            "scale": 1,
+            "scale": 2 if seg.group("twice") else 1,
         })
     return [EffectSpec("vote", {"options": options, "per_vote_specs": per_vote})]
 

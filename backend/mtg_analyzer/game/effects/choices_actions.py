@@ -1673,12 +1673,16 @@ class ChooseObjectsEffect(GameEffect):
         all_or_nothing: bool = False,
         record_referent: bool = False,
         requires_source_permanent: bool = False,
+        rest_destination: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         #: RULE 608.2h + 603.12 (MEC-171): record each pick as last-known information on the source, for the reflexive
         #: "When you do, ... that creature's power / the tapped creature's power" that follows (`cost_referents`).
         self.record_referent = bool(record_referent)
         self.requires_source_permanent = requires_source_permanent
+        #: PAR-298: "choose up to two creatures, then destroy the rest" (Mount Doom, Selfless Glyphweaver): what happens
+        #: to the candidates that were not picked (`RulesEngine._handle_rest_inspected`, e.g. ``"destroy"``).
+        self.rest_destination = rest_destination
         #: "return exactly N … or else" (Bull Elephant's "sacrifice it unless you return two Forests"): the controller
         #: either commits to the whole ``count`` or does none of it; fewer than ``count`` candidates is the same as
         #: declining, and ``else_effects`` follows. See `_request_choose_objects`.
@@ -1758,6 +1762,8 @@ class ChooseObjectsEffect(GameEffect):
             distinct_card_types=self.distinct_card_types, pick_slots=self.pick_slots,
             minimum_card_types=self.minimum_card_types, all_or_nothing=self.all_or_nothing,
             record_referent=self.record_referent,
+            rest_ids=[c.instance_id for c in candidates] if self.rest_destination else None,
+            rest_destination=self.rest_destination,
         )
 
     def _defending_chooser(self, context: GameContext) -> Optional[Any]:

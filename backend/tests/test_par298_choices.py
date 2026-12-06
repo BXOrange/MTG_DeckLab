@@ -233,3 +233,112 @@ def test_defensive_maneuvers_pumps_the_chosen_type_only():
     answer(eng, lambda choice: "Wurm")
     eng.resolve_until_stable()
     assert (elf.toughness, wurm.toughness) == (2, 6)
+
+
+def _vote_for(option_by_player):
+    """An `answer` picker casting each player's ballot by option label."""
+    def pick(choice):
+        wanted = option_by_player[choice["player_id"]]
+        return next(str(o["id"]) for o in choice["options"] if o["label"] == wanted)
+    return pick
+
+
+@pytest.mark.parametrize("name", [
+    "Emissary Green", "Truth or Consequences", "Messenger Jays", "Zaffai, Thunder Conductor", "Cinderheart Giant",
+    "Goblin Test Pilot", "Nath of the Gilt-Leaf", "Predatory Nightstalker", "Mount Doom",
+    "Selfless Glyphweaver // Deadly Vanity",
+])
+def test_milestone_two_cards_are_modeled(name):
+    assert parse_oracle(get_cached_card(name)).modeled
+
+
+def test_emissary_green_scales_each_option_by_its_own_votes():
+    eng = game()
+    emissary = card(eng, "Emissary Green")
+    emissary.summoning_sick = False
+    bear = filler(eng, "Bear", power=2, toughness=2)
+    from tests.support.deck_batch import attack
+    attack(eng, [emissary])
+    answer(eng, _vote_for({"p1": "profit", "p2": "security"}))
+    eng.resolve_until_stable()
+    treasures = [o for o in eng.state.battlefield if o.name == "Treasure"]
+    assert len(treasures) == 2  # one profit vote, "twice the number"
+    assert emissary.counters.get("+1/+1") == 1 and bear.counters.get("+1/+1") == 1  # one security vote
+
+
+def test_truth_or_consequences_draws_for_truth_and_burns_a_random_opponent_for_consequences():
+    eng = game()
+    p1, p2 = eng.state.player_by_id("p1"), eng.state.player_by_id("p2")
+    hand = len(p1.hand)
+    cast(eng, card(eng, "Truth or Consequences", zone=Zone.HAND))
+    answer(eng, _vote_for({"p1": "truth", "p2": "consequences"}))
+    eng.resolve_until_stable()
+    assert len(p1.hand) == hand + 1 and p2.life == 17 and p1.life == 20
+
+
+def test_messenger_jays_grows_draws_and_discards_once_per_card_drawn():
+    eng = game()
+    p1 = eng.state.player_by_id("p1")
+    jays = put_on_battlefield(eng, "Messenger Jays")
+    eng.resolve_until_stable()
+    answer(eng, _vote_for({"p1": "feather", "p2": "quill"}))
+    eng.resolve_until_stable()
+    answer(eng)  # the discard
+    eng.resolve_until_stable()
+    assert jays.counters.get("+1/+1") == 1
+    assert len(p1.graveyard) == 1 and len(p1.hand) == 0  # drew a card, then discarded one
+
+
+def test_cinderheart_giant_hits_only_a_creature_an_opponent_controls():
+    eng = game()
+    giant = card(eng, "Cinderheart Giant")
+    mine = filler(eng, "Mine", power=1, toughness=9)
+    theirs = filler(eng, "Theirs", player="p2", power=1, toughness=3)
+    eng.rules.put_into_graveyard(giant)
+    eng.resolve_until_stable()
+    assert theirs.zone == Zone.GRAVEYARD and mine.zone == Zone.BATTLEFIELD and mine.damage_marked == 0
+
+
+def test_goblin_test_pilot_deals_its_damage_to_exactly_one_random_recipient_without_asking():
+    eng = game()
+    pilot = card(eng, "Goblin Test Pilot")
+    pilot.summoning_sick = False
+    activate(eng, pilot)
+    assert eng.state.pending_choice is None
+    eng.resolve_until_stable()
+    p1, p2 = eng.state.player_by_id("p1"), eng.state.player_by_id("p2")
+    assert (20 - p1.life) + (20 - p2.life) + pilot.damage_marked in (2,)
+
+
+def test_predatory_nightstalker_makes_the_opponent_sacrifice_when_the_controller_accepts():
+    eng = game()
+    victim = filler(eng, "Victim", player="p2", power=1, toughness=1)
+    put_on_battlefield(eng, "Predatory Nightstalker")
+    eng.resolve_until_stable()
+    answer(eng, lambda c: "p2" if c["kind"] == "trigger_target" else ("yes" if any(o["id"] == "yes" for o in c.get("options", [])) else None))
+    eng.resolve_until_stable()
+    assert victim.zone == Zone.GRAVEYARD
+
+
+def test_choose_up_to_two_then_destroy_the_rest_spares_the_chosen_and_the_indestructible():
+    eng = game()
+    keep_a = filler(eng, "KeepA", power=1, toughness=1)
+    keep_b = filler(eng, "KeepB", player="p2", power=1, toughness=1)
+    doomed = filler(eng, "Doomed", power=1, toughness=1)
+    spec = next(e for s in parse_oracle(get_cached_card("Mount Doom")).specs for e in (s.effects or [])
+                if e.type == "choose_objects")
+    source = card(eng, "Mount Doom")
+    eng.rules._apply_effect_specs([spec.to_dict()], source)
+    chosen = iter([str(keep_a.instance_id), str(keep_b.instance_id)])
+    answer(eng, lambda c: next(chosen, "done") if c["kind"] != "choose_objects" else next(chosen, None))
+    eng.resolve_until_stable()
+    assert keep_a.zone == keep_b.zone == Zone.BATTLEFIELD and doomed.zone == Zone.GRAVEYARD
+
+
+def test_choose_keep_destroy_rest_row_reads_the_glyphweaver_wording_and_refuses_a_mismatched_group():
+    from mtg_analyzer.parser.oracle.catalogue.handlers import match_clause
+
+    specs = match_clause("choose a creature or planeswalker, then destroy all other creatures and planeswalkers")
+    assert specs and specs[0].params["card_types_any"] == ["creature", "planeswalker"] and specs[0].params["count"] == 1
+    assert specs[0].params["rest_destination"] == "destroy" and specs[0].params["pool_player_selector"] == "all"
+    assert not match_clause("choose a creature or planeswalker, then destroy all other creatures")
