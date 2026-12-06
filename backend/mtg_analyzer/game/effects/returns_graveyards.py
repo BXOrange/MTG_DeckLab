@@ -1788,16 +1788,23 @@ class OwnerChoosesLibraryPositionEffect(GameEffect):
         self, target_kind: Optional[str] = "nonland_permanent", optional: bool = True, chooser: str = "owner",
         source: Optional["GameObject"] = None,
         top_depth: int = 1,
+        previous_subject: bool = False,
     ) -> None:
         super().__init__(source)
         self.chooser = "controller" if chooser == "controller" else "owner"
         self.top_depth = max(1, int(top_depth))
-        self.self_target = target_kind is None
-        if not self.self_target:
+        #: "Its owner puts it on their choice of the top or bottom of their library." after an earlier clause chose the
+        #: creature (Power of Persuasion's 10-19 row): RULE 608.2c's referent, no target of its own.
+        self.previous_subject = bool(previous_subject)
+        self.self_target = target_kind is None and not self.previous_subject
+        if not self.self_target and not self.previous_subject:
             self.target_spec = TargetSpec(kind=target_kind, optional=optional)
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        target = self.source if self.self_target else (targets[0] if targets else None)
+        if self.previous_subject:
+            target = next(iter(context.previous_targets), None)
+        else:
+            target = self.source if self.self_target else (targets[0] if targets else None)
         if getattr(target, "kind", None) == "spell" and getattr(target, "obj", None) is not None:
             target = target.obj  # a spell target is its `StackItem`
         if target is None:

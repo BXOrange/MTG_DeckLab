@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_analyzer.game import static_conditions
+from mtg_analyzer.game import combat, static_conditions
 from mtg_analyzer.models.game.game_object import Zone
 from mtg_analyzer.parser.oracle import parse_oracle
 from tests.support.card_cache import get_cached_card
 from tests.support import star_trek
-from tests.support.deck_batch import activate, answer, card, cast, filler, game, put_on_battlefield, stack_library, step
+from tests.support.deck_batch import RICH, activate, main_phase, answer, card, cast, filler, game, put_on_battlefield, stack_library, step
 
 
 @pytest.mark.parametrize("name", [
@@ -568,3 +568,296 @@ def test_paralyze_untaps_the_enchanted_creature_only_when_its_controller_pays_fo
         eng.resolve_pending_choice("pay" if pays else "decline")
         eng.resolve_until_stable()
         assert victim.tapped is (not pays)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Milestone 5 (v1163): the named residue, each played in a real game.
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def test_rivals_duel_needs_two_creatures_sharing_no_creature_type_and_then_they_fight():
+    eng = game()
+    elf = _creature(eng, "ElfA", "Elf Warrior")
+    other_elf = _creature(eng, "ElfB", "Elf Druid", player="p2")
+    wurm = _creature(eng, "WurmC", "Wurm", player="p2")
+    spell = card(eng, "Rivals' Duel", zone=Zone.HAND)
+    with pytest.raises(ValueError):  # RULE 601.2c: the two picks share the creature type Elf
+        cast(eng, spell, targets=[elf, other_elf])
+    assert spell.zone == Zone.HAND and elf.zone == other_elf.zone == Zone.BATTLEFIELD
+    cast(eng, spell, targets=[elf, wurm])
+    # both are 2/2: each deals 2 to the other (RULE 701.14a)
+    assert elf.zone == Zone.GRAVEYARD and wurm.zone == Zone.GRAVEYARD and other_elf.zone == Zone.BATTLEFIELD
+
+
+def test_rivals_duel_treats_a_changeling_as_sharing_every_creature_type():
+    eng = game()
+    shifter = filler(eng, "Shifter", type_line="Creature — Shapeshifter", power=2, toughness=2, keywords=["Changeling"])
+    wurm = _creature(eng, "WurmC", "Wurm", player="p2")
+    eng.recompute_continuous_effects()
+    with pytest.raises(ValueError):
+        cast(eng, card(eng, "Rivals' Duel", zone=Zone.HAND), targets=[shifter, wurm])
+
+
+def test_vats_destroys_only_a_group_of_creatures_with_equal_toughness():
+    eng = game()
+    a = filler(eng, "A", power=1, toughness=3)
+    b = filler(eng, "B", power=4, toughness=3, player="p2")
+    c = filler(eng, "C", power=1, toughness=2, player="p2")
+    spell = card(eng, "V.A.T.S.", zone=Zone.HAND)
+    with pytest.raises(ValueError):  # RULE 601.2c: toughness 3 and 2 are not equal
+        cast(eng, spell, targets=[a, c])
+    assert a.zone == c.zone == Zone.BATTLEFIELD
+    cast(eng, spell, targets=[a, b])
+    assert (a.zone, b.zone, c.zone) == (Zone.GRAVEYARD, Zone.GRAVEYARD, Zone.BATTLEFIELD)
+
+
+def test_vats_may_choose_no_target_at_all():
+    eng = game()
+    a = filler(eng, "A", power=1, toughness=3)
+    cast(eng, card(eng, "V.A.T.S.", zone=Zone.HAND), targets=[])
+    assert a.zone == Zone.BATTLEFIELD
+
+
+def test_wild_swing_destroys_exactly_one_of_three_chosen_nonenchantment_permanents_and_varies_by_seed():
+    destroyed = set()
+    for seed in range(12):
+        eng = game()
+        eng.state.rng_counter = seed
+        picks = [filler(eng, f"P{i}", power=1, toughness=1) for i in range(3)]
+        spare = filler(eng, "Spare", power=1, toughness=1)
+        cast(eng, card(eng, "Wild Swing", zone=Zone.HAND), targets=picks)
+        gone = [p.name for p in picks if p.zone == Zone.GRAVEYARD]
+        assert len(gone) == 1 and spare.zone == Zone.BATTLEFIELD  # the unchosen permanent is never at risk
+        destroyed.add(gone[0])
+    assert len(destroyed) > 1  # random, not the first target
+
+
+def test_wild_swing_cannot_target_an_enchantment_or_fewer_than_three_permanents():
+    eng = game()
+    plain = [filler(eng, f"P{i}", power=1, toughness=1) for i in range(2)]
+    aura = filler(eng, "Ward", type_line="Enchantment")
+    spell = card(eng, "Wild Swing", zone=Zone.HAND)
+    with pytest.raises(ValueError):
+        cast(eng, spell, targets=[*plain, aura])
+    with pytest.raises(ValueError):
+        cast(eng, spell, targets=plain)
+    assert aura.zone == Zone.BATTLEFIELD and all(p.zone == Zone.BATTLEFIELD for p in plain)
+
+
+def _firestorm_board():
+    eng = game()
+    mine = [filler(eng, f"Mine{i}", power=2, toughness=2) for i in range(3)]
+    theirs = filler(eng, "Theirs", player="p2", power=2, toughness=2)
+    return eng, mine, theirs
+
+
+def _choose_picks(*picked):
+    """An `answer` picker that names ``picked`` objects in turn (anything else: finish)."""
+    ids = iter(str(o.instance_id) for o in picked)
+    return lambda choice: next(ids, "done")
+
+
+@pytest.mark.parametrize("kicked, protected", [([], 0), ([0], 1), ([0, 1], 2)])
+def test_temporal_firestorm_phases_out_up_to_one_creature_per_kick_before_the_damage(kicked, protected):
+    eng, mine, theirs = _firestorm_board()
+    cast(eng, card(eng, "Temporal Firestorm", zone=Zone.HAND), kicked=kicked)
+    answer(eng, _choose_picks(*mine))
+    eng.resolve_until_stable()
+    survivors = [c for c in mine if c.zone == Zone.BATTLEFIELD]
+    assert len(survivors) == protected  # the phased-out ones skipped the 5 damage (RULE 702.26b)
+    assert all(c.phased_out for c in survivors)
+    assert theirs.zone == Zone.GRAVEYARD  # an opponent's creature is never a legal pick
+
+
+def test_temporal_firestorm_cannot_phase_out_an_opponents_creature():
+    eng, mine, theirs = _firestorm_board()
+    cast(eng, card(eng, "Temporal Firestorm", zone=Zone.HAND), kicked=[0])
+    choice = eng.state.pending_choice
+    assert choice is not None
+    assert str(theirs.instance_id) not in {str(o["id"]) for o in choice["options"]}
+
+
+def _roll(monkeypatch, face):
+    """Force every d20 / die to land on ``face`` (RULE 706.2: the natural result)."""
+    from mtg_analyzer.game.rules_engine import RulesEngine
+
+    monkeypatch.setattr(RulesEngine, "random_int", lambda self, n: face - 1)
+
+
+@pytest.mark.parametrize("face, where", [(1, "hand"), (9, "hand"), (10, "library"), (19, "library"), (20, "mine")])
+def test_power_of_persuasion_acts_on_the_chosen_creature_per_the_d20_table(monkeypatch, face, where):
+    _roll(monkeypatch, face)
+    eng = game()
+    victim = filler(eng, "Victim", player="p2", power=3, toughness=3)
+    bystander = filler(eng, "Bystander", player="p2", power=1, toughness=1)
+    spell = card(eng, "Power of Persuasion", zone=Zone.HAND)
+    cast(eng, spell, targets=[victim])
+    answer(eng)  # the owner's top / bottom pick, when asked
+    owner = eng.state.player_by_id("p2")
+    assert bystander.zone == Zone.BATTLEFIELD and spell.zone != Zone.BATTLEFIELD
+    if where == "hand":
+        assert victim in owner.hand
+    elif where == "library":
+        assert victim in owner.library
+    else:
+        assert victim.zone == Zone.BATTLEFIELD and victim.controller_id == "p1"
+
+
+def test_power_of_persuasion_cannot_target_your_own_creature():
+    eng = game()
+    mine = filler(eng, "Mine", power=1, toughness=1)
+    with pytest.raises(ValueError):
+        cast(eng, card(eng, "Power of Persuasion", zone=Zone.HAND), targets=[mine])
+    assert mine.zone == Zone.BATTLEFIELD
+
+
+def _mv_creatures(eng):
+    """Creatures of mana value 0..3 split between the players; zero is even (RULE 107 glossary)."""
+    return {mv: filler(eng, f"MV{mv}", player="p1" if mv % 2 else "p2", mv=mv, power=1, toughness=1) for mv in range(4)}
+
+
+@pytest.mark.parametrize("chosen, gone", [("odd", {1, 3}), ("even", {0, 2})])
+def test_extinction_event_exiles_each_creature_of_the_chosen_parity_zero_being_even(chosen, gone):
+    eng = game()
+    creatures = _mv_creatures(eng)
+    land = filler(eng, "Forest", type_line="Land")
+    cast(eng, card(eng, "Extinction Event", zone=Zone.HAND))
+    assert eng.state.pending_choice["kind"] == "choose_for_source"
+    assert {o["id"] for o in eng.state.pending_choice["options"]} == {"odd", "even"}
+    answer(eng, lambda choice: chosen)
+    eng.resolve_until_stable()
+    for mv, creature in creatures.items():
+        assert creature.zone == (Zone.EXILE if mv in gone else Zone.BATTLEFIELD), mv
+    assert land.zone == Zone.BATTLEFIELD  # only creatures
+
+
+def test_mutinous_massacre_destroys_the_chosen_parity_then_takes_the_survivors_untapped_with_haste():
+    eng = game()
+    creatures = _mv_creatures(eng)
+    survivor = creatures[1]
+    survivor.controller_id = "p2"
+    survivor.tapped = True
+    cast(eng, card(eng, "Mutinous Massacre", zone=Zone.HAND))
+    answer(eng, lambda choice: "even")
+    eng.resolve_until_stable()
+    assert creatures[0].zone == creatures[2].zone == Zone.GRAVEYARD
+    assert survivor.zone == creatures[3].zone == Zone.BATTLEFIELD
+    assert survivor.controller_id == creatures[3].controller_id == "p1"
+    assert not survivor.tapped  # "Untap them."
+    eng.recompute_continuous_effects()
+    assert combat.has(survivor, "haste")  # "They gain haste until end of turn."
+
+
+@pytest.mark.parametrize("chosen, thanos_survives_others_gone", [("odd", {0, 2}), ("even", {1, 3})])
+def test_thanos_power_up_adds_counters_and_destroys_each_other_creature_of_the_chosen_parity(
+    chosen, thanos_survives_others_gone,
+):
+    eng = game()
+    creatures = _mv_creatures(eng)
+    thanos = card(eng, "Thanos, the Mad Titan")  # mana value 3: odd, and "each OTHER creature" spares him either way
+    eng.state.player_by_id("p1").mana_pool.add_many({"W": 2, "U": 2, "B": 2, "R": 2, "G": 2, "C": 2})
+    activate(eng, thanos, index=0)
+    answer(eng, lambda choice: chosen)
+    eng.resolve_until_stable()
+    assert thanos.zone == Zone.BATTLEFIELD and thanos.counters.get("+1/+1") == 2
+    destroyed = {mv for mv, c in creatures.items() if c.zone == Zone.GRAVEYARD}
+    assert destroyed == ({1, 3} if chosen == "odd" else {0, 2})
+
+
+@pytest.mark.parametrize("chosen, expected", [("creature", 2), ("land", 1), ("instant", 0)])
+def test_blood_oath_deals_three_damage_per_revealed_card_of_the_chosen_type(chosen, expected):
+    eng = game()
+    for i in range(2):
+        filler(eng, f"Bear{i}", player="p2", zone=Zone.HAND, power=2, toughness=2)
+    filler(eng, "Plains", player="p2", type_line="Basic Land — Plains", zone=Zone.HAND)
+    opponent = eng.state.player_by_id("p2")
+    hand_before = len(opponent.hand)
+    cast(eng, card(eng, "Blood Oath", zone=Zone.HAND), targets=[opponent])
+    answer(eng, lambda choice: chosen)
+    eng.resolve_until_stable()
+    assert opponent.life == 20 - 3 * expected
+    assert len(opponent.hand) == hand_before  # revealed, not discarded
+    assert eng.state.player_by_id("p1").life == 20
+
+
+def test_fertile_imagination_makes_two_saprolings_per_revealed_card_of_the_chosen_type():
+    eng = game()
+    for i in range(3):
+        filler(eng, f"Bear{i}", player="p2", zone=Zone.HAND, power=2, toughness=2)
+    filler(eng, "Plains", player="p2", type_line="Basic Land — Plains", zone=Zone.HAND)
+    opponent = eng.state.player_by_id("p2")
+    cast(eng, card(eng, "Fertile Imagination", zone=Zone.HAND), targets=[opponent])
+    answer(eng, lambda choice: "creature")
+    eng.resolve_until_stable()
+    saprolings = [o for o in eng.state.battlefield if o.name == "Saproling" and o.controller_id == "p1"]
+    assert len(saprolings) == 6 and all((o.power, o.toughness) == (1, 1) for o in saprolings)
+
+
+def test_fertile_imagination_makes_no_token_for_a_chosen_type_the_hand_lacks():
+    eng = game()
+    filler(eng, "Bear", player="p2", zone=Zone.HAND, power=2, toughness=2)
+    cast(eng, card(eng, "Fertile Imagination", zone=Zone.HAND), targets=[eng.state.player_by_id("p2")])
+    answer(eng, lambda choice: "planeswalker")
+    eng.resolve_until_stable()
+    assert not [o for o in eng.state.battlefield if o.name == "Saproling"]
+
+
+@pytest.mark.parametrize("name", [
+    "Extinction Event", "Mutinous Massacre", "Thanos, the Mad Titan", "Blood Oath", "Fertile Imagination",
+])
+def test_milestone_5_parser_cards_are_modeled(name):
+    assert parse_oracle(get_cached_card(name)).modeled
+
+
+def test_rivals_duel_does_nothing_when_the_pair_stops_satisfying_the_relation_before_it_resolves():
+    # RULE 608.2b: the relation is part of the target legality that is checked again as the spell resolves.
+    eng = game()
+    elf = _creature(eng, "ElfA", "Elf")
+    wurm = _creature(eng, "WurmC", "Wurm", player="p2")
+    p1 = eng.state.player_by_id("p1")
+    from tests.support.deck_batch import RICH, main_phase
+
+    spell = card(eng, "Rivals' Duel", zone=Zone.HAND)
+    main_phase(eng)
+    p1.mana_pool.add_many(RICH)
+    eng.cast_spell(p1, spell, targets=[elf, wurm])
+    wurm.card.type_line = "Creature — Elf Wurm"  # now both are Elves
+    eng.recompute_continuous_effects()
+    eng.resolve_until_stable()
+    assert elf.zone == wurm.zone == Zone.BATTLEFIELD  # two 2/2s that fought would both be dead
+
+
+def _cast_action_requirements(eng, spell):
+    """The `targets` the board UI (`castController.js`) reads off a cast legal action."""
+    main_phase(eng)
+    eng.state.player_by_id("p1").mana_pool.add_many(RICH)
+    actions = [a for a in eng.legal_actions(eng.state.player_by_id("p1"))
+               if a.get("type") == "cast_spell" and a.get("instance_id") == spell.instance_id]
+    assert actions, "the spell must be castable"
+    return actions[0]["targets"]
+
+
+def test_rivals_duel_cast_action_carries_group_relation_and_per_option_creature_types():
+    eng = game()
+    elf = _creature(eng, "ElfA", "Elf Warrior")
+    shifter = filler(eng, "Shifter", type_line="Creature — Shapeshifter", power=2, toughness=2, keywords=["Changeling"],
+                     player="p2")
+    eng.recompute_continuous_effects()
+    reqs = _cast_action_requirements(eng, card(eng, "Rivals' Duel", zone=Zone.HAND))
+    req = reqs[0]
+    assert req["group_relation"] == "no_shared_creature_type"
+    by_id = {o["instance_id"]: o for o in req["options"]}
+    assert {"elf", "warrior"} <= set(by_id[elf.instance_id]["creature_types"])
+    assert by_id[elf.instance_id]["toughness"] == 2
+    assert len(by_id[shifter.instance_id]["creature_types"]) > 2 and "elf" in by_id[shifter.instance_id]["creature_types"]
+
+
+def test_vats_cast_action_carries_group_relation_and_per_option_toughness():
+    eng = game()
+    a = filler(eng, "A", power=1, toughness=3)
+    c = filler(eng, "C", power=1, toughness=2, player="p2")
+    req = _cast_action_requirements(eng, card(eng, "V.A.T.S.", zone=Zone.HAND))[0]
+    assert req["group_relation"] == "equal_toughness"
+    by_id = {o["instance_id"]: o for o in req["options"]}
+    assert by_id[a.instance_id]["toughness"] == 3 and by_id[c.instance_id]["toughness"] == 2
+    assert "creature_types" in by_id[a.instance_id]

@@ -1423,6 +1423,14 @@ def _parse_effect_body_inner(
             for spec in before_specs
         ):
             return None  # fail closed — the tail only makes sense after that clause
+        # The tail itself untaps the creatures and (for the bare form) gives them haste: a mass "gain control of all
+        # creatures until end of turn" reads with both off on its own (Insurrection says them in its first sentence), so
+        # the rider turns them on (Mutinous Massacre: "Untap them. They gain haste until end of turn.").
+        before_specs = [
+            replace(spec, params={**spec.params, "untap": True, "haste": True})
+            if spec.type == "gain_control_until_eot" and "group" in spec.params else spec
+            for spec in before_specs
+        ]
         prev = announces_creature_target(before_specs)
         grant_text = (gain_control_tail.group("grant") or "").strip()
         grant_specs: list[EffectSpec] = []

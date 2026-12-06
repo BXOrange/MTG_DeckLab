@@ -3055,7 +3055,8 @@ class CastingMixin:
             if (getattr(self.state, "_physical_cast_validation", False)
                     or self.state.resolution_play_choice is not None
                     or (additional is not None and additional.sacrifice_count)
-                    or any(spec.same_graveyard or spec.any_number or spec.total_power_max is not None
+                    or any(spec.same_graveyard or spec.any_number or spec.group_relation or spec.shared_creature_type
+                           or spec.total_power_max is not None
                            or spec.total_mana_value_max is not None or spec.kind == "activated_ability"
                            # PAR-284 milestone 22 / RULE 601.2c: a structured announce-time count bounds the picks.
                            or isinstance(spec.count_selector, dict)
@@ -3079,6 +3080,8 @@ class CastingMixin:
                         maximum = len(options)
                     if not target_group_within_budget(spec, picks):
                         raise ValueError("targets exceed the single graveyard limit" if spec.same_graveyard else
+                                         "the targets do not satisfy their required relation"
+                                         if spec.group_relation or spec.shared_creature_type else
                                          "target creatures exceed the total power limit" if spec.total_power_max is not None
                                          else "target cards exceed the total mana value limit")
                     # RULE 601.2c: ability targets use stack identities, not card identities.

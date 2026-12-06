@@ -2602,6 +2602,8 @@ class ActivationMixin:
                     maximum = len(options)
                 if not target_group_within_budget(spec, picks):
                     raise ValueError("targets exceed the single graveyard limit" if spec.same_graveyard
+                                     else "the targets do not satisfy their required relation"
+                                     if spec.group_relation or spec.shared_creature_type
                                      else "targets exceed the total power or mana value limit")
                 legal_ids = {o.get("instance_id", o.get("player_id", o.get("stack_id"))) for o in options}
                 picked_ids = [p.get("instance_id", p.get("player_id", p.get("stack_id")))

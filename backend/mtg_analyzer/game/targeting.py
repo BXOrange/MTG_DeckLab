@@ -817,6 +817,10 @@ class TargetSpec:
     #: RULE 205.3m / 601.2c: "N target creatures that share a creature type" (Secret Tunnel) — a cross-target
     #: relation, see `shared_type_targets.targets_share_creature_type`.
     shared_creature_type: bool = False
+    #: RULE 601.2c / 115: a cross-target relation the picks of one occurrence must satisfy together, one of
+    #: `shared_type_targets.GROUP_RELATIONS` ("share no creature types" -- Rivals' Duel; "equal toughness" -- V.A.T.S.).
+    #: Enforced like `shared_creature_type`, through `target_group_within_budget`.
+    group_relation: Optional[str] = None
     total_power_max: Optional[int] = None
     total_mana_value_max: Optional[int] = None
     #: RULE 601.2c: "target creature cards that each have a different mana value" (Agadeem's Awakening) -- no two picks
@@ -2956,6 +2960,11 @@ def add_target_budget_metadata(state, spec, entry):
             option['graveyard_owner_id'] = target.owner_id if target else None
     if spec.any_number:
         entry.update(any_number=True, count=0, count_max=len(entry['options']))
+    if spec.group_relation:
+        entry['group_relation'] = spec.group_relation
+        from .shared_type_targets import relation_option_fields
+        for option in entry['options']:
+            option.update(relation_option_fields(state.find_object(option.get('instance_id'))))
     if spec.distinct_mana_values:
         entry['distinct_mana_values'] = True
         for option in entry['options']:
@@ -2981,6 +2990,10 @@ def target_group_within_budget(spec: TargetSpec, targets: list[Any]) -> bool:
         from .shared_type_targets import targets_share_creature_type
         if not targets_share_creature_type(targets):
             return False
+    if spec.group_relation:
+        from .shared_type_targets import targets_satisfy_relation
+        if not targets_satisfy_relation(spec.group_relation, targets):
+            return False
     if spec.distinct_mana_values:
         values = [getattr(getattr(target, 'obj', target), 'mana_value', 0) or 0 for target in targets]
         if len(set(values)) != len(values):
@@ -2995,7 +3008,7 @@ def target_group_within_budget(spec: TargetSpec, targets: list[Any]) -> bool:
 
 def budgeted_target_options(state, spec, options, picked=()):
     """Keep choices that fit the remaining aggregate budget of this group."""
-    if (not spec.same_graveyard and not spec.shared_creature_type
+    if (not spec.same_graveyard and not spec.shared_creature_type and not spec.group_relation
             and spec.total_power_max is None and spec.total_mana_value_max is None
             and not spec.distinct_mana_values):
         return options

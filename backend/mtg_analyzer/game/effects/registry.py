@@ -411,6 +411,7 @@ EffectRegistry.register(
         target_kind=p.get("target_kind", "nonland_permanent"), optional=bool(p.get("optional", True)),
         chooser=p.get("chooser", "owner"),
         top_depth=p.get("top_depth", 1),
+        previous_subject=bool(p.get("previous_subject", False)),
     ),
 )
 EffectRegistry.register(
@@ -726,6 +727,8 @@ EffectRegistry.register(
         previous_subject=bool(p.get("previous_subject", False)),
         remember_attached_controller=bool(p.get("remember_attached_controller", False)),
         trigger_related=bool(p.get("trigger_related", False)), related_filter=p.get("related_filter"),
+        any_number=bool(p.get("any_number", False)), group_relation=p.get("group_relation"),
+        at_random=bool(p.get("at_random", False)),
     ),
 )
 EffectRegistry.register(
@@ -2348,6 +2351,7 @@ EffectRegistry.register(
         fighter_filter=p.get("fighter_filter"), other_filter=p.get("other_filter"),
         fighter_exclude_source=bool(p.get("fighter_exclude_source", False)),
         dies_this_turn_effects=p.get("dies_this_turn_effects"),
+        pair_relation=p.get("pair_relation"),
     ),
 )
 EffectRegistry.register(
@@ -2705,6 +2709,15 @@ EffectRegistry.register(
     lambda p: RevealHandDiscardAllEffect(
         target_kind=p.get("target_kind", "player"), card_filter=p.get("card_filter"), count=p.get("count", "all"),
         draw_if_none=bool(p.get("draw_if_none", False)),
+    ),
+)
+EffectRegistry.register(
+    # PAR-298 (RULE 701.20a): "Target opponent reveals their hand. ... for each card of the chosen type revealed this way."
+    "reveal_hand_tally",
+    lambda p: RevealHandTallyEffect(
+        target_kind=p.get("target_kind", "opponent"), card_filter=p.get("card_filter"),
+        damage_per_card=int(p.get("damage_per_card", 0) or 0), then_effects=p.get("then_effects"),
+        multiplier=int(p.get("multiplier", 1) or 1),
     ),
 )
 EffectRegistry.register(

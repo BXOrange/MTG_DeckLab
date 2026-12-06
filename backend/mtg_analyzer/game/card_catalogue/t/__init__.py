@@ -21,6 +21,7 @@ from . import teferi_s_reproach  # noqa: F401
 from . import teferi_s_time_twist  # noqa: F401
 from . import teferi_time_raveler  # noqa: F401
 from . import tekuthal_inquiry_dominus  # noqa: F401
+from . import temporal_firestorm  # noqa: F401
 from . import tempt_with_bunnies  # noqa: F401
 from . import tempt_with_discovery  # noqa: F401
 from . import tempt_with_vengeance  # noqa: F401

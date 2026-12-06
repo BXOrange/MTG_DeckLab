@@ -375,6 +375,7 @@ _INSTRUCTION_TYPES: dict[str, str] = {
     "exiled_from_hand_follow_up": "search",  # the sweep's own "draws a card for each card exiled from their hand"
 
     "reveal_hand_discard_all": "discard",
+    "reveal_hand_tally": "reveal",  # PAR-298 (RULE 701.20a): Blood Oath / Fertile Imagination
     "complete_turn_life_loss": "lose_life",
     "reveal_opponents_hands": "reveal",
     "reveal_top_library": "reveal",

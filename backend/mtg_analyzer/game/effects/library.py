@@ -2353,6 +2353,61 @@ class RevealHandDiscardAllEffect(GameEffect):
                 context.engine.draw(caster, 1)
 
 
+class RevealHandTallyEffect(GameEffect):
+    """"Target opponent reveals their hand. ~ deals N damage to that player for each card of the chosen type revealed this
+    way." (Blood Oath) / "...Create two 1/1 green Saproling creature tokens for each card of the chosen type revealed this way."
+    (Fertile Imagination).
+
+    RULE 701.20a: the whole hand becomes public; the cards that match ``card_filter`` (a `card_query` criteria dict -- the
+    ``$chosen_card_type`` placeholder `composition._build` resolves, RULE 608.2d) are counted. ``damage_per_card`` is dealt to
+    the revealing player once for the whole tally; ``then_effects`` run for the controller with ``"$n"`` bound to the tally
+    times ``multiplier`` (Fertile Imagination: two tokens per card). A card type nobody chose, or no match, does nothing."""
+
+    def __init__(
+        self,
+        target_kind: str = "opponent",
+        card_filter: Optional[dict[str, Any]] = None,
+        damage_per_card: int = 0,
+        then_effects: Optional[list[dict[str, Any]]] = None,
+        multiplier: int = 1,
+        source: Optional["GameObject"] = None,
+    ) -> None:
+        super().__init__(source)
+        self.card_filter = dict(card_filter or {})
+        self.damage_per_card = max(0, int(damage_per_card or 0))
+        self.then_effects = [dict(spec) for spec in (then_effects or [])]
+        self.multiplier = max(1, int(multiplier or 1))
+        self.target_spec = TargetSpec(kind=target_kind)
+
+    def target_polarity(self) -> Optional[str]:
+        return "harmful"
+
+    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        chosen = _chosen_targets(targets, 1, None)
+        owner = chosen[0] if chosen else None
+        if owner is None or not hasattr(owner, "hand"):
+            return
+        from ...models.cards import card_query
+
+        revealed = list(owner.hand)
+        for obj in revealed:
+            context.state.reveal_card(obj, owner.id)
+        wanted = self.card_filter.get("type")
+        matching = [] if not wanted or str(wanted).startswith("$") else [
+            obj for obj in revealed if card_query.matches(obj.card, self.card_filter)
+        ]
+        if not matching:
+            return
+        if self.damage_per_card:
+            context.deal_damage(owner, self.damage_per_card * len(matching), self.source)
+        if self.then_effects:
+            context.engine._apply_effect_specs(
+                [{"type": "bind", "params": {
+                    "name": "n", "amount": len(matching) * self.multiplier, "effects": self.then_effects}}],
+                self.source,
+            )
+
+
 class ExileUntilDuplicateNameEffect(GameEffect):
     """"Exile the top card of your library. You may put that card into
     your hand unless it has the same name as another card exiled this
@@ -3533,8 +3588,13 @@ class FightEffect(GameEffect):
         other_filter: Optional[dict] = None,
         fighter_exclude_source: bool = False,
         dies_this_turn_effects: Optional[list[dict]] = None,
+        pair_relation: Optional[str] = None,
     ) -> None:
         super().__init__(source)
+        #: "Choose two target creatures that share no creature types. Those creatures fight each other." (Rivals' Duel):
+        #: ONE requirement of two targets (RULE 115.3 distinct) whose cross-target relation (`TargetSpec.group_relation`,
+        #: RULE 601.2c) is checked at announcement and again as it resolves (RULE 608.2b); the first pick is the fighter.
+        self.pair_relation = pair_relation
         #: "Tap target creature you control and target creature ... Those creatures fight each other." (Arena, Magus of
         #: the Arena): RULE 701.26a tapping both before the fight; a creature already gone is simply not tapped.
         self.excess_then_trigger = list(excess_then_trigger or [])
@@ -3557,6 +3617,9 @@ class FightEffect(GameEffect):
                 kind=other_kind, optional=optional, distinct_from_others=distinct, creature_filter=other_filter,
                 exact_mana_value=other_exact_mana_value,
             ))
+        if pair_relation:
+            self.fighter_kind = self.other_kind = "creature"
+            specs = [TargetSpec(kind="creature", count=2, group_relation=pair_relation)]
         if specs:
             self.target_spec = specs[0]
             self.extra_target_specs = tuple(specs[1:])

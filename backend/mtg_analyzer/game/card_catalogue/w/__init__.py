@@ -19,6 +19,7 @@ from . import whisperwood_elemental  # noqa: F401
 from . import wick_the_whorled_mind  # noqa: F401
 from . import wickersmith_s_tools  # noqa: F401
 from . import wild_growth  # noqa: F401
+from . import wild_swing  # noqa: F401
 from . import wildsear_scouring_maw  # noqa: F401
 from . import windbrisk_heights  # noqa: F401
 from . import windfall  # noqa: F401

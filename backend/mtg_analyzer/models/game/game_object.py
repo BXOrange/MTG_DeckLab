@@ -962,6 +962,11 @@ class GameObject:
         #: "...the basic land type of your choice" (RULE 305.6's five types), picked mid-resolution by a
         #: `choose_for_source` effect and read back through the ``$chosen_land_type`` placeholder.
         self.chosen_land_type: Optional[str] = None
+        #: "Choose odd or even." (RULE 608.2d; Extinction Event, Mutinous Massacre, Thanos) and "Choose a card type."
+        #: (Blood Oath, Fertile Imagination): the answer a mid-resolution `choose_for_source` stamped, read back through
+        #: the ``$chosen_parity`` / ``$chosen_card_type`` placeholders. Never survives into a later use (RULE 400.7).
+        self.chosen_parity: Optional[str] = None
+        self.chosen_card_type: Optional[str] = None
         #: "As ~ enters, choose two colors." (Tablet of the Guilds) — every colour picked, in pick order;
         #: `chosen_color` stays the first one. Cleared with the other ETB picks (RULE 400.7).
         self.chosen_colors: list[str] = []
@@ -1841,6 +1846,8 @@ class GameObject:
         self.chosen_type = None
         self.chosen_color = None
         self.chosen_land_type = None
+        self.chosen_parity = None
+        self.chosen_card_type = None
         self.chosen_colors = []
         self.protector_id = None
         self.pending_siege_defeats = 0

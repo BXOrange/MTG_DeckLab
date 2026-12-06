@@ -687,6 +687,9 @@ _FILTER_KEYS: frozenset[str] = frozenset(
         # graveyard whose arrival this turn came from the battlefield (``"battlefield"``) or from anywhere (``"any"``).
         "arrived_in_graveyard_this_turn",
         "even_mana_value",
+        # RULE 608.2d: "mana value of the chosen quality" (Extinction Event, Mutinous Massacre, Thanos) -- "odd" / "even"
+        # after the ``$chosen_parity`` placeholder resolved; an unresolved placeholder matches nothing.
+        "mana_value_parity",
         # RULE 700.9 "modified creatures you control" (PAR-134).
         "modified",
         # RULE 605 "creatures … with a mana ability" (Raggadragga, Goreguts Boss).
@@ -853,6 +856,9 @@ def _matches_group_filter(obj: "GameObject", filt: "dict[str, Any]", reference: 
         return False
     return True
 
+
+#: The two answers of "Choose odd or even." (the ``mana_value_parity`` filter key and `GameObject.chosen_parity`).
+MANA_VALUE_PARITIES: frozenset[str] = frozenset({"odd", "even"})
 
 #: `exact_mana_value` sentinel: the mana value of the creature the resolving ability's cost sacrificed.
 SACRIFICED_COST_MANA_VALUE = "sacrificed_cost"
@@ -1277,6 +1283,11 @@ def matches_object_filter(
     even_mana_value = filt.get("even_mana_value")
     if even_mana_value is not None and (obj.mana_value % 2 == 0) != bool(even_mana_value):
         return False
+    if "mana_value_parity" in filt:
+        # RULE 107 glossary: zero is even. A value that is neither word (a placeholder nobody resolved) fails closed.
+        wanted = filt["mana_value_parity"]
+        if wanted not in MANA_VALUE_PARITIES or (obj.mana_value % 2 == 0) != (wanted == "even"):
+            return False
     # "destroy target **nonblack** creature" (Doom Blade-shaped, RULE 105's
     # colour-hoser adjective negated) — the negated sibling of ``color``
     # above, same ``without_card_type`` idiom.

@@ -1,4 +1,5 @@
 """Hand-authored card entries whose name starts with 'v' (see game/card_registry for the registration mechanism: `register`/`register_family`/`specs_for`)."""
+from . import v_a_t_s  # noqa: F401
 from . import valakut_awakening  # noqa: F401
 from . import valley_floodcaller  # noqa: F401
 from . import valor  # noqa: F401

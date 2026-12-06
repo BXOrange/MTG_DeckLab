@@ -195,7 +195,16 @@ class SourceChoicesMixin:
     _NAMED_CHOICE_ATTRS: dict[str, str] = {
         "creature_type": "chosen_type", "color": "chosen_color", "card_name": "chosen_card_name",
         "basic_land_type": "chosen_land_type", "colors": "chosen_colors",
+        "parity": "chosen_parity", "card_type": "chosen_card_type",
     }
+    #: RULE 608.2d "Choose odd or even." (zero is even, RULE 107 glossary): the answer ids and what the board shows.
+    _PARITY_OPTIONS: tuple[tuple[str, str], ...] = (("odd", "Ungerade"), ("even", "Gerade"))
+    #: RULE 205.2a: the card types "Choose a card type." can name (Blood Oath lists them in its reminder text).
+    _CARD_TYPE_OPTIONS: tuple[tuple[str, str], ...] = (
+        ("artifact", "Artefakt"), ("battle", "Schlacht"), ("creature", "Kreatur"), ("enchantment", "Verzauberung"),
+        ("instant", "Spontanzauber"), ("kindred", "Kindred"), ("land", "Land"), ("planeswalker", "Planeswalker"),
+        ("sorcery", "Hexerei"),
+    )
     #: RULE 305.6: the five basic land types a "basic land type of your choice" can name.
     _BASIC_LAND_TYPE_OPTIONS: tuple[str, ...] = ("Plains", "Island", "Swamp", "Mountain", "Forest")
 
@@ -218,6 +227,10 @@ class SourceChoicesMixin:
             return [{"id": color, "label": label} for color, label in self._ANY_COLOR_LABELS.items()]
         if kind == "basic_land_type":
             return [{"id": t, "label": t} for t in self._BASIC_LAND_TYPE_OPTIONS]
+        if kind == "parity":
+            return [{"id": pid, "label": label} for pid, label in self._PARITY_OPTIONS]
+        if kind == "card_type":
+            return [{"id": tid, "label": label} for tid, label in self._CARD_TYPE_OPTIONS]
         if kind == "creature_type":
             seen: set[str] = set()
             for obj in self._named_choice_cards(player):
@@ -286,7 +299,8 @@ class SourceChoicesMixin:
             "kind": "choose_for_source",
             "player_id": player.id,
             "prompt": {"creature_type": "Kreaturentyp wählen", "color": "Farbe wählen",
-                       "card_name": "Kartennamen wählen", "basic_land_type": "Standardland-Typ wählen", "colors": "Eine oder mehrere Farben wählen"}[kind],
+                       "card_name": "Kartennamen wählen", "basic_land_type": "Standardland-Typ wählen", "colors": "Eine oder mehrere Farben wählen",
+                       "parity": "Gerade oder ungerade wählen", "card_type": "Kartentyp wählen"}[kind],
             "options": options,
             # A type or a name can be any legal answer, not just a suggestion (RULE 205.3m, RULE 201.3).
             **({"free_text": True} if kind in ("creature_type", "card_name") else {}),

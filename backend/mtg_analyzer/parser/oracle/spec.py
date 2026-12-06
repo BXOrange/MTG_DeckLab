@@ -285,6 +285,10 @@ CHOSEN_TYPE_SENTINEL = "$chosen_type"
 CHOSEN_COLOR_SENTINEL = "$chosen_color"
 CHOSEN_NAME_SENTINEL = "$chosen_name"
 CHOSEN_LAND_TYPE_SENTINEL = "$chosen_land_type"
+#: PAR-298 (RULE 608.2d): "Choose odd or even." ("mana value of the chosen quality") and "Choose a card type." ("each card of the
+#: chosen type"), answered by the same ``choose_for_source`` effect (kinds ``parity`` / ``card_type``).
+CHOSEN_PARITY_SENTINEL = "$chosen_parity"
+CHOSEN_CARD_TYPE_SENTINEL = "$chosen_card_type"
 
 #: PAR-120's structured count selector — ``{"zone", "of", "filter", "distinct"}`` —
 #: validated by shape only (the zone/scope/`distinct` vocabularies are named here

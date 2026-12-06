@@ -112,8 +112,14 @@ class DestroyEffect(GameEffect):
         remember_attached_controller: bool = False,
         trigger_related: bool = False,
         related_filter: Optional[dict] = None,
+        any_number: bool = False,
+        group_relation: Optional[str] = None,
+        at_random: bool = False,
     ) -> None:
         super().__init__(source)
+        #: "Choose three target nonenchantment permanents. Destroy one of them at random." (Wild Swing): the engine's RNG
+        #: picks one of the targets that are still legal as it resolves (RULE 608.2b), nobody is asked (RULE 706).
+        self.at_random = bool(at_random)
         self.trigger_related = trigger_related
         self.related_filter = related_filter or {}
         self.target = target
@@ -173,6 +179,8 @@ class DestroyEffect(GameEffect):
                 max_mana_value=max_mana_value, min_mana_value=min_mana_value, exact_mana_value=exact_mana_value,
                 creature_filter=creature_filter,
                 distinct_controllers=distinct_controllers, count_selector=count_selector,
+                # "any number of target creatures with equal toughness" (V.A.T.S.): RULE 601.2c group relation.
+                any_number=bool(any_number), group_relation=group_relation,
             )
 
     def target_polarity(self) -> Optional[str]:
@@ -251,7 +259,11 @@ class DestroyEffect(GameEffect):
                     continue
                 context.destroy(obj, can_be_regenerated=self.can_be_regenerated)
             return
-        chosen = _chosen_targets(targets, self.target_spec.effective_count, self.target)
+        # RULE 601.2c: an "any number of" requirement's cap is however many were announced, not the printed count.
+        cap = len(targets or []) if self.target_spec.any_number else self.target_spec.effective_count
+        chosen = _chosen_targets(targets, cap, self.target)
+        if self.at_random and chosen:
+            chosen = [chosen[context.engine.random_int(len(chosen))]]
         for target in chosen:
             context.destroy(target, can_be_regenerated=self.can_be_regenerated)
 

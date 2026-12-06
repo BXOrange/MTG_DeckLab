@@ -21,7 +21,10 @@ import copy
 import re
 from typing import Any, Callable, Optional
 
-from ..spec import CHOSEN_COLOR_SENTINEL, CHOSEN_NAME_SENTINEL, CHOSEN_TYPE_SENTINEL, EffectSpec
+from ..spec import (
+    CHOSEN_CARD_TYPE_SENTINEL, CHOSEN_COLOR_SENTINEL, CHOSEN_NAME_SENTINEL, CHOSEN_PARITY_SENTINEL, CHOSEN_TYPE_SENTINEL,
+    EffectSpec,
+)
 from .dig import parse_criteria
 from .static_rows.object_scope import scoped_group_selector
 
@@ -167,6 +170,8 @@ _LEAD = re.compile(
     r"(?:if (?P<cond>[^,.]+), )?choose (?:"
     r"(?P<type>a creature type(?: other than (?P<other>[a-z]+))?)"
     r"|(?P<color>a color)"
+    r"|(?P<parity>odd or even)"
+    r"|(?P<ctype>a card type)"
     r"|(?P<name>an? (?:(?P<qual>nonland|creature|artifact|noncreature, nonland|nonartifact, nonland) )?card name"
     r"(?P<notbasic> other than a basic land card name)?)"
     r")(?P<join>\.\s*|,\s*then\s+)(?P<tail>.+)",
@@ -305,10 +310,86 @@ def _inline_choice_lead_in(body: str) -> Optional[str]:
     return f"choose a {found[0]}. " + _INLINE_CHOICE.sub(f"of the chosen {chosen}", body, count=1)
 
 
+#: PAR-298 (RULE 608.2d, RULE 107 glossary "even": zero is even): "Choose odd or even. <Destroy | Exile> each [other] creature with
+#: mana value of the chosen quality[. <what happens to the creatures that remain>]" (Extinction Event, Mutinous Massacre, Thanos).
+#: The mass clause is read as the plain "<verb> each [other] creature" the table already knows, then carries the
+#: ``mana_value_parity`` group filter with the ``$chosen_parity`` placeholder; whatever follows is an ordinary body.
+_PARITY_TAIL = re.compile(
+    r"(?P<verb>destroy|exile) each (?P<other>other )?creature with mana value of the chosen quality\.?"
+    r"(?:\s+(?:then )?(?P<rest>.+))?",
+    re.DOTALL,
+)
+#: "<head clauses>. Choose odd or even. <tail>": a clause or two before the choice (Thanos: "Put two +1/+1 counters on Thanos.").
+_PARITY_PREFIX = re.compile(r"(?P<head>.+?\.)\s+(?P<lead>choose odd or even\..+)", re.DOTALL)
+
+
+def _parity_specs(tail: str, parse: Callable[[str], Optional[list[EffectSpec]]]) -> Optional[list[EffectSpec]]:
+    m = _PARITY_TAIL.fullmatch(tail.strip())
+    if m is None:
+        return None
+    mass = parse(f"{m.group('verb')} each {m.group('other') or ''}creature.")
+    if mass is None or len(mass) != 1 or mass[0].type != m.group("verb"):
+        return None
+    group = copy.deepcopy(mass[0].params.get("group"))
+    if not isinstance(group, dict):
+        return None
+    group["filter"] = {**group.get("filter", {}), "mana_value_parity": CHOSEN_PARITY_SENTINEL}
+    body = [EffectSpec(mass[0].type, {**mass[0].params, "group": group})]
+    if m.group("rest"):
+        rest = parse(m.group("rest"))
+        if not rest:
+            return None
+        body += rest
+    swapped = [spec.to_dict() for spec in body]
+    if _reads_firing_event(swapped):
+        return None
+    return _sequenced(EffectSpec("choose_for_source", {"kind": "parity"}), EffectSpec("seq", {"effects": swapped}))
+
+
+#: PAR-298 (RULE 701.20a / 608.2d): "Choose a card type. Target opponent reveals their hand. <~ deals N damage to that player |
+#: Create N <tokens>> for each card of the chosen type revealed this way." (Blood Oath, Fertile Imagination).
+_CARD_TYPE_DAMAGE_TAIL = re.compile(
+    r"target opponent reveals their hand\. ~ deals (?P<n>\d+) damage to that player "
+    r"for each card of the chosen type revealed this way\.?"
+)
+_CARD_TYPE_TOKEN_TAIL = re.compile(
+    r"target opponent reveals their hand\. create (?P<n>\d+) (?P<token>[a-z0-9/ ]+? creature tokens?) "
+    r"for each card of the chosen type revealed this way\.?"
+)
+
+
+def _card_type_specs(tail: str, parse: Callable[[str], Optional[list[EffectSpec]]]) -> Optional[list[EffectSpec]]:
+    card_filter = {"type": CHOSEN_CARD_TYPE_SENTINEL}
+    tally: dict[str, Any] = {"target_kind": "opponent", "card_filter": card_filter}
+    m = _CARD_TYPE_DAMAGE_TAIL.fullmatch(tail.strip())
+    if m is not None:
+        tally["damage_per_card"] = int(m.group("n"))
+    else:
+        m = _CARD_TYPE_TOKEN_TAIL.fullmatch(tail.strip())
+        if m is None:
+            return None
+        count = int(m.group("n"))
+        made = parse(f"create {count} {m.group('token')}.")
+        if not made or len(made) != 1 or made[0].type != "create_token" or made[0].params.get("count") != count:
+            return None
+        # ``$n`` is the tally times ``multiplier`` (the tokens made per matching card).
+        tally["then_effects"] = [{"type": "create_token", "params": {**made[0].params, "count": "$n"}}]
+        tally["multiplier"] = count
+    return _sequenced(
+        EffectSpec("choose_for_source", {"kind": "card_type"}), EffectSpec("seq", {"effects": [EffectSpec("reveal_hand_tally", tally).to_dict()]}),
+    )
+
+
 def named_choice_specs(
     body: str, parse: Callable[[str], Optional[list[EffectSpec]]],
 ) -> Optional[list[EffectSpec]]:
     """``choose <a creature type|a color|a card name>. <tail>`` → ``[choose_for_source, seq(tail)]``, else ``None``."""
+    prefixed = _PARITY_PREFIX.fullmatch(body.strip())
+    if prefixed is not None:
+        # "<head>. Choose odd or even. <tail>": the head clause(s) run first, as an ordinary body.
+        head = parse(prefixed.group("head"))
+        after = named_choice_specs(prefixed.group("lead"), parse)
+        return [*head, *after] if head and after else None
     m = _LEAD.fullmatch(body.strip())
     if m is None:
         inline = _inline_choice_lead_in(body.strip())
@@ -316,6 +397,10 @@ def named_choice_specs(
     if m is None:
         return None
     tail = _ALSO.sub(r"\1", m.group("tail").strip())
+    if m.group("parity") or m.group("ctype"):
+        if m.group("cond"):
+            return None
+        return _parity_specs(tail, parse) if m.group("parity") else _card_type_specs(tail, parse)
     params: dict[str, Any]
     if m.group("type"):
         becomes = _becomes_that_type(tail) if not m.group("cond") else None

@@ -103,7 +103,8 @@ def _resolve_chosen(value: Any, source: Optional[GameObject]) -> Any:
     effect stamped on ``source`` earlier in this resolution. A placeholder with no answer stays as it is, so the
     filter that carries it matches nothing rather than everything."""
     from ...parser.oracle.spec import (
-        CHOSEN_COLOR_SENTINEL, CHOSEN_COLORS_SENTINEL, CHOSEN_LAND_TYPE_SENTINEL, CHOSEN_NAME_SENTINEL, CHOSEN_TYPE_SENTINEL,
+        CHOSEN_CARD_TYPE_SENTINEL, CHOSEN_COLOR_SENTINEL, CHOSEN_COLORS_SENTINEL, CHOSEN_LAND_TYPE_SENTINEL,
+        CHOSEN_NAME_SENTINEL, CHOSEN_PARITY_SENTINEL, CHOSEN_TYPE_SENTINEL,
     )
 
     answers = {
@@ -111,6 +112,8 @@ def _resolve_chosen(value: Any, source: Optional[GameObject]) -> Any:
         CHOSEN_COLOR_SENTINEL: getattr(source, "chosen_color", None),
         CHOSEN_NAME_SENTINEL: getattr(source, "chosen_card_name", None),
         CHOSEN_LAND_TYPE_SENTINEL: getattr(source, "chosen_land_type", None),
+        CHOSEN_PARITY_SENTINEL: getattr(source, "chosen_parity", None),
+        CHOSEN_CARD_TYPE_SENTINEL: getattr(source, "chosen_card_type", None),
         CHOSEN_COLORS_SENTINEL: list(getattr(source, "chosen_colors", []) or []),
     }
 

@@ -310,6 +310,19 @@ export function createCastController(ctx) {
         return common.length > 0;
       });
     }
+    if (req.group_relation && ctx.castTargeting.targets.length) {
+      // RULE 601.2c: a relation among the picks themselves (Rivals' Duel "share no creature types", V.A.T.S. "equal
+      // toughness"); the server re-validates the whole announcement and again as the spell resolves.
+      const picked = ctx.castTargeting.targets.map((target) => req.options.find((option) => option.instance_id === target.instance_id));
+      options = options.filter((option) => picked.every((prior) => {
+        if (!prior) return false;
+        if (req.group_relation === 'equal_toughness') return option.toughness === prior.toughness;
+        if (req.group_relation === 'no_shared_creature_type') {
+          return !(option.creature_types || []).some((kind) => (prior.creature_types || []).includes(kind));
+        }
+        return false;
+      }));
+    }
     if (req.shared_color && ctx.castTargeting.targets.length) {
       const picked = ctx.castTargeting.targets.map((target) => req.options.find((option) => option.instance_id === target.instance_id));
       options = options.filter((option) => {
