@@ -213,6 +213,37 @@ def _its_controller_loses_life_unless_sac_or_discard(m: re.Match[str]) -> list[E
     })]
 
 
+#: PAR-298 (RULE 118.12): "<player> loses N life unless <they> sacrifice a nonland permanent of their choice or discard a
+#: card" (Thornplate Intimidator, Starseer Mentor: a target opponent; Perforating Artist: each opponent; Torment of Scarabs:
+#: the active player of the upkeep it fires in). The asked player alone picks which half of the printed compound cost to
+#: pay (`ActivationCost.sacrifice_or_discard`, Tergrid's Lantern's own primitive); declining or being unable loses the life.
+_LOSES_LIFE_UNLESS_SAC_OR_DISCARD_RE = compile_clause(
+    r"(?P<who>target opponent|target player|each opponent|that player) loses (?P<n>\d+) life unless "
+    r"(?:they|that player) (?:sacrifices?) a nonland permanent of their choice or (?:discards?) a card"
+)
+_LOSES_UNLESS_PAYER: dict[str, dict] = {
+    "target opponent": {"payer": "target", "target_kind": "opponent"},
+    "target player": {"payer": "target", "target_kind": "player"},
+    "that player": {"payer": "event_player"},
+}
+
+
+def _loses_life_unless_sac_or_discard(m: re.Match[str]) -> list[EffectSpec]:
+    lose = {"type": "lose_life", "params": {"amount": int(m.group("n")), "target_kind": "player"}}
+    if m.group("who") == "each opponent":
+        # RULE 101.4: every opponent is asked in turn order; the decliner is the one who loses the life.
+        return [EffectSpec("each_player_pay_or", {
+            "cost": "sacrifice a nonland permanent", "sacrifice_or_discard": True, "scope": "each_opponent",
+            "effects": [lose],
+        })]
+    return [EffectSpec("pay_cost_then", {
+        "cost": "", "sacrifice_or_discard": True, **_LOSES_UNLESS_PAYER[m.group("who")],
+        "else_effects": [lose if "target_kind" in _LOSES_UNLESS_PAYER[m.group("who")] else
+                         {"type": "lose_life", "params": {
+                             "amount": int(m.group("n")), "player": {"of": "trigger_player", "as": "self"}}}],
+    })]
+
+
 #: "counter target spell. its controller mills N cards." (Countermand/
 #: Didn't Say Please/Psychic Strike/Thought Collapse's own family) —
 #: `MillEffect.selector="previous_subject_controller"` already exists,
@@ -866,6 +897,9 @@ ROWS: list[EffectHandler] = [
         _ITS_CONTROLLER_LOSES_LIFE_UNLESS_SAC_OR_DISCARD_RE,
         _its_controller_loses_life_unless_sac_or_discard,
         requires=ClauseReading(previous_subject=True),
+    ),
+    EffectHandler(
+        "loses_life_unless_sac_or_discard", _LOSES_LIFE_UNLESS_SAC_OR_DISCARD_RE, _loses_life_unless_sac_or_discard,
     ),
     EffectHandler(
         "its_controller_loses_life", _ITS_CONTROLLER_LOSES_LIFE_RE,

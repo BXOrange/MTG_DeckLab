@@ -259,6 +259,7 @@ _STRUCTURED_CONDITION_FIELDS: dict[str, type] = {
     "spell_types": list,  # PAR-283 ``opponent_cast_matching_spell_this_turn``: card-type words of the spell cast
     "words": list,  # PAR-283 ``sacrificed_cost_is`` / ``discarded_cost_is``: the characteristic words a cost object had
     "cost": str,  # ENG-62 ``kicked``: which printed kicker cost ("{1}{U}"), RULE 702.33f
+    "stat": str, "extreme": str, "holder": str,  # PAR-298 ``creature_stat_extreme``: power / toughness, greatest / least, who holds it
     "pool": str, "negate": bool,  # PAR-132 ``this_way_pool``: which "this way" pool, and "noncreature card"
 }
 

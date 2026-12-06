@@ -89,7 +89,7 @@ _ATTACH_KEYWORDS = frozenset({"equip", "fortify", "reconfigure"})
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1158"
+PARSER_VERSION = "1159"
 
 
 def parser_source_hash() -> str:
@@ -1819,6 +1819,23 @@ def _resolve_event_player_tree(node: Any, event: str, context: tuple[str, Any, s
     return all(_resolve_event_player_tree(value, event, context) for value in node.values())
 
 
+#: Ability kinds that run off no firing event: a spell's own text and an activated ability.
+_EVENTLESS_ABILITY_KINDS = ("spell_effect", "activated")
+
+
+def _trigger_event_spell_ok(spec: AbilitySpec) -> bool:
+    """PAR-298 (RULE 707.10): a top-level "copy that spell" names the spell a *trigger's* event carries. In a spell's own text
+    or an activated ability ("counter target spell ... otherwise copy that spell", Odds // Ends) "that spell" is the earlier
+    clause's target, which `spell_from_trigger_event` cannot read, so the clause stays unclaimed rather than copying nothing.
+    A copy inside a created delayed/turn trigger is nested deeper and keeps its own event."""
+    if spec.ability_kind not in _EVENTLESS_ABILITY_KINDS:
+        return True
+    return not any(
+        isinstance(effect, EffectSpec) and effect.type == "copy_spell" and effect.params.get("spell_from_trigger_event")
+        for effect in spec.effects or ()
+    )
+
+
 def _event_player_antecedent_ok(spec: AbilitySpec) -> bool:
     event = str((spec.trigger or {}).get("event") or "") if spec.ability_kind == "triggered" else ""
     return _resolve_event_player_tree(
@@ -2816,6 +2833,9 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
             all_claimed = False
             unclaimed.append(spec.raw_text)
         if not _opponents_batch_ok(spec):
+            all_claimed = False
+            unclaimed.append(spec.raw_text)
+        if not _trigger_event_spell_ok(spec):
             all_claimed = False
             unclaimed.append(spec.raw_text)
         if not _action_limit_ok(spec):

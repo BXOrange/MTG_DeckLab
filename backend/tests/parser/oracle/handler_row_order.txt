@@ -205,6 +205,7 @@ gain_life_eq_that_group
 gain_life_and_draw_eq_its_self
 draw_eq_its_self
 its_controller_loses_life_unless_sac_or_discard
+loses_life_unless_sac_or_discard
 its_controller_loses_life
 its_controller_gains_life
 its_controller_gains_life_eq_mv

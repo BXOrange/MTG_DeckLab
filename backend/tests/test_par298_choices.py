@@ -1,0 +1,235 @@
+"""PAR-298 -- the "Wahl" family, played with real cached cards.
+
+RULE 208.1: a power / toughness extreme over the battlefield's creatures; RULE 608.2d: a choice made as the spell
+resolves and spelled inline ("of the creature type of your choice"); RULE 118.12: an opponent's pick between losing
+life, sacrificing and discarding; RULE 701.20 / 706: a random card revealed from a hand; RULE 707.10c: a copy and
+its optional new targets joined by "and".
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_analyzer.game import static_conditions
+from mtg_analyzer.models.game.game_object import Zone
+from mtg_analyzer.parser.oracle import parse_oracle
+from tests.support.card_cache import get_cached_card
+from tests.support import star_trek
+from tests.support.deck_batch import activate, answer, card, cast, filler, game, put_on_battlefield, stack_library, step
+
+
+@pytest.mark.parametrize("name", [
+    "Triumph of Ferocity", "Triumph of Cruelty", "Abzan Beastmaster", "Wretched Banquet", "Extinction", "Wash Out",
+    "Root Greevil", "Riptide Chronologist", "Thornplate Intimidator", "Starseer Mentor", "Perforating Artist",
+    "Torment of Scarabs", "Goblin Secret Agent", "Singe-Mind Ogre", "Mica, Reader of Ruins",
+    "Jeong Jeong, the Deserter", "Merfolk Spy", "Strength-Testing Hammer", "Tribal Unity", "Defensive Maneuvers",
+])
+def test_family_cards_are_modeled(name):
+    assert parse_oracle(get_cached_card(name)).modeled
+
+
+def test_odds_ends_stays_unmodeled_because_that_spell_is_its_target_not_a_trigger_event():
+    # "counter target instant or sorcery spell. ... copy that spell": a trigger event cannot name the spell.
+    assert not parse_oracle(get_cached_card("Odds // Ends")).modeled
+
+
+@pytest.mark.parametrize("stat, extreme, holds_for", [
+    ("power", "greatest", "big"), ("power", "least", "small"), ("toughness", "greatest", "tall"),
+])
+def test_creature_stat_extreme_holds_for_a_tied_or_sole_holder(stat, extreme, holds_for):
+    eng = game()
+    creatures = {
+        "big": filler(eng, "Big", player="p1", power=5, toughness=1),
+        "small": filler(eng, "Small", player="p1", power=1, toughness=2),
+        "tall": filler(eng, "Tall", player="p2", power=2, toughness=6),
+        "tied": filler(eng, "Tied", player="p2", power=5, toughness=1),
+    }
+    for name, creature in creatures.items():
+        condition = {"kind": "creature_stat_extreme", "stat": stat, "extreme": extreme, "holder": "subject"}
+        assert static_conditions.condition_holds(condition, eng.state, creature, creature.controller_id) is (
+            name == holds_for or (name == "tied" and (stat, extreme) == ("power", "greatest"))
+        )
+
+
+def test_creature_stat_extreme_you_control_reads_only_your_creatures_for_the_holder():
+    eng = game()
+    filler(eng, "Mine", player="p1", power=3, toughness=3)
+    filler(eng, "Theirs", player="p2", power=3, toughness=3)
+    condition = {"kind": "creature_stat_extreme", "stat": "power", "extreme": "greatest", "holder": "you_control"}
+    assert static_conditions.condition_holds(condition, eng.state, None, "p1")  # a tie counts
+    filler(eng, "Bigger", player="p2", power=4, toughness=1)
+    assert not static_conditions.condition_holds(condition, eng.state, None, "p1")
+    assert static_conditions.condition_holds(condition, eng.state, None, "p2")
+    bad = {**condition, "stat": "loyalty"}
+    assert not static_conditions.condition_holds(bad, eng.state, None, "p2")  # an unknown stat fails closed
+
+
+def test_triumph_of_ferocity_draws_only_for_the_controller_of_the_greatest_power():
+    eng = game()
+    card(eng, "Triumph of Ferocity")
+    mine = filler(eng, "Mine", power=2, toughness=2)
+    theirs = filler(eng, "Theirs", player="p2", power=4, toughness=4)
+    stack_library(eng, "p1", filler(eng, "Top", type_line="Land", zone=Zone.LIBRARY))
+    player = eng.state.player_by_id("p1")
+
+    step(eng, "upkeep")
+    eng.resolve_until_stable()
+    assert not player.hand  # the opponent's 4/4 holds the greatest power
+
+    theirs.zone = Zone.GRAVEYARD
+    eng.state.battlefield.remove(theirs)
+    eng.recompute_continuous_effects()
+    step(eng, "upkeep")
+    eng.resolve_until_stable()
+    assert len(player.hand) == 1 and mine.zone == Zone.BATTLEFIELD
+
+
+def test_wretched_banquet_destroys_only_a_creature_with_the_least_power():
+    eng = game()
+    small = filler(eng, "Small", player="p2", power=1, toughness=1)
+    big = filler(eng, "Big", player="p2", power=3, toughness=3)
+    cast(eng, card(eng, "Wretched Banquet", zone=Zone.HAND), targets=[big])
+    assert big.zone == Zone.BATTLEFIELD
+    cast(eng, card(eng, "Wretched Banquet", zone=Zone.HAND), targets=[small])
+    assert small.zone == Zone.GRAVEYARD and big.zone == Zone.BATTLEFIELD
+
+
+def _creature(eng, name, subtypes, player="p1"):
+    return filler(eng, name, type_line=f"Creature — {subtypes}", player=player, power=2, toughness=2)
+
+
+def test_extinction_destroys_every_creature_of_the_chosen_type():
+    eng = game()
+    elf = _creature(eng, "ElfA", "Elf")
+    their_elf = _creature(eng, "ElfB", "Elf", player="p2")
+    wurm = _creature(eng, "WurmC", "Wurm", player="p2")
+    cast(eng, card(eng, "Extinction", zone=Zone.HAND))
+    assert eng.state.pending_choice["kind"] == "choose_for_source"
+    answer(eng, lambda choice: "Elf")
+    eng.resolve_until_stable()
+    assert (elf.zone, their_elf.zone, wurm.zone) == (Zone.GRAVEYARD, Zone.GRAVEYARD, Zone.BATTLEFIELD)
+
+
+def test_wash_out_returns_only_permanents_of_the_chosen_color():
+    eng = game()
+    red = card(eng, "Goblin Guide")
+    green = card(eng, "Llanowar Elves", player="p2")
+    cast(eng, card(eng, "Wash Out", zone=Zone.HAND))
+    answer(eng, lambda choice: next((o["id"] for o in choice["options"] if str(o["id"]).lower() in ("r", "red")), None))
+    eng.resolve_until_stable()
+    assert (red.zone, green.zone) == (Zone.HAND, Zone.BATTLEFIELD)
+
+
+def _target_then(pick):
+    """An `answer` picker: the opponent (p2) for the ETB's target prompt, ``pick`` (or the first option) after it."""
+    return lambda choice: "p2" if choice["kind"] == "trigger_target" else pick
+
+
+def test_thornplate_intimidator_costs_a_declining_opponent_three_life():
+    eng = game()
+    victim = eng.state.player_by_id("p2")
+    put_on_battlefield(eng, "Thornplate Intimidator")
+    eng.resolve_until_stable()
+    answer(eng, _target_then("decline"))
+    eng.resolve_until_stable()
+    assert victim.life == 17
+
+
+def test_goblin_secret_agent_reveals_a_card_from_its_controllers_own_hand():
+    eng = game()
+    player = eng.state.player_by_id("p1")
+    card(eng, "Goblin Secret Agent")
+    in_hand = filler(eng, "InHand", type_line="Land", zone=Zone.HAND)
+    step(eng, "upkeep")
+    eng.resolve_until_stable()
+    assert eng.state.public_card_knowledge  # the random card was revealed
+    assert in_hand in player.hand
+
+
+def test_singe_mind_ogre_costs_the_revealed_cards_mana_value():
+    eng = game()
+    victim = eng.state.player_by_id("p2")
+    filler(eng, "Seven", type_line="Sorcery", player="p2", mv=7, zone=Zone.HAND)
+    put_on_battlefield(eng, "Singe-Mind Ogre")
+    eng.resolve_until_stable()
+    answer(eng, _target_then(None))
+    eng.resolve_until_stable()
+    assert victim.life == 13
+
+
+def test_a_cast_trigger_copy_joined_by_and_keeps_its_new_target_rider():
+    spec = next(s for s in parse_oracle(get_cached_card("Mica, Reader of Ruins")).specs if s.ability_kind == "triggered")
+    inner = spec.effects[0].params["effects"][0]
+    assert inner["type"] == "copy_spell" and inner["params"]["choose_new_targets"] is True
+
+
+def test_torment_of_scarabs_asks_the_enchanted_player_in_their_own_upkeep():
+    eng = game()
+    torment = card(eng, "Torment of Scarabs")
+    torment.attached_to = "p1"  # the Aura's host is the active player
+    step(eng, "upkeep", "p1")
+    eng.resolve_until_stable()
+    assert eng.state.pending_choice["kind"] == "pay_cost_then" and eng.state.pending_choice["player_id"] == "p1"
+    eng.resolve_pending_choice("decline")
+    eng.resolve_until_stable()
+    assert (eng.state.player_by_id("p1").life, eng.state.player_by_id("p2").life) == (17, 20)
+
+
+def test_merfolk_spy_reveals_from_the_damaged_players_hand_without_asking_for_a_target():
+    engine, player, opponent = star_trek.game(via_steps=True, stop_at="declare_attackers")
+    spy = star_trek.on_battlefield(engine, player.id, "Merfolk Spy")
+    in_hand = filler(engine, "HandCard", type_line="Land", player=opponent.id, zone=Zone.HAND)
+    star_trek.attack(engine, player, spy)
+    assert engine.state.pending_choice is None
+    assert in_hand.instance_id in engine.state.public_card_knowledge.cards
+
+
+@pytest.mark.parametrize("rival_power, draws", [(0, 1), (9, 0)])
+def test_strength_testing_hammer_draws_only_for_the_creature_with_the_greatest_power(rival_power, draws):
+    engine, player, opponent = star_trek.game(via_steps=True, stop_at="declare_attackers")
+    star_trek.stock_library(engine, player.id, 3)
+    hammer = star_trek.on_battlefield(engine, player.id, "Strength-Testing Hammer")
+    bearer = star_trek.vanilla(engine, player.id, "Bearer", power=1, toughness=3)
+    star_trek.vanilla(engine, opponent.id, "Rival", power=rival_power, toughness=9)
+    hammer.attached_to = bearer.instance_id
+    hand = len(player.hand)
+    star_trek.attack(engine, player, bearer)
+    assert len(player.hand) - hand == draws
+
+
+def test_root_greevil_destroys_only_enchantments_of_the_chosen_color():
+    eng = game()
+    greevil = card(eng, "Root Greevil")
+    green = card(eng, "Sylvan Library")
+    red = card(eng, "Fervor", player="p2")
+    eng.recompute_continuous_effects()
+    eng.state.player_by_id("p1").mana_pool.add_many({"G": 1, "C": 2})
+    activate(eng, greevil)
+    assert eng.state.pending_choice["kind"] == "choose_for_source"
+    answer(eng, lambda choice: next((o["id"] for o in choice["options"] if str(o["id"]).lower() in ("g", "green")), None))
+    eng.resolve_until_stable()
+    assert greevil.zone == Zone.GRAVEYARD  # sacrificed as a cost
+    assert (green.zone, red.zone) == (Zone.GRAVEYARD, Zone.BATTLEFIELD)
+
+
+def test_riptide_chronologist_untaps_only_creatures_of_the_chosen_type():
+    eng = game()
+    chronologist = card(eng, "Riptide Chronologist")
+    elf = _creature(eng, "ElfA", "Elf")
+    wurm = _creature(eng, "WurmB", "Wurm", player="p2")
+    elf.tapped = wurm.tapped = True
+    eng.state.player_by_id("p1").mana_pool.add_many({"U": 1})
+    activate(eng, chronologist)
+    answer(eng, lambda choice: "Elf")
+    eng.resolve_until_stable()
+    assert (elf.tapped, wurm.tapped) == (False, True)
+
+
+def test_defensive_maneuvers_pumps_the_chosen_type_only():
+    eng = game()
+    elf = _creature(eng, "ElfA", "Elf")
+    wurm = _creature(eng, "WurmB", "Wurm")
+    cast(eng, card(eng, "Defensive Maneuvers", zone=Zone.HAND))
+    answer(eng, lambda choice: "Wurm")
+    eng.resolve_until_stable()
+    assert (elf.toughness, wurm.toughness) == (2, 6)

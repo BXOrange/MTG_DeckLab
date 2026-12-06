@@ -461,6 +461,10 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "opponent_cards_to_graveyard_this_turn",  # + ``min``: one opponent's graveyard took that many cards (Ravenous Trap)
         "own_spell_countered_by_opponent_this_turn",  # + ``spell_types``: your spell countered by an opponent's (Summoning Trap)
         "creatures_attacking_matching",  # + ``min`` / ``max``, optional ``colors`` / ``keyword`` (any controller's attackers)
+        # PAR-298: "you control the creature with the greatest power or tied for the greatest power" / "it has the least
+        # power or is tied for least power among creatures on the battlefield" -- ``stat`` (power / toughness),
+        # ``extreme`` (greatest / least), ``holder`` (``you_control`` or ``subject``: the ``of`` referent itself).
+        "creature_stat_extreme",
         "damaged_by_creatures_this_turn",  # + ``min`` (1): distinct creature sources that dealt this controller damage
         "another_spell_cast_this_turn",  # + ``color`` or ``spell_type``
         # -- Combinator (MEC-43 round 2, Conqueror's Flail's "As long as
@@ -546,6 +550,10 @@ SUBJECT_FLAGS: frozenset[str] = frozenset(
         "tribute_paid",  # RULE 702.104b — "if tribute wasn't paid"
     }
 )
+
+#: PAR-298: the characteristics and directions the ``creature_stat_extreme`` condition compares.
+CREATURE_EXTREME_STATS: frozenset[str] = frozenset({"power", "toughness"})
+CREATURE_EXTREMES: frozenset[str] = frozenset({"greatest", "least"})
 
 #: Which object a condition reads, named by its optional ``of`` key.
 #:
@@ -1886,6 +1894,23 @@ def condition_holds(
             and (not wanted or wanted & {str(t).lower() for t in e.get("spell_types") or []})
             for e in state.events_this_turn()
         )
+    if kind == "creature_stat_extreme":
+        # RULE 208.1 / 107.1: compare derived power or toughness over every creature on the battlefield; a tie for the
+        # extreme counts (the printed "or tied for"), so the holder only has to equal the extreme value.
+        stat = condition.get("stat")
+        extreme = condition.get("extreme")
+        if stat not in CREATURE_EXTREME_STATS or extreme not in CREATURE_EXTREMES:
+            return False  # fail closed on an unknown stat or direction
+        values = {id(o): int(getattr(o, stat, 0) or 0) for o in state.permanents() if o.is_creature}
+        if not values:
+            return False
+        best = (max if extreme == "greatest" else min)(values.values())
+        if condition.get("holder") == "you_control":
+            return any(
+                values[id(o)] == best for o in state.permanents()
+                if o.is_creature and o.controller_id == controller_id
+            )
+        return subject is not None and id(subject) in values and values[id(subject)] == best
     if kind == "creatures_attacking_matching":
         # RULE 508.1k: attacking creatures; "a black creature with flying is attacking" / "exactly one creature is attacking".
         from . import combat  # function-scoped: combat imports this module's neighbours at load

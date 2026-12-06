@@ -672,7 +672,7 @@ EffectRegistry.register(
     # (Planeswalker's Favor, PAR-80) — see `RevealRandomHandCardEffect`.
     "reveal_random_hand_card",
     lambda p: RevealRandomHandCardEffect(
-        target_kind=p.get("target_kind", "opponent"), target=p.get("target"),
+        target_kind=p.get("target_kind", "opponent"), target=p.get("target"), selector=p.get("selector"),
     ),
 )
 EffectRegistry.register(

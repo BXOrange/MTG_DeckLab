@@ -174,7 +174,7 @@ _LEAD = re.compile(
 )
 
 #: "<noun> [you control] of the chosen type" / "<noun> [you control] that aren't of the chosen type".
-_NOUN = r"(?P<noun>(?:creature cards?|creatures?|permanents?|cards?))(?P<ctl> you control| your opponents control)?"
+_NOUN = r"(?P<noun>(?:creature cards?|creatures?|permanents?|cards?|enchantments?|artifacts?|lands?))(?P<ctl> you control| your opponents control)?"
 _TYPE_OF = re.compile(rf"{_NOUN} of (?:the chosen|that) (?:creature )?type\b")
 _TYPE_NOT_OF = re.compile(rf"{_NOUN} that aren't of (?:the chosen|that) (?:creature )?type\b")
 _COLOR_OF = re.compile(rf"{_NOUN} of (?:the chosen|that) color\b")
@@ -288,11 +288,31 @@ def _becomes_that_type(tail: str) -> Optional[list[EffectSpec]]:
     return [EffectSpec("grant_until", params)]
 
 
+#: PAR-298 (RULE 608.2d): "... of the creature type of your choice" / "... of the color of your choice" -- the same
+#: resolution-time choice as "Choose a creature type. ... of the chosen type", spelled inline (Extinction, Wash Out, Root
+#: Greevil, Riptide Chronologist). Read by moving the choice to a lead-in and letting `_LEAD` take it from there.
+_INLINE_CHOICE = re.compile(r"\bof the (?P<what>creature type|color) of your choice\b")
+
+
+def _inline_choice_lead_in(body: str) -> Optional[str]:
+    """``body`` rewritten as "choose a <what>. <body naming the chosen one>", or ``None`` when it has no (or several)
+    inline choices, or already opens with a choice of its own."""
+    found = _INLINE_CHOICE.findall(body)
+    # A "target" phrase fixes the choice when the spell is cast (RULE 601.2c), not as it resolves: leave those to targeting.
+    if len(found) != 1 or body.lstrip().startswith(("choose", "if ")) or "target" in body:
+        return None
+    chosen = "type" if found[0] == "creature type" else "color"
+    return f"choose a {found[0]}. " + _INLINE_CHOICE.sub(f"of the chosen {chosen}", body, count=1)
+
+
 def named_choice_specs(
     body: str, parse: Callable[[str], Optional[list[EffectSpec]]],
 ) -> Optional[list[EffectSpec]]:
     """``choose <a creature type|a color|a card name>. <tail>`` → ``[choose_for_source, seq(tail)]``, else ``None``."""
     m = _LEAD.fullmatch(body.strip())
+    if m is None:
+        inline = _inline_choice_lead_in(body.strip())
+        m = _LEAD.fullmatch(inline) if inline else None
     if m is None:
         return None
     tail = _ALSO.sub(r"\1", m.group("tail").strip())

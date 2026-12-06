@@ -2424,14 +2424,20 @@ class RevealRandomHandCardEffect(GameEffect):
 
     def __init__(
         self, target_kind: str = "opponent", target: Any = None,
-        source: Optional["GameObject"] = None,
+        source: Optional["GameObject"] = None, selector: Optional[str] = None,
     ) -> None:
         super().__init__(source)
-        self.target_spec = TargetSpec(kind=target_kind)
+        #: PAR-298: ``"controller"`` is "reveal a card from your hand at random" (Goblin Secret Agent) -- the
+        #: ability's own controller, so nothing is targeted.
+        self.selector = selector
+        self.target_spec = None if selector == "controller" else TargetSpec(kind=target_kind)
         self.target = target
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        chosen = _chosen_targets(targets, 1, self.target)
+        if self.selector == "controller":
+            chosen = [p for p in [_controller_of(self.source, context)] if p is not None]
+        else:
+            chosen = _chosen_targets(targets, 1, self.target)
         if not chosen:
             return
         player = chosen[0]

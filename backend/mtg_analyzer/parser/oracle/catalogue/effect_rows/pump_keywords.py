@@ -69,7 +69,9 @@ from .shared import (
 _COPY_THAT_SPELL_RE = compile_clause(
     r"copy (?:that spell|it)(?: (?P<n>twice|x times|an additional time|\d+ times))?"
     r"(?P<except>,? except (?:the copy|it) isn't legendary)?"
-    r"(?:\.\s*(?P<retarget>you may choose new targets for the cop(?:y|ies)))?"
+    # PAR-298: the same rider joined by "and" instead of a sentence break ("copy that spell and you may choose new targets
+    # for the copy": Mica, Primal Amulet, Pyromancer's Goggles, Jeong Jeong) -- RULE 707.10c either way.
+    r"(?:(?:\.\s*|\s+and\s+)(?P<retarget>you may choose new targets for the cop(?:y|ies)))?"
 )
 
 
@@ -741,11 +743,27 @@ def _reveal_random_hand_card_pump_mv(m: re.Match[str]) -> Optional[list[EffectSp
 #: PAR-284 (RULE 701.20): the bare "Target opponent reveals a card at random from their hand." clause on its own; the
 #: revealed card is the referent a later "where X is the revealed card's mana value" clause names
 #: (`referents._REVEALED_CARD_TYPES`), so a body other than the pump above (Planeswalker's Scorn's -X/-X) reads it too.
-_REVEAL_RANDOM_HAND_CARD_RE = compile_clause(r"target opponent reveals a card at random from their hand")
+#: PAR-298: the "target player" spelling, the controller's own "reveal a card from your hand at random" (Goblin Secret
+#: Agent), and the "then loses life equal to that card's mana value" rider (Singe-Mind Ogre; the revealed card is the
+#: `revealed` referent, the asked player the `previous_player` one).
+_REVEAL_RANDOM_HAND_CARD_RE = compile_clause(
+    r"(?:(?P<who>target opponent|target player) reveals a card at random from their hand"
+    r"(?P<loses>, then loses life equal to that card'?s mana value)?"
+    r"|(?P<own>reveal a card from your hand at random))"
+)
 
 
-def _reveal_random_hand_card(_m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    return [EffectSpec("reveal_random_hand_card", {"target_kind": "opponent"})]
+def _reveal_random_hand_card(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    if m.group("own"):
+        return [EffectSpec("reveal_random_hand_card", {"selector": "controller"})]
+    reveal = EffectSpec("reveal_random_hand_card", {"target_kind": "opponent" if m.group("who") == "target opponent" else "player"})
+    if not m.group("loses"):
+        return [reveal]
+    return [reveal, EffectSpec("bind", {
+        "name": "mv",
+        "amount": {"kind": "characteristic", "characteristic": "mana_value", "of": "revealed"},
+        "effects": [{"type": "lose_life", "params": {"amount": "$mv", "player": {"of": "previous_player", "as": "self"}}}],
+    })]
 
 
 #: PAR-80: "Reveal any number of green cards in your hand. Target creature

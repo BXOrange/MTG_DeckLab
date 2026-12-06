@@ -481,6 +481,19 @@ _REFERENT_BASIC_RE = re.compile(rf"that (?:{_REFERENT_NOUNS}) (?:was|is) (?P<wor
 #: whole clause unclaimed (fail-closed), which is why this list is ordered
 #: most-specific-first.
 _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
+    # PAR-298 / RULE 208.1: "you control the creature with the greatest power or tied for the greatest power" (Triumph of
+    # Ferocity, Abzan Beastmaster) -- some creature you control holds the battlefield's extreme power / toughness. The
+    # tie clause is required: without it the phrase asks for a *unique* extreme, a different question the kind does not read.
+    (re.compile(r"you control the creature with the (?P<ext>greatest|least) (?P<stat>power|toughness) "
+                r"or tied for (?:the )?(?P=ext) (?P=stat)", re.I),
+     lambda m: {"kind": "creature_stat_extreme", "stat": m.group("stat").lower(), "extreme": m.group("ext").lower(),
+                "holder": "you_control"}),
+    # "it has the least power or is tied for least power among creatures on the battlefield" (Wretched Banquet): the
+    # referent clause's own pick is the holder (`of: chosen` = the clause's target, else the earlier clause's pick).
+    (re.compile(r"it has the (?P<ext>greatest|least) (?P<stat>power|toughness) or is tied for (?:the )?(?P=ext) (?P=stat) "
+                r"among creatures on the battlefield", re.I),
+     lambda m: {"kind": "creature_stat_extreme", "stat": m.group("stat").lower(), "extreme": m.group("ext").lower(),
+                "holder": "subject", "of": "chosen"}),
     (re.compile(r"(?:~'s|its|this spell's) emerge cost was paid", re.I),
      lambda m: {'kind': 'flag', 'flag': 'emerge_cost_paid'}),
     # RULE 732.1: shared by conditional effect bodies and standing abilities.
