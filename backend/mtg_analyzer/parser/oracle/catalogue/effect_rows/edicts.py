@@ -439,7 +439,7 @@ _CHOOSE_KEEP_TYPES: dict[str, tuple[str, list[str]]] = {
     "creatures and planeswalkers": ("permanent", ["creature", "planeswalker"]),
 }
 _CHOOSE_KEEP_DESTROY_RE = compile_clause(
-    r"choose (?:(?P<upto>up to )?(?P<n>\d+) (?P<many>creatures)|(?P<one>a creature or planeswalker|a creature)), "
+    r"choose (?:(?P<upto>up to )?(?P<n>\d+) (?P<many>creatures)|(?P<one>a creature or planeswalker|a creature)(?P<rand> at random)?), "
     r"then destroy (?:the rest|all other (?P<others>creatures and planeswalkers|creatures))"
 )
 
@@ -455,6 +455,8 @@ def _choose_keep_destroy_rest(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     }
     if types:
         params["card_types_any"] = types
+    if m.group("rand"):
+        params["random_pick"] = True  # RULE 706: Last One Standing -- the engine picks, nobody is asked
     return [EffectSpec("choose_objects", params)]
 
 

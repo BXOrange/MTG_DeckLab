@@ -18,6 +18,7 @@ class VotingMixin:
         tie_index: Optional[int] = None,
         per_vote_specs: Optional[list[dict[str, Any]]] = None,
         winner_specs: Optional[list[Optional[list[dict[str, Any]]]]] = None,
+        target_ids: Optional[list[int]] = None,
     ) -> None:
         """RULE 701.38: "Starting with you, each player votes for one of
         ``options``." An APNAP sweep — every living player, beginning with
@@ -71,6 +72,9 @@ class VotingMixin:
             "controller_id": controller_id,
             "majority_specs": [[dict(d) for d in lst] for lst in majority_specs] if majority_specs else None,
             "tie_index": tie_index,
+            # PAR-298 (RULE 608.2b): the spell the vote spell targeted ("Choose target instant or sorcery spell ... if
+            # denial gets more votes, counter the spell"), carried by id so the outcome acts on it, not on the caster.
+            "target_ids": list(target_ids or []),
             "per_vote_specs": [dict(d) for d in per_vote_specs] if per_vote_specs else None,
             "winner_specs": (
                 [[dict(d) for d in lst] if lst else None for lst in winner_specs]
@@ -162,6 +166,8 @@ class VotingMixin:
         except (KeyError, ValueError):
             controller = None
         targets = [controller] if controller is not None else None
+        if pending.get("target_ids"):
+            targets = [o for o in (self.state.find_object(i) for i in pending["target_ids"]) if o is not None]
 
         if pending["majority_specs"] is not None:
             specs_by_option: list[list[dict]] = pending["majority_specs"]

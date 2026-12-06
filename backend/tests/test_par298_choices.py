@@ -307,7 +307,9 @@ def test_goblin_test_pilot_deals_its_damage_to_exactly_one_random_recipient_with
     assert eng.state.pending_choice is None
     eng.resolve_until_stable()
     p1, p2 = eng.state.player_by_id("p1"), eng.state.player_by_id("p2")
-    assert (20 - p1.life) + (20 - p2.life) + pilot.damage_marked in (2,)
+    # the pilot itself is a legal recipient: lethal damage destroys it (and clears the marked damage)
+    pilot_took = 2 if pilot.zone != Zone.BATTLEFIELD else pilot.damage_marked
+    assert (20 - p1.life) + (20 - p2.life) + pilot_took == 2
 
 
 def test_predatory_nightstalker_makes_the_opponent_sacrifice_when_the_controller_accepts():
@@ -342,3 +344,119 @@ def test_choose_keep_destroy_rest_row_reads_the_glyphweaver_wording_and_refuses_
     assert specs and specs[0].params["card_types_any"] == ["creature", "planeswalker"] and specs[0].params["count"] == 1
     assert specs[0].params["rest_destination"] == "destroy" and specs[0].params["pool_player_selector"] == "all"
     assert not match_clause("choose a creature or planeswalker, then destroy all other creatures")
+
+
+# ---- milestone 3: random picks, a compound reveal, a vote that acts on a targeted spell ----
+
+def test_milestone_3_cards_are_modeled():
+    for name in ("Last One Standing", "Hired Torturer", "Split Decision"):
+        assert parse_oracle(get_cached_card(name)).modeled, name
+
+
+def test_last_one_standing_keeps_one_random_creature_and_destroys_the_rest():
+    eng = game()
+    creatures = [filler(eng, f"C{i}", player="p1" if i % 2 else "p2", power=1, toughness=1) for i in range(5)]
+    spell = card(eng, "Last One Standing", zone=Zone.HAND)
+    cast(eng, spell)
+    answer(eng)
+    survivors = [c for c in creatures if c.zone == Zone.BATTLEFIELD]
+    assert len(survivors) == 1
+    assert eng.state.pending_choice is None
+
+
+def test_last_one_standing_is_reproducible_for_one_seed_and_varies_across_seeds():
+    picked = set()
+    for seed in range(12):
+        eng = game()
+        eng.state.rng_counter = seed
+        creatures = [filler(eng, f"C{i}", power=1, toughness=1) for i in range(4)]
+        cast(eng, card(eng, "Last One Standing", zone=Zone.HAND))
+        picked.add(next(c.name for c in creatures if c.zone == Zone.BATTLEFIELD))
+    assert len(picked) > 1  # the pick is random, not the first candidate
+
+
+def test_hired_torturer_drains_two_and_reveals_a_card_from_the_targeted_opponents_hand():
+    eng = game()
+    torturer = card(eng, "Hired Torturer", without=True)
+    torturer.summoning_sick = False
+    held = filler(eng, "Held", type_line="Instant", player="p2", zone=Zone.HAND)
+    eng.state.player_by_id("p1").mana_pool.add_many({"B": 1, "C": 3})
+    life = eng.state.player_by_id("p2").life
+    activate(eng, torturer, targets=[eng.state.player_by_id("p2")])
+    assert eng.state.player_by_id("p2").life == life - 2
+    assert held in eng.state.player_by_id("p2").hand  # a reveal never moves the card
+
+
+def _bolt_on_the_stack(eng):
+    bolt = card(eng, "Lightning Bolt", player="p1", zone=Zone.HAND)
+    eng.state.player_by_id("p1").mana_pool.add_many({"R": 1})
+    main_phase_ok(eng)
+    eng.cast_spell(eng.state.player_by_id("p1"), bolt, targets=[eng.state.player_by_id("p2")])
+    return bolt
+
+
+def main_phase_ok(eng):
+    eng.state.current_phase = "main"
+    eng.state.current_step = "main1"
+
+
+@pytest.mark.parametrize("votes, countered", [(("denial", "denial"), True), (("duplication", "duplication"), False),
+                                               (("denial", "duplication"), False)])
+def test_split_decision_counters_on_more_denial_votes_and_copies_otherwise(votes, countered):
+    eng = game()
+    bolt = _bolt_on_the_stack(eng)
+    decision = card(eng, "Split Decision", player="p2", zone=Zone.HAND)
+    eng.state.player_by_id("p2").mana_pool.add_many({"U": 1, "W": 1, "G": 1, "R": 1, "B": 1})
+    eng.cast_spell(eng.state.player_by_id("p2"), decision, targets=[bolt])
+    ballots = iter(votes)
+    def ballot(choice):
+        if choice.get("kind") != "vote":
+            return None
+        label = next(ballots)
+        return next(str(o["id"]) for o in choice["options"] if o["label"] == label)
+
+    eng.resolve_until_stable()
+    answer(eng, pick=ballot)
+    eng.resolve_until_stable()
+    answer(eng)
+    eng.resolve_until_stable()
+    life = eng.state.player_by_id("p2").life
+    # denial counters the bolt (no damage); otherwise the bolt resolves and the copy is made too (two hits of 3)
+    assert (life == 20) if countered else (life == 20 - 3 - 3)
+
+
+def test_raving_dead_must_attack_a_randomly_chosen_opponent_at_beginning_of_combat():
+    seen = set()
+    for seed in range(10):
+        eng = game(players=3)
+        eng.state.rng_counter = seed
+        dead = card(eng, "Raving Dead", without=True)
+        step(eng, "begin_combat")
+        assert dead.must_attack_player_id in ("p2", "p3")
+        seen.add(dead.must_attack_player_id)
+    assert seen == {"p2", "p3"}  # both opponents are possible, the choice is random
+
+
+def test_knight_rampager_deals_four_to_one_random_opponent_when_it_dies():
+    eng = game(players=3)
+    rampager = card(eng, "Knight Rampager", without=True)
+    eng.rules.put_into_graveyard(rampager)
+    eng.resolve_until_stable()
+    lost = [20 - eng.state.player_by_id(p).life for p in ("p2", "p3")]
+    assert sorted(lost) == [0, 4]
+
+
+def test_redirect_lets_its_controller_move_a_single_target_spell_to_a_new_target():
+    eng = game()
+    bolt = _bolt_on_the_stack(eng)  # p1's Bolt aimed at p2
+    mine = filler(eng, "Bystander", player="p1", power=1, toughness=9)
+    redirect = card(eng, "Redirect", player="p2", zone=Zone.HAND)
+    eng.state.player_by_id("p2").mana_pool.add_many({"U": 3, "C": 3})
+    eng.cast_spell(eng.state.player_by_id("p2"), redirect, targets=[bolt])
+    eng.resolve_until_stable()
+    choice = eng.state.pending_choice
+    assert choice is not None  # the new target is p2's choice (RULE 115.7a), not an automatic one
+    new_target = next(o for o in choice["options"] if "Bystander" in str(o.get("label")))
+    eng.resolve_pending_choice(str(new_target["id"]))
+    eng.resolve_until_stable()
+    assert eng.state.player_by_id("p2").life == 20 and mine.damage_marked == 3

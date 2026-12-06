@@ -1674,8 +1674,12 @@ class ChooseObjectsEffect(GameEffect):
         record_referent: bool = False,
         requires_source_permanent: bool = False,
         rest_destination: Optional[str] = None,
+        random_pick: bool = False,
     ) -> None:
         super().__init__(source)
+        #: PAR-298 (RULE 706): "choose a creature at random, then destroy the rest" (Last One Standing): the engine's RNG
+        #: makes the pick, nobody is asked; ``rest_destination`` still sees the whole candidate pool.
+        self.random_pick = bool(random_pick)
         #: RULE 608.2h + 603.12 (MEC-171): record each pick as last-known information on the source, for the reflexive
         #: "When you do, ... that creature's power / the tapped creature's power" that follows (`cost_referents`).
         self.record_referent = bool(record_referent)
@@ -1754,15 +1758,22 @@ class ChooseObjectsEffect(GameEffect):
             from .. import effect_amounts  # function-scoped: effect_amounts imports this package
 
             count = effect_amounts.amount_of(self.count_amount, context, self.source, targets)
+        pool_ids = [c.instance_id for c in candidates]
+        if self.random_pick:
+            # RULE 706: a random pick is drawn here, so the forced path below takes it without a prompt.
+            remaining, picked = list(candidates), []
+            while remaining and len(picked) < count:
+                picked.append(remaining.pop(context.engine.random_int(len(remaining))))
+            candidates = picked
         context.choose_objects(
             player, candidates, self.action, count=count,
-            optional=self.optional, prompt=self.prompt, source=self.source,
+            optional=self.optional and not self.random_pick, prompt=self.prompt, source=self.source,
             then_specs=self.then, then_specs_if_commander=self.then_if_commander,
             else_specs=self.else_effects, then_that_many=self.then_that_many,
             distinct_card_types=self.distinct_card_types, pick_slots=self.pick_slots,
             minimum_card_types=self.minimum_card_types, all_or_nothing=self.all_or_nothing,
             record_referent=self.record_referent,
-            rest_ids=[c.instance_id for c in candidates] if self.rest_destination else None,
+            rest_ids=pool_ids if self.rest_destination else None,
             rest_destination=self.rest_destination,
         )
 
@@ -2635,8 +2646,15 @@ class VoteEffect(GameEffect):
         per_vote_specs: Optional[list[dict[str, Any]]] = None,
         winner_specs: Optional[list[Optional[list[dict[str, Any]]]]] = None,
         source: Optional["GameObject"] = None,
+        target_kind: Optional[str] = None,
+        card_types: Optional[list[str]] = None,
     ) -> None:
         super().__init__(source)
+        #: PAR-298 (RULE 115.1, 608.2b): "Choose target instant or sorcery spell. Each player votes ... if denial gets more
+        #: votes, counter the spell" (Split Decision): the vote spell's own target, which the outcome effects act on.
+        self.target_spec = TargetSpec(
+            kind=target_kind, spell_filter={"card_types": list(card_types)} if card_types else None,
+        ) if target_kind else None
         self.options = list(options or [])
         self.majority_specs = majority_specs
         self.tie_index = tie_index
@@ -2655,6 +2673,8 @@ class VoteEffect(GameEffect):
             tie_index=self.tie_index,
             per_vote_specs=self.per_vote_specs,
             winner_specs=self.winner_specs,
+            target_ids=[t.instance_id for t in (targets or []) if getattr(t, "instance_id", None) is not None]
+            if self.target_spec is not None else None,
         )
 
 

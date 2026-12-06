@@ -749,13 +749,19 @@ def _reveal_random_hand_card_pump_mv(m: re.Match[str]) -> Optional[list[EffectSp
 _REVEAL_RANDOM_HAND_CARD_RE = compile_clause(
     r"(?:(?P<who>target opponent|target player) reveals a card at random from their hand"
     r"(?P<loses>, then loses life equal to that card'?s mana value)?"
-    r"|(?P<own>reveal a card from your hand at random))"
+    r"|(?P<own>reveal a card from your hand at random)"
+    r"|target opponent loses (?P<lose_n>\d+) life, then reveals a card at random from their hand)"
 )
 
 
 def _reveal_random_hand_card(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if m.group("own"):
         return [EffectSpec("reveal_random_hand_card", {"selector": "controller"})]
+    if m.group("lose_n"):
+        # Hired Torturer: the life loss and the reveal touch the one target opponent; the reveal carries the target and
+        # the loss reads it as the previous player. The reveal has no effect on the board, so its order is immaterial.
+        return [EffectSpec("reveal_random_hand_card", {"target_kind": "opponent"}), EffectSpec("lose_life", {
+            "amount": int(m.group("lose_n")), "player": {"of": "previous_player", "as": "self"}})]
     reveal = EffectSpec("reveal_random_hand_card", {"target_kind": "opponent" if m.group("who") == "target opponent" else "player"})
     if not m.group("loses"):
         return [reveal]

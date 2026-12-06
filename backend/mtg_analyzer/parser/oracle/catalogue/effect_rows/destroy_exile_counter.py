@@ -1292,6 +1292,15 @@ ROWS: list[EffectHandler] = [
         compile_clause(r"change the target of target (?P<kind>spell or ability|spell) with a single target"),
         _change_target,
     ),
+    # PAR-298 (RULE 115.7a): "You may choose new targets for target spell [or ability]." (Redirect, Insidious Will's
+    # second mode; Deflecting Swat's wording): the optional form of `ChangeTargetEffect`. The engine retargets a stack item
+    # with exactly one target (`RulesEngine.change_target`), so a multi-target spell is left alone.
+    EffectHandler(
+        "choose_new_targets_for_spell",
+        compile_clause(r"(?:you may )?choose new targets for target (?P<kind>spell or ability|spell)"),
+        lambda m: [EffectSpec("change_target", {"optional": True, **(
+            {"spell_or_ability": True} if m.group("kind") == "spell or ability" else {})})],
+    ),
     # "mill 3 cards" / "you mill 3 cards" / "target player mills a card"
     EffectHandler(
         "mill",

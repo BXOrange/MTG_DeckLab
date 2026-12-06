@@ -281,6 +281,7 @@ cant_be_countered
 grant_quoted_ability_until_eot
 cant_gain_life
 change_target
+choose_new_targets_for_spell
 mill
 mill_half
 mill_half_defending
@@ -581,6 +582,7 @@ activate_only_if
 activate_only_compound
 win_game
 win_if_empty_library
+attack_random_opponent
 floating_global_combat_tax
 floating_protecting_combat_tax
 each_player_counter_then_attack_bar
@@ -834,6 +836,7 @@ take_extra_turn
 skip_next_turn
 control_player
 vote_majority
+vote_on_spell
 vote_winner_protection
 vote_object
 vote_expropriate

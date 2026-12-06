@@ -2966,6 +2966,7 @@ EffectRegistry.register(
         record_referent=bool(p.get("record_referent", False)),
         requires_source_permanent=bool(p.get("requires_source_permanent")),
         rest_destination=p.get("rest_destination"),
+        random_pick=bool(p.get("random_pick", False)),
     ),
 )
 EffectRegistry.register(
@@ -3128,6 +3129,7 @@ EffectRegistry.register(
         tie_index=p.get("tie_index"),
         per_vote_specs=p.get("per_vote_specs"),
         winner_specs=p.get("winner_specs"),
+        target_kind=p.get("target_kind"), card_types=p.get("card_types"),
     ),
 )
 EffectRegistry.register(

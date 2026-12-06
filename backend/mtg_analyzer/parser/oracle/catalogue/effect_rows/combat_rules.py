@@ -25,6 +25,13 @@ def _counter_then_bar(m):
 
 
 ROWS = [
+    # PAR-298 (RULE 706, 508.1d): "choose an opponent at random. ~ attacks that player this combat if able." (Ruhan of the
+    # Fomori, Raving Dead, Knight Rampager): the unrestricted form of the Territorial Hellkite primitive.
+    EffectHandler(
+        "attack_random_opponent",
+        compile_clause(r"choose an opponent at random\. (?:~|this creature) attacks that player this combat if able"),
+        lambda m: [EffectSpec("force_attack_unattacked_opponent", {"avoid_last_attacked": False})],
+    ),
     EffectHandler("floating_global_combat_tax", compile_clause(
         r"this turn, creatures can't (?P<verb>attack|block) unless their controller pays \{(?P<amount>\d+|x)\}"
         r" for each (?P<participant>attacking|blocking) creature they control"

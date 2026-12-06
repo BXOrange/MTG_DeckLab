@@ -162,14 +162,11 @@ def test_deadly_rollick_and_fierce_guardianship_modeled():
     assert obj.free_cast_condition == {"control_commander": True}
 
 
-def test_deflecting_swat_stays_unmodeled_no_redirect_primitive():
-    """The shared free-cast clause is modeled; "You may choose new targets
-    for target spell or ability." has no redirect mechanism — see
-    BACKLOG.md (binding it as a no-op would silently do nothing the
-    card claims to do)."""
+def test_deflecting_swat_parses_through_the_optional_change_target_row():
+    """PAR-298: "You may choose new targets for target spell or ability." is the optional `change_target` row (the
+    redirect primitive exists), so the card is parser-modeled as well as hand-authored."""
     result = parse_oracle(_card("Deflecting Swat"))
-    assert not result.modeled
-    assert any("choose new targets" in u for u in result.unclaimed)
+    assert result.modeled, result.unclaimed
 
 
 # ---------------------------------------------------------------------------

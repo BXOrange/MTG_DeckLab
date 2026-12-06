@@ -1129,6 +1129,35 @@ _VOTE_MAJORITY_BODY_RE = re.compile(
 )
 
 
+#: PAR-298 (RULE 701.38, 115.1, 707.10): "Choose target instant or sorcery spell. Starting with you, each player votes for
+#: denial or duplication. If denial gets more votes, counter the spell. If duplication gets more votes or the vote is tied,
+#: copy the spell. You may choose new targets for the copy." (Split Decision): the vote spell targets a spell and each
+#: outcome acts on it. Only these two outcome sentences are read (a closed table), never free text.
+_VOTE_SPELL_OUTCOMES: dict[str, EffectSpec] = {
+    "counter the spell": EffectSpec("counter", {}),
+    "copy the spell. you may choose new targets for the copy": EffectSpec(
+        "copy_spell", {"count": 1, "choose_new_targets": True}),
+}
+_VOTE_ON_SPELL_RE = compile_clause(
+    r"choose target (?P<types>instant or sorcery )?spell\. starting with you, each player votes for "
+    r"(?P<a>[a-z'-]+) or (?P<b>[a-z'-]+)\. if (?P=a) gets more votes, (?P<x>[^.]+?)\. "
+    r"if (?P=b) gets more votes or the vote is tied, (?P<y>.+?)"
+)
+
+
+def _vote_on_spell(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    x, y = _VOTE_SPELL_OUTCOMES.get(m.group("x")), _VOTE_SPELL_OUTCOMES.get(m.group("y"))
+    if x is None or y is None or x.type == y.type:
+        return None
+    params: dict = {
+        "options": [m.group("a"), m.group("b")], "target_kind": "spell",
+        "majority_specs": [[x.to_dict()], [y.to_dict()]], "tie_index": 1,
+    }
+    if m.group("types"):
+        params["card_types"] = ["instant", "sorcery"]
+    return [EffectSpec("vote", params)]
+
+
 def _split_vote_options(raw: str) -> list[str]:
     parts = re.split(r",?\s+or\s+|,\s+", raw.strip())
     return [p.strip() for p in parts if p.strip()]
@@ -2270,6 +2299,7 @@ ROWS: list[EffectHandler] = [
         _VOTE_HEADER_RE,
         _vote_majority,
     ),
+    EffectHandler("vote_on_spell", _VOTE_ON_SPELL_RE, _vote_on_spell),
     # MEC-46 — "each player votes for <colours>. ~ gains protection from
     # each color with the most votes or tied for most votes." (Council
     # Guardian). Before the per-vote form since that one fail-closes on a
