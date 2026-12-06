@@ -49,9 +49,10 @@ class StackInteractionMixin:
         board (RULE 115.1c), not whatever was legal when the targeted
         spell was originally cast.
 
-        Scoped to a stack item with exactly one existing target and one
-        targeting effect — see `ChangeTargetEffect`'s own docstring for why
-        a version retargeting any number of targets at once isn't built.
+        A stack item with exactly one target is retargeted here; an optional
+        "you may choose new targets" against several targets (RULE 115.7d) runs
+        the copy-target rounds on the item itself (`stack_copy_targets.stage_in_place`),
+        so the changer re-chooses each target and may keep any of them.
         ``target`` may be a *spell* (``item.obj``) or, since ENG-26, an
         *ability* (``item.source`` — a plain activated/triggered ability's
         stack image has no `GameObject` of its own; `targeting.py`'s
@@ -69,6 +70,12 @@ class StackInteractionMixin:
         if stack_source is None:
             return
         if len(item.targets) != 1 or item.target_groups is not None:
+            if len(item.targets) > 1 and optional and not redirect_to_source:
+                # RULE 115.7d: a spell with several targets -- the changer may re-choose each one, keeping any (the
+                # copy-target rounds, run on the item itself).
+                from .. import stack_copy_targets
+
+                stack_copy_targets.stage_in_place(self, item, source.controller_id)
             return
         effect = next(
             (e for e in item.effects if getattr(e, "target_spec", None) is not None), None

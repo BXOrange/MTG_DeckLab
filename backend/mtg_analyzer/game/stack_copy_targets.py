@@ -70,7 +70,7 @@ def _spec_options(rules, item, specs, prior_target=None):
             source.x_paid = saved_x
 
 
-def make_frame(rules, item, may_choose):
+def make_frame(rules, item, may_choose, chooser_id=None, in_place=False):
     body = item.effects
     if len(body) == 1 and hasattr(body[0], "effects"):
         body = body[0].effects
@@ -95,6 +95,9 @@ def make_frame(rules, item, may_choose):
         incarnations = [getattr(t, "zone_incarnation", None) for t in flat]
     return {"item": item, "groups": groups, "grouped": grouped, "slots": slots,
             "index": 0, "may_choose": bool(may_choose), "changed": [False] * len(slots),
+            # RULE 115.7d: "you may choose new targets for target spell" re-chooses the targets of an item that is
+            # already on the stack, for the player who changes them (``chooser_id``), instead of staging a new copy.
+            "chooser_id": chooser_id, "in_place": bool(in_place),
             "keys": [_key(rules, t, inc) for t, inc in zip(flat, incarnations)],
             "incarnations": incarnations}
 
@@ -170,6 +173,13 @@ def _can_finish(rules, frame, start):
         frame["keys"][start], frame["changed"][start] = old_key, old_changed
 
 
+def stage_in_place(rules, item, chooser_id):
+    """RULE 115.7d: let ``chooser_id`` re-choose each target of the stack item ``item`` (keeping any unchanged one)."""
+    rules.state.pending_stack_copies.append(make_frame(rules, item, True, chooser_id=chooser_id, in_place=True))
+    if not rules.state.pending_choice:
+        advance(rules)
+
+
 def stage(rules, items, *, may_choose=False, defer=False):
     rules.state.pending_stack_copies.extend(make_frame(rules, item, may_choose) for item in items)
     if not defer and not rules.state.pending_choice:
@@ -217,7 +227,7 @@ def advance(rules):
                 if (_constraints_ok(frame, frame["keys"], targets, range(index + 1))
                         and _can_finish(rules, frame, index + 1)):
                     keep.append({"id": "keep", "label": "Dieses Ziel behalten"})
-                rules.open_choice({"kind": "copy_targets", "player_id": item.controller_id,
+                rules.open_choice({"kind": "copy_targets", "player_id": frame.get("chooser_id") or item.controller_id,
                                    "copy_stack_id": item.stack_id, "optional": any(o["id"] == "decline" for o in keep),
                                    "prompt": f"{item.description}: Ziel {index + 1} von {len(targets)}",
                                    "options": [*keep, *options]})
@@ -225,6 +235,9 @@ def advance(rules):
         item.targets = _flat(frame)
         item.target_groups = frame["groups"] if frame["grouped"] else None
         item.target_incarnations = list(frame["incarnations"])
+        if frame.get("in_place"):
+            state.pending_stack_copies.pop(0)  # already on the stack: only its targets change
+            continue
         item.copy_target_roles = [slot["specs"] for slot in frame["slots"]]
         state.ready_stack_copies.append(item)
         state.pending_stack_copies.pop(0)

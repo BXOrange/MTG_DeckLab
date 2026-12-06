@@ -156,7 +156,7 @@ _RIDER_THEY_RE = re.compile(r"^(?:they|that player) (?P<verb>lose|discard|draw|g
 _THIRD_PERSON: dict[str, str] = {"lose": "loses", "discard": "discards", "draw": "draws", "gain": "gains"}
 
 
-def _cant_rider_effects(rider: str) -> Optional[list[dict]]:
+def _cant_rider_effects(rider: str, extra_kinds: tuple[str, ...] = ()) -> Optional[list[dict]]:
     """The serialized effects of an "if they can't" rider: a "they ..." piece is about the sacrificing player (read as
     "target player ..."), every other piece about the ability's controller. ``None`` fails closed on a piece the shared
     grammar does not read, or one that names some other target."""
@@ -171,7 +171,7 @@ def _cant_rider_effects(rider: str) -> Optional[list[dict]]:
         for spec in parsed:
             targeted = {k: v for k, v in spec.params.items() if "target" in k and k != "target_kind"}
             # "source" is the ability's own object ("tap ~"); "player" is the sacrificing player; nothing else is aimed.
-            if targeted or spec.params.get("target_kind") not in (None, "player", "source"):
+            if targeted or spec.params.get("target_kind") not in (None, "player", "source", *extra_kinds):
                 return None
             if spec.params.get("target_kind") == "player" and not they:
                 return None  # a "you ..." piece must stay the controller's
@@ -377,6 +377,38 @@ def _optional_edict(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     })]
 
 
+#: PAR-298 (RULE 118.12, 608.2d): "that player may pay {N} [or N life]. If they do / the player does, <effect>" /
+#: "... If they don't, <effect>" -- a payment offered to the player the trigger event names (the step's active player, a
+#: spell's caster), not the ability's controller (Paralyze, Unifying Theory, Umbilicus). The "they ..." pieces of the
+#: payoff are about that player (`_cant_rider_effects`), any other piece about the controller; "the creature" is the host of
+#: an Aura ("untap the creature", Paralyze).
+_PAYER_PAY_COST = r"(?:(?:\{[wubrgc0-9]+\})+|\d+ life)"
+_PAYER_MAY_PAY_RE = compile_clause(
+    rf"that player may pay (?P<cost>{_PAYER_PAY_COST})\. "
+    r"if (?:they|the player|that player) (?P<verdict>do|does|don'?t|doesn'?t), (?P<rider>.+)"
+)
+_PAYER_EVENTS = ["STEP_BEGIN", "SPELL_CAST"]
+
+
+def _payer_may_pay(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    rider = re.sub(r"^untap the creature$", "untap enchanted creature", m.group("rider").strip().rstrip("."))
+    effects = _cant_rider_effects(rider, extra_kinds=("attached_permanent",))  # Paralyze's host creature
+    if not effects:
+        return None
+    for effect in effects:  # the branch runs as the payer: an untargeted "they" needs no player target
+        if effect["params"].get("target_kind") == "player":
+            effect["params"] = {k: v for k, v in effect["params"].items() if k != "target_kind"}
+    cost = m.group("cost")
+    params: dict = {
+        "cost": f"pay {cost}",
+        "payer": "event_player",
+        EVENT_PLAYER_EVENTS_KEY: list(_PAYER_EVENTS),
+        "effects_as_payer": True,
+    }
+    params["effects" if m.group("verdict").startswith("do") and "n" not in m.group("verdict") else "else_effects"] = effects
+    return [EffectSpec("pay_cost_then", params)]
+
+
 _REPEAT_EDICT_RE = compile_clause(
     r"(?P<body>target opponent sacrifices a creature of their choice\. if they can't, .+)\. "
     r"then repeat this process for an enchantment and a planeswalker"
@@ -461,6 +493,7 @@ def _choose_keep_destroy_rest(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 
 
 ROWS: list[EffectHandler] = [
+    EffectHandler("payer_may_pay", _PAYER_MAY_PAY_RE, _payer_may_pay),
     EffectHandler("choose_keep_destroy_rest", _CHOOSE_KEEP_DESTROY_RE, _choose_keep_destroy_rest),
     EffectHandler("edict_sequence", _EDICT_SEQUENCE_RE, _edict_sequence),
     EffectHandler("optional_edict", _OPTIONAL_EDICT_RE, _optional_edict),

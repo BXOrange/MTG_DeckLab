@@ -81,7 +81,7 @@ _DAMAGE_OTHER_SELECTORS: frozenset[str] = frozenset({
     "attacked_object", "random_opponent", "random_opponent_or_planeswalker",
     # PAR-298 (RULE 706): "a creature an opponent controls chosen at random" (Cinderheart Giant) and "any target chosen
     # at random" (Goblin Test Pilot): the engine RNG picks among the legal recipients, nothing is targeted.
-    "random_opponent_creature", "random_any_target",
+    "random_opponent_creature", "random_any_target", "random_target_opponent",
     # RULE 608.2d / 109.5: the player the body runs as -- the chooser of an "unless <player> has ~ deal N damage to
     # them" punisher (`OptionalEffect` with ``acting="chooser"`` stamps `GameContext.acting_player_id`).
     "acting_player",
@@ -861,14 +861,25 @@ class DealDamageEffect(GameEffect):
             if victim is not None:
                 context.deal_damage(victim, amount, self.source)
             return
-        if self.selector in ("random_opponent_creature", "random_any_target"):
-            # RULE 120.3 / 115.4: "any target" is a creature, player, planeswalker or battle; here none is announced.
-            if self.selector == "random_opponent_creature":
-                pool: list[Any] = [o for o in context.state.permanents()
-                                   if o.is_creature and o.controller_id != controller_id]
-            else:
-                pool = [*context.state.living_players(), *(o for o in context.state.permanents()
-                        if o.is_creature or o.is_planeswalker or getattr(o, "is_battle", False))]
+        if self.selector in ("random_any_target", "random_target_opponent"):
+            # RULE 115.1, 115.4, 706: "any target / target opponent chosen at random" targets, the random pick being the
+            # announcement: only a legal target for this source qualifies (no hexproof, shroud or protection from it;
+            # `targeting.legal_targets` also applies player hexproof, Leyline of Sanctity).
+            from ..targeting import TargetSpec, legal_targets
+
+            kind = "any" if self.selector == "random_any_target" else "opponent"
+            options = legal_targets(context.state, controller_id, TargetSpec(kind=kind), source=self.source)
+            option = context.engine.random_choice(options)
+            victim = None
+            if option is not None:
+                victim = (context.state.player_by_id(option["player_id"]) if "player_id" in option
+                          else context.state.find_object(option["instance_id"]))
+            if victim is not None:
+                context.deal_damage(victim, amount, self.source)
+            return
+        if self.selector == "random_opponent_creature":
+            # RULE 706: "a creature an opponent controls chosen at random" (Cinderheart Giant) -- not a target.
+            pool = [o for o in context.state.permanents() if o.is_creature and o.controller_id != controller_id]
             victim = context.engine.random_choice(pool)
             if victim is not None:
                 context.deal_damage(victim, amount, self.source)

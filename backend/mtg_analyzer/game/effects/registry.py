@@ -2271,6 +2271,7 @@ EffectRegistry.register(
         remove_counter_kind_for_x=p.get("remove_counter_kind_for_x"),
         x_cap_from_trigger_event=p.get("x_cap_from_trigger_event"),
         x_cap_selector=p.get("x_cap_selector"),
+        effects_as_payer=bool(p.get("effects_as_payer", False)),
     ),
 )
 EffectRegistry.register(

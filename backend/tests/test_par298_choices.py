@@ -460,3 +460,111 @@ def test_redirect_lets_its_controller_move_a_single_target_spell_to_a_new_target
     eng.resolve_pending_choice(str(new_target["id"]))
     eng.resolve_until_stable()
     assert eng.state.player_by_id("p2").life == 20 and mine.damage_marked == 3
+
+
+# ---- milestone 4: a random TARGET is chosen among legal targets only (RULE 115.1, 115.4, 702.11, 706) ----
+
+def test_knight_rampager_never_picks_an_opponent_with_hexproof():
+    for seed in range(8):
+        eng = game(players=3)
+        eng.state.rng_counter = seed
+        rampager = card(eng, "Knight Rampager", without=True)
+        card(eng, "Leyline of Sanctity", player="p2")  # "You have hexproof."
+        eng.rules.put_into_graveyard(rampager)
+        eng.resolve_until_stable()
+        assert eng.state.player_by_id("p2").life == 20 and eng.state.player_by_id("p3").life == 16
+
+
+def test_knight_rampager_with_no_legal_opponent_deals_no_damage():
+    eng = game(players=3)
+    rampager = card(eng, "Knight Rampager", without=True)
+    card(eng, "Leyline of Sanctity", player="p2")
+    card(eng, "Leyline of Sanctity", player="p3")
+    eng.rules.put_into_graveyard(rampager)
+    eng.resolve_until_stable()
+    assert eng.state.player_by_id("p2").life == eng.state.player_by_id("p3").life == 20
+
+
+def test_goblin_test_pilot_cannot_pick_a_hexproof_creature_but_may_hit_its_own_hexproof_one():
+    hit_own = False
+    for seed in range(24):
+        eng = game()
+        eng.state.rng_counter = seed
+        pilot = card(eng, "Goblin Test Pilot")
+        pilot.summoning_sick = False
+        theirs = filler(eng, "Veiled", player="p2", power=1, toughness=9, keywords=["Hexproof"])
+        mine = filler(eng, "MineVeiled", player="p1", power=1, toughness=9, keywords=["Hexproof"])
+        activate(eng, pilot)
+        assert theirs.damage_marked == 0  # an opponent's hexproof creature is not a legal target
+        hit_own = hit_own or mine.damage_marked == 2
+    assert hit_own  # hexproof does not stop its own controller's abilities
+
+
+def test_redirect_re_chooses_each_target_of_a_multi_target_spell_keeping_the_rest():
+    eng = game()
+    a = filler(eng, "TargetA", player="p2", power=1, toughness=9)
+    b = filler(eng, "TargetB", player="p2", power=1, toughness=9)
+    elsewhere = filler(eng, "Elsewhere", player="p1", power=1, toughness=9)
+    fork = card(eng, "Forked Bolt", player="p1", zone=Zone.HAND)
+    eng.state.player_by_id("p1").mana_pool.add_many({"R": 1})
+    main_phase_ok(eng)
+    eng.cast_spell(eng.state.player_by_id("p1"), fork, targets=[a, b])
+    redirect = card(eng, "Redirect", player="p2", zone=Zone.HAND)
+    eng.state.player_by_id("p2").mana_pool.add_many({"U": 3, "C": 3})
+    eng.cast_spell(eng.state.player_by_id("p2"), redirect, targets=[fork])
+    eng.resolve_until_stable()
+    seen = []
+    for _ in range(6):
+        choice = eng.state.pending_choice
+        if choice is None:
+            break
+        assert choice["player_id"] == "p2"  # the changer chooses, not the original spell's controller
+        seen.append(choice["prompt"])
+        wanted = next((o for o in choice["options"] if o.get("label") == "Elsewhere"), None)
+        eng.resolve_pending_choice(wanted["id"] if wanted and len(seen) == 2 else "keep" if len(seen) == 1 else "decline")
+        eng.resolve_until_stable()
+    assert len(seen) >= 2
+    assert a.damage_marked >= 1  # the kept target is still hit
+    assert b.damage_marked == 0 and elsewhere.damage_marked >= 1  # the second target was moved
+
+
+# ---- milestone 4: a payment offered to the player the event names, not the controller (RULE 118.12, 608.2d) ----
+
+@pytest.mark.parametrize("pays", [True, False])
+def test_unifying_theory_lets_the_caster_pay_two_and_draw_not_its_controller(pays):
+    eng = game()
+    card(eng, "Unifying Theory", player="p1")
+    stack_library(eng, "p2", filler(eng, "TopCard", type_line="Land", player="p2", zone=Zone.LIBRARY))
+    p1, p2 = eng.state.player_by_id("p1"), eng.state.player_by_id("p2")
+    p1_hand = len(p1.hand)
+    bolt = card(eng, "Lightning Bolt", player="p2", zone=Zone.HAND)
+    p2.mana_pool.add_many({"R": 1, "C": 2})
+    main_phase_ok(eng)
+    eng.cast_spell(p2, bolt, targets=[p1])
+    eng.resolve_until_stable()
+    choice = eng.state.pending_choice
+    assert choice is not None and choice["player_id"] == "p2"  # the caster is asked, not p1
+    drawn_before = len(p2.hand)
+    eng.resolve_pending_choice("pay" if pays else "decline")
+    eng.resolve_until_stable()
+    answer(eng)
+    assert len(p2.hand) - drawn_before == (1 if pays else 0)
+    assert len(p1.hand) == p1_hand  # the controller draws nothing either way
+
+
+def test_paralyze_untaps_the_enchanted_creature_only_when_its_controller_pays_four():
+    for pays in (True, False):
+        eng = game()
+        victim = filler(eng, "Victim", player="p2", power=2, toughness=2)
+        victim.tapped = True
+        aura = card(eng, "Paralyze", player="p1")
+        aura.attached_to = victim.instance_id
+        victim.tapped = True
+        eng.state.player_by_id("p2").mana_pool.add_many({"C": 4})
+        eng.state.active_player_index = 1
+        step(eng, "upkeep", player="p2")
+        choice = eng.state.pending_choice
+        assert choice is not None and choice["player_id"] == "p2"
+        eng.resolve_pending_choice("pay" if pays else "decline")
+        eng.resolve_until_stable()
+        assert victim.tapped is (not pays)

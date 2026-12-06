@@ -703,9 +703,9 @@ class ChangeTargetEffect(GameEffect):
     the current board — not whatever was legal when that spell was cast.
     ``single_target`` folds into ``target_spec.spell_filter`` as
     Misdirection's own restriction ("target spell **with a single
-    target**"); Deflecting Swat has no such restriction printed, but this
-    MVP still only retargets a spell with exactly one existing target —
-    see `RulesEngine.change_target`'s docstring for why. ``optional`` is
+    target**"); Deflecting Swat has no such restriction printed, and the
+    optional form also re-chooses a multi-target spell's targets one by one
+    (RULE 115.7d, `RulesEngine.change_target`). ``optional`` is
     Deflecting Swat's "**you may** choose new targets"; Misdirection's own
     "Change the target" is mandatory.
 

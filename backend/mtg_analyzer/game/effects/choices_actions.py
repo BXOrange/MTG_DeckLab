@@ -1208,8 +1208,12 @@ class PayCostThenEffect(GameEffect):
         remove_counter_kind_for_x: Optional[str] = None,
         x_cap_from_trigger_event: Optional[str] = None,
         x_cap_selector: Optional[str] = None,
+        effects_as_payer: bool = False,
     ) -> None:
         super().__init__(source)
+        #: PAR-298 (RULE 608.2d): the paid / declined branch runs as the payer, so its untargeted "they" is that player
+        #: ("that player may pay {2}. If they do, they draw a card", Unifying Theory); `GameContext.acting_player_id`.
+        self.effects_as_payer = bool(effects_as_payer)
         #: "…you may pay {X}. If you do, draw X cards. X can't be greater than the amount of life you gained this turn."
         #: (Shanna, Purifying Blade; Mortarion) — a `continuous.count_selector` name evaluated for the payer when the
         #: offer is built, capping the largest X offered (RULE 107.3a: X is announced as part of paying).
@@ -1415,7 +1419,7 @@ class PayCostThenEffect(GameEffect):
         # resolved later, as the payer: its untargeted "you"/"they" default (`_controller_of`) reads
         # `GameContext.acting_player_id`, which `_request_pay_cost_then` snapshots into the pending choice.
         outer_acting = context.acting_player_id
-        if self.payer == "trigger_subject_controller":
+        if self.payer == "trigger_subject_controller" or self.effects_as_payer:
             context.acting_player_id = player.id
         try:
             x_cap: Optional[int] = None

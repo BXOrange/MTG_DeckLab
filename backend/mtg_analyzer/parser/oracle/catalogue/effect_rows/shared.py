@@ -373,9 +373,9 @@ SELECTOR_WORD_MAP: dict[str, str] = {
     "a random opponent": "random_opponent",
     # PAR-298 (RULE 706): "an opponent chosen at random" (Zaffai, Thunder Conductor) is the same one random opponent.
     "an opponent chosen at random": "random_opponent",
-    # PAR-298 (RULE 115.1, 706): "target opponent chosen at random" (Knight Rampager). The random pick is made as the
-    # ability resolves among all opponents, so a hexproof opponent is still eligible (a documented simplification).
-    "target opponent chosen at random": "random_opponent",
+    # PAR-298 (RULE 115.1, 706): "target opponent chosen at random" (Knight Rampager) targets: the pick is among the
+    # legal targets only (hexproof / shroud / protection / Leyline of Sanctity excluded).
+    "target opponent chosen at random": "random_target_opponent",
     "a creature an opponent controls chosen at random": "random_opponent_creature",
     "any target chosen at random": "random_any_target",
     # "each of your opponents" (Aurelia, the Law Above) — the same group, spelled for a trigger controlled by "you".

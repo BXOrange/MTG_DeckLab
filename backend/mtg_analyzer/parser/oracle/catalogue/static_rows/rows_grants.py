@@ -692,6 +692,10 @@ def static_multi_permanent_type_grant(ctx: StaticContext) -> StaticResult:
 
 def static_grant(ctx: StaticContext) -> StaticResult:
     text = ctx.text
+    if re.fullmatch(r"you have hexproof\.?", text):
+        # RULE 702.11b (PAR-298): the PLAYER has hexproof (Leyline of Sanctity), not a creature "You" (the grant scope
+        # would otherwise read "you" as a creature subtype and silently grant nothing).
+        return [EffectSpec("player_hexproof", {})]
     m = GRANT_RE.fullmatch(text)
     if m is not None:
         if not qualifier_ok(m):
