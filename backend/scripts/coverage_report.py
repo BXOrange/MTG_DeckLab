@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts import popularity  # noqa: E402  (backend/scripts; EDHREC rank buckets and weights)
+from scripts import behaviour_evidence, popularity  # noqa: E402  (backend/scripts; EDHREC rank buckets and weights)
 from mtg_analyzer.game.card_registry import card_coverage, is_authored_card  # noqa: E402
 from mtg_analyzer.parser.oracle import NEVER_SUPPORTED, abstract_clause, parse_oracle  # noqa: E402
 from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH  # noqa: E402
@@ -41,11 +41,12 @@ from mtg_analyzer.services import coverage_db as cov  # noqa: E402
 from mtg_analyzer.services.raw_card_store import RawCardStore  # noqa: E402
 
 
-def measure(cards, cov_db, use_ledger=True, status=None):
+def measure(cards, cov_db, use_ledger=True, status=None, hashes=None):
     """Return (total, covered, never_supported, template_counter). Reuses ledger rows when fresh.
 
     `status`, when a dict, is filled with card name -> "covered" / "open" /
-    "never_supported" for the popularity bucket report (PAR-335)."""
+    "never_supported" for the popularity bucket report (PAR-335); `hashes` likewise gets name -> content hash
+    (the key of a behaviour-evidence row, ENG-74)."""
     total = covered = never_supported = 0
     template_cards: Counter[str] = Counter()
     reused = parsed = 0
@@ -58,6 +59,8 @@ def measure(cards, cov_db, use_ledger=True, status=None):
             total += 1
         chash = cov.content_hash(card)
         row = cov_db.get(chash) if (cov_db and use_ledger) else None
+        if hashes is not None:
+            hashes[getattr(card, "name", "") or ""] = chash
 
         if row is not None:
             reused += 1
@@ -109,6 +112,12 @@ def main() -> None:
              "(legalities.commander == legal/restricted, per the persistent "
              "RawCardStore) and print a separate 'Commander-legal coverage' line",
     )
+    parser.add_argument(
+        "--evidence", action="store_true",
+        help="bind every covered card (and castable back half) on a real GameObject and record the `bound` "
+             "evidence level in the ledger (about 0.3 ms per card); without it the histogram only reads "
+             "the levels already recorded",
+    )
     args = parser.parse_args()
 
     cards = CardDatabase(args.card_db).list_cards()
@@ -122,8 +131,17 @@ def main() -> None:
 
     cov_db = None if args.no_db else cov.CoverageDatabase(args.coverage_db)
     status: dict[str, str] = {}
-    total, covered, never_supported, template_cards, reused, parsed = measure(cards, cov_db, status=status)
+    hashes: dict[str, str] = {}
+    total, covered, never_supported, template_cards, reused, parsed = measure(
+        cards, cov_db, status=status, hashes=hashes)
     ranks = popularity.load_ranks()
+    by_name = {getattr(card, "name", "") or "": card for card in cards}
+    evidence, bind_failures = behaviour_evidence.measure_evidence(
+        ((name, hashes[name], by_name[name]) for name, state in status.items() if state == "covered"),
+        cov_db, run_bound=args.evidence)
+    evidence_buckets = {level: dict(popularity.bucket_histogram(
+        [name for name, (got, _) in evidence.items() if got == level], ranks))
+        for level in cov.EVIDENCE_LEVELS}
     rank_buckets = {kind: dict(popularity.bucket_histogram(
         [name for name, state in status.items() if state == kind], ranks))
         for kind in ("covered", "open", "never_supported")}
@@ -149,6 +167,16 @@ def main() -> None:
         done, todo, never = (rank_buckets[k][label] for k in ("covered", "open", "never_supported"))
         share = done / (done + todo) if done + todo else 1.0
         print(f"  {label:<10s}{done:>9d}{todo:>9d}{never:>9d}{share:>11.1%}")
+    print("\nBehaviour evidence (covered cards; bound = bind_from_catalogue ran, executed = smoke tier):")
+    print(f"  {'bucket':<10s}" + "".join(f"{level:>10s}" for level in cov.EVIDENCE_LEVELS))
+    for label in popularity.BUCKET_LABELS:
+        print(f"  {label:<10s}" + "".join(f"{evidence_buckets[level][label]:>10d}" for level in cov.EVIDENCE_LEVELS))
+    evidence_totals = {level: sum(1 for got, _ in evidence.values() if got == level) for level in cov.EVIDENCE_LEVELS}
+    print(f"  {'all':<10s}" + "".join(f"{evidence_totals[level]:>10d}" for level in cov.EVIDENCE_LEVELS))
+    if bind_failures:
+        print(f"\nBind failures ({sum(bind_failures.values())} cards, by category):")
+        for category, n in bind_failures.most_common():
+            print(f"  {n:5d}  {category}")
     print(f"\nTop {args.top} backlog templates (cards blocked → template):")
     for template, n in ranked[: args.top]:
         mark = " [handled?]" if template in handled else ""
@@ -158,6 +186,8 @@ def main() -> None:
         args.json.write_text(json.dumps({
             "total": total, "covered": covered, "never_supported": never_supported,
             "fraction": fraction, "reused": reused, "parsed": parsed, "rank_buckets": rank_buckets,
+            "evidence": {"levels": evidence_totals, "rank_buckets": evidence_buckets,
+                         "bind_failures": dict(bind_failures.most_common())},
             "backlog": [{"template": t, "cards": n} for t, n in ranked],
         }, indent=2), encoding="utf-8")
         print(f"\nWrote JSON report to {args.json}")

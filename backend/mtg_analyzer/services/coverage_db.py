@@ -63,6 +63,20 @@ UNMODELED = "unmodeled"
 NEVER_SUPPORTED = "never_supported"
 AUTHORED = "authored"
 
+#: Behaviour-evidence levels of a covered card (ENG-74), weakest first; `evidence_rank` orders them. A covered card
+#: with no valid `card_evidence` row is `parsed`. `bound` = `bind_from_catalogue` ran on every bound face;
+#: `executed` = the smoke tier played it (scripts/behaviour_evidence.py).
+EVIDENCE_PARSED = "parsed"
+EVIDENCE_BOUND = "bound"
+EVIDENCE_EXECUTED = "executed"
+EVIDENCE_LEVELS = (EVIDENCE_PARSED, EVIDENCE_BOUND, EVIDENCE_EXECUTED)
+
+
+def evidence_rank(level: str) -> int:
+    """Position of ``level`` in `EVIDENCE_LEVELS` (a larger rank is stronger evidence); unknown levels raise."""
+    return EVIDENCE_LEVELS.index(level)
+
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS card_coverage (
     name           TEXT PRIMARY KEY COLLATE NOCASE,
@@ -76,6 +90,17 @@ CREATE TABLE IF NOT EXISTS card_coverage (
 );
 CREATE INDEX IF NOT EXISTS idx_card_coverage_hash ON card_coverage (content_hash);
 CREATE INDEX IF NOT EXISTS idx_card_coverage_covered ON card_coverage (covered);
+
+-- Behaviour evidence per covered card (ENG-74). Additive and separate from card_coverage, whose INSERT OR REPLACE
+-- upsert would reset these columns. A row counts only while its content_hash equals the card's current
+-- `content_hash`, which embeds PARSER_VERSION: a parser bump or a text change invalidates it like a coverage row.
+CREATE TABLE IF NOT EXISTS card_evidence (
+    name         TEXT PRIMARY KEY COLLATE NOCASE,
+    content_hash TEXT NOT NULL,
+    level        TEXT NOT NULL,     -- 'parsed' | 'bound' | 'executed' (EVIDENCE_LEVELS)
+    detail       TEXT NOT NULL,     -- why the card did not reach a higher level (e.g. the bind error); '' otherwise
+    updated_at   TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS snapshots (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -276,6 +301,28 @@ class CoverageDatabase:
                 "SELECT COUNT(*) FROM card_coverage WHERE covered = 1"
             ).fetchone()[0]
         return total, covered
+
+    # -- behaviour evidence (ENG-74) --------------------------------------
+
+    def set_evidence(self, name: str, chash: str, level: str, detail: str = "") -> None:
+        """Record ``level`` for ``name`` as of content hash ``chash`` (replacing its row)."""
+        evidence_rank(level)  # closed vocabulary: raises on an unknown level
+        with self._lock:
+            self._connection.execute(
+                "INSERT OR REPLACE INTO card_evidence (name, content_hash, level, detail, updated_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (name, chash, level, detail, _now()),
+            )
+            self._connection.commit()
+
+    def get_evidence(self, name: str, chash: str) -> Optional[tuple[str, str]]:
+        """``(level, detail)`` of ``name``'s evidence row, or ``None`` when absent or recorded for another hash."""
+        with self._lock:
+            row = self._connection.execute(
+                "SELECT level, detail FROM card_evidence WHERE name = ? COLLATE NOCASE AND content_hash = ?",
+                (name, chash),
+            ).fetchone()
+        return (row[0], row[1]) if row else None
 
     # -- snapshots --------------------------------------------------------
 
