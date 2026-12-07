@@ -33,8 +33,8 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 #: Ceilings (ENG-73 baseline 808 types at 1176, lowered to 807 by M2 at 1177). They may only fall; a rise needs a reason in the same
 #: change and an edit here.
 EFFECT_TYPE_CEILING = 804
-HANDLER_ROW_CEILING = 1081
-PARAM_KEY_CEILING = 782
+HANDLER_ROW_CEILING = 1070
+PARAM_KEY_CEILING = 780
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
 #: History entries up to and including this version predate the count suffix and are not rewritten.

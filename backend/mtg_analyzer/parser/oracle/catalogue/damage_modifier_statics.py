@@ -81,7 +81,7 @@ def _pluralise_source(text: str) -> Optional[str]:
 
 
 def _source_params(text: str) -> Optional[dict[str, Any]]:
-    """The source slot -> scope params (``your_sources_only`` / ``exclude_self`` / ``self_only`` / ``source_filter``)."""
+    """The source slot -> scope params (``your_sources_only`` / ``excludes_source`` / ``self_only`` / ``source_filter``)."""
     text = text.strip()
     if text == "~":
         return {"self_only": True}
@@ -98,7 +98,7 @@ def _source_params(text: str) -> Optional[dict[str, Any]]:
         return {"is_spell": True}  # RULE 609.7a: a resolving instant or sorcery is the dealer
     params: dict[str, Any] = {}
     if text.startswith("another "):
-        params["exclude_self"] = True
+        params["excludes_source"] = True
         text = text[len("another "):]
     elif text.startswith(("a ", "an ")):
         text = text.split(" ", 1)[1]

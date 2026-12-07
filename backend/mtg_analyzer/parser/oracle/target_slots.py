@@ -25,6 +25,12 @@ KIND_SLOT_KEYS: frozenset[str] = frozenset({
     "protected_target_kind", "recipient_target_kind", "source_target_kind", "target_creature_kind", "to_kind", "what_kind",
 })
 
+#: ENG-73 M5: a kind slot that lives inside a dict-valued param instead of at the top of the node: the outer param key
+#: -> the inner key holding the requirement.  ``kind_if_flag`` is Tear Asunder's "if this spell was kicked, exile target
+#: nonland permanent instead": ``{"flag": <cast-time flag>, "kind": <the replacement requirement>}``.  The inner slot is
+#: judged and rewritten into a frame exactly as the top-level ones; no referent word is readable there.
+NESTED_KIND_SLOTS: dict[str, str] = {"kind_if_flag": "kind"}
+
 
 class Referent(NamedTuple):
     """One referent word: what it names, and the ``"<effect type>:<slot key>"`` pairs whose effect class resolves it."""

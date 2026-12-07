@@ -754,7 +754,7 @@ def test_return_another_you_control_parses():
     assert match_clause(
         "return another creature you control to its owner's hand"
     ) == [EffectSpec("choose_objects", {
-        "action": "return_to_hand", "what": "creature", "count": 1, "exclude_self": True,
+        "action": "return_to_hand", "what": "creature", "count": 1, "excludes_source": True,
     })]
 
 
@@ -763,7 +763,7 @@ def test_tap_another_untapped_you_control_parses():
         "tap another untapped creature you control"
     ) == [EffectSpec("choose_objects", {
         "action": "tap", "what": "creature", "count": 1,
-        "exclude_self": True, "require_untapped": True,
+        "excludes_source": True, "require_untapped": True,
     })]
 
 
@@ -773,7 +773,7 @@ def test_tap_n_other_untapped_you_control_parses():
         "tap 2 other untapped creatures you control"
     ) == [EffectSpec("choose_objects", {
         "action": "tap", "what": "creature", "count": 2,
-        "exclude_self": True, "require_untapped": True,
+        "excludes_source": True, "require_untapped": True,
     })]
 
 
@@ -796,7 +796,7 @@ def test_may_effect_then_peel_guard_protects_resolving_effect_antecedent():
         "effects": [
             {"type": "choose_objects", "params": {
                 "action": "return_to_hand", "what": "creature",
-                "count": 1, "exclude_self": True,
+                "count": 1, "excludes_source": True,
             }},
             {"type": "unblockable", "params": {"target_kind": None}},
         ],
@@ -876,7 +876,7 @@ def test_require_untapped_excludes_tapped_candidates():
     build_effects(
         [EffectSpec("choose_objects", {
             "action": "tap", "what": "creature", "count": 1,
-            "exclude_self": True, "require_untapped": True,
+            "excludes_source": True, "require_untapped": True,
         })],
         source,
     )[0].apply(eng.rules.context, [])
@@ -885,7 +885,7 @@ def test_require_untapped_excludes_tapped_candidates():
     # theatre" forced-pick idiom `_request_choose_objects` already applies).
     assert untapped_other.tapped is True
     assert tapped_other.tapped is True  # was already tapped, untouched
-    assert source.tapped is False  # excluded by `exclude_self`
+    assert source.tapped is False  # excluded by `excludes_source`
 
 
 def test_return_to_hand_excludes_self():
@@ -903,7 +903,7 @@ def test_return_to_hand_excludes_self():
     build_effects(
         [EffectSpec("choose_objects", {
             "action": "return_to_hand", "what": "creature", "count": 1,
-            "exclude_self": True,
+            "excludes_source": True,
         })],
         source,
     )[0].apply(eng.rules.context, [])

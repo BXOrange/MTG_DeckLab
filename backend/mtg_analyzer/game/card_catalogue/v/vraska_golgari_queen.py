@@ -34,7 +34,7 @@ def _vraska_golgari_queen() -> list[AbilitySpec]:
         AbilitySpec(
             "activated",
             [EffectSpec("choose_objects", {
-                "action": "sacrifice", "what": "permanent", "optional": True, "exclude_self": True,
+                "action": "sacrifice", "what": "permanent", "optional": True, "excludes_source": True,
                 "then": [
                     {"type": "gain_life", "params": {"amount": 1}},
                     {"type": "draw", "params": {"count": 1}},

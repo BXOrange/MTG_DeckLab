@@ -42,7 +42,7 @@ def _tevesh_szat_doom_of_fools() -> list[AbilitySpec]:
                     "what": "creature_or_planeswalker",
                     "count": 1,
                     "optional": True,
-                    "exclude_self": True,
+                    "excludes_source": True,
                     "prompt": "Tevesh Szat: Wähle eine Kreatur oder einen Planeswalker "
                               "zum Opfern",
                     "then": [{"type": "draw", "params": {"count": 2}}],

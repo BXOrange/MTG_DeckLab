@@ -16,7 +16,7 @@ def _korvold_fae_cursed_king() -> list[AbilitySpec]:
     trigger (The Wise Mothman) paired with `ChooseObjectsEffect`'s
     mandatory (``optional=False`` default) form — the same "player picks
     which" shape Vraska, Golgari Queen's own sacrifice already uses, just
-    forced rather than "you may," with ``exclude_self=True`` for
+    forced rather than "you may," with ``excludes_source=True`` for
     "another." The second is Mayhem Devil's `EventType.SACRIFICE` (RULE
     701.17) scoped to ``{"subject": "you"}`` (Rapacious Guest/Mirkwood
     Bats's own precedent for "whenever you sacrifice a permanent/token"),
@@ -26,7 +26,7 @@ def _korvold_fae_cursed_king() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "triggered",
-            [EffectSpec("choose_objects", {"action": "sacrifice", "what": "permanent", "exclude_self": True})],
+            [EffectSpec("choose_objects", {"action": "sacrifice", "what": "permanent", "excludes_source": True})],
             trigger={
                 "event": [EventType.ENTERS_BATTLEFIELD, EventType.ATTACKS],
                 "condition": {"subject": "self"},

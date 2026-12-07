@@ -9,7 +9,7 @@ def _expansion_algorithm() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "spell_effect",
-            [EffectSpec("proliferate", {"times": "x"})],
+            [EffectSpec("proliferate", {"count": "x"})],
         ),
     ]
 

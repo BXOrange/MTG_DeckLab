@@ -25,6 +25,7 @@ from typing import Any, Optional, Union
 
 from ..models.mana.mana_cost import ManaCost
 
+from ..parser.oracle.vocabulary import ATTACH_KINDS
 from ..parser.oracle.catalogue.sacrifice_clause import ANY_COLOR_PREFIX, COUNT_ANY, NAMED_PREFIX
 from ..parser.oracle.catalogue.cost_text import (
     NUMBER_WORDS as _NUMBER_WORDS,
@@ -1366,7 +1367,7 @@ def parse_activation_cost(
         parsed.cant_be_copied = bool(cost["cant_be_copied"])
     if cost.get("attach_kind") is not None:
         kind = cost["attach_kind"]
-        if kind not in {"equip", "fortify", "reconfigure"}:
+        if kind not in ATTACH_KINDS:  # ENG-73 M5: the closed vocabulary (RULE 702.6, 702.67, 702.151)
             raise ValueError(f"Unknown attachment ability: {kind}")
         parsed.attach_kind = kind
     if "sorcery_speed_only" in cost:

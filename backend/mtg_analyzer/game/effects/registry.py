@@ -2156,7 +2156,7 @@ EffectRegistry.register(
         least=p.get("least"),
         pool_fraction=p.get("pool_fraction"),
         unable_effects=p.get("unable_effects"),
-        exclude_source=bool(p.get("exclude_self", False)),  # ENG-71 M4: `exclude_self`, the one spelling of "another"
+        exclude_source=bool(p.get("excludes_source", False)),  # ENG-73 M5: `excludes_source`, the one spelling of "another"
         shares_type_with=p.get("shares_type_with"),
     ),
 )
@@ -2178,7 +2178,7 @@ EffectRegistry.register(
         effects=list(p.get("effects") or []),
         trigger=list(p.get("trigger") or []),
         optional=bool(p.get("optional", True)),
-        exclude_self=bool(p.get("exclude_self", False)),
+        exclude_self=bool(p.get("excludes_source", False)),
         measure=p.get("measure") if p.get("measure") in ("power", "mana_value") else None,
     ),
 )
@@ -2605,7 +2605,7 @@ EffectRegistry.register(
         what=str(p.get("what", "permanent")),
         count=_choose_objects_count(p.get("count")),
         optional=bool(p.get("optional", False)),
-        exclude_self=bool(p.get("exclude_self", False)),
+        exclude_self=bool(p.get("excludes_source", False)),
         prompt=str(p.get("prompt", "")),
         then=p.get("then"),
         then_if_commander=p.get("then_if_commander"),
@@ -3895,7 +3895,7 @@ EffectRegistry.register(
     lambda p: StaticAbility("phase_in_prohibition", affects="all", params={}),
 )
 EffectRegistry.register("cascade", lambda p: CascadeEffect(mana_value=p.get("mana_value")))
-EffectRegistry.register("proliferate", lambda p: ProliferateEffect(times=p.get("times", 1)))
+EffectRegistry.register("proliferate", lambda p: ProliferateEffect(times=p.get("count", 1)))  # ENG-73 M5: `count`, not `times`
 EffectRegistry.register(
     # "Exile the top card of your library. You may play that card until you exile another card with this enchantment." (Furious Rise)
     "exile_top_play_until_next_exile",
@@ -4054,7 +4054,7 @@ EffectRegistry.register(
 #: affected_objects`/`group_selector_objects` read these; only the non-
 #: ``None`` ones are carried so a filter is off unless the parser/author set it.
 _SELECTOR_KEYS: tuple[str, ...] = (
-    "subtype", "tokens", "color", "exclude_self",
+    "subtype", "tokens", "color",
     "min_level", "max_level", "level_counter",
     # "During your turn, …" (Nahiri, Storm of Stone).
     "active_player_only",
@@ -6272,7 +6272,7 @@ EffectRegistry.register("azula_exile", lambda p: AzulaExileEffect())
 
 EffectRegistry.register("sacrifice_with_riders", lambda p: SacrificeWithRidersEffect(
     count=p.get("count", 1), what=p.get("what", "creature"), success=p.get("success"), failure=p.get("failure"),
-    exclude_source=bool(p.get("exclude_self")), from_damage=bool(p.get("from_damage"))))
+    exclude_source=bool(p.get("excludes_source")), from_damage=bool(p.get("from_damage"))))
 EffectRegistry.register("infernal_denizen_offer", lambda p: InfernalDenizenOfferEffect(
     beneficiary=p.get("beneficiary"), object_ids=p.get("object_ids")))
 EffectRegistry.register("choice_of_damnations", lambda p: ChoiceOfDamnationsEffect(

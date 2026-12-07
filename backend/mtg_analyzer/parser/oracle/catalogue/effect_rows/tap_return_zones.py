@@ -502,7 +502,7 @@ def _controlled_return_pick(
         return None
     params: dict = {
         "action": "return_to_hand", "what": filt.get("card_type", "permanent"), "count": 1,
-        "exclude_self": not plural and m.groupdict().get("another") == "another", "prompt": _CONTROLLED_RETURN_PROMPT,
+        "excludes_source": not plural and m.groupdict().get("another") == "another", "prompt": _CONTROLLED_RETURN_PROMPT,
     }
     if filt:
         params["permanent_filter"] = filt
@@ -2284,7 +2284,6 @@ ROWS: list[EffectHandler] = [
     ),
     # "put ~ / it … on the bottom of / third from the top of its owner's library" (self form).
     EffectHandler("return_self_to_library", _RETURN_SELF_TO_LIBRARY_RE, _return_self_to_library),
-    EffectHandler("put_self_graveyard_top", _PUT_SELF_GRAVEYARD_TOP_RE, _put_self_graveyard_top),
     EffectHandler("return_attached_to_library", _RETURN_ATTACHED_TO_LIBRARY_RE, _return_attached_to_library),
     EffectHandler("exile_all_until_leaves", _EXILE_ALL_UNTIL_LEAVES_RE, _exile_all_until_leaves),
     EffectHandler(

@@ -96,7 +96,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         distinct_keys distinct_mana_values distinct_names enters_with_counter entry_counters_by_type escape_only
         even_mana_value event_type exact_group exact_mana_value exclude_card_type exclude_card_types
         exclude_chosen exclude_created exclude_creature exclude_existing_dest exclude_land exclude_legendary
-        exclude_loyalty exclude_previous exclude_sacrificed exclude_self exclude_subtype
+        exclude_loyalty exclude_previous exclude_sacrificed exclude_subtype
         excludes_source excluding_trigger_subject excluding_trigger_subject_key exempt_own_attachment
         fighter_exclude_source fighter_filter filter from_any_tokens from_artifact_tokens from_color
         from_creature_filter from_creature_tokens from_spell_filter from_token graveyard_filtered hand_criteria

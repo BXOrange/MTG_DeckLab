@@ -11,7 +11,7 @@ def _disciple_of_bolas() -> list[AbilitySpec]:
 
     — PLAY-ALL Step 2 (Wick Snail Boom). `sacrifice_chosen_then` (MEC-103's
     "sacrifice … when you do, that many") with three new parameters:
-    ``optional: False`` (the sacrifice is mandatory), ``exclude_self`` ("another")
+    ``optional: False`` (the sacrifice is mandatory), ``excludes_source`` ("another")
     and ``measure: "power"``, which binds the follow-up's ``"x"`` to the
     sacrificed creature's power — read before it leaves the battlefield
     (`RulesEngine._that_many_value`). The follow-up is the gain and the draw.
@@ -20,7 +20,7 @@ def _disciple_of_bolas() -> list[AbilitySpec]:
         AbilitySpec(
             "triggered",
             [EffectSpec("sacrifice_chosen_then", {
-                "what": "creature", "count": 1, "optional": False, "exclude_self": True, "measure": "power",
+                "what": "creature", "count": 1, "optional": False, "excludes_source": True, "measure": "power",
                 "effects": [
                     {"type": "gain_life", "params": {"amount": "x"}},
                     {"type": "draw", "params": {"count": "x"}},

@@ -7,7 +7,7 @@ from ...card_registry.core import register
 def _first_responder() -> list[AbilitySpec]:
     """Bounce another chosen creature, then measure its battlefield power."""
     return [AbilitySpec("triggered", [EffectSpec("choose_objects", {
-        "action": "return_to_hand", "what": "creature", "exclude_self": True, "optional": True,
+        "action": "return_to_hand", "what": "creature", "excludes_source": True, "optional": True,
         "then_that_many": {"measure": "power", "effects": [{
             "type": "add_counters", "params": {"kind": "+1/+1", "count": "x", "target_kind": None},
         }]},

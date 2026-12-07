@@ -439,7 +439,6 @@ def _bind_pt(effect: EffectSpec, stat: str, amount: dict) -> EffectSpec:
 #: the Aura subtype for good (RULE 613.1d, layer 4) and the existing `become_aura` effect stamps its enchant restriction, which
 #: every attachment reader (`_attachment_kind` / `_attachment_legal`) takes from the live object.
 _BECOMES_AURA = r"becomes an aura with enchant (?P<quality>creature|artifact|land)"
-_BECOMES_AURA_SELF_RE = compile_clause(rf"~ {_BECOMES_AURA}")
 _BECOMES_AURA_PRONOUN_RE = compile_clause(rf"it {_BECOMES_AURA}")
 
 
@@ -583,7 +582,6 @@ ROWS: list[EffectHandler] = [
         "animate_quoted_cda", "animate_self", "animate_self_leading_eot", "animate_target",
         "animate_target_base_pt_order", "animate_target_leading_eot", "becomes_in_addition",
     )),
-    EffectHandler("becomes_aura_self", _BECOMES_AURA_SELF_RE, _becomes_aura),
     # "it" is the source only when the whole ability speaks about the source ("When ~ enters, it becomes ...").
     EffectHandler("becomes_aura_pronoun", _BECOMES_AURA_PRONOUN_RE, _becomes_aura, requires=SELF_SUBJECT_READING),
     EffectHandler("has_base_pt_is_type_self", _HAS_BASE_PT_IS_TYPE_RE, _has_base_pt_is_type),

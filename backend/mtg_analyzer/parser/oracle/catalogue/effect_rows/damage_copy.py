@@ -1075,17 +1075,6 @@ _DAMAGE_EACH_RANGE_RE = compile_clause(
 )
 
 
-def _damage_each_range(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    range_min, range_max = int(m.group("range_min")), int(m.group("range_max"))
-    if range_min < 1 or range_max <= range_min:
-        return None
-    kind = "creature" if m.group("target") == "target creatures" else "any"
-    return [EffectSpec("damage", {
-        "amount": int(m.group("amount")), "target_kind": kind,
-        "count": range_min, "count_max": range_max,
-    })]
-
-
 #: RULE 615's targeted divided-prevention sibling of `_DIVIDED_DAMAGE_RE`
 #: (PAR-15's own "prevent-divided" residue cluster — Embolden/Remedy/Angel
 #: of Salvation): "prevent the next N damage that would be dealt this turn
@@ -1137,20 +1126,6 @@ def _prevent_damage_single_target(m: re.Match[str]) -> Optional[list[EffectSpec]
         **({"optional": True} if target_is_optional(m) else {}),
         **({"creature_filter": resolve_target_creature_state_filter(m["target"])}
            if resolve_target_creature_state_filter(m["target"]) else {}),
-    })]
-
-
-#: PAR-139: "prevent the next N damage that would be dealt to target creature this turn" (Test of Faith, Temper's
-#: X) — the creature sibling of the any-target row above; ``x`` is the spell's announced X.
-_PREVENT_NEXT_DAMAGE_TARGET_CREATURE_RE = compile_clause(
-    r"prevent the next (?P<n>\d+|x) damage that would be dealt to target creature this turn"
-)
-
-
-def _prevent_next_damage_target_creature(m: re.Match[str]) -> list[EffectSpec]:
-    n = m.group("n").lower()
-    return [EffectSpec("prevent_damage_shield", {
-        "amount": "x" if n == "x" else int(n), "target_kind": "creature",
     })]
 
 
@@ -2470,11 +2445,6 @@ ROWS: list[EffectHandler] = [
     # damage/prevention, unlike destroy/exile/tap's typed object phrasing —
     # see `_DAMAGE_EACH_RANGE_RE`'s own comment for why this stays a local
     # alternation instead of widening the shared table).
-    EffectHandler(
-        "damage_each_range",
-        _DAMAGE_EACH_RANGE_RE,
-        _damage_each_range,
-    ),
     # RULE 601.2d "divided as you choose among any number of target(s)"
     # (PAR-15) — a split total, not the "each of N" full-amount shape above.
     EffectHandler(
@@ -2503,11 +2473,6 @@ ROWS: list[EffectHandler] = [
         "prevent_damage_single_target",
         _PREVENT_DAMAGE_SINGLE_TARGET_RE,
         _prevent_damage_single_target,
-    ),
-    EffectHandler(
-        "prevent_next_damage_target_creature",
-        _PREVENT_NEXT_DAMAGE_TARGET_CREATURE_RE,
-        _prevent_next_damage_target_creature,
     ),
     EffectHandler(
         "prevent_shield_then_rider",

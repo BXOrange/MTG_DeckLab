@@ -1083,7 +1083,7 @@ def _disable_damage_prevention(m: re.Match[str]) -> list[EffectSpec]:
 #: has no "x"/count-selector support), not this literal-count one.
 def _proliferate_n_times(m: re.Match[str]) -> list[EffectSpec]:
     times = 2 if m.group("n") is None else int(m.group("n"))
-    return [EffectSpec("proliferate", {"times": times})]
+    return [EffectSpec("proliferate", {"count": times})]
 
 
 #: "remove all counters from all permanents" (RULE 122 — Oblivion Stone/
@@ -1589,18 +1589,9 @@ def _color_creatures_unblockable(m: re.Match[str]) -> list[EffectSpec]:
     })]
 
 
-_X_POWER_UNBLOCKABLE_RE = compile_clause(
-    r"target creature with power x or less can'?t be blocked this turn"
-)
 _X_TARGETS_UNBLOCKABLE_RE = compile_clause(
     r"x target creatures with power (?P<p>\d+) or less can'?t be blocked this turn"
 )
-
-
-def _x_power_unblockable(m: re.Match[str]) -> list[EffectSpec]:
-    return [EffectSpec("unblockable", {
-        "target_kind": "creature", "creature_filter": {"max_power_from_source_x": True},
-    })]
 
 
 def _x_targets_unblockable(m: re.Match[str]) -> list[EffectSpec]:
@@ -2204,7 +2195,6 @@ ROWS: list[EffectHandler] = [
         _COLOR_CREATURES_UNBLOCKABLE_RE,
         _color_creatures_unblockable,
     ),
-    EffectHandler("x_power_unblockable", _X_POWER_UNBLOCKABLE_RE, _x_power_unblockable),
     EffectHandler("x_targets_unblockable", _X_TARGETS_UNBLOCKABLE_RE, _x_targets_unblockable),
     # PAR-140: "it becomes a Rogue in addition to its other types" — "it" is the previous clause's pick,
     # so the row is only offered when that clause announced one (`previous_subject_only`).

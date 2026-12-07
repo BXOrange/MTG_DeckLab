@@ -505,47 +505,6 @@ def _pump_mana_value(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("pump", params)]
 
 
-#: PAR-80: "target creature gets +X/+0[/+X] until end of turn." — the
-#: base X-spell/X-ability pump, no "where X is…" tail at all (Bloodcurdling
-#: Scream/Enrage/Hatred/Howl from Beyond, all bare instants with an
-#: announced ``{X}`` cost; Cackling Witch/Kessig Wolf Run/Secluded
-#: Starforge, the identical body on an ``{X}…`` activated ability instead).
-#: X here is simply RULE 107.3c's announced {X} — `RulesEngine._substitute_x`
-#: already walks any bound effect's own ``power``/``toughness`` for the
-#: literal ``"x"``/``"-x"`` sentinel (Bring to Light/Toxic Deluge's own
-#: precedent, `game/card_registry/competitive_interaction.py`'s "x"/"x"
-#: pump), so this is pure recognition — no new engine primitive.
-#: An optional trailing "and gains `<keyword list>`" (Kessig Wolf Run's
-#: "…and gains trample"; Pedal to the Metal's "…and gains first strike") —
-#: `_pump`'s own tail grammar, mirrored here since this row's magnitude
-#: (``"x"``) is what keeps it from just widening that row directly.
-_PUMP_TARGET_X_RE = compile_clause(
-    rf"{TARGET} gets? \+x/(?P<taxis>\+x|\+0)"
-    r"(?: and gains? (?P<kw>[a-z, ]+?))? until end of turn"
-)
-
-
-def _pump_target_x(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    subject = pump_target(m)
-    if subject is None:
-        return None
-    target_kind, selector = subject
-    params: dict = {"power": "x", "toughness": "x" if m.group("taxis") == "+x" else 0}
-    if m.groupdict().get("kw"):
-        keywords = token_keywords(m.group("kw"))
-        if keywords is None:
-            return None
-        params["keywords"] = keywords
-    if target_kind:
-        params["target_kind"] = target_kind
-    if selector:
-        params["selector"] = selector
-    state_filter = pump_target_creature_filter(m)
-    if state_filter:
-        params["creature_filter"] = {**(params.get("creature_filter") or {}), **state_filter}
-    return [EffectSpec("pump", params)]
-
-
 #: PAR-80: "target creature gets +X/+0[/+X] until end of turn, where X is
 #: `<quantity>`." — ENG-37's general `bind`/`effect_amounts` measurement,
 #: not a `PumpEffect` ``amount_from_*`` parameter per referent. PAR-120: a
@@ -1665,7 +1624,6 @@ ROWS: list[EffectHandler] = [
     # PAR-80: the base X-spell/X-ability pump, no "where X is…" tail —
     # RULE 107.3c's announced {X}, substituted generically at resolve time
     # by `RulesEngine._substitute_x` (no new primitive).
-    EffectHandler("pump_target_x", _PUMP_TARGET_X_RE, _pump_target_x),
     EffectHandler(
         "pump_devotion_negative_target", _PUMP_DEVOTION_NEGATIVE_TARGET_RE, _pump_devotion_negative_target
     ),

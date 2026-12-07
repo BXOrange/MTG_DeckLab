@@ -467,7 +467,7 @@ def _damage_source_scope_ok(
 
     RULE 614.1/616.1: the replacement applies only to a damage event whose dealer and recipient fit the printed
     phrase. ``self_only`` ("if ~ would deal damage"), ``attached_only`` ("if enchanted creature would deal ..."),
-    ``exclude_self`` ("another source you control"), ``source_filter`` (an object filter over the dealer),
+    ``excludes_source`` ("another source you control"), ``source_filter`` (an object filter over the dealer),
     ``combat_only``/``noncombat_only`` (a property of the event, RULE 510.2) and ``players_only`` ("to an
     opponent": the recipient is a player, not one of their permanents).
     """
@@ -481,7 +481,7 @@ def _damage_source_scope_ok(
     dealer_id = event.get("source_id")
     if params.get("self_only") and (source is None or dealer_id != source.instance_id):
         return False
-    if params.get("exclude_self") and source is not None and dealer_id == source.instance_id:
+    if params.get("excludes_source") and source is not None and dealer_id == source.instance_id:
         return False
     if params.get("attached_only") and (source is None or dealer_id != getattr(source, "attached_to", None)):
         return False

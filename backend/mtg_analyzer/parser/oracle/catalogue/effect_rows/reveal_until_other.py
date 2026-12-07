@@ -184,16 +184,7 @@ ROWS: list[EffectHandler] = [
         "reveal_until_controller_graveyard", _GRAVEYARD_RE[_CONTROLLER_WHO], _controller_dig,
         reading_aware=True, requires=ClauseReading(previous_subject=True),
     ),
-    EffectHandler(
-        "reveal_until_controller_mine", _MINE_RE[_CONTROLLER_WHO], _controller_dig,
-        reading_aware=True, requires=ClauseReading(previous_subject=True),
-    ),
-    EffectHandler(
-        "reveal_until_controller_telemin", _TELEMIN_RE[_CONTROLLER_WHO], _controller_dig,
-        reading_aware=True, requires=ClauseReading(previous_subject=True),
-    ),
     EffectHandler("reveal_until_target_mine", _MINE_RE[_TARGET_WHO], _target_dig),
     EffectHandler("reveal_until_target_telemin", _TELEMIN_RE[_TARGET_WHO], _target_dig),
-    EffectHandler("reveal_until_target_put", _PUT_RE[_TARGET_WHO], _target_dig),
     EffectHandler("reveal_until_target_graveyard", _GRAVEYARD_RE[_TARGET_WHO], _target_dig),
 ]

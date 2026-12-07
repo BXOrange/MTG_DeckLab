@@ -1788,21 +1788,6 @@ def _tap_and_fight(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     })]
 
 
-#: MEC-118: RULE 611.2b -- "for as long as ~ remains tapped, gain control of target creature [an opponent controls]"
-#: (Preacher): the no-duration steal that ends when the source untaps (`while_source="tapped"`).
-_GAIN_CONTROL_WHILE_TAPPED_RE = compile_clause(rf"for as long as (?:~|this creature) remains tapped, gain control of {TARGET}")
-
-
-def _gain_control_while_tapped(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    kind = resolve_target_kind(m.group("target"))
-    if not target_kind_allowed(kind, _GAIN_CONTROL_PERMANENT_KINDS) or target_quality_filter(m.group("target")):
-        return None
-    return [EffectSpec("gain_control_until_eot", {
-        "target_kind": kind, **optional_param(m), "duration": "permanent", "haste": False, "untap": False,
-        "while_source": "tapped",
-    })]
-
-
 #: The untargeted mass sibling — "Untap all creatures and gain control of
 #: them until end of turn. They gain haste until end of turn." (Insurrection)
 #: — RULE 601.2c's "all creatures" over the same `GainControlUntilEndOfTurnEffect`,
@@ -2804,7 +2789,6 @@ ROWS: list[EffectHandler] = [
     # PAR-150: "gain control of ... for as long as you control ~" (RULE 611.2b; Rangers of Ithilien).
     EffectHandler("gain_control_while_source", _GAIN_CONTROL_WHILE_SOURCE_RE, _gain_control_while_source),
     EffectHandler("tap_and_fight", _TAP_AND_FIGHT_RE, _tap_and_fight),
-    EffectHandler("gain_control_while_tapped", _GAIN_CONTROL_WHILE_TAPPED_RE, _gain_control_while_tapped),
     # PAR-150: "gain control of up to three target creatures" (no duration; Jace, Ingenious Mind-Mage).
     EffectHandler("gain_control_multi_target", _GAIN_CONTROL_MULTI_RE, _gain_control_multi),
     EffectHandler("gain_control_multi_eot", _GAIN_CONTROL_MULTI_EOT_RE, _gain_control_multi_eot),

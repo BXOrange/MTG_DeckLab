@@ -354,7 +354,7 @@ def _exile_pick_reflexive_allocation(body: str) -> Optional[list[EffectSpec]]:
         "then_trigger": [payoff.to_dict()], "then_trigger_exiled_power": True,
     })
     return [EffectSpec("choose_objects", {
-        "action": "select_only", "what": "creature", "count": 1, "exclude_self": True,
+        "action": "select_only", "what": "creature", "count": 1, "excludes_source": True,
         "requires_source_permanent": True, "then": [exile.to_dict()],
     })]
 

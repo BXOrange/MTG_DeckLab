@@ -9,7 +9,7 @@ def _tromell_seymour_s_butler() -> list[AbilitySpec]:
     {1}, {T}: Proliferate X times, where X is the number of nontoken creatures you control that entered this turn.
 
     — PLAY-ALL (Counter Blitz). The static is the parser's `extra_etb_counter` claim. The activation `bind`s the existing
-    ``nontoken_creatures_you_entered_this_turn`` count selector into `proliferate`'s ``times``.
+    ``nontoken_creatures_you_entered_this_turn`` count selector into `proliferate`'s ``count``.
     """
     return [
         AbilitySpec(
@@ -20,7 +20,7 @@ def _tromell_seymour_s_butler() -> list[AbilitySpec]:
             "activated",
             [EffectSpec("bind", {
                 "name": "n", "amount": {"kind": "count_selector", "selector": "nontoken_creatures_you_entered_this_turn"},
-                "effects": [{"type": "proliferate", "params": {"times": "$n"}}],
+                "effects": [{"type": "proliferate", "params": {"count": "$n"}}],
             })],
             cost={"text": "{1}, {T}"},
         ),

@@ -49,7 +49,7 @@ def test_parse_shapes():
     spec = _specs("if another red source you control would deal damage to a permanent or player, "
                   "it deals that much damage plus 1 to that permanent or player instead")
     assert spec.type == "additional_damage"
-    assert spec.params["amount"] == 1 and spec.params["exclude_self"] and spec.params["your_sources_only"]
+    assert spec.params["amount"] == 1 and spec.params["excludes_source"] and spec.params["your_sources_only"]
     assert spec.params["source_filter"] == {"color": "R"}
     spec = _specs("if a source you control would deal noncombat damage to an opponent or a permanent an opponent "
                   "controls, it deals double that damage instead")

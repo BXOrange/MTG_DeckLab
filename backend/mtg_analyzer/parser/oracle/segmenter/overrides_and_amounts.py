@@ -247,7 +247,7 @@ def _resolve_override_referents(base_text: str, replacement_text: str) -> str:
 _TARGET_SHAPE_KEYS: frozenset[str] = frozenset({
     "count_max", "optional", "any_number", "max_mana_value", "min_mana_value", "mana_value",
     "color", "colors", "spell_filter", "creature_filter", "filter", "target_filter",
-    "max_power", "exclude_self", "another",
+    "max_power", "excludes_source", "another",
 })
 #: Effect types whose ``count`` is a quantity (cards, counters, tokens), never
 #: the number of targets — for every other type ``count`` shapes the target.

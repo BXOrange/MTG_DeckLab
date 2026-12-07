@@ -10,14 +10,14 @@ def _shadow_mysterious_assassin() -> list[AbilitySpec]:
     Throw — Whenever this creature deals combat damage to a player, you may sacrifice another nonland permanent. If you do, draw two cards and each opponent loses life equal to the mana value of the sacrificed permanent.
 
     — PLAY-ALL (Revival Trance). Deathtouch is a keyword. A damage-to-a-player trigger over `sacrifice_chosen_then`
-    (``exclude_self``, one nonland permanent, ``measure="mana_value"`` binding the follow-up's ``x`` to the sacrificed
+    (``excludes_source``, one nonland permanent, ``measure="mana_value"`` binding the follow-up's ``x`` to the sacrificed
     permanent's mana value): draw two, each opponent loses X.
     """
     return [
         AbilitySpec(
             "triggered",
             [EffectSpec("sacrifice_chosen_then", {
-                "what": "nonland", "count": 1, "exclude_self": True, "measure": "mana_value",
+                "what": "nonland", "count": 1, "excludes_source": True, "measure": "mana_value",
                 "effects": [
                     {"type": "draw", "params": {"count": 2}},
                     {"type": "lose_life", "params": {"amount": "x", "selector": "each_opponent"}},

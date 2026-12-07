@@ -16,7 +16,7 @@ from typing import Any, Iterable, Optional
 
 from ...models.cards.creature_types import CREATURE_SUBTYPES
 from .catalogue.subtype_vocabulary import SUBTYPES
-from .target_slots import KIND_SLOT_KEYS
+from .target_slots import KIND_SLOT_KEYS, NESTED_KIND_SLOTS
 
 #: Every subtype, lower case (RULE 205.3). `SUBTYPES` already holds nearly all of `CREATURE_SUBTYPES`; the union keeps
 #: the two vocabularies from drifting apart.
@@ -166,6 +166,8 @@ def impossible_subtype_values(node: Any) -> list[tuple[str, Any]]:
             for key, value in item.items():
                 if key in KIND_SLOT_KEYS and isinstance(value, dict):
                     continue  # a target frame: closed by construction (`target_frames`), its subtype words are frame vocabulary
+                if key in NESTED_KIND_SLOTS and isinstance(value, dict):
+                    value = {k: v for k, v in value.items() if k != NESTED_KIND_SLOTS[key]}  # the nested frame: judged by `target_frames` alone
                 if key in SUBTYPE_PARAM_KEYS:
                     for entry in value if isinstance(value, (list, tuple, set, frozenset)) else [value]:
                         if not subtype_value_ok(entry, key, kind, defining):

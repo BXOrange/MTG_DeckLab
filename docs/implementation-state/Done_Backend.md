@@ -6427,6 +6427,59 @@ The look count also accepts an `effect_amounts` operand measured at resolution.
   (golden), `test_eng72_frames_in_specs.py`, `test_eng72_m3c.py`, `test_eng72_m4.py`. Routed: `kind_if_flag`
   and `attach_kind` to ENG-73, per-type placement subsets to ENG-74.
 
+### ISA growth gate and alias consolidation (ENG-73, PARSER_VERSION 1177–1179)
+
+- **What:** `tests/test_eng73_growth_gate.py` holds the model under ceilings and fails:
+  - an unclassified effect type, or an alias without an ENG-71 frame;
+  - a one-card special registered under `game/effects/`, outside a pinned set of 12 with one reason each
+    (parser-emitted, engine event hook, mixin-referenced, follow-up built inside a generic class);
+  - an `effects/` module named after a card;
+  - effect types, handler rows or distinct param keys above their recorded ceilings, which are lowered with
+    every drop;
+  - a `PARSER_VERSION_HISTORY.md` entry after v1176 without the `Model counts:` suffix that
+    `scripts/model_counts.py [--keys]` prints. The newest entry must match the live counts.
+- **Consolidation, as measured:**
+  - **Hexproof and shroud:** `player_shroud` folded into `player_hexproof` with a `keywords` param (v1177).
+    An unknown or empty keyword fails at bind.
+  - **Alias families:** the ticket's figures were `create_continuous_effect` 84, `move_object` 51, `exile` 39
+    and `copy_object` 26. They turned out to count aliases with their own engine behaviour, not
+    parameterizations:
+    - only three types only parameterized a sibling, and they were retired (v1178): `put_hand_cards_on_top`,
+      the graveyard-to-library-top self return (now `destination`), and `become_copy_of_target_until_eot`;
+    - three of the four instruction names are not registered types at all.
+  - **Ability-grant statics:** the twelve that share one layer-6 reader stay separate. Merging them would need
+    a discriminator key: `cost` has four meanings, `keywords` is grant in one type and removal in another,
+    `entries` is equip or crew, and their `affects` defaults differ. The player-attack-prohibition and
+    can't-be-countered clusters write different engine state.
+- **Card-specific runtime moved behind the catalogue:**
+  - the 21 card-named `effects/` modules and 66 one-card types now live in `card_catalogue/<letter>/<card>_runtime.py`,
+    imported by the card's module, or in `card_catalogue/_shared/` when two cards share them;
+  - the emptied `effects/graveyard_cast_borrow.py` and `counter_delayed_mana.py` are gone;
+  - `EffectRegistry` and `ReplacementRegistry` load the catalogue once when asked for an unknown name, so
+    isolated callers still resolve catalogue-owned types. A fresh-interpreter test covers this.
+- **Param spellings (v1179):**
+  - sacrifice's / choice's / damage modifiers' "another" `exclude_self` is now the universal `excludes_source`
+    (RULE 109.5). No spec carried both, so no card's behaviour changed;
+  - proliferate's `times` is now `count`. `times` stays on connive and Professor Onyx's repeated procedure,
+    where it is a second magnitude;
+  - `kind_if_flag["kind"]` is a nested kind slot (`target_slots.NESTED_KIND_SLOTS`), so it carries a frame;
+  - `attach_kind` has the closed vocabulary `vocabulary.ATTACH_KINDS` (equip, fortify, reconfigure; RULE 702.6,
+    702.67, 702.151), shared by the cost parser and the gate;
+  - eleven handler rows that claimed no card in the cache were removed. The 26 other dead rows are kept on
+    purpose (annotated "kept" with tests, or one side of a symmetric grammar).
+- **Model counts:**
+  - effect types 808 → 804, handler rows 1,081 → 1,070, distinct param keys 782 → 780;
+  - no new effect type, param key or target kind;
+  - zero-loss parser diff at every version (26,485 MODELED).
+- **Priority directive:** the 2026-12-07 owner directive was removed from `BACKLOG.md` on this close, as its
+  exit condition said (ENG-71, ENG-73 and PAR-335 closed). The §9 rules stay.
+- **Routed:** the types left under `game/effects/` that look misclassified as one-card specials, and the
+  `exclude_self` word inside object-filter dicts, go to ENG-75.
+- **Files:** `tests/test_eng73_growth_gate.py`, `test_eng73_player_keywords.py`, `test_eng73_m3_collapses.py`,
+  `test_eng73_m5.py`; `scripts/model_counts.py`; `game/isa.py`, `game/effects/registry.py`, `core.py`,
+  `replacements.py`; `game/card_catalogue/**/*_runtime.py`; `parser/oracle/vocabulary.py`, `target_slots.py`,
+  `target_frames.py`; the authoring guide and `CODE_MAP.md`.
+
 ### The atom inventory (ENG-34, `14_` S0)
 
 - **What:** `game/isa.py` — a CR-derived instruction set (**106** operations:

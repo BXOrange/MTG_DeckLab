@@ -104,14 +104,14 @@ def test_proliferate_composes_with_a_sibling_clause():
 def test_proliferate_twice_is_recognized():
     # Contagion Engine/Agent Frank Horrigan/Ezuri, Stalker of Spheres-shaped.
     (spec,) = parse_effect_body("proliferate twice.")
-    assert spec == EffectSpec("proliferate", {"times": 2})
+    assert spec == EffectSpec("proliferate", {"count": 2})
 
 
 def test_proliferate_n_times_is_recognized():
     # War of the Spark Saga chapter-shaped ("proliferate three times.",
     # already digit-folded by normalize.py before reaching this grammar).
     (spec,) = parse_effect_body("proliferate 3 times.")
-    assert spec == EffectSpec("proliferate", {"times": 3})
+    assert spec == EffectSpec("proliferate", {"count": 3})
 
 
 def test_proliferate_x_times_stays_unclaimed():
@@ -153,7 +153,7 @@ def test_proliferate_twice_effect_adds_two_counters_of_each_existing_kind():
 
     from mtg_analyzer.game.effects.core import EffectRegistry
 
-    EffectRegistry.create("proliferate", {"times": 2}).apply(ctx)
+    EffectRegistry.create("proliferate", {"count": 2}).apply(ctx)
     choose_all_proliferate(engine)
 
     assert creature.counters["+1/+1"] == 4

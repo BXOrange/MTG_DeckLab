@@ -31,70 +31,8 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
 
 ---
 
-## Priority directive (2026-12-07, owner)
-
-**Correctness and the IR metamodel come before coverage.** The 2026-12-07 re-evaluation at PARSER_VERSION
-1164 found Commander staples covered (EDHREC top 500: 99.4 %, top 2,000: 93.6 %; all 62 saved decks fully
-covered), while parser work since v912 unlocked cards with a median EDHREC rank of about 16,000. Meanwhile
-stage S0b of the [atom/composition design](../concepts/14_PARSER_GRAMMAR_DESIGN.md) never landed for effect
-parameters: a spec is a `type` plus an untyped `params` bag (788 distinct keys, about 112 of them spelling
-"which player / which object"), and about 35 MODELED cards carry subtype values that do not exist and
-silently do nothing. This directive overrides cards-per-effort ranking for every selector, including the
-`ticket-grinder` and `ticket-discover-and-grind` agents.
-
-### Work order
-
-1. **BUG-92**, then **BUG-93** (wrong and lost claims).
-2. **ENG-70 → ENG-71 → ENG-72** (S0b: vocabularies, parameter frames, target frames), strictly in this order.
-3. **ENG-73** and **ENG-74** (growth gate and alias consolidation; behaviour evidence), after ENG-71, in either order.
-4. **PAR-335** (popularity-weighted planning, ledger and planning-document refresh). It touches tooling and
-   documents only and may run in parallel with 1–3.
-5. **PAR-336** (open EDHREC top-2,000 cards), after BUG-92 and PAR-335.
-
-### Pushed back
-
-- **PAR-301 – PAR-309 and PAR-327 – PAR-334** (family tickets and PAR-298's routed residue; the cards named in
-  PAR-327 – PAR-334 have median EDHREC ranks between about 12,000 and 21,000): paused and not eligible for
-  selection until ENG-71 is closed. Afterwards they are re-ranked with PAR-335's popularity weighting;
-  clusters containing EDHREC top-5,000 cards come first.
-- **PAR-330** was started before this directive: stop at its next green milestone, keep its `workingOn.md`
-  block as resumable state, and do not start further milestones until it is eligible again.
-- **`singletons.md` hand-authoring**: only cards in the EDHREC top 5,000 until PAR-335 has re-sorted the queue.
-- **ANA-5**: after PAR-335; its developer-side singleton sync must use the new admission and ranking rules.
-- Not affected: ENG-69, MEC-144, VIS, REL (independent tracks, normal order).
-
-### Rules while the directive is active
-
-The standing metamodel rules in
-[14_PARSER_GRAMMAR_DESIGN.md §9](../concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules) apply
-to all parser, engine and catalogue work. In addition, until ENG-71 is closed, parser changes may add neither
-an effect type nor a new param key: reuse existing ones or wait. The directive's own tickets (BUG-92, BUG-93,
-ENG-70 – ENG-74) are exempt only for what their scope names. Remove this directive once ENG-71, ENG-73 and
-PAR-335 are closed; the §9 rules stay.
-
----
-
 ## ENG — Game engine
 
-- **ENG-73 · ISA growth gate and alias consolidation.** Registered effect types grew from 457 (2026-09) to
-  807 (366 aliases, 72 one-card specials, 128 instructions on 116 declared ISA operations). Handler rows grew
-  from 783 (2026-10-27) to 1,081. The design's "do not grow the enumerated row count" gate is not enforced.
-  - **Gate:** a test fails when an effect type is registered without an `isa.py` classification as
-    instruction or alias with a frame (ENG-71), or when a one-card special is registered under
-    `game/effects/` instead of behind `game/card_catalogue/`. Every `PARSER_VERSION_HISTORY.md` entry records
-    the handler-row, effect-type and param-key counts.
-  - **Consolidation:** collapse aliases that only parameterize their instruction into params, largest first:
-    `create_continuous_effect` 84, `move_object` 51, `exile` 39, `copy_object` 26; the player-keyword statics
-    `player_hexproof` and `player_shroud` (BUG-92) into one type with a `keywords` param. Move card-named runtime
-    modules (`blitzwing.py`, `megatron.py`, `optimus_prime.py`, `flamewar.py`, `dragon_brothers.py`, …)
-    behind the catalogue. Retired type names stay accepted as aliases until no spec emits them.
-  - **Param spellings left by ENG-71 and ENG-72:** fold `exclude_self` (sacrifice's "another") into the universal
-    `excludes_source` the binder stamps, and lower the repetition count `times` through the shared amount
-    lowering so it merges with the amount keys. `kind_if_flag["kind"]` holds a target-kind name outside a kind
-    slot (`target_slots.KIND_SLOT_KEYS`), so specs carry it as a name, not a frame: make it a kind slot.
-    `attach_kind` (the equip / fortify / reconfigure cost kind, 31 cards) is still an open string: give it a
-    closed vocabulary.
-  - **Exit:** type and row counts are reported and below the baseline; zero-loss diff.
 - **ENG-74 · Behaviour evidence for MODELED claims.** MODELED means "every clause claimed and the card binds"
   (BUG-12 invariant), not "does what is printed". Leyline of Sanctity (fixed in v1162) and the BUG-92 cards
   bound and did nothing.
@@ -111,6 +49,19 @@ PAR-335 are closed; the §9 rules stay.
     The ENG-72 placement words (`parser/oracle/placements.py`) are likewise checked per key, not per type
     (`dig_until` accepts `library_top` as a rest destination no code reads): narrow them per type too. The same holds
     for `keywords` on `player_hexproof` (ENG-73 M2: only `hexproof` / `shroud`, rejected at bind, not by the gate).
+- **ENG-75 · Reclassify the effect types left under `game/effects/` as one-card specials.** ENG-73 pinned 12
+  one-card specials that stay under `game/effects/` (`SPECIALS_WITHOUT_CARD` in
+  `tests/test_eng73_growth_gate.py`). Most are not specific to one card.
+  - Give each one an `isa.py` classification as an instruction or an alias with a frame, or move it behind the
+    catalogue. Then shrink the pinned set:
+    - event hooks: `connived_event`, `crewed_event`, `trained_event`;
+    - generic shapes the parser emits: `become_aura`, `dies_return_as_enchantment`, `time_counters`,
+      `action_stamp`, `random_graveyard_exile_copy_loop`, `exile_self_collect_evidence_return`;
+    - referenced from a mixin: `expropriate_gain_control`;
+    - follow-ups built inside generic classes: `draw_lose_life_counter_removed_delta`,
+      `draw_mill_if_discarded`.
+  - Fold the `exclude_self` word inside object-filter dicts (`recipient_filter`, `recipient_union`, prevention
+    statics, `RETIRED_FLAT_GROUP_PARAMS`) into the `excludes_source` meaning, which ENG-73 gave the param key.
 - **ENG-69 · Replacement order choice during a life payment.** Paying life is losing life (RULE 119.4), so it passes the replaceable `LIFE_LOSS` pre-event (`lose_life`). With two applicable life-loss replacements (two Bloodletter of Aclazotz, an opponent paying Phyrexian mana on your turn) RULE 616.1 asks the affected player to order them, which a synchronous cost payment cannot resume; `LIFE_GAIN` has the same shape. Not reproduced yet: write the failing test first.
 
 
@@ -135,7 +86,7 @@ the `only` cards are in the EDHREC top 5,000. Counts and the package scores are 
 1. **Assignment.** Every open card stays assigned to exactly one package (the quoted package name is the key
    in the assignment table). This is bookkeeping: it does not order the work. Packages parked in
    `DEFERRED.md` are listed by the scan as `GEPARKT …`; `NEVER_SUPPORTED` cards are not open.
-2. **Priority follows the weighted rank.** Within the priority directive's order, a package is ranked by the
+2. **Priority follows the weighted rank.** A package is ranked by the
    popularity-weighted whole-card unlock per effort that the `--axes` report prints (`Score`; weights and
    buckets in `backend/scripts/popularity.py`: EDHREC top 500 / 1,000 / 2,000 / 5,000 / rest / unranked).
    A package that unlocks three top-1,000 staples comes before one that unlocks twenty unranked cards.

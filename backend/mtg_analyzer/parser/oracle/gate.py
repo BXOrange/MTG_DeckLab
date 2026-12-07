@@ -62,6 +62,7 @@ from .catalogue.static_handlers import commander_eligibility_line, deck_any_numb
 from .normalize import normalize
 from .residue import UnclaimedSpan, minimal_unclaimed_span
 from .target_frames import frame_node
+from .vocabulary import ATTACH_KINDS
 from .segmenter.overrides_and_amounts import CAST_PAYMENT_SELECTORS
 from .segmenter import (
     FLASHBACK_DISCOUNT_LINE_RE,
@@ -86,11 +87,11 @@ UNMODELED = "UNMODELED"
 NEVER_SUPPORTED = "NEVER_SUPPORTED"
 
 #: RULE 702.6/702.67/702.151: the attach keywords whose printed cost must be captured for the ability to bind.
-_ATTACH_KEYWORDS = frozenset({"equip", "fortify", "reconfigure"})
+_ATTACH_KEYWORDS = ATTACH_KINDS
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1178"
+PARSER_VERSION = "1179"
 
 
 def parser_source_hash() -> str:

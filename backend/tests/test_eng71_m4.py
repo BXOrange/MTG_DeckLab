@@ -19,7 +19,8 @@ MERGED_KEYS = {
     "selector_player": "group_player",  # `tap`'s player scope: the same words and reading as every group verb's
     "enter_tapped": "tapped",           # `enter_as_copy`
     "enters_tapped": "tapped",          # `graveyard_cast_permission`
-    "exclude_source": "exclude_self",   # `sacrifice` / `sacrifice_with_riders`: "another"
+    "exclude_source": "excludes_source",  # `sacrifice` / `sacrifice_with_riders`: "another" (ENG-71 M4: exclude_self; ENG-73 M5)
+    "exclude_self": "excludes_source",    # ENG-73 M5: every "another"/"other" source exclusion is the one universal key
     "counters": "count",                # `discard_to_battlefield`: how many counters
 }
 
@@ -51,10 +52,10 @@ def test_merged_spellings_are_not_keys_any_more():
 
 @pytest.mark.parametrize("effect_type, key", [
     ("tap", "group_player"), ("enter_as_copy", "tapped"), ("graveyard_cast_permission", "tapped"),
-    ("sacrifice", "exclude_self"), ("sacrifice_with_riders", "exclude_self"), ("discard_to_battlefield", "count"),
+    ("sacrifice", "excludes_source"), ("sacrifice_with_riders", "excludes_source"), ("discard_to_battlefield", "count"),
 ])
 def test_the_merged_key_is_part_of_the_types_frame(effect_type, key):
-    assert key in frames.FRAMES[effect_type]
+    assert key in frames.FRAMES[effect_type] or key in frames.UNIVERSAL_EFFECT_KEYS  # ENG-73 M5: `excludes_source` is universal
 
 
 def test_an_old_spelling_fails_closed():
@@ -79,14 +80,14 @@ def test_tap_group_player_taps_only_the_named_players_group():
     assert [o.tapped for o in theirs] == [True, True] and mine.tapped is False
 
 
-def test_sacrifice_with_riders_exclude_self_never_sacrifices_the_source():
-    """Execution evidence for `exclude_source` -> `exclude_self`: with only the source to sacrifice the failure rider runs."""
+def test_sacrifice_with_riders_excludes_source_never_sacrifices_the_source():
+    """Execution evidence for `exclude_source` -> `excludes_source`: with only the source to sacrifice the failure rider runs."""
     from tests.support.deck_batch import filler, game
 
     engine = game()
     source = filler(engine, "Source", type_line="Creature", power=1, toughness=1)
     spec = {"type": "sacrifice_with_riders", "params": {
-        "count": 1, "what": "creature", "exclude_self": True,
+        "count": 1, "what": "creature", "excludes_source": True,
         "success": [{"type": "gain_life", "params": {"amount": 1}}], "failure": [{"type": "gain_life", "params": {"amount": 5}}]}}
     life = engine.state.player_by_id("p1").life
     engine.rules._apply_effect_specs([spec], source, [])

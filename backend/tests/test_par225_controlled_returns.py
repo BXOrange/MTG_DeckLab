@@ -88,8 +88,8 @@ def test_controlled_return_is_a_choice_not_a_target(clause):
 
 
 def test_another_excludes_the_source_and_plain_article_keeps_it():
-    assert match_clause("return another creature you control to its owner's hand")[0].params['exclude_self'] is True
-    assert match_clause("return a creature you control to its owner's hand")[0].params['exclude_self'] is False
+    assert match_clause("return another creature you control to its owner's hand")[0].params['excludes_source'] is True
+    assert match_clause("return a creature you control to its owner's hand")[0].params['excludes_source'] is False
 
 
 def test_targeted_return_still_targets():

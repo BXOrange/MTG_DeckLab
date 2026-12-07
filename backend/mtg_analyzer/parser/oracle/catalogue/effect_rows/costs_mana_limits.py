@@ -1390,7 +1390,7 @@ def _sacrifice_self_unless_then(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: (`RulesEngine._request_choose_objects`, ``action="tap"``/
 #: ``"return_to_hand"``) already is this project's general "which one of my
 #: own permanents" chooser (Tevesh Szat's "sacrifice another creature or
-#: planeswalker", Cloudstone Curio's bounce) — ``exclude_self`` already
+#: planeswalker", Cloudstone Curio's bounce) — ``excludes_source`` already
 #: existed for the "another"/"other" exclusion, and only
 #: ``require_untapped`` (this increment) was missing, for the "untapped"
 #: qualifier "tap another untapped creature" needs. Once these parse as an
@@ -1408,7 +1408,7 @@ def _return_another_you_control(m: re.Match[str]) -> list[EffectSpec]:
     count = int(m.group("n")) if m.group("n") else 1
     return [EffectSpec("choose_objects", {
         "action": "return_to_hand", "what": m.group("type"),
-        "count": count, "exclude_self": True,
+        "count": count, "excludes_source": True,
     })]
 
 
@@ -1421,7 +1421,7 @@ def _tap_another_untapped_you_control(m: re.Match[str]) -> list[EffectSpec]:
     count = int(m.group("n")) if m.group("n") else 1
     return [EffectSpec("choose_objects", {
         "action": "tap", "what": m.group("type"),
-        "count": count, "exclude_self": True, "require_untapped": True,
+        "count": count, "excludes_source": True, "require_untapped": True,
     })]
 
 
@@ -1701,7 +1701,7 @@ _CARRIED_REFERENT_MARKERS: tuple[str, ...] = ("previous_target", "previous_subje
 
 
 #: The one shape a plain "Sacrifice a creature." parses to: the resolving player's own pick among their permanents.
-_PLAIN_SACRIFICE_KEYS = frozenset({"selector", "what", "count", "exclude_self"})
+_PLAIN_SACRIFICE_KEYS = frozenset({"selector", "what", "count", "excludes_source"})
 
 
 def _recorded_sacrifice_instruction(action: EffectSpec) -> EffectSpec:
@@ -1714,7 +1714,7 @@ def _recorded_sacrifice_instruction(action: EffectSpec) -> EffectSpec:
         return action
     return EffectSpec("choose_objects", {
         "action": "sacrifice", "what": params.get("what", "permanent"), "count": 1, "record_referent": True,
-        **({"exclude_self": True} if params.get("exclude_self") else {}),
+        **({"excludes_source": True} if params.get("excludes_source") else {}),
     })
 
 
@@ -2247,9 +2247,6 @@ _PREPARED_TARGET = (
 _PREPARED_VERB = r"becomes (?P<verb>prepared|unprepared)"
 _BECOME_PREPARED_TARGET_RE = compile_clause(rf"(?P<target>{_PREPARED_TARGET}) {_PREPARED_VERB}")
 _BECOME_PREPARED_GROUP_RE = compile_clause(rf"each creature you control {_PREPARED_VERB}")
-_BECOME_UNPREPARED_SELF_RE = compile_clause(
-    rf"(?:{re.escape(SELF)}|this permanent|this creature) becomes unprepared"
-)
 _BECOME_UNPREPARED_PREVIOUS_RE = compile_clause(r"(?:it|that creature) becomes unprepared")
 
 
@@ -2272,10 +2269,6 @@ def _become_prepared_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 
 def _become_prepared_group(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec(_prepared_effect_type(m), {"selector": battlefield_group(OF_YOU)})]
-
-
-def _become_unprepared_self(m: re.Match[str]) -> list[EffectSpec]:
-    return [EffectSpec("become_unprepared", {})]
 
 
 def _become_unprepared_previous(m: re.Match[str]) -> list[EffectSpec]:
@@ -2880,7 +2873,6 @@ ROWS: list[EffectHandler] = [
     ),
     EffectHandler("become_prepared_target", _BECOME_PREPARED_TARGET_RE, _become_prepared_target),
     EffectHandler("become_prepared_group", _BECOME_PREPARED_GROUP_RE, _become_prepared_group),
-    EffectHandler("become_unprepared_self", _BECOME_UNPREPARED_SELF_RE, _become_unprepared_self),
     EffectHandler(
         "become_unprepared_previous", _BECOME_UNPREPARED_PREVIOUS_RE, _become_unprepared_previous,
         requires=ClauseReading(previous_subject=True),

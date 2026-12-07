@@ -16,7 +16,7 @@ def _god_eternal_bontu() -> list[AbilitySpec]:
     may put her into her owner's library third from the top.
 
     — PLAY-ALL Step 2 (World Shaper). Menace is the keyword fold-in. The ETB is
-    MEC-103's `sacrifice_chosen_then` (``count: any``, ``exclude_self``,
+    MEC-103's `sacrifice_chosen_then` (``count: any``, ``excludes_source``,
     pick-any-number through the optional chooser: the player may stop at any point, including at zero) with a `draw` whose ``x``
     is bound to the number actually sacrificed. The leave clause is the parser's
     own `return_to_library` shape (``depth 3``) on both heads — `DIES` and
@@ -28,7 +28,7 @@ def _god_eternal_bontu() -> list[AbilitySpec]:
         AbilitySpec(
             "triggered",
             [EffectSpec("sacrifice_chosen_then", {
-                "what": "permanent", "count": "any", "exclude_self": True, "optional": True,
+                "what": "permanent", "count": "any", "excludes_source": True, "optional": True,
                 "effects": [{"type": "draw", "params": {"count": "x"}}],
             })],
             trigger={"event": EventType.ENTERS_BATTLEFIELD, "condition": {"subject": "self"}},

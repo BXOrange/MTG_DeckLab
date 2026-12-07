@@ -29,7 +29,7 @@ from dataclasses import dataclass, fields
 from typing import Any, Iterable, Optional
 
 from .spec import GRAVEYARD_UNION_CARD_TYPES, UNION_KIND_PREFIX
-from .target_slots import KIND_SLOT_KEYS as _KIND_SLOT_KEYS, REFERENTS
+from .target_slots import KIND_SLOT_KEYS as _KIND_SLOT_KEYS, NESTED_KIND_SLOTS, REFERENTS
 from .vocabulary import CARD_TYPES, SUBTYPE_VOCABULARY, SUPERTYPES, ZONES
 
 # --- closed vocabularies -------------------------------------------------------------------------------------------------
@@ -802,6 +802,17 @@ def slot_kind(value: Any) -> Any:
     return kind
 
 
+def _slot_cells(params: dict[str, Any]) -> list[tuple[str, dict[str, Any], str]]:
+    """``(label, mapping, key)`` for every kind slot of one node's ``params``: the top-level slot keys, then the slots
+    nested in a dict-valued param (`target_slots.NESTED_KIND_SLOTS`, labelled ``"outer.inner"``)."""
+    cells = [(key, params, key) for key in KIND_SLOT_KEYS & params.keys()]
+    for outer, inner in NESTED_KIND_SLOTS.items():
+        value = params.get(outer)
+        if isinstance(value, dict) and inner in value:
+            cells.append((f"{outer}.{inner}", value, inner))
+    return cells
+
+
 def slot_problems(params: Any, effect_type: Optional[str] = None) -> list[tuple[str, str]]:
     """``(key, reason)`` for every kind-slot value in one effect node's ``params`` that is not exactly one of: a closed,
     named frame mapping, a named kind string (until M4), or a referent word (`target_slots.REFERENTS`) whose effect class
@@ -813,8 +824,8 @@ def slot_problems(params: Any, effect_type: Optional[str] = None) -> list[tuple[
     if not isinstance(params, dict):
         return []
     found: list[tuple[str, str]] = []
-    for key in KIND_SLOT_KEYS & params.keys():
-        value = params[key]
+    for key, mapping, inner in _slot_cells(params):
+        value = mapping[inner]
         if value is None:
             continue
         if isinstance(value, str):
@@ -882,12 +893,12 @@ def frame_slots(params: dict[str, Any]) -> None:
 
     A string no frame describes (``trigger_subject``, ``created``, ``$chosen_*``) and ``None`` stay as they are; so does a
     mapping already there.  Idempotent."""
-    for key in KIND_SLOT_KEYS & params.keys():
-        value = params[key]
+    for _label, mapping, key in _slot_cells(params):
+        value = mapping[key]
         if isinstance(value, str):
             frame = _slot_frame(value)
             if frame is not None:
-                params[key] = frame
+                mapping[key] = frame
 
 
 def frame_node(node: Any) -> None:
@@ -921,6 +932,12 @@ def kind_names(node: Any) -> Any:
                 except (ValueError, TypeError):
                     pass
             out[key] = kind_names(value)
+            inner = NESTED_KIND_SLOTS.get(key)
+            if inner is not None and isinstance(value, dict) and isinstance(value.get(inner), dict):
+                try:
+                    out[key][inner] = slot_kind(value[inner])
+                except (ValueError, TypeError):
+                    pass
         return out
     if isinstance(node, (list, tuple)):
         return type(node)(kind_names(item) for item in node)

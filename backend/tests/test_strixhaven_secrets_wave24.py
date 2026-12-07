@@ -3,7 +3,7 @@
 Quandrix "Unlimited" singletons (+ Emeria, a Lorehold land), hand-authored in
 `game/card_registry/commander_cards.py` on existing primitives. Engine change:
 ``times`` added to `RulesEngine._substitute_x`'s attr list so
-``EffectSpec("proliferate", {"times": "x"})`` resolves an announced {X}.
+``EffectSpec("proliferate", {"count": "x"})`` resolves an announced {X}.
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ def test_expansion_algorithm_proliferates_x_times():
                    power=1, toughness=1)
     creature.counters["+1/+1"] = 1
     from mtg_analyzer.parser.oracle.spec import EffectSpec
-    effs = build_effects([EffectSpec("proliferate", {"times": "x"})], creature)
+    effs = build_effects([EffectSpec("proliferate", {"count": "x"})], creature)
     eng.rules._substitute_x(effs, 3)
     ctx = GameContext(state=eng.state, engine=eng.rules)
     for e in effs:

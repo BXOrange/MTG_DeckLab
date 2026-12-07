@@ -7,11 +7,13 @@ the work actually is.
 
 Last re-evaluated against the code: **2026-12-07** (PARSER_VERSION 1175, PAR-335).
 
-> **Ordering (2026-12-07).** The priority directive at the top of
-> [`BACKLOG.md`](BACKLOG.md) sets the current work order: correctness and the
-> IR metamodel (S0b) before coverage, and coverage by popularity (EDHREC rank
-> buckets, weights in `backend/scripts/popularity.py`). This file sequences the
-> long-lived tracks; it does not order tickets inside the parser program.
+> **Ordering.** The 2026-12-07 priority directive put correctness and the IR
+> metamodel (S0b) before coverage. It was removed when its tickets closed (ENG-73,
+> see `Done_Backend.md`); its rules stay as the
+> [standing metamodel rules](../concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules).
+> Coverage is ordered by popularity (EDHREC rank buckets, weights in
+> `backend/scripts/popularity.py`). This file sequences the long-lived tracks; it
+> does not order tickets inside the parser program.
 
 ## Live sources this reconciles
 

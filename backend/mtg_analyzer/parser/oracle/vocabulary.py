@@ -30,7 +30,7 @@ from .catalogue.counters import KEYWORD_COUNTER_KINDS
 from .catalogue.keywords import ALIAS_SLUGS, KEYWORDS, keyword_slug
 from .placements import PLACEMENT_KEY_WORDS, PLACEMENT_KEYS
 from .subtype_forms import VOCABULARY as SUBTYPE_VOCABULARY, protection_quality_ok
-from .target_slots import KIND_SLOT_KEYS
+from .target_slots import KIND_SLOT_KEYS, NESTED_KIND_SLOTS
 
 #: RULE 205.2a: every card type.
 CARD_TYPES: frozenset[str] = frozenset({
@@ -361,7 +361,18 @@ def _placement_check(words: frozenset[str]) -> Callable[[Any], bool]:
     return lambda value: isinstance(value, str) and value in words
 
 
+#: ENG-73 M5: the closed set of ``attach_kind`` (a cost's attach-ability kind, `ActivatedAbility.attach_kind`, the
+#: `activation_cost_reduction` scope).  RULE 702.6 (equip), 702.67 (fortify), 702.151 (reconfigure): the three attach
+#: keywords whose printed cost is a sorcery-speed activated ability.  Any other word fails closed.
+ATTACH_KINDS: frozenset[str] = frozenset({"equip", "fortify", "reconfigure"})
+
+
+def attach_kind_ok(value: Any) -> bool:
+    return isinstance(value, str) and value in ATTACH_KINDS
+
+
 KEY_CHECKS: dict[str, Callable[[Any], bool]] = {
+    "attach_kind": attach_kind_ok,
     **{key: _placement_check(PLACEMENT_KEY_WORDS[key]) for key in PLACEMENT_KEYS},
     **{key: counter_kind_ok for key in COUNTER_KEYS},
     **{key: _scope_check(words) for key, words in PLAYER_SCOPE_SUBSETS.items()},
@@ -403,6 +414,8 @@ def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
             for key, value in item.items():
                 if key in KIND_SLOT_KEYS and isinstance(value, dict):
                     continue  # a target frame: judged by `target_frames` alone, its scope / zone words are frame vocabulary
+                if key in NESTED_KIND_SLOTS and isinstance(value, dict):
+                    value = {k: v for k, v in value.items() if k != NESTED_KIND_SLOTS[key]}  # the nested frame: judged by `target_frames` alone
                 if key in COUNTER_KIND_PARENT_KEYS:
                     for entry in _entries(value):
                         if isinstance(entry, dict):
