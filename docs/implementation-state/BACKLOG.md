@@ -267,14 +267,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
-- **BUG-95 · Silkguard's hand-authored spec does something other than what is printed.** "Put a +1/+1 counter on each of
-  up to X target creatures you control. Auras, Equipment, and modified creatures you control gain hexproof until
-  end of turn." (EDHREC 2,344). `game/card_catalogue/s/silkguard.py` puts X counters on one target (its
-  `count_max: "x"` was never read; ENG-71 M3 removed the dead key) and grants hexproof to every creature you
-  control, both as a "documented simplification". Build the announced-X target range ("up to X target …",
-  `TargetSpec.count_max` from the announced X) and the Aura / Equipment / modified group with existing keys,
-  or withdraw the card from AUTHORED; execute it.
-
 ## REL — Release & deployment
 
 - **REL-1 · Hash-pinned dependency lock.** `requirements.txt` has only `>=` bounds;
