@@ -26,7 +26,7 @@ def _bloatfly_swarm() -> list[AbilitySpec]:
         AbilitySpec(
             "replacement",
             [EffectSpec("prevent_damage_convert_counters", {
-                "to": "self", "remove_kind": "+1/+1", "grant_kind": "rad",
+                "remove_kind": "+1/+1", "grant_kind": "rad",
                 "grant_selector": "each_player",
             })],
         ),

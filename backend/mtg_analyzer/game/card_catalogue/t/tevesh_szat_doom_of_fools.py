@@ -29,7 +29,7 @@ def _tevesh_szat_doom_of_fools() -> list[AbilitySpec]:
         AbilitySpec(
             "activated",
             [EffectSpec("create_token", {
-                "count": 2, "name": "Thrull", "power": 0, "toughness": 1,
+                "count": 2, "token_name": "Thrull", "power": 0, "toughness": 1,
                 "colors": ["B"], "subtypes": ["Thrull"],
             })],
             cost={"loyalty": 2},

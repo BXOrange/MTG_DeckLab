@@ -20,7 +20,7 @@ def _conformer_shuriken() -> list[AbilitySpec]:
         AbilitySpec(
             "static",
             [EffectSpec("grant_triggered_ability", {
-                "affects": "attached_permanent", "trigger_event": "ATTACKS", "condition": {"subject": "self"},
+                "affects": "attached_permanent", "trigger_event": "ATTACKS",
                 "grant_effects": [
                     {"type": "tap", "params": {"target_kind": "creature_defending_player_controls"}},
                     {"type": "if_else", "params": {

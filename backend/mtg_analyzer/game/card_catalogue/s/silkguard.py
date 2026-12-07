@@ -9,7 +9,8 @@ def _silkguard() -> list[AbilitySpec]:
     Auras, Equipment, and modified creatures you control gain hexproof until
     end of turn.
 
-    Documented simplification: the second clause is modeled as "creatures
+    Documented simplification: "up to X target creatures" is one target here (the engine has no announced-X target
+    range), and the counter amount is X on it; the second clause is modeled as "creatures
     you control gain hexproof until end of turn" — the Aura/Equipment and
     "modified" narrowing isn't expressible on the mass-pump selector."""
     return [
@@ -17,7 +18,7 @@ def _silkguard() -> list[AbilitySpec]:
             "spell_effect",
             [
                 EffectSpec("add_counters", {
-                    "target_kind": "creature_you_control", "count": "x", "count_max": "x",
+                    "target_kind": "creature_you_control", "count": "x",
                     "kind": "+1/+1",
                 }),
                 EffectSpec("pump", {

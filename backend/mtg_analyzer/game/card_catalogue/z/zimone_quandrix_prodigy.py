@@ -14,7 +14,7 @@ def _zimone_quandrix_prodigy() -> list[AbilitySpec]:
         AbilitySpec(
             "activated",
             [EffectSpec("put_from_hand_onto_battlefield", {
-                "criteria": {"type": "land"}, "count": 1, "tapped": True, "optional": True,
+                "criteria": {"type": "land"}, "count": 1, "tapped": True,
             })],
             cost={"text": "{1}, {T}"},
         ),
@@ -22,10 +22,11 @@ def _zimone_quandrix_prodigy() -> list[AbilitySpec]:
             "activated",
             [
                 EffectSpec("draw", {"count": 1}),
-                EffectSpec("draw", {"count": 1, "condition": {
-                    "count_selector_at_least": {"selector": "lands_you_control",
-                                                "count": ZIMONE_LAND_THRESHOLD},
-                }}),
+                # RULE 608.2c "draw two instead": the second card is drawn only while eight or more lands are controlled
+                # (an effect-level gate, `EffectSpec.condition`; it was once spelt inside the params, where nothing read it).
+                EffectSpec("draw", {"count": 1}, condition={
+                    "count_selector_at_least": {"selector": "lands_you_control", "count": ZIMONE_LAND_THRESHOLD},
+                }),
             ],
             cost={"text": "{4}, {T}"},
         ),

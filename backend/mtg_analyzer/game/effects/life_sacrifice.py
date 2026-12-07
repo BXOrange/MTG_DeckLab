@@ -2215,13 +2215,33 @@ class LoseAllPlayerCountersEffect(GameEffect):
         player: Any = None,
         source: Optional["GameObject"] = None,
         target_kind: Optional[str] = None,
+        selector: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         self.kind = kind
         self.player = player
+        #: "Each opponent loses all counters." (Final Act): ``"each_opponent"`` / ``"each_player"`` act on every such
+        #: player instead of one chosen or default player. ``kind`` of ``"all"`` / ``"*"`` (the any-kind marker the
+        #: counter vocabulary reserves) removes counters of every kind the player has.
+        self.selector = selector if selector in ("each_opponent", "each_player") else None
         self.target_spec = TargetSpec(kind=target_kind) if target_kind is not None else None
 
+    def _lose_all(self, context: GameContext, player: Any) -> None:
+        # RULE 122.1: poison is a player counter too, stored on its own attribute (`Player.add_counters`).
+        kinds = [*player.counters, "poison"] if self.kind in ("all", "*") else [self.kind]
+        for kind in kinds:
+            current = player.poison if kind == "poison" else player.counters.get(kind, 0)
+            if current > 0:
+                context.add_player_counters(player, -current, kind, source=self.source)
+
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        if self.selector is not None:
+            # RULE 101.4: each affected player loses their own counters, in APNAP order.
+            controller = _controller_of(self.source, context)
+            for victim in context.state.living_players_apnap():
+                if self.selector == "each_player" or (controller is not None and victim.id != controller.id):
+                    self._lose_all(context, victim)
+            return
         player = self.player
         if player is None and self.target_spec is not None:
             player = targets[0] if targets else None
@@ -2229,9 +2249,7 @@ class LoseAllPlayerCountersEffect(GameEffect):
             player = _controller_of(self.source, context)
         if player is None:
             return
-        current = player.counters.get(self.kind, 0)
-        if current > 0:
-            context.add_player_counters(player, -current, self.kind, source=self.source)
+        self._lose_all(context, player)
 
 
 #: The fractions of a pool an edict can name: "half" and "a third" (every printed card).

@@ -1280,7 +1280,7 @@ def _suspect_self(m: re.Match[str]) -> list[EffectSpec]:
 def _suspected_self_counter_or_suspect(m: re.Match[str]) -> list[EffectSpec]:
     """Repeat Offender: mutually exclusive self-suspect branches."""
     return [
-        EffectSpec("add_counters", {"count": 1, "kind": "+1/+1", "self": True},
+        EffectSpec("add_counters", {"count": 1, "kind": "+1/+1"},
                    condition={"source_is_suspected": True}),
         EffectSpec("suspect", {}, condition={"source_is_suspected": False}),
     ]
@@ -2182,7 +2182,7 @@ ROWS: list[EffectHandler] = [
         "counter_then_goad_target_creature",
         compile_clause(r"put a \+1/\+1 counter on target creature and goad it"),
         lambda m: [EffectSpec("add_counters", {"target_kind": "creature", "kind": "+1/+1", "amount": 1}),
-                   EffectSpec("goad", {"previous_subject": True})],
+                   EffectSpec("goad", {})],  # `GoadEffect.referent` defaults to the previous clause's object
     ),
     EffectHandler(
         "you_gain_life_eq_that_creature_mv",

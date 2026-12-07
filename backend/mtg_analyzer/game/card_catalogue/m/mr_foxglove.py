@@ -25,7 +25,7 @@ def _mr_foxglove() -> list[AbilitySpec]:
                 "condition": {"kind": "amount_compare", "left": theirs, "right": mine, "op": "gt"},
                 "then": [{"type": "draw", "params": {"count": {**theirs, "minus": mine}}}],
                 "else": [{"type": "put_from_hand_onto_battlefield", "params": {
-                    "criteria": {"type": "creature"}, "count": 1, "optional": True,
+                    "criteria": {"type": "creature"}, "count": 1,
                 }}],
             })],
             trigger={"event": EventType.ATTACKS, "condition": {"subject": "self"}},

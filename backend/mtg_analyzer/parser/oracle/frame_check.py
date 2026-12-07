@@ -49,14 +49,13 @@ def _token(value: Any) -> str | None:
 
 
 def allowed_keys(effect_type: str) -> frozenset[str] | None:
-    """Every key ``effect_type`` may carry (its frame, the pending-unread allowlist and the binder-universal keys),
-    or ``None`` when the type has no frame or is an open-frame type (its params are read by a consumer outside the
-    factory; `frames.OPEN_FRAME_TYPES`)."""
+    """Every key ``effect_type`` may carry (its frame and the binder-universal keys), or ``None`` when the type has no
+    frame."""
     frame = F.FRAMES.get(effect_type)
-    if frame is None or effect_type in F.OPEN_FRAME_TYPES:
+    if frame is None:
         return None
     universal = F.UNIVERSAL_REPLACEMENT_KEYS if effect_type in F.REPLACEMENT_TYPES else F.UNIVERSAL_EFFECT_KEYS
-    return frozenset(frame) | frozenset(F.UNREAD_KEYS_PENDING_M3.get(effect_type, ())) | universal
+    return frozenset(frame) | universal
 
 
 def node_violations(effect_type: str, params: dict[str, Any]) -> list[tuple[str, str, str]]:

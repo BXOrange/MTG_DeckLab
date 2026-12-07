@@ -138,7 +138,7 @@ def _flip_self(m: re.Match[str], reading: ClauseReading) -> Optional[list[Effect
     # "flip it" on the ki-counter cycle; other pronoun readings must decline.
     if m.group("subject") == "it" and not reading.self_subject:
         return None
-    return [EffectSpec("flip", {"source_only": True})]
+    return [EffectSpec("flip", {"source_only": True})]  # read by `CreateTurnTriggerEffect` (stamps the zone stay)
 
 
 #: "destroy ~" — the source destroys itself (Sandals of Abdallah, PAR-154); no RULE 115 target.

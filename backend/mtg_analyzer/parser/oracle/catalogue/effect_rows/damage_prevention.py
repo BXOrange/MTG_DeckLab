@@ -259,6 +259,10 @@ def _prevent_by_multi(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         return None
     if m.group("combat"):
         params["combat_only"] = True
+    # `PreventDamageFromTargetEffect` has no optional-target slot: a fixed-count clause ("X target creatures") sets none,
+    # and an "up to" clause is not modelled (fail closed rather than carry a flag nothing reads).
+    if params.pop("optional", False):
+        return None
     return [EffectSpec("prevent_damage_from_target", params)]
 
 

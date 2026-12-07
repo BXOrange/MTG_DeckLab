@@ -13,8 +13,7 @@ hand-written: this script
    ``p["k"]``, ``"k" in p`` on the factory and the module functions it calls), so a type nothing emits still gets a
    frame;
 4. keeps a key *emitted but never read* out of the frame (section 9 rule 2: a key the effect does not read is a bug)
-   and lists it in ``UNREAD_KEYS_PENDING_M3`` so the baseline stays zero-loss until the read-coverage test (M3)
-   fixes, drops or withdraws each one.
+   and the build fails until the key is wired, dropped from the emitter, or its clause left unclaimed.
 
 Run it after the parser or an effect factory changes::
 
@@ -58,9 +57,42 @@ MARKER_READS: dict[str, frozenset[str]] = {
     "once_per_turn_marker": frozenset({"count", "keyword"}),
     "activate_only_once_marker": frozenset({"keyword"}),
     "activation_condition_marker": frozenset({"condition"}),
+    # The private `event_player_events` marker (PAR-132): the gate strips it at the top level but a nested ability body
+    # (an emblem's) keeps it, so it is part of these two types' frames; the gate's antecedent check is its reader.
+    "bind": frozenset({"event_player_events"}),
+    "trigger_subject_referent": frozenset({"event_player_events"}),
 }
 #: Keys `game/effects/operands.pump_counted` reads off a pump's params (a plain dict after lowering, so unrecorded).
 LOWERING_READS: dict[str, frozenset[str]] = {"pump": frozenset({"amount_from_count_selector_negative"})}
+
+#: Keys read by a CONSUMER outside the factory, for a type whose params dict is kept or copied and read later (ENG-71 M3;
+#: each list was read off the named code).  A type whose factory keeps or bulk-copies its params and is not listed here
+#: fails the build, so no type is silently exempt from the key check.
+CONSUMER_READS: dict[str, frozenset[str]] = {
+    # `CreateTurnTriggerEffect` (effects/choices_actions.py) reads it off the inner spec to stamp the source's zone stay.
+    "flip": frozenset({"source_only"}),
+    # game/linked_exile.py `play_grant` (`feature=` "free" / "flash" / "mana_wildcard" from continuous.py and lands_mixin).
+    "linked_exile_permission": frozenset({"active_if", "card_filter", "flash", "free", "mana_wildcard", "only_lands",
+                                          "only_spells", "own_only"}),
+    # game/blitz.py `costs_for` / `_statics_for` (RULE 702.152) and `reduction_for`.
+    "grant_blitz": frozenset({"active_if", "cost", "from_hand", "min_mana_value"}),
+    "blitz_cost_reduction": frozenset({"active_if", "amount"}),
+    "blitz_graveyard_permission": frozenset(),  # `blitz.graveyard_permission` tests the layer only
+    # game/emblem_permissions.py `standing_damage_life_floor`.
+    "damage_life_floor_static": frozenset({"floor"}),
+    # game/effects/inspection.py `InspectCardsEffect` (`self.params[...]`).
+    "inspect_cards": frozenset({"count", "optional_look", "reveal", "scope", "steps", "target_kind", "zone"}),
+    # game/effects/player_windows.py `TimedPlayerProhibitionEffect` (`self.params`).
+    "timed_player_prohibition": frozenset({"bounce_owner", "choose_name", "controller_id", "during_next_turn", "hand_only",
+                                          "land_plays", "nonland", "restricted_name", "scope", "spell_types"}),
+    # The factory splits three flags off and `rules/tokens_sagas_mixin` reads the rest as a token definition.
+    "additional_creature_tokens": frozenset({"colors", "description", "fixed_amount", "is_artifact", "keywords", "only_artifact",
+                                             "only_creature", "power", "subtypes", "token_name", "toughness"}),
+    # The factory copies its params into `_prevent_damage_replacement`, which `static_reads` follows.
+    "redirect_damage": frozenset(),
+    # effects/counters_tokens.py `_grant_static` pops it off the nested static spec before building the static.
+    "grant_protection_static": frozenset({"protection_from_trigger_spell_colors"}),
+}
 
 #: Receiver names a factory binds its params to; an AST read on one of these is a param-key read.
 PARAM_NAMES = frozenset({"p", "params"})
@@ -302,6 +334,30 @@ def static_reads(fn, depth=STATIC_DEPTH, seen=None) -> set[str]:
     return reads
 
 
+_LOWERING_READS_CACHE: dict[str, set[str]] = {}
+
+
+def lowering_param_reads() -> dict[str, set[str]]:
+    """Param keys the ``operands.rule(...)`` lambdas read off the (plain, unrecorded) params dict, per effect type."""
+    if not _LOWERING_READS_CACHE:
+        from mtg_analyzer.game.effects import operands
+
+        tree = ast.parse(Path(inspect.getsourcefile(operands)).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "rule" and node.args \
+                    and isinstance(node.args[0], ast.Constant):
+                keys = _LOWERING_READS_CACHE.setdefault(node.args[0].value, set())
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.Subscript) and isinstance(sub.value, ast.Name) and sub.value.id == "p" \
+                            and isinstance(sub.slice, ast.Constant) and isinstance(sub.slice.value, str):
+                        keys.add(sub.slice.value)
+                    elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "get" \
+                            and isinstance(sub.func.value, ast.Name) and sub.func.value.id == "p" and sub.args \
+                            and isinstance(sub.args[0], ast.Constant) and isinstance(sub.args[0].value, str):
+                        keys.add(sub.args[0].value)
+    return _LOWERING_READS_CACHE
+
+
 # --- classification ------------------------------------------------------------------------------------------------------
 
 #: Exact-name roles.  The agent / patient synonym groups (section 9 rule 2: about 112 spellings) are the M4 merge
@@ -453,17 +509,23 @@ def build(specs_cache: Path | None, specs=None):
         emitted_code = set(code_emitted.get(node_type, set()))
         emitted = set(emitted_parser) | set(emitted_authored) | emitted_code
         record = records.get(node_type)
-        runtime = set(record["read"]) if record else set()
+        # A bulk copy (`dict(p)`) reads every key through the recording; a type with declared consumer reads is judged by
+        # the declaration instead, or an emitted key nothing reads would count as read.
+        runtime = set(record["read"]) if record and not (node_type in CONSUMER_READS and (record["bulk"] or record["retained"])) else set()
         static = static_reads(factories[node_type]) if node_type in factories else set()
         universal = set(UNIVERSAL_EFFECT_KEYS if family == "effect" else UNIVERSAL_REPLACEMENT_KEYS if family == "replacement" else ())
         specific = set(MARKER_READS.get(node_type, ())) | set(LOWERING_READS.get(node_type, ()))
         specific |= {legacy for legacy, _, _ in operands._RULES.get(node_type, ())}  # spellings `operands.lower` consumes
+        specific |= lowering_param_reads().get(node_type, set())
+        specific |= set(CONSUMER_READS.get(node_type, ()))
         opaque = bool(record and (record["bulk"] or record["retained"]))
-        read = (runtime | static | specific | (emitted if opaque else set())) - universal
+        if opaque and node_type not in CONSUMER_READS:
+            raise SystemExit(f"{node_type}: params are kept or bulk-copied; declare its consumer's reads in CONSUMER_READS")
+        read = (runtime | static | specific) - universal
         unread = sorted(emitted - read - universal)
         frame = sorted(read)
         rows[node_type] = {
-            "family": family, "opaque": opaque, "emitted_parser": emitted_parser, "emitted_authored": emitted_authored,
+            "family": family, "opaque": opaque and node_type in CONSUMER_READS, "emitted_parser": emitted_parser, "emitted_authored": emitted_authored,
             "emitted_code": sorted(emitted_code - set(emitted_parser) - set(emitted_authored)),
             "runtime_read": sorted(runtime), "static_read": sorted(static | specific), "universal": sorted(universal & emitted),
             "unread": unread, "frame": frame,
@@ -527,24 +589,11 @@ def render(rows, key_table) -> str:
             "#: Types the replacement registry builds (their universal keys differ from an effect type's).",
             f"REPLACEMENT_TYPES: frozenset[str] = frozenset({_wrapped_tuple(sorted(t for t, r in rows.items() if r['family'] == 'replacement'), '')})",
             "",
-            "#: Types whose params dict is kept and read later by a consumer outside the factory (a `StaticAbility` read by the",
-            "#: casting / damage code, an effect class reading `self.params`).  Their frames list what the pool emits but the",
-            "#: key check is OFF for them until ENG-71 M3 declares each consumer's reads; the vocabulary check still applies.",
-            f"OPEN_FRAME_TYPES: frozenset[str] = frozenset({_wrapped_tuple(sorted(t for t, r in rows.items() if r['opaque']), '')})",
-            "",
             "#: effect type -> the keys its frame allows (every key is read by the type's factory, by the binder for every",
             "#: type, or retained and read later by the effect it builds).",
             "FRAMES: dict[str, tuple[str, ...]] = {"]
     for node_type, row in rows.items():
         out.append(f"    {node_type!r}: {_wrapped_tuple(row['frame'], '    ')},")
-    out += ["}", "",
-            "#: Keys a spec emits that the type's factory does not read: bugs (section 9 rule 2), allowlisted here only so the",
-            "#: baseline stays zero-loss until ENG-71 M3's read-coverage test wires, drops or withdraws each one.  A key listed",
-            "#: here is not part of the frame; the list may only shrink.",
-            "UNREAD_KEYS_PENDING_M3: dict[str, tuple[str, ...]] = {"]
-    for node_type, row in rows.items():
-        if row["unread"]:
-            out.append(f"    {node_type!r}: {_wrapped_tuple(row['unread'], '    ')},")
     out += ["}", ""]
     return "\n".join(out)
 
@@ -578,7 +627,13 @@ def main() -> int:
     if args.table:
         args.table.write_text(table(rows, key_table, stats), encoding="utf-8")
     log(json.dumps(stats))
-    log(f"types framed {len(rows)}; keys declared {len(key_table)}; unread pending {sum(len(r['unread']) for r in rows.values())}")
+    unread = {t: r["unread"] for t, r in rows.items() if r["unread"]}
+    log(f"types framed {len(rows)}; keys declared {len(key_table)}; emitted but unread {sum(map(len, unread.values()))}")
+    if unread:
+        # Section 9 rule 2: a key the effect does not read is a bug, not a frame entry. Wire it, stop emitting it, or
+        # leave the clause unclaimed; there is no allowlist.
+        log(f"emitted-but-unread keys (fix the emitter or the factory): {unread}")
+        return 1
     if args.check:
         if TARGET.read_text(encoding="utf-8") != text:
             log("frames.py is stale: run python scripts/build_param_frames.py")

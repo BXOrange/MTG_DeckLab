@@ -1061,6 +1061,7 @@ EffectRegistry.register(
     "lose_all_player_counters",
     lambda p: LoseAllPlayerCountersEffect(
         kind=p.get("kind", "rad"), player=p.get("player"), target_kind=p.get("target_kind"),
+        selector=p.get("selector"),
     ),
 )
 EffectRegistry.register(
@@ -3384,6 +3385,7 @@ EffectRegistry.register(
         optional=bool(p.get("optional", False)),
         previous_subject=bool(p.get("previous_subject", False)),
         creature_filter=p.get("creature_filter"),
+        count_max=p.get("count_max"),
     ),
 )
 EffectRegistry.register(
@@ -3735,6 +3737,8 @@ EffectRegistry.register(
         power_if_bargained=p.get("power_if_bargained"),
         toughness_if_bargained=p.get("toughness_if_bargained"),
         target_operand=p.get("target_operand"),
+        # RULE 115.1/608.2b: "the creature you control" after a second target group (Outmuscle) names the first group.
+        target_group_index=p.get("target_group_index"),
         keyword_options=p.get("keyword_options"),
     ),
 )
@@ -5120,6 +5124,12 @@ EffectRegistry.register(
             **({"min_mana_value": int(p["min_mana_value"])} if p.get("min_mana_value") is not None else {}),
             **({"count_mana_value_minus": int(p["count_mana_value_minus"])}
                if p.get("count_mana_value_minus") is not None else {}),
+            # RULE 613.6 "as long as `<condition>`, …" gate (Vampire Socialite's "as long as an opponent lost life this
+            # turn"), read by `continuous.extra_etb_counters_for`. A gate on the source's own graveyard presence
+            # (Dearly Departed) is also RULE 112.6's "functions from the graveyard" marker.
+            **({"active_if": dict(p["active_if"])} if isinstance(p.get("active_if"), dict) else {}),
+            **({"from_graveyard": True}
+               if isinstance(p.get("active_if"), dict) and p["active_if"].get("kind") == "source_in_graveyard" else {}),
         },
     ),
 )
@@ -5662,7 +5672,9 @@ EffectRegistry.register(
             # (the very next function) already doing so for the same
             # ``"cost"`` layer. Needed for Tithe Taker's "**during your
             # turn**, spells your opponents cast cost {1} more…".
-            **({"active_if": p["active_if"]} if p.get("active_if") else {}),
+            # RULE 717.2 / 711: a Class level's (or Leveler tier's) cost line rides the same gate as its `active_if`,
+            # translated from the legacy ``min_level``/``level_counter`` the parser's Class wrapper stamps.
+            **({"active_if": gate} if (gate := _top_library_gate(p)) else {}),
             # "This spell costs {N} less to cast **if it targets a
             # `<criteria>`**." (Ajani's Response / Knockout Blow cycle) — a
             # criteria dict checked against the spell's chosen targets at

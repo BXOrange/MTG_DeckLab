@@ -668,6 +668,7 @@ def parse_linked_play(text: str, *, static: bool = False) -> Optional[list[Effec
     if m['wild']:
         params['mana_wildcard'] = (m['wild_what'] or m['wild_what2']).lower()
     if static:
+        params.pop('linked')  # the marker is read for the resolution-local pool windows only, never by the static
         return [EffectSpec('linked_exile_permission', params)]
     if not word:
         params['resolution_local'] = True

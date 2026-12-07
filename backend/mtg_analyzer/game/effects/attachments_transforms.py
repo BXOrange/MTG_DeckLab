@@ -637,7 +637,8 @@ class CantBlockEffect(GameEffect):
     ``selector`` (a `continuous.group_selector_objects` name) switches from
     RULE 115's targeted form to RULE 601.2c's mass one, ``count``
     generalizes the targeted form to N targets (RULE 115.1a — "up to two
-    target creatures can't block this turn"), and ``filter`` narrows the mass
+    target creatures can't block this turn"; ``count_max`` makes it the RULE 601.2c range "one or two target
+    creatures can't block this turn"), and ``filter`` narrows the mass
     form by characteristics `group_selector_objects`'s own selector params
     can't express ("creatures **without flying** can't block this turn" —
     `combat.matches_object_filter`'s shared vocabulary).
@@ -654,6 +655,7 @@ class CantBlockEffect(GameEffect):
         optional: bool = False,
         previous_subject: bool = False,
         creature_filter: Optional[dict[str, Any]] = None,
+        count_max: Optional[int] = None,
     ) -> None:
         super().__init__(source)
         self.target = target
@@ -671,7 +673,8 @@ class CantBlockEffect(GameEffect):
         self.target_spec = (
             None
             if (selector or previous_subject)
-            else TargetSpec(kind=target_kind, count=count, optional=optional, creature_filter=self.creature_filter)
+            else TargetSpec(kind=target_kind, count=count, count_max=count_max, optional=optional,
+                            creature_filter=self.creature_filter)
         )
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:

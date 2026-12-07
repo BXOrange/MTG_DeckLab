@@ -20,7 +20,7 @@ def _enduring_vitality() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("grant_keyword", {"keyword": "vigilance", "affects": "self"})],
+            [EffectSpec("grant_keyword", {"keywords": ["vigilance"], "affects": "self"})],
         ),
         AbilitySpec(
             "static",

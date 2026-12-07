@@ -45,13 +45,36 @@ def test_frames_name_declared_keys_roles_and_modifier_classes_only():
     classes = set(isa.ROLES) | set(frame_check.MODIFIER_CLASSES)
     assert {klass for klass, _, _ in frames.KEYS.values()} <= classes
     declared = {key for keys in frames.FRAMES.values() for key in keys}
-    pending = {key for keys in frames.UNREAD_KEYS_PENDING_M3.values() for key in keys}
-    assert (declared | pending) <= set(frames.KEYS)
+    assert declared <= set(frames.KEYS)
 
 
-def test_a_pending_unread_key_is_not_also_a_frame_key():
-    overlap = {t: set(keys) & set(frames.FRAMES[t]) for t, keys in frames.UNREAD_KEYS_PENDING_M3.items()}
-    assert not {t: k for t, k in overlap.items() if k}
+def test_there_is_no_unread_key_allowlist_and_no_open_frame():
+    """M3 closed both escape hatches: every emitted key is read, and every type's key check is on."""
+    assert not hasattr(frames, "UNREAD_KEYS_PENDING_M3") and not hasattr(frames, "OPEN_FRAME_TYPES")
+
+
+def test_a_factory_reads_only_declared_keys():
+    """The static half of the read-coverage test: every ``p.get("k")`` / ``p["k"]`` / ``"k" in p`` in a factory (and the
+    game functions it calls) names a key of the type's frame or a binder-universal key."""
+    import mtg_analyzer.game.card_catalogue  # noqa: F401
+    from mtg_analyzer.game.effects import EffectRegistry
+    from mtg_analyzer.game.effects.replacements import ReplacementRegistry
+
+    generator = _generator()
+    offenders = {}
+    for effect_type, factory in {**ReplacementRegistry._factories, **EffectRegistry._factories}.items():
+        universal = frames.UNIVERSAL_REPLACEMENT_KEYS if effect_type in frames.REPLACEMENT_TYPES else frames.UNIVERSAL_EFFECT_KEYS
+        undeclared = generator.static_reads(factory) - set(frames.FRAMES[effect_type]) - set(universal)
+        if undeclared:
+            offenders[effect_type] = sorted(undeclared)
+    assert not offenders, offenders
+
+
+def test_a_type_that_keeps_its_params_declares_its_consumers_reads():
+    generator = _generator()
+    for effect_type, keys in generator.CONSUMER_READS.items():
+        assert effect_type in frames.FRAMES
+        assert set(keys) <= set(frames.FRAMES[effect_type]) | set(frames.UNIVERSAL_EFFECT_KEYS), effect_type
 
 
 def test_the_frame_module_is_pure_data():
@@ -88,9 +111,9 @@ def test_binder_universal_keys_are_allowed_on_every_type_of_their_family():
         _spec("destroy", active_if={"kind": "your_turn"}).validate()
 
 
-def test_an_open_frame_type_keeps_its_vocabulary_check_but_not_its_key_check():
-    assert "linked_exile_permission" in frames.OPEN_FRAME_TYPES
-    assert frame_check.frame_violations([EffectSpec("linked_exile_permission", {"free": True, "never_declared": 1})]) == []
+def test_a_retained_params_type_is_framed_by_its_consumers_reads():
+    assert frame_check.frame_violations([EffectSpec("linked_exile_permission", {"free": True})]) == []
+    assert frame_check.frame_violations([EffectSpec("linked_exile_permission", {"never_declared": 1})])
 
 
 def test_the_gain_control_emblem_body_carries_no_unread_amount():
@@ -171,4 +194,10 @@ def test_the_frame_module_is_in_sync_with_its_generator(full_cache_parse):
 
     authored = {name: factory() for name, factory in core._REGISTRY.items()}
     rows, key_table, _ = generator.build(None, specs=(parsed, authored))
+    # The read-coverage test: no emitted key goes unread, and every declared key was observed read (recorded at run time
+    # through the real factories, by static AST read, or declared by a documented consumer).
+    assert {t: r["unread"] for t, r in rows.items() if r["unread"]} == {}
+    unobserved = {t: sorted(set(r["frame"]) - set(r["runtime_read"]) - set(r["static_read"]))
+                  for t, r in rows.items() if set(r["frame"]) - set(r["runtime_read"]) - set(r["static_read"])}
+    assert not unobserved, unobserved
     assert generator.render(rows, key_table) == Path(frames.__file__).read_text(encoding="utf-8")

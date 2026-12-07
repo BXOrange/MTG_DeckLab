@@ -23,7 +23,7 @@ def _final_act() -> list[AbilitySpec]:
                     [EffectSpec("destroy", {"group": {"zone": "battlefield", "of": "any", "filter": {"card_type": "planeswalker"}}})],
                     [EffectSpec("destroy", {"group": {"zone": "battlefield", "of": "any", "filter": {"card_type": "battle"}}})],
                     [EffectSpec("exile_all_graveyards", {})],
-                    [EffectSpec("lose_all_player_counters", {"selector": "each_opponent"})],
+                    [EffectSpec("lose_all_player_counters", {"selector": "each_opponent", "kind": "all"})],
                 ],
                 "descriptions": [
                     "Zerstoere alle Kreaturen.",

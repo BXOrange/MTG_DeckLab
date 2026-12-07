@@ -28,7 +28,7 @@ def _archaeomancers_map() -> list[AbilitySpec]:
         AbilitySpec(
             "triggered",
             [EffectSpec("put_from_hand_onto_battlefield", {
-                "criteria": {"type": "land"}, "count": 1, "optional": True,
+                "criteria": {"type": "land"}, "count": 1,
             })],
             trigger={
                 "event": EventType.ENTERS_BATTLEFIELD,

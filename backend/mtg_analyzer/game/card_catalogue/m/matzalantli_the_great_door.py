@@ -15,7 +15,7 @@ def _matzalantli_the_great_door() -> list[AbilitySpec]:
         ),
         AbilitySpec(
             'activated',
-            [EffectSpec('transform', {"source_only": True})],
+            [EffectSpec('transform', {})],
             cost={"text": '{4}, {T}', "activation_condition": {'kind': 'control_count', 'selector': {'zone': 'graveyard', 'of': 'you', 'distinct': 'permanent_type'}, 'min': 4}},
             raw_text='',
         ),

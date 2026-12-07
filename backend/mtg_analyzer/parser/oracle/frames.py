@@ -93,7 +93,6 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'any_player': ('agent', ('bool',), None),
     'arm_all': ('rider', ('bool',), None),
     'arrived_not_from_battlefield_this_turn': ('rider', ('bool',), None),
-    'artifact': ('rider', ('bool',), None),
     'artifact_creature': ('rider', ('bool',), None),
     'artifact_mana_spent': ('rider', ('bool',), None),
     'as_permission': ('rider', ('bool',), None),
@@ -643,7 +642,6 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'number': ('amount', (), None),
     'object_filter': ('filter', ('dict',), None),
     'object_ids': ('rider', (), None),
-    'of': ('rider', ('str',), None),
     'of_chosen_type': ('filter', ('bool',), None),
     'of_controller': ('rider', ('bool',), None),
     'off_battlefield': ('rider', ('str',), None),
@@ -779,7 +777,6 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'previous_zone': ('source_zone', ('str',), 'zone'),
     'printing_override': ('rider', ('dict',), None),
     'prompt': ('presentation', ('str',), None),
-    'property': ('rider', ('str',), None),
     'protected': ('rider', ('str',), None),
     'protected_scope': ('rider', ('str',), None),
     'protected_target_kind': ('rider', ('str',), None),
@@ -866,6 +863,7 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'rest_order': ('rider', ('str',), None),
     'rest_to_bottom': ('rider', ('bool',), None),
     'restrict_to_source': ('rider', ('bool',), None),
+    'restricted_name': ('rider', (), None),
     'restriction': ('rider', ('dict',), None),
     'result_name': ('rider', ('str',), None),
     'retain_trigger_index': ('rider', ('int',), None),
@@ -908,7 +906,6 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'selector_filter': ('selector', (), None),
     'selector_params': ('selector', (), None),
     'selector_player': ('selector', ('str',), 'player_scope'),
-    'self': ('rider', ('bool',), None),
     'self_multiplier': ('amount', ('int',), None),
     'self_multiplier_stat': ('rider', ('str',), None),
     'self_only': ('filter', ('bool',), None),
@@ -1176,14 +1173,6 @@ REPLACEMENT_TYPES: frozenset[str] = frozenset((
     'token_substitution_option', 'win_instead_of_empty_draw',
 ))
 
-#: Types whose params dict is kept and read later by a consumer outside the factory (a `StaticAbility` read by the
-#: casting / damage code, an effect class reading `self.params`).  Their frames list what the pool emits but the
-#: key check is OFF for them until ENG-71 M3 declares each consumer's reads; the vocabulary check still applies.
-OPEN_FRAME_TYPES: frozenset[str] = frozenset((
-    'additional_creature_tokens', 'blitz_cost_reduction', 'blitz_graveyard_permission', 'damage_life_floor_static',
-    'grant_blitz', 'inspect_cards', 'linked_exile_permission', 'redirect_damage', 'timed_player_prohibition',
-))
-
 #: effect type -> the keys its frame allows (every key is read by the type's factory, by the binder for every
 #: type, or retained and read later by the effect it builds).
 FRAMES: dict[str, tuple[str, ...]] = {
@@ -1235,8 +1224,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'add_player_counters': ('amount', 'amount_from_trigger_event', 'kind', 'player', 'selector', 'target_kind'),
     'additional_beginning_phase': (),
     'additional_creature_tokens': (
-        'colors', 'fixed_amount', 'is_artifact', 'keywords', 'only_artifact', 'only_creature', 'power', 'subtypes',
-        'token_name', 'toughness',
+        'colors', 'description', 'fixed_amount', 'is_artifact', 'keywords', 'only_artifact', 'only_creature',
+        'power', 'subtypes', 'token_name', 'toughness',
     ),
     'additional_damage': (
         'amount', 'attached_only', 'color', 'colors', 'combat_only', 'description', 'exclude_self', 'is_spell',
@@ -1310,7 +1299,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'become_solved': (),
     'become_unprepared': ('creature_filter', 'optional', 'previous_subject', 'selector', 'target_kind'),
     'behold_then': ('effects', 'quality'),
-    'bind': ('amount', 'effects', 'name'),
+    'bind': ('amount', 'effects', 'event_player_events', 'name'),
     'blight': ('amount', 'count', 'target_kind'),
     'blink': (
         'attacking', 'creature_filter', 'departing_copy', 'entry_counters', 'exile_effects', 'face_down_kind',
@@ -1319,7 +1308,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'target_count', 'target_count_max', 'target_kind', 'transformed', 'trigger_event_key',
         'typed_entry_counters', 'under_your_control',
     ),
-    'blitz_cost_reduction': ('amount',),
+    'blitz_cost_reduction': ('active_if', 'amount'),
     'blitz_graveyard_permission': (),
     'blitzwing_convert': (),
     'blitzwing_life_echo': (),
@@ -1335,7 +1324,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'cant_be_countered': (),
     'cant_be_countered_this_turn': ('card_types', 'next_only'),
     'cant_be_regenerated': ('damaged_this_way', 'previous_subject', 'related_filter', 'target', 'target_kind', 'trigger_related'),
-    'cant_block_this_turn': ('count', 'creature_filter', 'filter', 'optional', 'previous_subject', 'selector', 'target', 'target_kind'),
+    'cant_block_this_turn': (
+        'count', 'count_max', 'creature_filter', 'filter', 'optional', 'previous_subject', 'selector', 'target',
+        'target_kind',
+    ),
     'cant_lose_game': (
         'active_if', 'active_player_only', 'card_name_from_source', 'card_type', 'color', 'color_from_source',
         'exclude_self', 'from_graveyard', 'has_counter_kind', 'level_counter', 'locked_group_tag', 'max_level',
@@ -1476,15 +1468,16 @@ FRAMES: dict[str, tuple[str, ...]] = {
     ),
     'copy_target_ability': ('count', 'source_filter', 'target_kind'),
     'cost_reduction': (
-        'ability_kind', 'activator', 'active_if', 'additional_cost', 'affects', 'attach_kind',
+        'ability_kind', 'activator', 'active_if', 'active_player_only', 'additional_cost', 'affects', 'attach_kind',
         'card_name_from_source', 'card_type', 'colored', 'except_caster_own_turn', 'except_mana_abilities',
         'except_same_controller_as', 'first_each_turn', 'first_targeting_own_creature', 'from_command_zone',
-        'from_graveyard', 'from_graveyard_or_exile', 'generic', 'if_targets', 'increase', 'keyword', 'life',
-        'mana_abilities_only', 'min_generic', 'min_total', 'not_from_hand', 'other', 'other_equipment',
-        'other_spells', 'payer', 'per', 'per_target', 'per_target_plus_one_counter', 'reduce_if_targets', 'scope',
-        'self_only', 'set_codes', 'set_to_zero', 'source_group', 'spell_color', 'spell_is_commander',
-        'spell_legendary', 'spell_max_mana_value', 'spell_min_mana_value', 'spell_min_power', 'spell_subtype',
-        'spell_subtype_from_source', 'spell_type', 'spell_type_from_source_mode', 'subtype', 'targets_source',
+        'from_graveyard', 'from_graveyard_or_exile', 'generic', 'if_targets', 'increase', 'keyword', 'level_counter',
+        'life', 'mana_abilities_only', 'max_level', 'min_count', 'min_count_selector', 'min_generic', 'min_level',
+        'min_total', 'not_from_hand', 'other', 'other_equipment', 'other_spells', 'payer', 'per', 'per_target',
+        'per_target_plus_one_counter', 'reduce_if_targets', 'scope', 'self_only', 'set_codes', 'set_to_zero',
+        'source_group', 'spell_color', 'spell_is_commander', 'spell_legendary', 'spell_max_mana_value',
+        'spell_min_mana_value', 'spell_min_power', 'spell_subtype', 'spell_subtype_from_source', 'spell_type',
+        'spell_type_from_source_mode', 'subtype', 'targets_source',
     ),
     'cost_restriction': ('kinds',),
     'cost_tapped_power_damage': (),
@@ -1669,7 +1662,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'each_player_counter_then_protection': (),
     'each_player_exile_from_graveyard_then_counters': ('target_kind',),
     'each_player_pay_or': ('cost', 'effect_targets', 'effects', 'sacrifice_or_discard', 'scope'),
-    'earthbend': ('amount', 'amount_from_count_selector', 'amount_from_trigger_event', 'count', 'previous_subject'),
+    'earthbend': (
+        'amount', 'amount_from_count_selector', 'amount_from_trigger_event', 'amount_multiplier', 'count',
+        'previous_subject',
+    ),
     'empower_jace': ('count',),
     'end_combat_phase': (),
     'end_the_turn': (),
@@ -1785,8 +1781,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'untap_attacked_this_turn',
     ),
     'extra_etb_counter': (
-        'cast_only', 'count', 'count_mana_value_minus', 'count_per_artifact_mana', 'count_selector', 'filter',
-        'kind', 'min_mana_value', 'nontoken', 'other', 'self_only',
+        'active_if', 'cast_only', 'count', 'count_mana_value_minus', 'count_per_artifact_mana', 'count_selector',
+        'filter', 'kind', 'min_mana_value', 'nontoken', 'other', 'self_only',
     ),
     'extra_land_drop': (
         'active_if', 'active_player_only', 'affects', 'count', 'level_counter', 'max_level', 'min_count',
@@ -1818,7 +1814,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'flicker_acrobatics': (),
     'flicker_fortune_delayed': (),
     'flicker_repeated_rounds': (),
-    'flip': ('source_incarnation',),
+    'flip': ('source_incarnation', 'source_only'),
     'floating_combat_tax': ('amount', 'defender_scope', 'duration', 'payment', 'verb'),
     'for_each': ('any_number', 'effects', 'over', 'target_kind'),
     'forage': (),
@@ -1879,7 +1875,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     ),
     'grant_any_color_for_activation': ('affects', 'creature_abilities_only', 'from_color', 'self_only'),
     'grant_beam_me_up': ('main_phase_only', 'source_cant_be_beamed_up'),
-    'grant_blitz': ('cost', 'from_hand', 'min_mana_value'),
+    'grant_blitz': ('active_if', 'cost', 'from_hand', 'min_mana_value'),
     'grant_borrowed_activated_ability': (
         'active_if', 'active_player_only', 'affects', 'card_name_from_source', 'card_type', 'color',
         'color_from_source', 'creature_only', 'donor_subtype', 'exclude_loyalty', 'exclude_self', 'from_graveyard',
@@ -1970,8 +1966,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'min_count_selector', 'min_level', 'min_power', 'min_toughness', 'nonbasic', 'object_filter',
         'power_gt_selector', 'power_lt_selector', 'protection_from_chosen_color', 'protection_from_chosen_name',
         'protection_from_chosen_type', 'protection_from_colors_not_in_commanders_identity',
-        'protection_from_mana_values_among_artifacts', 'protections', 'protects_controller', 'subtype',
-        'subtype_from_source', 'tokens',
+        'protection_from_mana_values_among_artifacts', 'protection_from_trigger_spell_colors', 'protections',
+        'protects_controller', 'subtype', 'subtype_from_source', 'tokens',
     ),
     'grant_replicate': ('cost',),
     'grant_retrace': ('card_types', 'nonland_only', 'subtypes'),
@@ -2067,7 +2063,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'infernal_denizen_offer': ('beneficiary', 'object_ids'),
     'inspect_cards': ('count', 'optional_look', 'reveal', 'scope', 'steps', 'target_kind', 'zone'),
     'inspect_top_choose': (
-        'action', 'count', 'count_from_count_selector', 'criteria', 'decline_leaves_untouched',
+        'action', 'count', 'count_from_count_selector', 'count_plus', 'criteria', 'decline_leaves_untouched',
         'distinct_card_types', 'else_effects', 'entry_counters', 'entry_specs', 'filter', 'max_picks',
         'max_picks_if_teamwork', 'optional', 'pick_slots', 'placed_effects', 'prompt', 'rest_destination', 'reveal',
     ),
@@ -2092,7 +2088,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'licid_revert': (),
     'life_gain_to_draw': (),
     'linked_exile_move': ('all_cards', 'card_filter', 'destination', 'haste', 'tapped', 'under_your_control', 'visits'),
-    'linked_exile_permission': ('active_if', 'flash', 'linked', 'mana_wildcard', 'only_spells'),
+    'linked_exile_permission': ('active_if', 'card_filter', 'flash', 'free', 'mana_wildcard', 'only_lands', 'only_spells', 'own_only'),
     'linked_pool_return_one': ('cost', 'player_id', 'source_visit', 'stage', 'visits'),
     'living_death': (),
     'look_at_cards': ('target', 'target_kind'),
@@ -2102,7 +2098,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'look_top_keep_one_on_top': ('count', 'count_selector', 'win_if_count_at_least_library'),
     'look_top_pay_life_loop': ('count', 'life_cost'),
     'look_top_select': ('count', 'rest_destination', 'rest_order', 'select_count', 'select_filter', 'select_optional'),
-    'lose_all_player_counters': ('kind', 'player', 'target_kind'),
+    'lose_all_player_counters': ('kind', 'player', 'selector', 'target_kind'),
     'lose_game': ('players', 'reason'),
     'lose_game_instead': ('effects',),
     'lose_game_trigger_damaged_player': ('reason',),
@@ -2286,8 +2282,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'group_player', 'keyword_options', 'keywords', 'optional', 'parametric_keywords',
         'per_recipient_controller_counter', 'power', 'power_if_bargained', 'power_if_kicked', 'previous_subject',
         'referent', 'removed_keywords', 'selector', 'self_multiplier', 'self_multiplier_stat', 'subtypes',
-        'target_count', 'target_count_max', 'target_kind', 'target_operand', 'toughness', 'toughness_if_bargained',
-        'toughness_if_kicked', 'trigger_event_key', 'trigger_subject', 'unblockable',
+        'target_count', 'target_count_max', 'target_group_index', 'target_kind', 'target_operand', 'toughness',
+        'toughness_if_bargained', 'toughness_if_kicked', 'trigger_event_key', 'trigger_subject', 'unblockable',
     ),
     'pump_attacker_per_other_attacker': ('keywords',),
     'put_commander_into_hand': (),
@@ -2596,8 +2592,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'time_counters_on_exiled': ('grant_suspend', 'grant_suspend_cast'),
     'time_travel': (),
     'timed_player_prohibition': (
-        'bounce_owner', 'choose_name', 'during_next_turn', 'hand_only', 'land_plays', 'nonland', 'scope',
-        'spell_types',
+        'bounce_owner', 'choose_name', 'controller_id', 'during_next_turn', 'hand_only', 'land_plays', 'nonland',
+        'restricted_name', 'scope', 'spell_types',
     ),
     'token_substitution_option': ('description', 'to'),
     'tokens_per_discarded_card_type': ('token',),
@@ -2621,7 +2617,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'trigger_once_per_turn_marker': (),
     'trigger_prohibition': ('event', 'scope', 'subject_type'),
     'trigger_related_referent': ('effects', 'related_filter'),
-    'trigger_subject_referent': ('acting', 'effects', 'event_key', 'referent'),
+    'trigger_subject_referent': ('acting', 'effects', 'event_key', 'event_player_events', 'referent'),
     'triple_exchange': (),
     'turn_face_up_chosen': ('creature_only', 'optional', 'trigger_subject_key'),
     'type_change': (
@@ -2669,33 +2665,4 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'x_cap_marker': ('selector',),
     'x_spend_color_marker': ('color',),
     'zimone_all_questioning_end_step': (),
-}
-
-#: Keys a spec emits that the type's factory does not read: bugs (section 9 rule 2), allowlisted here only so the
-#: baseline stays zero-loss until ENG-71 M3's read-coverage test wires, drops or withdraws each one.  A key listed
-#: here is not part of the frame; the list may only shrink.
-UNREAD_KEYS_PENDING_M3: dict[str, tuple[str, ...]] = {
-    'add_counters': ('count_max', 'self'),
-    'bind': ('event_player_events',),
-    'cant_block_this_turn': ('count_max',),
-    'cost_reduction': ('level_counter', 'min_level'),
-    'create_token': ('artifact', 'name'),
-    'draw': ('condition', 'optional'),
-    'earthbend': ('amount_multiplier',),
-    'extra_etb_counter': ('active_if',),
-    'flip': ('source_only',),
-    'goad': ('previous_subject',),
-    'grant_keyword': ('keyword',),
-    'grant_protection_static': ('protection_from_trigger_spell_colors',),
-    'grant_triggered_ability': ('condition',),
-    'impulsive_draw': ('duration',),
-    'inspect_top_choose': ('count_plus',),
-    'lose_all_player_counters': ('selector',),
-    'measure_physical_property': ('of', 'property'),
-    'prevent_damage_convert_counters': ('to',),
-    'prevent_damage_from_target': ('optional',),
-    'pump': ('target_group_index',),
-    'put_from_hand_onto_battlefield': ('optional',),
-    'transform': ('source_only',),
-    'trigger_subject_referent': ('event_player_events',),
 }

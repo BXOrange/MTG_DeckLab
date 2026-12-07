@@ -15,7 +15,7 @@ def _hangarback_walker() -> list[AbilitySpec]:
             "triggered",
             [EffectSpec("create_token", {
                 "token_name": "Thopter", "power": 1, "toughness": 1, "colors": [],
-                "subtypes": ["Thopter"], "keywords": ["flying"], "artifact": True,
+                "subtypes": ["Thopter"], "keywords": ["flying"], "is_artifact": True,
                 "count_from_trigger_event_counter": "+1/+1",
             })],
             trigger={"event": EventType.DIES, "condition": {"subject": "self"}},

@@ -6707,6 +6707,9 @@ def extra_etb_counters_for(state: "GameState", obj: "GameObject") -> dict[str, i
         controller_id = getattr(source, "controller_id", None)
         if controller_id is None:
             continue
+        active_if = ability.params.get("active_if")
+        if active_if and not static_conditions.condition_holds(active_if, state, source, controller_id):
+            continue  # RULE 613.6: "as long as <condition>" (Vampire Socialite, Dearly Departed)
         if ability.params.get("self_only"):
             if obj is not source:
                 continue

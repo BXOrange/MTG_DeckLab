@@ -733,7 +733,9 @@ def _exile_top_play(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     clock = {"until your next end step": "your_next_end_step", "until your next upkeep": "your_next_upkeep",
              "during your next turn": "during_your_next_turn"}.get(dur)
     if clock:
-        params["duration"] = clock
+        # `ImpulsiveDrawEffect` holds one fixed play window ("until the end of your next turn" or this turn only); a
+        # clock-bound window ("until your next end step") has no reader, so the clause stays unclaimed (ENG-71).
+        return None
     if m.group('damaged'):
         params['library_of'] = 'that_player'
     if dur.startswith('for as long as '):

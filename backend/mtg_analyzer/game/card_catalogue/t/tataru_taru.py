@@ -23,7 +23,12 @@ def _tataru_taru() -> list[AbilitySpec]:
             "triggered",
             [
                 EffectSpec("draw", {"count": 1}),
-                EffectSpec("draw", {"count": 1, "target_kind": "opponent", "optional": True}),
+                # "Target opponent may draw a card": the target is chosen once, then that player is asked (RULE 601.2b).
+                EffectSpec("for_each", {"target_kind": "opponent", "over": {"targets": True}, "effects": [
+                    {"type": "optional", "params": {"player": "target", "effects": [
+                        {"type": "draw", "params": {"target_kind": "player", "count": 1}},
+                    ]}},
+                ]}),
             ],
             trigger={"event": EventType.ENTERS_BATTLEFIELD, "condition": {"subject": "self"}},
         ),
