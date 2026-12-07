@@ -7,6 +7,7 @@ from typing import Any, NamedTuple, Optional
 from ...spec import EffectSpec
 from ..subgrammars import scope_adjective as _scope_adjective
 from ..characteristic_phrase import parse_object_phrase
+from ...subtype_forms import collective_members, singular_subtype
 from .....models.cards.creature_types import CREATURE_SUBTYPES
 from .....models.cards.subtype_types import LAND_SUBTYPES
 from .anthem_patterns import ARTIFACT_SUBTYPES, CARD_TYPE_WORDS, COLOR_WORDS, NONCREATURE_TYPES
@@ -465,6 +466,35 @@ def singularize(word: str) -> str:
     return word
 
 
+def _scope_subtype(word: str) -> "Optional[str | _Scope]":
+    """BUG-92: a scope noun -> the vocabulary subtype it names (singular, lower case), a union `_Scope` for a collective
+    term ("outlaws"), or ``None``. Never a captured word: "allies" is Ally, "mice" Mouse, "pegasus" Pegasus, and a word
+    outside the subtype vocabulary ("both", "blocking", "it") fails the scope closed."""
+    members = collective_members(word)
+    if members is not None:
+        return _Scope(None, False, [], filt={"subtype_any": [m.capitalize() for m in members]})
+    return singular_subtype(word)
+
+
+def _with_scope_flags(scope: "_Scope", tokens: bool, colors: list, attacking: bool, filt: Optional[dict]) -> "_Scope":
+    """``scope`` (a collective term's union) carrying the token/colour/attacking/adjective narrowing read around it."""
+    merged = and_filters(scope.filt or {}, filt or {}) or None
+    return _Scope(None, tokens, colors, attacking=attacking, filt=merged)
+
+
+def _stacked_subtype_scope(prefix: list[str], tokens: bool, colors: list, attacking: bool,
+                           filt: Optional[dict]) -> "Optional[_Scope]":
+    """RULE 205.3: several subtype words before "creatures" ("Eldrazi Spawn creatures") are one object carrying every
+    named subtype, an intersection (`and_filters`); any word outside the vocabulary fails the scope closed."""
+    singles = [singular_subtype(word) for word in prefix]
+    if any(single is None for single in singles) or len(set(singles)) != len(singles):
+        return None
+    stacked: dict = {}
+    for single in singles:
+        stacked = and_filters(stacked, {"subtype": single.capitalize()})
+    return _Scope(None, tokens, colors, attacking=attacking, filt=and_filters(stacked, filt or {}) or None)
+
+
 def parse_scope(body: str) -> Optional[_Scope]:
     """Parse a scope phrase into a `_Scope`, or ``None`` for a non-creature scope.
 
@@ -530,7 +560,11 @@ def _simple_scope(words: list[str]) -> Optional[_Scope]:
         # away from creatures the way a bare "Artifacts you control" would.
         if len(prefix) == 1 and prefix[0] in (CARD_TYPE_WORDS - {"creature"}):
             return _Scope(None, tokens, colors, card_type=prefix[0], attacking=attacking, filt=filt)
-        sub = singularize(" ".join(prefix))
+        if len(prefix) > 1:
+            return _stacked_subtype_scope(prefix, tokens, colors, attacking, filt)
+        sub = _scope_subtype(prefix[0])
+        if isinstance(sub, _Scope):  # a collective term ("outlaw creatures"): its members are one union filter
+            return _with_scope_flags(sub, tokens, colors, attacking, filt)
     elif len(words) == 1:
         # "Commanders you control" — a designation, not a creature type, and
         # not limited to creatures (a planeswalker can be a commander).
@@ -545,7 +579,9 @@ def _simple_scope(words: list[str]) -> Optional[_Scope]:
             # type (RULE 205.3m), so this must not be guessed as a creature scope.
             return _Scope(land_type.capitalize(), tokens, colors, attacking=attacking, filt=filt,
                           subtype_card_type="land")
-        sub = singularize(words[0])
+        sub = _scope_subtype(words[0])
+        if isinstance(sub, _Scope):
+            return _with_scope_flags(sub, tokens, colors, attacking, filt)
         # A *bare* artifact-subtype word ("Vehicles [you control]") is never
         # a creature scope — unlike the "<word> creatures" branch above
         # (RULE 205.2b's "Vehicle creatures", genuinely creature-scoped,

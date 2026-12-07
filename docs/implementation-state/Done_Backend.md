@@ -6254,6 +6254,44 @@ The look count also accepts an `effect_amounts` operand measured at resolution.
 - **Why:** a MODELED verdict promises the card binds. The invariant test `test_every_modeled_card_binds_including_nested_effects` (full-cache tier, ~50s) binds every MODELED face and Room door, and builds the nested bodies of composite effects (`pay_cost_then`, `bind`, `optional`, …) that the composition layer otherwise builds only at resolve time. `REPLACEMENT_CLAUSE_EFFECT_TYPES` is a parser-side copy, because the parser must not import `game/`; a test pins it against both registries and against the types `replacements.py` emits. No verdict changed (+0 / −0); each fixed card is executed on a real engine in the same test file.
 - **Files:** `parser/oracle/catalogue/replacements.py`, `parser/oracle/segmenter.py`, `parser/oracle/spec.py`, `game/effects/registry.py`. Tests: `tests/test_bug12_modeled_cards_bind.py`.
 
+### MODELED claims name only real subtypes (BUG-92, PARSER_VERSION 1165–1167)
+
+- **What:** a walk of every MODELED spec at v1164 found about 40 cards whose subtype-valued params named no
+  subtype, so their filters bound and matched nothing. `parser/oracle/subtype_forms.py` is now the one
+  subtype reader: plural spellings are generated forward from the CR vocabulary (`subtype_vocabulary.SUBTYPES`
+  plus `creature_types.CREATURE_SUBTYPES`; Mice → Mouse, Allies → Ally, Oxen → Ox, Pegasi → Pegasus), never
+  stripped; the collective term Outlaw expands to its five members (RULE 205.3m). Fixes in the shared grammar:
+  soulbond "both creatures …" is the `paired_with_reference` pair selector (RULE 702.94b, 11 cards); scope nouns
+  go through the vocabulary (`object_scope.parse_scope`: "Eldrazi Spawn" is an intersection, "blocking" a combat
+  status); "You have shroud" is the player static `player_shroud` (RULE 702.18b, it also stops the player's own
+  spells); "regenerate target artifact" is an artifact target; "attacking nontoken creature" a `nontoken`
+  criterion; a card type among a token's words is a type flag (Forest Dryad *land creature* tokens are Land
+  Creatures with `is_land`, `token_database.synthesize_token_card`, so Forest gives the intrinsic {T}: Add {G},
+  RULE 305.6); a copy's "in addition to its other creature types" reads through the type-addition grammar
+  (Mirror Room). Protection qualities share the check: `combat._quality_matches_type` resolves creature types
+  through the vocabulary instead of stripping "s" (Elves, Wolves, Cyclopes now match), and "multicolored" /
+  "monocolored" are judged by colour count (RULE 105.2c). A hand-authored data error surfaced by the check was
+  fixed (Commence the Endgame: `Zombies` → `Zombie`).
+- **Why:** MODELED is a claim (§9 rule 6). A value outside the vocabulary now fails closed twice: the gate
+  leaves the clause unclaimed (`gate.spec_subtype_violations`) and `AbilitySpec.validate()` raises
+  (`AbilitySpec.subtype_violations`). A token's own defining creature type (Windmill Slam, Gorilla Tactics) stays
+  accepted in `create_token.subtypes`, since the card text defines it; three condition kinds that read card-type
+  words under a key named `subtype` are tolerated by kind until ENG-70 renames the key.
+- **Withdrawn false claims (16):** Hish of the Snake Cult and Lord of Atlanta (Naga, Playtest: no CR subtype);
+  14 cards with protection from a quality the engine does not judge, routed to PAR-337 by EDHREC rank (Emrakul,
+  the World Anew, Reaver Titan, Geyadrone Dihada, …). Coverage 27,733 → 27,717 / 35,444, Commander-legal
+  27,167 → 27,159 / 32,595.
+- **Model counts (§9 baseline v1164 → v1167):** registered effect types 807 → 808 (`player_shroud`, ISA static
+  beside `player_hexproof`; ENG-73 merges the two into one player-keyword type); handler rows 1,081 → 1,081;
+  distinct param keys 788 → 788 (`is_land` already existed, `nontoken` lives inside target criteria); no new
+  target kinds.
+- **Files:** `parser/oracle/subtype_forms.py`, `parser/oracle/spec.py`, `parser/oracle/gate.py`,
+  `catalogue/static_rows/{object_scope,enter_choices,rows_attached,rows_grants,cost_patterns}.py`,
+  `catalogue/effect_rows/{shared,tokens_animate_misc,damage_copy,destroy_exile_counter}.py`,
+  `catalogue/{keywords,subgrammars,characteristic_phrase}.py`, `game/combat.py`, `game/continuous.py`,
+  `game/targeting.py`, `services/token_database.py`. Tests: `tests/test_bug92_subtype_values.py` (one executed
+  card per class; the full-cache invariant `test_every_modeled_spec_names_only_real_subtypes`).
+
 ### The atom inventory (ENG-34, `14_` S0)
 
 - **What:** `game/isa.py` — a CR-derived instruction set (**106** operations:

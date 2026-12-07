@@ -941,6 +941,10 @@ class AbilitySpec:
         if not isinstance(self.rebound, bool):
             raise SpecValidationError("'rebound' must be a bool")
 
+        violations = self.subtype_violations()
+        if violations:
+            raise SpecValidationError(f"subtype value outside the subtype vocabulary: {violations[:3]!r}")
+
         if self.ability_kind == "triggered":
             if not self.trigger or "event" not in self.trigger:
                 raise SpecValidationError("triggered ability needs a trigger with an 'event'")
@@ -951,6 +955,19 @@ class AbilitySpec:
             self._clamp_params(self.keyword)  # clamp an integer "n" the same way
 
         return self
+
+    def subtype_violations(self) -> list[tuple[str, Any]]:
+        """BUG-92: every subtype-valued param of this ability whose value names no subtype (CR 205.3 vocabulary).
+
+        One check for both fail-closed places: `validate` raises on it, and the coverage gate leaves the clause
+        unclaimed (`gate.spec_subtype_violations`), so a card is never `MODELED` through a filter that matches nothing."""
+        from .subtype_forms import impossible_subtype_values  # function-scoped: the vocabulary imports this package
+
+        from .subtype_forms import impossible_protection_qualities  # function-scoped, as above
+
+        nodes = [self.effects, self.modes, self.trigger, self.cost, self.target, self.additional_cost, self.keyword]
+        # A protection quality is a creature-type word too ("protection from Elves"), so it shares the check.
+        return impossible_subtype_values(nodes) + impossible_protection_qualities(nodes, self.keyword)
 
     def _validate_modes(self) -> None:
         """Structural check for a modal ``modes`` block (RULE 700.2).

@@ -9,7 +9,7 @@ from ...spec import EffectSpec, ParserProvenance
 from ..counters import ENTER_COUNTER_CHOICE_RE, parse_counter_choice_items
 from ..characteristic_phrase import KEYWORD_WORDS
 from ..clause_hooks import segment_line
-from .object_scope import and_filters, group_selector, parse_scope, scope_color_filter, singularize
+from .object_scope import and_filters, group_selector, parse_scope, scope_color_filter, scoped_group_selector, singularize
 from .combat_restrictions import ATTACHED_SUBJECT_PATTERN
 from .granted_abilities import type_addition_params
 
@@ -473,7 +473,18 @@ def attached_untap_other_players(m: re.Match[str]) -> list[EffectSpec]:
 # Every real card in the pool grants a **quoted** ability this way, but the
 # bare-keyword and anthem forms are written out too so the scope isn't a
 # special case of one grant family.
-_SOULBOND_SUBJECT = r"each of (?:those|these) creatures"
+#: "Both creatures" is the Innistrad-block wording of the same pair (Silverblade Paladin, Wingcrafter); it is a pair
+#: subject, never a creature subtype (BUG-92).
+_SOULBOND_SUBJECT = r"(?:each of (?:those|these) creatures|both creatures)"
+SOULBOND_PAIR_SUBJECT_RE = re.compile(_SOULBOND_SUBJECT, re.IGNORECASE)
+
+
+def soulbond_pair_selector() -> dict:
+    """RULE 702.94b: "each of those creatures" / "both creatures" -- the source and its soulbond partner, only while the
+    pair holds."""
+    return scoped_group_selector("any", {"paired_with_reference": True})
+
+
 SOULBOND_QUOTED_GRANT_RE = re.compile(
     rf'{_SOULBOND_SUBJECT} has "(?P<inner>.+)"', re.IGNORECASE | re.DOTALL
 )

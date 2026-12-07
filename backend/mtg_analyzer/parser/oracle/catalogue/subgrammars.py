@@ -128,6 +128,8 @@ SCOPE_ADJECTIVES: dict[str, dict] = {
     "nonattacking": {"attacking": False},
     # RULE 509.1: the negation of "blocking" (never a subtype called "Blocking").
     "nonblocking": {"blocking": False},
+    # RULE 506.4 / 509.1: a combat status ("blocking creatures you control", Crescendo of War), never a subtype.
+    "blocking": {"blocking": True},
     "commander": {"is_commander": True},
     # RULE 700.6: legendary supertype, artifact card type or Saga subtype.
     "historic": {"any_of": [{"legendary": True}, {"card_type": "artifact"}, {"subtype": "Saga"}]},

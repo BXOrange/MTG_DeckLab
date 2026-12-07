@@ -444,7 +444,7 @@ def selector_devotion_builder(effect_type: str):
     return build
 
 
-def split_token_mid_words(mid: str) -> tuple[list[str], list[str], bool]:
+def split_token_mid_words(mid: str, land_flag: bool = False) -> tuple[list[str], list[str], bool]:
     """A created token's "<mid>" description words (everything between its
     P/T and "creature token") → ``(colors, subtypes, is_artifact)``.
 
@@ -470,9 +470,16 @@ def split_token_mid_words(mid: str) -> tuple[list[str], list[str], bool]:
             is_artifact = True
         elif word in _TOKEN_NOISE_WORDS:
             continue
+        elif word == "land" and land_flag:
+            continue  # BUG-92: a card type, carried by the caller's `is_land` flag (`mid_names_land`), never a subtype
         else:
             subtypes.append(word.capitalize())
     return colors, subtypes, is_artifact
+
+
+def mid_names_land(mid: str) -> bool:
+    """Whether a token's "<mid>" words name the Land card type ("Forest Dryad **land** creature token", RULE 205.2a)."""
+    return "land" in mid.split()
 
 
 def xx_token_mid_params(mid: str, kw: Optional[str]) -> Optional[dict]:
@@ -481,7 +488,7 @@ def xx_token_mid_params(mid: str, kw: Optional[str]) -> Optional[dict]:
     `_inline_create_token_params` uses for a literal-stats token, factored
     out since neither of the two X/X handlers below share that function's
     other (count/tapped/legendary) groups."""
-    colors, subtypes, is_artifact = split_token_mid_words(mid)
+    colors, subtypes, is_artifact = split_token_mid_words(mid, land_flag=True)
     keywords: list[str] = []
     if kw:
         parsed = token_keywords(kw)
@@ -489,6 +496,8 @@ def xx_token_mid_params(mid: str, kw: Optional[str]) -> Optional[dict]:
             return None
         keywords = parsed
     params: dict = {"colors": colors, "subtypes": subtypes, "keywords": keywords}
+    if mid_names_land(mid):
+        params["is_land"] = True
     if is_artifact:
         params["is_artifact"] = True
     if subtypes:

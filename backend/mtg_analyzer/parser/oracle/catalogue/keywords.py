@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Optional
 
-from ..spec import AbilitySpec, ParserProvenance
+from ..spec import AbilitySpec, ParserProvenance, SpecValidationError
 from .subgrammars import COLOR_LETTERS
 from .cost_text import scan_cost_text
 from .levels import leveler_base_text
@@ -942,6 +942,13 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
             raw_text=_clause_for(text, kdef.display),
             parser=ParserProvenance(version="1", source=f"rule:{kdef.rule}"),
         )
-        specs.append(spec.validate())
+        try:
+            specs.append(spec.validate())
+        except SpecValidationError:
+            if not spec.subtype_violations():
+                raise
+            # BUG-92: "protection from <a quality nothing judges>" is kept so the coverage gate can leave the line
+            # unclaimed (`gate.spec_subtype_violations`) instead of crashing the parse.
+            specs.append(spec)
 
     return specs

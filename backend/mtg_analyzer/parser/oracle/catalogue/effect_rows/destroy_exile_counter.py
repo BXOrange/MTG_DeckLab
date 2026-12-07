@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from typing import Optional
+from ...subtype_forms import singular_subtype
 from ..clause_hooks import match_clause, parse_effect_body
 from ..clause_primitives import split_keywords_with_parametric
 from ..object_phrase import conditional_object_specs
@@ -538,7 +539,8 @@ def _mass_group(m: re.Match[str], reading: ClauseReading) -> Optional[list[Effec
 
 def _regenerate(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     kind = resolve_target_kind(m.group("target"))
-    if not target_kind_allowed(kind, ("creature", "permanent")):
+    # RULE 701.19a: any permanent can be given a regeneration shield ("regenerate target artifact", Loxodon Mender).
+    if not target_kind_allowed(kind, ("creature", "permanent", "artifact")):
         return None
     return [EffectSpec("regenerate", {"target_kind": kind})]
 
@@ -572,19 +574,21 @@ _REGENERATE_ANOTHER_TARGET_RE = compile_clause(r"regenerate another target (?P<s
 _REGENERATE_TARGET_SUBTYPE_RE = compile_clause(r"regenerate target (?P<subtype>[a-z]+)")
 
 
-def _regenerate_another_target(m: re.Match[str]) -> list[EffectSpec]:
+def _regenerate_another_target(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    subtype = singular_subtype(m.group("subtype"))  # BUG-92: a word outside the subtype vocabulary is no filter
+    if subtype is None:
+        return None
     return [EffectSpec("regenerate", {
         "target_kind": "creature",
-        "creature_filter": {"subtype": m.group("subtype").capitalize()},
+        "creature_filter": {"subtype": subtype.capitalize()},
     })]
 
 
 def _regenerate_target_subtype(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    subtype = m.group("subtype").lower()
-    # The broader subtype grammar is tried before the ordinary target row;
-    # main type nouns must fall through to that row, never become a fictional
-    # creature subtype such as "Creature".
-    if subtype in {"creature", "permanent"}:
+    # The broader subtype grammar is tried before the ordinary target row; main type nouns ("creature", "artifact")
+    # are no vocabulary subtype, so they fall through to that row (BUG-92) and never become a fictional subtype.
+    subtype = singular_subtype(m.group("subtype"))
+    if subtype is None:
         return None
     return [EffectSpec("regenerate", {
         "target_kind": "creature",

@@ -89,7 +89,7 @@ _ATTACH_KEYWORDS = frozenset({"equip", "fortify", "reconfigure"})
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1164"
+PARSER_VERSION = "1167"
 
 
 def parser_source_hash() -> str:
@@ -1646,6 +1646,11 @@ def _referent_bounds_announceable_ok(spec: AbilitySpec) -> bool:
     return not violates([spec.effects, spec.modes], False)
 
 
+def spec_subtype_violations(spec: AbilitySpec) -> list:
+    """BUG-92: the impossible subtype values of ``spec`` (see `AbilitySpec.subtype_violations`); empty when sound."""
+    return spec.subtype_violations()
+
+
 def _sacrificed_mv_filter_ok(spec: AbilitySpec) -> bool:
     """RULE 608.2h: the `exact_mana_value: "sacrificed_cost"` filter reads the creature the ability's own cost sacrificed,
     so it is claimed only on an activated ability whose cost text sacrifices; anywhere else it would measure nothing."""
@@ -2841,6 +2846,11 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
         if not _action_limit_ok(spec):
             all_claimed = False
             unclaimed.append(spec.raw_text)
+        # BUG-92: a subtype-valued param naming no subtype ("Both", "You", "Allie") binds and matches nothing, so the
+        # clause is not claimed (§9 rule 3: categorical values come from the vocabulary, never from a captured word).
+        if spec_subtype_violations(spec):
+            all_claimed = False
+            unclaimed.append(spec.raw_text)
         if not _becomes_x_antecedent_ok(spec, card):
             all_claimed = False
             unclaimed.append(spec.raw_text)
@@ -2853,6 +2863,9 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
     # equip), so the card would be MODELED with its equip silently missing. Keep the claim and the binder in agreement.
     for kw_spec in keyword_specs:
         kw = kw_spec.keyword or {}
+        if spec_subtype_violations(kw_spec):  # BUG-92: "protection from <quality>" nothing can judge claims no protection
+            all_claimed = False
+            unclaimed.append(kw_spec.raw_text)
         # Scryfall lists a DFC's keywords across both faces; only a keyword printed on this face's own text must bind.
         if kw.get("name") in _ATTACH_KEYWORDS and not kw.get("cost") and re.search(
             rf"\b{kw['name']}\b", raw, re.IGNORECASE

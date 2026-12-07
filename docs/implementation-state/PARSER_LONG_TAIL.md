@@ -14,10 +14,9 @@ PAR-12. Parser recognition alone is not proof of gameplay support.
 
 ## Where coverage stands
 
-Measured on 2026-12-05 in the isolated cache at PARSER_VERSION 1157,
-including hand-authored cards, coverage is **27,639 / 35,444 (78.0%)**.
-Commander-legal coverage is **27,074 / 32,595 (83.1%)**.
-On the same pool, v1157 supports 34 more cards than v1154 with zero losses.
+Measured on 2026-12-07 at PARSER_VERSION 1167 (`coverage_report.py --no-db`),
+including hand-authored cards, coverage is **27,717 / 35,444 (78.2%)**.
+Commander-legal coverage is **27,159 / 32,595 (83.3%)**.
 
 Full-cache axis scan on 2026-11-16 at PARSER_VERSION 912 (`find_fragments.py --all-cards --axes`):
 **8,875 open cards / 13,777 open sentences** of 35,493 (25,281 covered, 1,337 permanently

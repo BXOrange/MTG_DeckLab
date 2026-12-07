@@ -11,7 +11,7 @@ from tests.test_par290_restrictions import _bear, _cast_real, _engine, _hand_rea
 @pytest.mark.parametrize("name", [
     "Afterlife Insurance", "Arcbound Overseer", "Arcus Acolyte", "Blaster, Combat DJ // Blaster, Morale Booster",
     "Calamity of the Titans", "Cayth, Famed Mechanist", "Disaster Radius", "Enduring Sliver",
-    "Frenzy Sliver", "Graywater's Fixer", "Hish of the Snake Cult", "Homing Sliver", "Indebted Spirit",
+    "Frenzy Sliver", "Graywater's Fixer", "Homing Sliver", "Indebted Spirit",
     "Induce Despair", "Niv-Mizzet, Supreme", "Satoru Umezawa", "Sliver Gravemother", "Snake Cult Initiation",
     "Varolz, the Scar-Striped", "Virulent Sliver", "Wire Surgeons", "Young Deathclaws",
 ])

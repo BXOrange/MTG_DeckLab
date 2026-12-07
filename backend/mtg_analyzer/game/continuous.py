@@ -4901,6 +4901,18 @@ def player_has_hexproof(state: "GameState", player_id: str) -> bool:
     )
 
 
+def player_has_shroud(state: "GameState", player_id: str) -> bool:
+    """RULE 702.18b for a *player*: "You have shroud." (Ivory Mask, True Believer, Solitary Confinement) -- true while
+    a `player_shroud` static controlled by ``player_id`` is on the battlefield. Unlike hexproof (RULE 702.11b) it also
+    stops the player's own spells and abilities, and no "as though it didn't have hexproof" permission lifts it. Read
+    live by `targeting.legal_targets`, not a RULE 613 layer."""
+    return any(
+        ability.layer == "player_shroud"
+        and getattr(ability.source, "controller_id", None) == player_id
+        for ability in _battlefield_static_abilities(state)
+    )
+
+
 def hexproof_ignored_for(state: "GameState", controller_id: Optional[str], target: Any) -> bool:
     """RULE 702.11b + 609.4: whether spells and abilities ``controller_id`` controls may target ``target`` (an opponent's
     player or permanent) "as though it didn't have hexproof" (Glaring Spotlight, Kaya, Bane of the Dead, Detection Tower).
@@ -5506,6 +5518,8 @@ def _obj_matches_target_criteria(
     if crit.pop("legendary", False) and not obj.is_legendary:
         return False
     if crit.pop("is_token", False) and not getattr(obj, "is_token", False):
+        return False
+    if crit.pop("nontoken", False) and getattr(obj, "is_token", False):  # RULE 111.9: "an attacking nontoken creature"
         return False
     controller = crit.pop("controller", None)
     if controller == "source_controller" and (
@@ -7790,7 +7804,7 @@ _NON_RULE_613_LAYERS: frozenset[str] = frozenset(
      "uncast_creature_entry_exile",
      "mana_multiplier", "mana_type_override", "skip_step", "search_redirect",
      "cost_restriction", "life_gain_prohibition",
-     "damage_prevention_prohibition", "global_wither", "attack_tax", "block_tax", "cant_lose_game", "opponents_cant_win", "player_hexproof", "hexproof_ignored",
+     "damage_prevention_prohibition", "global_wither", "attack_tax", "block_tax", "cant_lose_game", "opponents_cant_win", "player_hexproof", "player_shroud", "hexproof_ignored",
      "mana_wildcard", "retain_mana", "unspent_mana_colorless", "spell_help_pay_grant", "entry_counters_self", "counter_placement_prohibition", "sacrifice_prohibition"}
 )
 

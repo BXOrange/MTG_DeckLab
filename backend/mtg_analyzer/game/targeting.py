@@ -2171,7 +2171,8 @@ def legal_targets(
     found = [
         t for t in found
         if "player_id" not in t or (
-            (t["player_id"] == controller_id or not continuous.player_has_hexproof(state, t["player_id"])
+            not continuous.player_has_shroud(state, t["player_id"])  # RULE 702.18b: stops its own controller too
+            and (t["player_id"] == controller_id or not continuous.player_has_hexproof(state, t["player_id"])
              # RULE 609.4: Kaya / Detection Tower let this controller's spells and abilities ignore it
              or continuous.hexproof_ignored_for(state, controller_id, state.player_by_id(t["player_id"])))
             and not continuous.player_protected_from_source(state, state.player_by_id(t["player_id"]), source)

@@ -22,8 +22,12 @@ _BIG_THREE = ("segmenter", "catalogue.handlers", "catalogue.static_handlers")
 _ROW_FORBIDDEN = ("segmenter", "catalogue.handlers")
 
 #: A function-scoped or private import between parser modules needs a one-line justification here.
-#: Empty on purpose: the cycle is broken by `clause_hooks`, not by deferred imports.
-_ALLOWED_FUNCTION_SCOPED: dict[tuple[str, str], str] = {}
+#: Nearly empty on purpose: the cycle is broken by `clause_hooks`, not by deferred imports.
+_ALLOWED_FUNCTION_SCOPED: dict[tuple[str, str], str] = {
+    # BUG-92: `AbilitySpec.validate` checks subtype values against the generated vocabulary, which lives in the
+    # `catalogue` package, whose `__init__` imports `keywords`, which imports `spec`.
+    ("spec", "subtype_forms"): "validate() needs the subtype vocabulary that sits above spec in the import graph",
+}
 _ALLOWED_PRIVATE: dict[tuple[str, str, str], str] = {}
 
 

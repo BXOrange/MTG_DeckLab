@@ -67,6 +67,7 @@ from .enter_choices import (
     SOULBOND_ANTHEM_RE,
     SOULBOND_GRANT_RE,
     SOULBOND_QUOTED_GRANT_RE,
+    soulbond_pair_selector,
     attached_untap_other_players,
     chosen_type_group_affects,
     type_addition_plural_words,
@@ -128,11 +129,6 @@ def static_group_chosen_type(ctx: StaticContext) -> StaticResult:
     return None
 
 
-def _soulbond_pair() -> dict:
-    """RULE 702.94b: "each of those creatures" -- the source and its soulbond partner, only while the pair holds."""
-    return scoped_group_selector("any", {"paired_with_reference": True})
-
-
 def _owned_commander_creatures() -> dict:
     """"Commander creatures you own" (RULE 903.3): ownership, not control, so a stolen commander still counts."""
     return scoped_group_selector("any", {"card_type": "creature", "is_commander": True, "owned_by_you": True})
@@ -167,7 +163,7 @@ def static_soulbond_quoted_grant(ctx: StaticContext) -> StaticResult:
         if grants is None:
             return DECLINE
         for g in grants:
-            g.params["affects"] = _soulbond_pair()
+            g.params["affects"] = soulbond_pair_selector()
         return claim(grants)
     return None
 
@@ -178,13 +174,13 @@ def static_soulbond_anthem(ctx: StaticContext) -> StaticResult:
     if m is not None:
         specs = [EffectSpec("anthem", {"power": int(m.group("p")),
                                        "toughness": int(m.group("t")),
-                                       "affects": _soulbond_pair()})]
+                                       "affects": soulbond_pair_selector()})]
         if m.group("kw"):
             keywords = flag_keywords(m.group("kw"))
             if keywords is None:
                 return DECLINE
             specs.append(EffectSpec("grant_keyword",
-                                    {"keywords": keywords, "affects": _soulbond_pair()}))
+                                    {"keywords": keywords, "affects": soulbond_pair_selector()}))
         return claim(specs)
     return None
 
@@ -196,7 +192,7 @@ def static_soulbond_grant(ctx: StaticContext) -> StaticResult:
         keywords = flag_keywords(m.group("kw"))
         if keywords is None:
             return DECLINE
-        return [EffectSpec("grant_keyword", {"keywords": keywords, "affects": _soulbond_pair()})]
+        return [EffectSpec("grant_keyword", {"keywords": keywords, "affects": soulbond_pair_selector()})]
     return None
 
 
@@ -696,6 +692,10 @@ def static_grant(ctx: StaticContext) -> StaticResult:
         # RULE 702.11b (PAR-298): the PLAYER has hexproof (Leyline of Sanctity), not a creature "You" (the grant scope
         # would otherwise read "you" as a creature subtype and silently grant nothing).
         return [EffectSpec("player_hexproof", {})]
+    if re.fullmatch(r"you have shroud\.?", text):
+        # RULE 702.18b (BUG-92): the PLAYER has shroud (Ivory Mask, True Believer, Solitary Confinement), not a creature
+        # subtype "You"; unlike hexproof it also stops the player's own spells and abilities.
+        return [EffectSpec("player_shroud", {})]
     m = GRANT_RE.fullmatch(text)
     if m is not None:
         if not qualifier_ok(m):

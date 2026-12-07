@@ -5283,6 +5283,12 @@ EffectRegistry.register(
     lambda p: StaticAbility("player_hexproof", affects="self", params={}),
 )
 EffectRegistry.register(
+    # "You have shroud." (Ivory Mask, True Believer, Solitary Confinement; RULE 702.18b) -- read by
+    # `continuous.player_has_shroud`, the player-subject sibling of `player_hexproof` that also stops its controller.
+    "player_shroud",
+    lambda p: StaticAbility("player_shroud", affects="self", params={}),
+)
+EffectRegistry.register(
     # "Skip your draw step." (MEC-38, Necropotence) — consulted directly by
     # `RulesEngine.should_skip_step` via `continuous.skipped_steps_for`,
     # the same "not a RULE 613 layer, read live off the battlefield" shape

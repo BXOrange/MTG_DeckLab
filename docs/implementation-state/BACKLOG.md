@@ -83,8 +83,12 @@ PAR-335 are closed; the §9 rules stay.
   through the vocabulary (Mice → Mouse, Allies → Ally, Oxen → Ox), never by suffix stripping. Inventory the
   categorical keys first (`subtype`, `subtypes`, `keywords`, `kind`, `colors`, `card_type`, …, including
   nested `affects.filter` and `creature_filter`). `AbilitySpec.validate()` rejects a value outside its
-  vocabulary (fail-closed). BUG-92 builds the subtype half; this ticket generalizes it. Exit: a full-cache
-  invariant test over every MODELED spec; a zero-loss diff apart from withdrawn false claims, each listed.
+  vocabulary (fail-closed). BUG-92 built the subtype half (`parser/oracle/subtype_forms.py`,
+  `AbilitySpec.subtype_violations`, protection qualities included); this ticket generalizes it. Rename the
+  `subtype` key of the condition kinds `control_legendary_subtype`, `subtype_in_graveyard` and
+  `another_subtype_entered_this_turn`, which carry card-type words and are tolerated by kind in
+  `subtype_forms.subtype_value_ok`. Exit: a full-cache invariant test over every MODELED spec; a zero-loss diff
+  apart from withdrawn false claims, each listed.
 - **ENG-71 · Typed parameter frames per effect type (S0b, part 2).** `EffectSpec.params` is an untyped dict
   (v1164: 788 distinct keys on 416 emitted types, 210 keys used by a single card, 573 by a single type);
   `validate()` checks structure and 14 magnitude keys only, and a key the effect does not read is dropped
@@ -119,7 +123,8 @@ PAR-335 are closed; the §9 rules stay.
     `game/effects/` instead of behind `game/card_catalogue/`. Every `PARSER_VERSION_HISTORY.md` entry records
     the handler-row, effect-type and param-key counts.
   - **Consolidation:** collapse aliases that only parameterize their instruction into params, largest first:
-    `create_continuous_effect` 84, `move_object` 51, `exile` 39, `copy_object` 26. Move card-named runtime
+    `create_continuous_effect` 84, `move_object` 51, `exile` 39, `copy_object` 26; the player-keyword statics
+    `player_hexproof` and `player_shroud` (BUG-92) into one type with a `keywords` param. Move card-named runtime
     modules (`blitzwing.py`, `megatron.py`, `optimus_prime.py`, `flamewar.py`, `dragon_brothers.py`, …)
     behind the catalogue. Retired type names stay accepted as aliases until no spec emits them.
   - **Exit:** type and row counts are reported and below the baseline; zero-loss diff.
@@ -185,6 +190,17 @@ order the work. Order follows the priority directive above, and PAR-335 rewrites
   Sizing: the v1164 full-pool scan joined with `edhrec_rank` (PAR-335's bucket report once it exists). Cluster
   with `parser_probe.py blocked`, build shared axes first, hand-author verified singletons, and re-measure the
   bucket after each milestone. No new effect types or param keys before ENG-71 is closed.
+- **PAR-337 · Protection from qualities the engine cannot judge.** BUG-92 (v1166) made a protection quality
+  outside the judged vocabulary (`subtype_forms.protection_quality_ok`) fail closed and withdrew 14 cards
+  whose protection matched nothing. Build each quality as a predicate in `combat.protection_qualities_cover`
+  plus its vocabulary entry, by EDHREC rank: spells / colored spells / instant spells and permanents cast
+  this turn (Emrakul, the World Anew 2,417; Emrakul, the Aeons Torn; Devoted Caretaker), mana value N or
+  less / greater (Reaver Titan 3,117; Mistmeadow Skulk), permanents with a counter kind (Geyadrone Dihada),
+  a supertype or type-qualified creature quality (Sigrid, God-Favored: God creatures; Tsabo Tavoc: legendary
+  creatures; Harbinger of Spring: non-Spirit creatures; Ronom Hulk: snow), Frenemy of the Guildpact
+  (enemy-colored multicolored). Un-set qualities (Frazzled Editor, Knight of the Kitchen Sink, Louvaq, the
+  Aberrant, Proper Laboratory Attire) only if they fall out of a shared predicate. Qualities are values of the
+  existing `protections` key; no new key.
 
 Single-axis packages (one missing building block; the rest of the sentence already claims):
 
@@ -254,31 +270,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
-- **BUG-92 · MODELED cards with impossible subtype values do nothing.** A full-pool audit at v1164 checked
-  every subtype-valued param of every MODELED spec against the CR subtype vocabulary
-  (`catalogue/subtype_vocabulary.SUBTYPES`, `models/cards/creature_types.CREATURE_SUBTYPES`). About 35 cards
-  name a subtype that does not exist, so the static binds and matches no object. Classes:
-  - Soulbond "both creatures have/get …" read as subtype `Both`: Silverblade Paladin, Lightning Mauler,
-    Nearheath Pilgrim, Elgaud Shieldmate, Hanweir Lancer, Nightshade Peddler, Pathbreaker Wurm, Spectral
-    Gateguards, Diregraf Escort, Geist Trappers and one more.
-  - "You have shroud" read as subtype `You`: Solitary Confinement, Ivory Mask, True Believer. The v1162
-    `player_hexproof` fix covered hexproof only.
-  - Suffix-stripped plurals: `Mice` (Mabel, Heir to Cragflame); `Allie` (Sokka, Tenacious Tactician; Sokka's
-    Charge; Allied Teamwork); `Pegasu` (Archon of Sun's Grace, EDHREC 1,269); `Oxen` (Ox Drover); `Armie`
-    (Great Goblin, Foul-Hearted); `Detectif` (Private Eye); `Heroe`.
-  - A batch word or card type in the subtype slot: `Outlaw` (At Knifepoint, Hellspur Posse Boss; the
-    Assassin / Mercenary / Pirate / Rogue / Warlock batch); `Artifact` (Loxodon Mender, Metallurgeon, Pteron
-    Ghost); `Battle` (Invasion Specialist); `Eldrazi spawn` as one subtype (Broodwarden).
-  - Pronouns and adjectives: `It` (Family's Favor), `Those` (Open into Wonder), `Blocking` (Crescendo of
-    War), `nontoken` (Uneasy Partings).
-  - Check, do not assume: `Gorilla` (Gorilla Tactics), `Naga` (Hish of the Snake Cult), `Playtest` (Lord of
-    Atlanta), `Windmill`, `Scrap` (The Crafter), `Stained` / `Glass` (Sagrada Familiar).
-
-  Fix each class in the shared grammar: a pair subject for soulbond, player-subject grants, singularization
-  through the vocabulary, batch-word expansion, structural type words. Add a full-cache invariant test that
-  every subtype value of a MODELED spec is in the vocabulary, plus a fail-closed check in `validate()` for the
-  subtype keys (ENG-70 generalizes it), and execute one real card per class. Reproduce: walk the MODELED specs
-  of `parse_oracle` over the card cache and check `subtype` / `subtypes` / `creature_type(s)` values.
 - **BUG-93 · Clauses with emitted specs still reported unclaimed.** For Excalibur, Sword of Eden (EDHREC
   935), Bloodthorn Flail, Counterflux, Hand of Vecna and Timeline Culler, the parser emits the line's specs
   (Excalibur: `anthem` +10/+0 and `grant_keyword` vigilance on the attached permanent), yet the gate keeps

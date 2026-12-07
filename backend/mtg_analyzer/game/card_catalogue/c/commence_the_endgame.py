@@ -18,7 +18,7 @@ def _commence_the_endgame() -> list[AbilitySpec]:
             {"type": "bind", "params": {
                 "name": "n",
                 "amount": {"kind": "resource", "resource": "hand_size"},
-                "effects": [{"type": "amass", "params": {"subtype": "Zombies", "count": "$n"}}],
+                "effects": [{"type": "amass", "params": {"subtype": "Zombie", "count": "$n"}}],
             }},
         ]})]),
     ]

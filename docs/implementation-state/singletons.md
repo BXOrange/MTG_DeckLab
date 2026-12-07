@@ -897,7 +897,6 @@ Each row was SOLO on the last `parser_probe.py blocked` sizing during PAR-293 (v
 | Crypsis, Spare from Evil, Crown of Awe, Seht's Tiger, Stasis Coffin, Dominaria's Judgment | group or player protection ("creatures your opponents control", "non-Human creatures", conditional colour lists, player protection) | each subject is its own shape |
 | Cliffside Rescuer | "protection from each of your opponents" for a group | needs a player-protection quality on a group grant |
 | Floating Shield, Kabira Evangel | "protection from the chosen color" from an ETB choice | chosen-colour group grant |
-| Devoted Caretaker | "protection from instant spells" | spell-type protection quality |
 | Samite Elder | "protection from each of that permanent's colors" | measured colours of another permanent |
 | Anzrag's Rampage, Emperor of Bones, Coalstoke Gearhulk | "put a creature card exiled this way / with a finality counter onto the battlefield. It gains ..." | the antecedent clause is unclaimed |
 | Orcus, Prince of Undeath | "return up to X target creature cards with total mana value X or less ... They gain haste" | total-mana-value target bound |

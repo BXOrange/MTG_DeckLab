@@ -9,6 +9,7 @@ from ..subgrammars import devotion_selector
 from ..count_phrase import parse_amount_phrase, parse_count_phrase
 from ..clause_hooks import static_effect_specs
 from .object_scope import parse_scope, parse_scope_params
+from .enter_choices import SOULBOND_PAIR_SUBJECT_RE, soulbond_pair_selector
 from .keyword_flags import flag_keywords, flag_keywords_and_ward
 from .granted_abilities import (
     ATTACHED_ANTHEM_PROTECTION_RE,
@@ -109,11 +110,14 @@ def static_group_protection(ctx: StaticContext) -> StaticResult:
     text = ctx.text
     m = GROUP_PROTECTION_RE.fullmatch(text)
     if m is not None:
-        scope = parse_scope(m.group("body"))
-        if scope is None:
-            return DECLINE
         params = protection_params(m.group("quality"))
         if params is None:
+            return DECLINE
+        if SOULBOND_PAIR_SUBJECT_RE.fullmatch(m.group("body")) and not m.group("scope") and not m.group("yours"):
+            # RULE 702.94b: "both creatures" / "each of those creatures" is the soulbond pair, not a creature group.
+            return [EffectSpec("grant_protection_static", {"affects": soulbond_pair_selector(), **params})]
+        scope = parse_scope(m.group("body"))
+        if scope is None:
             return DECLINE
         return [EffectSpec("grant_protection_static", {**parse_scope_params(scope, m), **params})]
     return None

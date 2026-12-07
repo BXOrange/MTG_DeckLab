@@ -69,7 +69,8 @@ def test_trailing_creatures_noun_list_with_commas_and_other():
 def test_a_two_word_type_phrase_stays_an_intersection():
     (effect,) = _effects(_parse("Elf Warrior creatures you control get +1/+1."))
     filt = effect.params["affects"]["filter"]
-    assert filt["subtype"].lower() == "elf warrior" and "subtype_any" not in filt and "any_of" not in filt
+    # BUG-92: two subtype words are two vocabulary subtypes both required, never one invented "Elf warrior" subtype.
+    assert filt["all_of"] == [{"subtype": "Elf"}, {"subtype": "Warrior"}] and "subtype_any" not in filt and "any_of" not in filt
 
 
 @pytest.mark.parametrize("text", [

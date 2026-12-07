@@ -1857,11 +1857,15 @@ def _quality_matches_type(quality: str, card: "Card") -> bool:
     if quality.startswith("mv:"):
         # "protection from each mana value among artifacts you control" (Rebbec) — the source's printed mana value.
         return quality[3:].isdigit() and int(getattr(card, "converted_mana_cost", 0) or 0) == int(quality[3:])
-    singular = quality[:-1] if quality.endswith("s") else quality
-    if not singular:
+    # §9 rule 3: a creature-type quality resolves through the subtype vocabulary ("elves" -> Elf, "wolves" -> Wolf),
+    # never by stripping a trailing "s" off the word.
+    from ..parser.oracle.subtype_forms import subtype_set  # function-scoped: the parser vocabulary is a leaf
+
+    wanted = subtype_set(quality)
+    if not wanted:
         return False
-    _, _, subtypes = card.type_line.lower().partition("—")
-    return singular in subtypes
+    _, _, subtype_text = card.type_line.lower().partition("—")
+    return any(sub in subtype_text.split() for sub in wanted)
 
 
 def is_protected_from(
@@ -1922,6 +1926,11 @@ def protection_qualities_cover(quals: "frozenset[str] | set[str]", source: "Game
     if "creatures" in quals and getattr(source, "is_creature", False):
         return True
     if "all_colors" in quals and source_colors:
+        return True
+    # RULE 105.2c / 702.16: "protection from multicolored" / "monocolored" is judged by how many colours the source has.
+    if "multicolored" in quals and len(source_colors) >= 2:
+        return True
+    if "monocolored" in quals and len(source_colors) == 1:
         return True
     # "Protection from colorless" (Giver of Runes) — a source with no colours.
     if "colorless" in quals and not source_colors:

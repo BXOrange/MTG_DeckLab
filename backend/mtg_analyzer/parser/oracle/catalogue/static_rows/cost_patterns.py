@@ -7,6 +7,7 @@ from typing import Optional
 from ..subgrammars import COLOR_LETTERS, COUNT
 from ..count_phrase import parse_count_phrase
 from .anthem_patterns import CARD_TYPE_WORDS
+from ...subtype_forms import singular_subtype
 from .object_scope import singularize
 
 # "Activated abilities of <type>[s] can't be activated."  (RULE 602 prohibition,
@@ -399,7 +400,7 @@ def targets_reduction_criteria(cond: str) -> "dict | None":
         crit["is_token"] = True
         words = words[:-1]
 
-    flags = {"tapped", "attacking", "blocking", "legendary"}
+    flags = {"tapped", "attacking", "blocking", "legendary", "nontoken"}
     while words and words[0] in flags:
         w = words.pop(0)
         crit["tapped" if w == "tapped" else w] = True
@@ -430,10 +431,14 @@ def targets_reduction_criteria(cond: str) -> "dict | None":
         parts = [p for p in subs.split(" or ") if p]
         if any(not p.isalpha() for p in parts):
             return None  # a stray "+1/+1 counter" etc. — fail closed
+        # BUG-92: every part is a vocabulary subtype (singular), never a captured word
+        resolved = [singular_subtype(p) for p in parts]
+        if any(r is None for r in resolved):
+            return None
         if len(parts) > 1:
-            crit["subtype_any"] = parts
+            crit["subtype_any"] = resolved
         else:
-            crit["subtype"] = parts[0]
+            crit["subtype"] = resolved[0]
 
     # A discount gated on nothing (bare "a permanent") is a no-op; a lone
     # ``controller`` scope is real (This Town Ain't Big Enough).

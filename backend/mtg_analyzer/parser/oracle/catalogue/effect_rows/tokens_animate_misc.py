@@ -48,6 +48,7 @@ from .shared import (
     NAMED_TOKEN_WORDS,
     optional_param,
     SELF_SUBJECT,
+    mid_names_land,
     split_token_mid_words,
     token_keywords,
     xx_token_mid_params,
@@ -122,7 +123,7 @@ def _inline_create_token_params(m: re.Match[str]) -> Optional[dict]:
     grammar (``p``/``t``/``mid``/``kw``/``n``/``tapped``/``legendary``/``who``
     groups) — factored out of `_create_token` so `_create_token_and_attach`
     can build the same params for its own, differently-wrapped clause."""
-    colors, subtypes, is_artifact = split_token_mid_words(m.group("mid") or "")
+    colors, subtypes, is_artifact = split_token_mid_words(m.group("mid") or "", land_flag=True)
     keywords: list[str] = []
     parametric_keywords: list[dict[str, object]] = []
     protection_text = ""
@@ -168,6 +169,8 @@ def _inline_create_token_params(m: re.Match[str]) -> Optional[dict]:
         params["colors"] = list(_ALL_COLORS)
     if is_artifact:
         params["is_artifact"] = True
+    if mid_names_land(m.group("mid") or ""):
+        params["is_land"] = True
     if subtypes:
         params["token_name"] = " ".join(subtypes)
     if m.groupdict().get("legendary"):

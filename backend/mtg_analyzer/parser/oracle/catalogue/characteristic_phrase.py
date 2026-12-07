@@ -27,6 +27,7 @@ import re
 from typing import Any, Optional
 
 from .subtype_vocabulary import SUBTYPES
+from ..subtype_forms import COLLECTIVE_TERMS, singular_subtype
 from .name_atoms import name_reference
 from .trigger_context import CONTROLLER_TAILS
 
@@ -92,7 +93,7 @@ FLAG_WORDS: dict[str, dict[str, Any]] = {
     # RULE 205.3m's collective terms: one word standing for several creature types
     # ("outlaw" = Assassin, Mercenary, Pirate, Rogue or Warlock), and RULE 700.6's
     # "historic" (an artifact, a legendary permanent or a Saga).
-    "outlaw": {"subtype_any": ["assassin", "mercenary", "pirate", "rogue", "warlock"]},
+    "outlaw": {"subtype_any": list(COLLECTIVE_TERMS["outlaw"])},
     "historic": {"any_of": [{"card_type": "artifact"}, {"legendary": True}, {"subtype": "saga"}]},
 }
 
@@ -191,7 +192,8 @@ def _word_fragment(word: str, plural: bool = False) -> Optional[dict[str, Any]]:
     if plural:
         # A plural noun names its singular type ("elves" → Elf, even though one odd
         # card prints an "Elves" subtype of its own).
-        for singular in _singulars(word):
+        known = singular_subtype(word)  # BUG-92: inflected forms resolve through the vocabulary ("mice", "oxen", "allies")
+        for singular in ([known] if known is not None and known != word else []) + _singulars(word):
             fragment = _word_fragment(singular)
             if fragment is not None:
                 return fragment

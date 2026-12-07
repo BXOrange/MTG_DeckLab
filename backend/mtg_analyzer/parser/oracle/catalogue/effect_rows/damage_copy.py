@@ -33,6 +33,7 @@ from ..subgrammars import (
 )
 from ..subtype_vocabulary import SUBTYPES
 from ...spec import EffectSpec
+from ...subtype_forms import singular_subtype
 from ..clause_hooks import match_clause, match_clause_once
 from ..clause_reading import ClauseReading
 from ..clause_primitives import split_keywords_with_parametric
@@ -407,7 +408,7 @@ def _copy_except_modifier(piece: str, quoted: tuple[str, ...] = ()) -> Optional[
         return {"not_legendary": True}
     if piece in ("it's legendary", "it is legendary"):
         return {"legendary": True}
-    m = re.fullmatch(r"it'?s an? (?P<mid>[a-z ]+?) in addition to its other types", piece)
+    m = re.fullmatch(r"it'?s an? (?P<mid>[a-z ]+?) in addition to its other (?:creature )?types", piece)
     if m:
         # The shared type-word reader (card types, "legendary", the subtype vocabulary; an unknown word or a
         # colour fails the piece closed), so "enchantment"/"land" are added types rather than bogus subtypes.
@@ -2095,7 +2096,9 @@ def _skip_their_next(m: re.Match[str]) -> list[EffectSpec]:
 #: than risk that crash; teaching them the "x" sentinel is separate engine
 #: work, out of this parser-only change's scope.
 def _singularize_amass_subtype(word: str) -> str:
-    return word[:-1] if word.endswith("s") and len(word) > 1 else word
+    # BUG-92: through the subtype vocabulary ("wolves" -> wolf); a word it does not know is kept as printed, and the
+    # gate then leaves the clause unclaimed because it names no subtype.
+    return singular_subtype(word) or word
 
 
 def _amass(m: re.Match[str]) -> Optional[list[EffectSpec]]:

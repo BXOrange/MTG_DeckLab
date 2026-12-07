@@ -245,6 +245,8 @@ def synthesize_token_card(
         kind = "Artifact Creature" if is_artifact else "Creature"
         if is_enchantment:  # "a 2/2 black Horror enchantment creature token" (Phenomenon Investigators)
             kind = "Enchantment " + kind
+        if is_land:  # RULE 205.2a (BUG-92): "a 1/1 green Forest Dryad land creature token" is a Land Creature
+            kind = "Land " + kind
     elif is_land:
         kind = "Land"
     elif is_enchantment:
@@ -267,7 +269,7 @@ def synthesize_token_card(
         name=token_name,
         type_line=type_line,
         is_creature=is_creature,
-        is_land=is_land and not is_creature,
+        is_land=is_land,
         is_legendary=legendary,
         power=power,
         toughness=toughness,
