@@ -621,11 +621,8 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    "put_hand_cards_on_top",  # "put N cards from your hand on top of your library" (Brainstorm)
-    lambda p: PutHandCardsOnTopEffect(count=p.get("count", 1), player=p.get("player")),
-)
-EffectRegistry.register(
-    # "put N cards from your hand on the top / bottom of your library [in any order]" (Riverwise Augur, Sawtooth Loon)
+    # "put N cards from your hand on the top / bottom of your library [in any order]" (Brainstorm, Riverwise Augur,
+    # Sawtooth Loon); `position` defaults to "top".
     "put_hand_cards_on_library",
     lambda p: PutHandCardsOnTopEffect(count=p.get("count", 1), player=p.get("player"), position=p.get("position", "top")),
 )
@@ -3568,26 +3565,19 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    # "Target artifact you control becomes a copy of another target artifact or creature you control until end of
-    # turn, except it's an artifact in addition to its other types." (Saheeli, Sublime Artificer)
-    "become_copy_of_target_until_eot",
-    lambda p: BecomeCopyOfTargetUntilEndOfTurnEffect(
-        target_kind=p.get("target_kind", "artifact_you_control"),
-        copy_target_kind=p.get("copy_target_kind", "artifact_or_creature_you_control"),
-        add_types=p.get("add_types"),
-        group_word=p.get("group_word"),
-    ),
-)
-EffectRegistry.register(
     # PAR-297: "Target artifact or creature becomes a copy of another target artifact or creature." (True Polymorph, no
-    # duration), "...until your next turn" (Shapesharer), "...until end of turn, except it isn't legendary" (Shuri).
+    # duration), "...until your next turn" (Shapesharer), "...until end of turn, except it isn't legendary" (Shuri),
+    # "Target artifact you control becomes a copy of another target artifact or creature you control until end of
+    # turn, except it's an artifact in addition to its other types." (Saheeli, Sublime Artificer, which passes its
+    # `artifact_you_control` kinds, `end_of_turn` and `distinct` explicitly); `group_word` (Gwyndala) copies the
+    # one announced target into a controller-matching group.
     "become_copy_of_target",
     lambda p: BecomeCopyOfTargetUntilEndOfTurnEffect(
         target_kind=p.get("target_kind", "artifact_or_creature"),
         copy_target_kind=p.get("copy_target_kind", "artifact_or_creature"),
         add_types=p.get("add_types"), duration=p.get("duration"),
         not_legendary=bool(p.get("not_legendary", False)), distinct=bool(p.get("distinct", False)),
-        creature_filter=p.get("creature_filter"),
+        creature_filter=p.get("creature_filter"), group_word=p.get("group_word"),
     ),
 )
 EffectRegistry.register(
@@ -4232,13 +4222,10 @@ EffectRegistry.register(
     "return_self_from_graveyard_to_hand",
     lambda p: ReturnSelfFromGraveyardToHandEffect(
         exact_visit=bool(p.get("exact_visit")),
-        destination="exile" if p.get("exile_instead") else "hand",
+        # "Put this card from your graveyard on top of your library." (PAR-162 — Champion of Stray Souls, Gate Colossus)
+        # is `destination: "library_top"`; absent, the destination stays the hand.
+        destination="exile" if p.get("exile_instead") else p.get("destination", "hand"),
     ),
-)
-EffectRegistry.register(
-    # "Put this card from your graveyard on top of your library." (PAR-162 — Champion of Stray Souls, Gate Colossus).
-    "return_self_from_graveyard_to_library_top",
-    lambda p: ReturnSelfFromGraveyardToHandEffect(destination="library_top"),
 )
 EffectRegistry.register(
     # "{N}: Put this card from your hand onto the battlefield." (Talon

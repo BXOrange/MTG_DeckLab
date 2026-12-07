@@ -716,7 +716,7 @@ _PUT_SELF_GRAVEYARD_TOP_RE = compile_clause(r"put (?:~|this card) from your grav
 
 
 def _put_self_graveyard_top(m: re.Match[str]) -> list[EffectSpec]:
-    return [EffectSpec("return_self_from_graveyard_to_library_top", {})]
+    return [EffectSpec("return_self_from_graveyard_to_hand", {"destination": "library_top"})]
 
 _RETURN_IT_TO_LIBRARY_RE = compile_clause(rf"put it {_LIBRARY_PLACEMENT}")
 

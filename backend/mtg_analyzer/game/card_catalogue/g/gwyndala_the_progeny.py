@@ -15,7 +15,8 @@ def _gwyndala_the_progeny() -> list[AbilitySpec]:
                 'keywords': ['Equip'], 'oracle_text': 'Equipped creature gets +1/+1.\nEquip {2}'}),
             EffectSpec('attach', {'target_kind': 'source', 'mover': 'created_all', 'check_control': False}),
         ], trigger={'event': EventType.ENTERS_BATTLEFIELD, 'condition': {'subject': 'self'}}),
-        AbilitySpec('activated', [EffectSpec('become_copy_of_target_until_eot', {
+        AbilitySpec('activated', [EffectSpec('become_copy_of_target', {
+            'target_kind': 'artifact_you_control', 'duration': 'end_of_turn', 'distinct': True,
             'copy_target_kind': 'equipment_you_control', 'group_word': 'equipment_token',
         })], cost={'mana': '{2}'}),
     ]

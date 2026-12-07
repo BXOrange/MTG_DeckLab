@@ -13,7 +13,7 @@ def _brainstorm() -> list[AbilitySpec]:
             "spell_effect",
             [
                 EffectSpec("draw", {"count": 3}),
-                EffectSpec("put_hand_cards_on_top", {"count": 2}),
+                EffectSpec("put_hand_cards_on_library", {"count": 2}),
             ],
         )
     ]

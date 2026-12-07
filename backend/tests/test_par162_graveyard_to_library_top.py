@@ -102,7 +102,7 @@ def test_source_card_form_parses():
     for clause in ("put this card from your graveyard on top of your library",
                    "put ~ from your graveyard on top of your library"):
         [spec] = match_clause(clause)
-        assert spec.type == "return_self_from_graveyard_to_library_top" and spec.params == {}
+        assert spec.type == "return_self_from_graveyard_to_hand" and spec.params == {"destination": "library_top"}
 
 
 @pytest.mark.parametrize("clause", [
@@ -227,12 +227,12 @@ def test_source_card_returns_only_while_it_is_still_in_the_graveyard():
 
     eng = _engine()
     card = _in_graveyard(eng, _card("Colossus"))
-    effect = EffectRegistry.create("return_self_from_graveyard_to_library_top", {})
+    effect = EffectRegistry.create("return_self_from_graveyard_to_hand", {"destination": "library_top"})
     effect.source = card
     effect.apply(GameContext(eng.state, eng.rules))
     assert _top_names(eng, n=1) == ["Colossus"] and card not in eng.state.players[0].graveyard
     gone = _in_graveyard(eng, _card("Gone"))
-    effect2 = EffectRegistry.create("return_self_from_graveyard_to_library_top", {})
+    effect2 = EffectRegistry.create("return_self_from_graveyard_to_hand", {"destination": "library_top"})
     effect2.source = gone
     eng.rules.exile(gone)
     effect2.apply(GameContext(eng.state, eng.rules))

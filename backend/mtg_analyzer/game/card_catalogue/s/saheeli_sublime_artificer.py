@@ -10,7 +10,7 @@ def _saheeli_sublime_artificer() -> list[AbilitySpec]:
     −2: Target artifact you control becomes a copy of another target artifact or creature you control until end of turn, except it's an artifact in addition to its other types.
 
     — PLAY-ALL (Living Energy). The Servo trigger is the parser's. The −2 is the new two-target
-    `become_copy_of_target_until_eot` (``extra_target_specs``: the copier and "another" artifact or creature to copy).
+    `become_copy_of_target` (``extra_target_specs``: the copier and "another" artifact or creature to copy).
     """
     return [
         AbilitySpec(
@@ -26,7 +26,10 @@ def _saheeli_sublime_artificer() -> list[AbilitySpec]:
         ),
         AbilitySpec(
             "activated",
-            [EffectSpec("become_copy_of_target_until_eot", {"add_types": ["Artifact"], "excludes_source": True})],
+            [EffectSpec("become_copy_of_target", {
+                "add_types": ["Artifact"], "excludes_source": True, "target_kind": "artifact_you_control",
+                "copy_target_kind": "artifact_or_creature_you_control", "duration": "end_of_turn", "distinct": True,
+            })],
             cost={"loyalty": -2},
         ),
     ]

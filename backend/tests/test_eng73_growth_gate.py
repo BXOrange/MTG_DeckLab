@@ -30,7 +30,7 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 
 #: Ceilings (ENG-73 baseline 808 types at 1176, lowered to 807 by M2 at 1177). They may only fall; a rise needs a reason in the same
 #: change and an edit here.
-EFFECT_TYPE_CEILING = 807
+EFFECT_TYPE_CEILING = 804
 HANDLER_ROW_CEILING = 1081
 PARAM_KEY_CEILING = 782
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
@@ -220,8 +220,11 @@ def test_the_newest_history_entry_is_for_the_current_parser_version():
 
 
 def test_every_history_entry_after_the_gate_records_the_counts():
+    newest = max(_history_entries())
     for version in sorted(v for v in _history_entries() if v > LAST_UNCOUNTED_VERSION):
         recorded = _recorded_counts(version)
+        if version != newest:
+            continue  # an older entry recorded what was true then; the ceilings ratchet down below it
         assert _number(recorded["rows"]) <= HANDLER_ROW_CEILING, version
         assert _number(recorded["types"]) <= EFFECT_TYPE_CEILING, version
         assert _number(recorded["keys"]) <= PARAM_KEY_CEILING, version

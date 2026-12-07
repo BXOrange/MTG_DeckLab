@@ -389,7 +389,7 @@ cast uses ordinary timing without that payment whenever otherwise legal.
   spell resolves. A cast-only window never permits playing a land, including
   through `can_play_land`. Covered by `test_lieutenant_nyota_uhura.py`.
 
-- `become_copy_of_target_until_eot.group_word` captures the resolving
+- `become_copy_of_target.group_word` captures the resolving
   controller's matching permanent group and copies the one announced target
   into each member (RULE 611.2c/707.2). Members are not targeted; later arrivals
   are not included. Copies preserve token status and attachments and unwind

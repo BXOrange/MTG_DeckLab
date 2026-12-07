@@ -1275,8 +1275,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'become_aura': ('quality',),
     'become_copy_group_until_eot': ('not_legendary', 'scope'),
     'become_copy_of_imprinted_until_eot': ('add_subtypes', 'add_types'),
-    'become_copy_of_target': ('add_types', 'copy_target_kind', 'creature_filter', 'distinct', 'duration', 'not_legendary', 'target_kind'),
-    'become_copy_of_target_until_eot': ('add_types', 'copy_target_kind', 'group_word', 'target_kind'),
+    'become_copy_of_target': (
+        'add_types', 'copy_target_kind', 'creature_filter', 'distinct', 'duration', 'group_word', 'not_legendary',
+        'target_kind',
+    ),
     'become_copy_paid_exile': ('ability_line',),
     'become_copy_permanent': (
         'add_ability_lines', 'add_keywords', 'add_subtypes', 'add_types', 'copy_of_sacrificed', 'creature_filter',
@@ -2292,7 +2294,6 @@ FRAMES: dict[str, tuple[str, ...]] = {
     ),
     'put_hand_card_on_bottom_then_draw': ('player',),
     'put_hand_cards_on_library': ('count', 'player', 'position'),
-    'put_hand_cards_on_top': ('count', 'player'),
     'put_hand_on_bottom': (),
     'put_latest_exiled_onto_battlefield': ('card_filter',),
     'put_library_top_on_bottom': (),
@@ -2407,8 +2408,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'attach_to_previous', 'attach_to_trigger_subject', 'attacking', 'extra_counters', 'face_choice',
         'host_target', 'tapped',
     ),
-    'return_self_from_graveyard_to_hand': ('exact_visit', 'exile_instead'),
-    'return_self_from_graveyard_to_library_top': (),
+    'return_self_from_graveyard_to_hand': ('destination', 'exact_visit', 'exile_instead'),
     'return_self_from_graveyard_untargeted': ('destination', 'tapped', 'transformed', 'under_your_control'),
     'return_self_to_battlefield': (
         'extra_counters', 'face_down_kind', 'lose_all_abilities', 'return_effects', 'tapped', 'target_kind',

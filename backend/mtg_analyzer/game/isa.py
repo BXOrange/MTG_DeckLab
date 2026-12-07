@@ -563,7 +563,6 @@ _ALIAS_TYPES: dict[str, str] = {
     "become_copy_until_eot": "copy_object",
     "copy_for_duration": "copy_object",  # PAR-223: shared clock/recipient/template axes
     "become_copy_of_imprinted_until_eot": "copy_object",  # Dermotaxi — the copied object is the Imprint-exiled card
-    "become_copy_of_target_until_eot": "copy_object",
     "become_copy_group_until_eot": "copy_object",
     "become_copy_of_target": "copy_object",
     "become_prepared": "set_status",
@@ -822,7 +821,6 @@ _ALIAS_TYPES: dict[str, str] = {
     "put_from_hand_onto_battlefield": "move_object",
     "group_put_from_hand": "move_object",
     "put_from_defending_hand": "move_object",
-    "put_hand_cards_on_top": "move_object",
     "put_hand_cards_on_library": "move_object",
     "put_hand_on_bottom": "move_object",
     "put_self_onto_battlefield_from_hand": "move_object",
@@ -845,7 +843,6 @@ _ALIAS_TYPES: dict[str, str] = {
     "return_exiled_named": "move_object",
     "return_self_from_graveyard": "move_object",
     "return_self_from_graveyard_to_hand": "move_object",
-    "return_self_from_graveyard_to_library_top": "move_object",
     "return_self_from_graveyard_untargeted": "move_object",
     "return_self_to_battlefield": "move_object",
     "return_shared_type_permanent": "move_object",
