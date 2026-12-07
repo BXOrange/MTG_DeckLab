@@ -17,7 +17,6 @@ copy_permanent_previous
 copy_permanent_group
 create_token_copy_of_named
 copy_self_for_each
-random_graveyard_exile_copy_loop
 damage_target_two_color
 damage_creature_filter
 damage_damaged_creature

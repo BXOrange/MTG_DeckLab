@@ -472,7 +472,7 @@ def _prevent_recipient_params(recipient: str) -> Optional[dict]:
         # PAR-139 (Vigor): any *other* creature — a card type, not the subtype word the rows below read.
         return {
             "to": "controlled_permanent",
-            "recipient_filter": {"card_type": "creature", "exclude_self": True},
+            "recipient_filter": {"card_type": "creature", EXCLUDES_SOURCE_PARAM: True},
         }
     if recipient.startswith("a ") and recipient.endswith(" creature you control"):
         subtype = recipient[len("a "):-len(" creature you control")]
@@ -481,7 +481,7 @@ def _prevent_recipient_params(recipient: str) -> Optional[dict]:
         subtype = recipient[len("another "):-len(" you control")]
         return {
             "to": "controlled_permanent",
-            "recipient_filter": {"subtype": subtype, "exclude_self": True},
+            "recipient_filter": {"subtype": subtype, EXCLUDES_SOURCE_PARAM: True},
         }
     return None
 

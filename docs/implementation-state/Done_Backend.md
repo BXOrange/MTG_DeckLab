@@ -6481,8 +6481,30 @@ The look count also accepts an `effect_amounts` operand measured at resolution.
   - zero-loss parser diff at every version (26,485 MODELED).
 - **Priority directive:** the 2026-12-07 owner directive was removed from `BACKLOG.md` on this close, as its
   exit condition said (ENG-71, ENG-73 and PAR-335 closed). The §9 rules stay.
-- **Routed:** the types left under `game/effects/` that look misclassified as one-card specials, and the
-  `exclude_self` word inside object-filter dicts, go to ENG-75.
+- **Follow-up (ENG-75, PARSER_VERSION 1180):** the twelve types left under `game/effects/` as one-card specials
+  were reclassified, moved or retired:
+  - **Aliases with frames:**
+    - `connived_event` of `connive` (RULE 701.50f);
+    - `become_aura` of `create_continuous_effect` (RULE 303.4f);
+    - `dies_return_as_enchantment` of `move_object`;
+    - `time_counters` of `put_counter`;
+    - `expropriate_gain_control` of `gain_control`;
+    - the two draw tails of `draw`.
+  - **Moved behind the catalogue:**
+    - `crewed_event` (Kotori, Pilot Prodigy).
+    - `random_graveyard_exile_copy_loop`, as Sin, Spira's Punishment. The card is now hand-authored and its
+      parser row is removed.
+    - `exile_self_collect_evidence_return`, as Lamplight Phoenix. The card is now hand-authored and its
+      segmenter branch is removed.
+  - **Retired:** `trained_event`, which nothing emitted.
+  - **Still pinned:** only `action_stamp`, the record half of the folded "do this only once each turn" gate, with
+    no card or ISA operation behind it.
+  - **The `exclude_self` filter word:** inside prevention `recipient_filter`s and the shield statics it meant
+    RULE 109.5 "another" everywhere, so it became `excludes_source`. The retired word now matches nothing. This
+    changed 7 cards' specs (Temple Altisaur, Vigor, Palisade Giant, …) only by that rename.
+  - **Counts:** effect types 804 → 803, handler rows 1,070 → 1,069, param keys 780. Zero-loss: Sin and Lamplight
+    Phoenix moved from MODELED to AUTHORED.
+  - **Tests:** `tests/test_eng75_reclassification.py`, plus card tests for Sin and Lamplight Phoenix.
 - **Files:** `tests/test_eng73_growth_gate.py`, `test_eng73_player_keywords.py`, `test_eng73_m3_collapses.py`,
   `test_eng73_m5.py`; `scripts/model_counts.py`; `game/isa.py`, `game/effects/registry.py`, `core.py`,
   `replacements.py`; `game/card_catalogue/**/*_runtime.py`; `parser/oracle/vocabulary.py`, `target_slots.py`,

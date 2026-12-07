@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 from ..spec import EffectSpec
 from .characteristic_phrase import parse_object_phrase
+from .clause_primitives import EXCLUDES_SOURCE_PARAM
 from .subtype_vocabulary import SUBTYPES
 
 #: The host a standing line may name: the permanent itself, or the one an Aura/Equipment is attached to.
@@ -66,8 +67,8 @@ def _host_params(word: str) -> Optional[dict[str, Any]]:
 def _object_filter_entry(phrase: str) -> Optional[dict[str, Any]]:
     """"other attacking soldiers you control" -> the filter of objects *you control* that phrase names, or ``None``."""
     text = phrase.strip()
-    exclude_self = text.startswith("other ")
-    if exclude_self:
+    excludes_source = text.startswith("other ")  # RULE 109.5: "another" leaves the source out
+    if excludes_source:
         text = text[len("other "):]
     parsed = parse_object_phrase(text, plural=True)
     if parsed is None:
@@ -76,8 +77,8 @@ def _object_filter_entry(phrase: str) -> Optional[dict[str, Any]]:
     if controller != "you":
         return None
     entry = dict(filt)
-    if exclude_self:
-        entry["exclude_self"] = True
+    if excludes_source:
+        entry[EXCLUDES_SOURCE_PARAM] = True
     return entry
 
 

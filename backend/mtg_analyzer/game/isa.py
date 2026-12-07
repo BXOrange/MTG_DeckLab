@@ -505,6 +505,14 @@ _INSTRUCTION_TYPES: dict[str, str] = {
 #: effect` dominates for the same reason: every "gains <keyword> until end
 #: of turn" grant is one operation with a different keyword operand.
 _ALIAS_TYPES: dict[str, str] = {
+    # ENG-75: the effect types ENG-73 left pinned under `game/effects/` as "specials" are one instruction each.
+    "connived_event": "connive",  # RULE 701.50f: the completion half, queued as the discard's `then_specs` tail
+    "become_aura": "create_continuous_effect",  # RULE 303.4f: grants the Aura's Enchant ability beside the subtype change
+    "dies_return_as_enchantment": "move_object",  # RULE 400.7: graveyard -> battlefield, as an enchantment
+    "time_counters": "put_counter",  # RULE 122.1: add/remove time counters over a permanent-or-suspended-card pool
+    "expropriate_gain_control": "gain_control",  # RULE 701.38: the vote queue's tail, one owned permanent per voter
+    "draw_lose_life_counter_removed_delta": "draw",  # the remove-counters choice's tail: draw N, lose N life
+    "draw_mill_if_discarded": "draw",  # the optional discard's tail: if a card was discarded, draw N then mill M
     # Copy's operands are the card snapshot retained by this activation's cost.
     "copy_paid_exile_twice": "copy_object",
     "copy_exiled_card_x_times": "copy_object",  # Infinite Diversity: X copies of the card exiled earlier this resolution
@@ -865,11 +873,13 @@ _ALIAS_TYPES: dict[str, str] = {
     # instruction. `reveal_top_then_transform` is a `transform` gated on a
     # library-top `criteria` check with no "else" branch — a condition
     # operand, exactly like `draw_if_trigger_object_greatest_power` → `draw`
-    # (batch 2). (`dies_return_as_enchantment` / `return_dies_as_new_permanent`
-    # / `put_hand_card_on_bottom_then_draw` were checked the same way and stay
-    # fusions: the first appends a type-setting static to the *returned*
-    # object, the second builds a synthetic card and can take a RULE 115
-    # target, the third is a genuine move-then-draw.)
+    # (batch 2). (`dies_return_as_enchantment` /
+    # `return_dies_as_new_permanent` / `put_hand_card_on_bottom_then_draw` were
+    # checked the same way. Today: the first is an alias of `move_object` (ENG-75;
+    # it appends a type-setting static to the *returned* object, an operand of the
+    # return); the second is a one-card special behind the catalogue (Harold and
+    # Bob, ENG-73 M4b; it builds a synthetic card and can take a RULE 115 target);
+    # the third stays a continuation, a genuine move-then-draw.)
     "return_from_graveyard_transformed": "transform",
     "reveal_top_then_transform": "transform",
     "reveal_until": "reveal",
@@ -1197,23 +1207,22 @@ _SPECIAL_TYPES: dict[str, str] = {
     "living_death": "Living Death's three simultaneous zone-change batches",
     "copy_exiled_creature_as_artifact": "Espers to Magicite's reflexive exile-batch copy",
     "snort": "Snort's APNAP-ordered simultaneous discards, draws and damage",
-    # Bookkeeping, not a rules action: records that an ability's action was performed this turn so its
+    # Bookkeeping, not a rules action, and no card: records that an ability's action was performed this turn so its
     # "Do this only once each turn." gate (`action_unused_this_turn`) can refuse a second one (PAR-135).
     "action_stamp": "\"Do this only once each turn\" (Ondu Spiritdancer family)",
     "abstract_performance": "Abstract Performance",
-    # Bookkeeping events/links with no rules action of their own: RULE 702.122e "becomes crewed" (Mobilizer Mech) and
-    # RULE 607.2a's exiled-with link handed to a created token (Mechtitan Core).
-    "crewed_event": "Vehicle becomes crewed (RULE 702.122e)",
-    "time_counters": "Time counters on a permanent or suspended card (RULE 122.1, 702.62b)",
-    "trained_event": "Creature trains (RULE 702.149a)",
-    "connived_event": "Permanent connives (RULE 701.50f)",
+    # Bookkeeping link with no rules action of its own: RULE 607.2a's exiled-with link handed to a created token
+    # (Mechtitan Core). (ENG-75: the crewed event moved behind Kotori's catalogue module, `time_counters` and the
+    # event/continuation tails became aliases, `trained_event` was retired.)
     "transfer_exiled_with_to_created": "Mechtitan Core",
+    "crewed_event": "Kotori, Pilot Prodigy: vehicle becomes crewed (RULE 702.122e)",
+    "random_graveyard_exile_copy_loop": "Sin, Spira's Punishment",
+    "exile_self_collect_evidence_return": "Lamplight Phoenix",
     "exile_self_with_counters": "Suspended Sentence",
     "advanced_reconstruction_l1": "Advanced Reconstruction",
     "animists_awakening": "Animist's Awakening",
     "back_from_the_brink": "Back from the Brink",
     "base0_combat_damage_fractal": "Fractal (base 0/0 combat damage)",
-    "become_aura": "Licid family",
     "brudiclad_become_copies": "Brudiclad, Telchor Engineer",
     "brudiclad_combat": "Brudiclad, Telchor Engineer",
     "budget_dig_onto_battlefield": "Budget-constrained dig",
@@ -1224,20 +1233,15 @@ _SPECIAL_TYPES: dict[str, str] = {
     "descendants_fury_sacrifice": "Descendants' Fury",
     "damage_then_investigate_if_excess": "Torch the Witness",
     "destroy_exile_then_controller_reveal_creature": "Polymorph / Transmogrify",
-    "dies_return_as_enchantment": "Enduring Vitality family",
-    "draw_lose_life_counter_removed_delta": "Remove-counter continuation tail",
-    "draw_mill_if_discarded": "Discard-sensitive draw replacement",
     "each_player_counter_then_protection": "Noble Heritage's per-player optional sequence",
     "each_player_exile_from_graveyard_then_counters": "Graveyard-exile counter family",
     "exchange_control_then_copy_token": "Exchange-control token copy",
     "exile_cast_spell_into_imprint_pool": "Imprint-pool casting",
     "exile_graveyard_card_counter_if_permanent": "Permanent-sensitive graveyard exile",
-    "exile_self_collect_evidence_return": "Lamplight Phoenix",
     "double_cast_x": "X-doubling cast family",
     "expressive_iteration": "Expressive Iteration",
     "expressive_iteration_exile_step": "Expressive Iteration",
     "expressive_iteration_finish": "Expressive Iteration",
-    "expropriate_gain_control": "Expropriate",
     "gift_of_immortality_dies": "Gift of Immortality",
     "hofri_ghostforge_dies": "Hofri Ghostforge",
     "intermediate_chirography_l3": "Intermediate Chirography",
@@ -1254,7 +1258,6 @@ _SPECIAL_TYPES: dict[str, str] = {
     "oversimplify": "Oversimplify",
     "owner_draw_others_lose_per_dying_counter": "Dying-counter multiplayer rider",
     "plargg_and_nassari": "Plargg and Nassari",
-    "random_graveyard_exile_copy_loop": "random graveyard-copy loop family",
     "return_dies_as_new_permanent": "Harold and Bob, First Numens",
     "return_to_library_then_dig_shared_type": "Reality Scramble",
     "reveal_top_then_creature_and_or_land_battlefield": "Ojer Kaslem, Deepest Growth",

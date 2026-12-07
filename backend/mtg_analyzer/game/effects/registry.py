@@ -2232,8 +2232,6 @@ EffectRegistry.register(
     "put_specific_on_library_bottom",
     lambda p: PutSpecificOnLibraryBottomEffect(objects=[], then_draw=int(p.get("then_draw", 0) or 0)),
 )
-EffectRegistry.register("crewed_event", lambda p: CrewedEventEffect())  # RULE 702.122e — a Vehicle becomes crewed
-EffectRegistry.register("trained_event", lambda p: TrainedEventEffect())  # RULE 702.149a — a creature trains
 EffectRegistry.register("connived_event", lambda p: ConnivedEventEffect())  # RULE 701.50f — a permanent connives
 EffectRegistry.register(
     # "…exile any number of cards from your graveyard with four or more card types among them. If you do, put a
@@ -2547,13 +2545,6 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    # "Exile a permanent card from your graveyard at random, then create a
-    # tapped token that's a copy of that card. If the exiled card is a land
-    # card, repeat this process." (Sin, Spira's Punishment)
-    "random_graveyard_exile_copy_loop",
-    lambda p: RandomGraveyardExileCopyLoopEffect(),
-)
-EffectRegistry.register(
     "take_extra_turn",
     # ``count`` is coerced lazily by `TakeExtraTurnEffect` itself, not here —
     # see its own docstring (PAR-67: a `bind`-measured count reads as an
@@ -2692,12 +2683,6 @@ EffectRegistry.register(
     # RULE 701.59 "Collect evidence N" as a resolving effect (the "you may"
     # is the segmenter's outer optional peel). See `CollectEvidenceEffect`.
     "collect_evidence", lambda p: CollectEvidenceEffect(amount=int(p.get("amount", 0) or 0)),
-)
-EffectRegistry.register(
-    "exile_self_collect_evidence_return",
-    lambda p: ExileSelfCollectEvidenceReturnEffect(
-        amount=int(p.get("amount", 0) or 0), tapped=bool(p.get("tapped", True)),
-    ),
 )
 EffectRegistry.register(
     # RULE 701.61 "Forage" as a resolving effect (the "you may" is the

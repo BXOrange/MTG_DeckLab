@@ -13,7 +13,7 @@ def _rem_karolus_stalwart_slayer() -> list[AbilitySpec]:
 
     — Flying/haste are the ordinary keyword fold-in. The prevent half is
     already fully expressible: ``source_filter={"is_spell": True}`` +
-    ``recipient_union=["controller", {"exclude_self": True}]`` (Temple
+    ``recipient_union=["controller", {"excludes_source": True}]`` (Temple
     Altisaur's own "another `<X>` you control" idiom, unfiltered here since
     "another permanent" has no type restriction). The bonus-damage half
     needed one new param on `_additional_damage_replacement` — ``is_spell``,
@@ -24,7 +24,7 @@ def _rem_karolus_stalwart_slayer() -> list[AbilitySpec]:
         AbilitySpec(
             "replacement",
             [EffectSpec("prevent_damage", {
-                "recipient_union": ["controller", {"exclude_self": True}],
+                "recipient_union": ["controller", {"excludes_source": True}],
                 "amount": "all", "source_filter": {"is_spell": True},
             })],
         ),

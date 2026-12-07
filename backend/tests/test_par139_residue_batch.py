@@ -237,7 +237,7 @@ def test_the_rider_row_parses_each_shape():
         "if damage would be dealt to another creature you control, prevent that damage. put a +1/+1 counter on that "
         "creature for each 1 damage prevented this way.")
     assert spec.params["rider"]["on"] == "recipient"
-    assert spec.params["recipient_filter"] == {"card_type": "creature", "exclude_self": True}
+    assert spec.params["recipient_filter"] == {"card_type": "creature", "excludes_source": True}
     # "that creature" under a shield for the source itself would name nothing: stays unclaimed
     assert replacement_clause_specs(
         "if damage would be dealt to ~, prevent that damage. put a +1/+1 counter on that creature for each 1 "

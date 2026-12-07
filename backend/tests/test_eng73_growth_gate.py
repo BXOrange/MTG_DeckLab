@@ -32,8 +32,8 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 
 #: Ceilings (ENG-73 baseline 808 types at 1176, lowered to 807 by M2 at 1177). They may only fall; a rise needs a reason in the same
 #: change and an edit here.
-EFFECT_TYPE_CEILING = 804
-HANDLER_ROW_CEILING = 1070
+EFFECT_TYPE_CEILING = 803
+HANDLER_ROW_CEILING = 1069
 PARAM_KEY_CEILING = 780
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
@@ -44,26 +44,20 @@ EFFECTS_PACKAGE = "mtg_analyzer.game.effects"
 #: Classes the design keeps. FUSION is retired (ENG-37) and no new fusion may appear.
 KEPT_CLASSES = frozenset(isa.Classification) - {isa.Classification.FUSION}
 
-#: Specials that stay registered under `game/effects/` after ENG-73 M4b, each with the reason it has no card module to
-#: live behind. The set may only shrink: a new violator fails, and a name removed from the code must be removed here.
-#: Several look like generic shapes rather than one-card specials (misclassified in `isa.py`; ENG-73 residue).
+#: Specials that stay registered under `game/effects/`, each with the reason it has no card module to live behind. The
+#: set may only shrink: a new violator fails, and a name removed from the code must be removed here. ENG-75 emptied
+#: it down to the one type that is engine bookkeeping rather than a card: the other eleven became aliases of a named
+#: instruction (`isa._ALIAS_TYPES`), moved behind the catalogue (Kotori's `crewed_event`, Sin's loop, Lamplight
+#: Phoenix's sequence), or were retired (`trained_event`: nothing emitted it).
 SPECIALS_WITHOUT_CARD: dict[str, str] = {
-    "action_stamp": "parser-emitted (parser/oracle/spec.py)",
-    "become_aura": "parser-emitted generic shape (effect_rows/becomes.py); one card (Necromancy) also authors it",
-    "connived_event": "engine event hook created by the connive action; no card",
-    "crewed_event": "engine event hook beside connived/trained; one card (Kotori) names it",
-    "dies_return_as_enchantment": "parser-emitted generic shape (effect_rows/costs_mana_limits.py); one card authors it",
-    "draw_lose_life_counter_removed_delta": "follow-up spec built inside a generic counters_tokens class; no card",
-    "draw_mill_if_discarded": "follow-up spec built inside a generic damage_draw class; no card",
-    "exile_self_collect_evidence_return": "parser-emitted (segmenter/effect_body.py)",
-    "expropriate_gain_control": "referenced by rules/voting_mixin.py",
-    "random_graveyard_exile_copy_loop": "parser-emitted (effect_rows/damage_copy.py)",
-    "time_counters": "parser-emitted generic (effect_rows/destroy_exile_counter.py) and engine/legal_actions_mixin.py",
-    "trained_event": "engine event hook created by the train action; no card",
+    "action_stamp": (
+        "the record half of a folded \"Do this only once each turn.\" gate (`parser/oracle/spec.py::fold_action_limit`): "
+        "bookkeeping on the source's `action_turns`, not a rules action, shared by every limited ability, no card"
+    ),
 }
 SPECIALS_UNDER_EFFECTS: frozenset[str] = frozenset(SPECIALS_WITHOUT_CARD)
 #: The pinned size, so a silent edit of the set above is visible in review.
-SPECIALS_UNDER_EFFECTS_COUNT = 12
+SPECIALS_UNDER_EFFECTS_COUNT = 1
 
 
 def _scripts_model_counts():

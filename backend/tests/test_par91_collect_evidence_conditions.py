@@ -1,5 +1,6 @@
 """PAR-91 — optional collect-evidence costs and their conditional riders."""
 
+from mtg_analyzer.game.card_registry import specs_for
 from mtg_analyzer.game.binding.core import bind_from_catalogue, build_effects
 from mtg_analyzer.game.effects.core import _apply_effects_partitioned
 from mtg_analyzer.game.game_engine import GameEngine
@@ -42,9 +43,9 @@ def test_bite_down_on_crime_binds_optional_evidence_cost_and_discount():
 def test_lamplight_phoenix_returns_only_after_evidence_is_collected():
     engine = _engine()
     card = _db().get_card("Lamplight Phoenix")
-    result = parse_oracle(card)
-    assert result.modeled
-    effect_spec = result.specs[1].effects[0]
+    # ENG-75: hand-authored (the effect type is the card's own runtime module), not a parser row.
+    assert not parse_oracle(card).modeled
+    effect_spec = specs_for(card)[0].effects[0]
 
     source = GameObject(card, owner_id="p1", zone=Zone.GRAVEYARD)
     source.controller_id = "p1"

@@ -2596,7 +2596,6 @@ FRAMES: dict[str, tuple[str, ...]] = {
     ),
     'top_up_player_counter': ('kind', 'target', 'target_kind', 'threshold'),
     'tragic_arrogance': (),
-    'trained_event': (),
     'transfer_event_counters': ('kind', 'optional', 'target_kind'),
     'transfer_exiled_with_to_created': (),
     'transfer_sacrificed_legacy': ('target_kind',),

@@ -896,22 +896,6 @@ _COPY_SELF_FOR_EACH_RE = compile_clause(
 )
 
 
-#: "Exile a permanent card from your graveyard at random, then create a
-#: tapped token that's a copy of that card. If the exiled card is a land
-#: card, repeat this process." (Sin, Spira's Punishment) — one fixed
-#: phrasing → the self-contained `random_graveyard_exile_copy_loop` effect
-#: (RULE 706 randomization + RULE 707.2 copy in a land-keyed loop).
-_RANDOM_GY_EXILE_COPY_LOOP_RE = compile_clause(
-    r"exile a permanent card from your graveyard at random, then create a "
-    r"tapped token that'?s a copy of that card\. if the exiled card is a "
-    r"land card, repeat this process"
-)
-
-
-def _random_gy_exile_copy_loop(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    return [EffectSpec("random_graveyard_exile_copy_loop", {})]
-
-
 def _copy_self_for_each(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     selector = _COPY_SELF_FOR_EACH_SELECTORS.get(m.group("sel").replace("'", "'"))
     if selector is None:
@@ -2236,14 +2220,6 @@ ROWS: list[EffectHandler] = [
         "copy_self_for_each",
         _COPY_SELF_FOR_EACH_RE,
         _copy_self_for_each,
-    ),
-    # "Exile a permanent card from your graveyard at random, then create a
-    # tapped token that's a copy of that card. If the exiled card is a land
-    # card, repeat this process." (Sin, Spira's Punishment)
-    EffectHandler(
-        "random_graveyard_exile_copy_loop",
-        _RANDOM_GY_EXILE_COPY_LOOP_RE,
-        _random_gy_exile_copy_loop,
     ),
     # Tried before the plain `damage` row below, whose `TARGET` alternation
     # has no two-colour-OR creature filter of its own.

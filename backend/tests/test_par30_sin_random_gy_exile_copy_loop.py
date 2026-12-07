@@ -14,7 +14,6 @@ from mtg_analyzer.game.binding.core import build_effects
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.cards.card import Card
 from mtg_analyzer.models.game.game_object import GameObject, Zone
-from mtg_analyzer.parser.oracle.gate import UNMODELED, parse_oracle
 from mtg_analyzer.parser.oracle.segmenter import segment_line
 from mtg_analyzer.parser.oracle.spec import EffectSpec, ParserProvenance
 
@@ -28,29 +27,27 @@ def _segment(text):
 # --- parse -----------------------------------------------------------
 
 
-def test_sin_body_maps_to_loop_effect():
+def test_sin_body_is_no_parser_row_any_more():
+    """ENG-75: the loop is Sin's own runtime (`card_catalogue/s/`), so the parser leaves the clause unclaimed."""
     seg = _segment(
         "whenever ~ enters or attacks, exile a permanent card from your "
         "graveyard at random, then create a tapped token that's a copy of "
         "that card. if the exiled card is a land card, repeat this process."
     )
-    assert seg.claimed
-    assert seg.spec.trigger["event"] == ["ENTERS_BATTLEFIELD", "ATTACKS"]
-    assert [e.type for e in seg.spec.effects] == ["random_graveyard_exile_copy_loop"]
+    assert not seg.claimed
 
 
-def test_sin_card_modeled():
+def test_sin_card_is_hand_authored():
+    from mtg_analyzer.game.card_registry import specs_for
+
     c = Card(
         id="sin", name="Sin, Spira's Punishment",
         type_line="Legendary Creature — Demon", is_creature=True,
-        oracle_text=(
-            "Flying\nWhenever Sin enters or attacks, exile a permanent card "
-            "from your graveyard at random, then create a tapped token that's "
-            "a copy of that card. If the exiled card is a land card, repeat "
-            "this process."
-        ),
+        oracle_text="Flying",
     )
-    assert parse_oracle(c).coverage != UNMODELED
+    spec = specs_for(c)[0]
+    assert spec.trigger["event"] == ["ENTERS_BATTLEFIELD", "ATTACKS"]
+    assert [e.type for e in spec.effects] == ["random_graveyard_exile_copy_loop"]
 
 
 # --- execute -------------------------------------------------------

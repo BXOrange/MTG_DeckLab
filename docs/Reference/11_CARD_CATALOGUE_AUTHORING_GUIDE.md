@@ -307,7 +307,14 @@ by the registry's `_selectors` helper, any of:
   control get +1/+1");
 - `tokens` — narrows to token permanents only;
 - `color` — narrows to a WUBRG/`"C"` colour set (colour-scoped anthems);
-- `exclude_self` — drops the source itself from a global "Other creatures…".
+- `not_reference` (inside a structured selector's `filter`) — drops the source
+  itself from "Other creatures…" (RULE 109.5). The flat `subtype` / `tokens` /
+  `color` / `exclude_self` params above are retired (ENG-61): a static that still
+  carries one selects nothing. Write the group as
+  `{"zone": "battlefield", "of": "you", "filter": {"card_type": "creature", "subtype": "Goblin", "not_reference": True}}`
+  (see the lord example below). On an effect node, "another" is the universal
+  `excludes_source` param (ENG-73 M5); inside a damage-prevention `recipient_filter`
+  it is the same word (ENG-75).
 
 Example — a Glorious Anthem–style effect:
 
@@ -543,8 +550,9 @@ def _my_lord() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("anthem", {"affects": "creatures_you_control", "power": 1, "toughness": 1,
-                                    "subtype": "Goblin", "exclude_self": True})],
+            [EffectSpec("anthem", {"power": 1, "toughness": 1, "affects": {
+                "zone": "battlefield", "of": "you",
+                "filter": {"card_type": "creature", "subtype": "Goblin", "not_reference": True}}})],
         ),
         AbilitySpec(
             "activated",

@@ -7,6 +7,23 @@ from ._runtime import install, register
 install(globals())
 
 
+#: The retired spelling of a recipient filter's "another" word (ENG-75): `excludes_source` is the one word for it
+#: everywhere now, so a stale spec fails closed instead of matching a wider group than it names.
+RETIRED_FILTER_SOURCE_EXCLUSION = "exclude_self"
+
+
+def _resolve_source_exclusion(filt: Optional[dict], src: Any) -> Optional[dict]:
+    """A copy of the object filter ``filt`` with ``excludes_source`` (RULE 109.5: "another"/"other" leaves the shield's own
+    source out) resolved to a ``without_instance_id`` against ``src`` -- that id isn't known until bind time. ``None`` when
+    the filter still spells the retired word, which matches nothing."""
+    resolved = dict(filt or {})
+    if RETIRED_FILTER_SOURCE_EXCLUSION in resolved:
+        return None
+    if resolved.pop("excludes_source", False) and src is not None:
+        resolved["without_instance_id"] = src.instance_id
+    return resolved
+
+
 #: PAR-216: the source-side vocabulary of a standing damage shield that is relative to the shield's own permanent or
 #: to an arbitrary object class, kept out of `_prevent_damage_replacement` so the redirect sibling reuses it.
 def _source_relation_matches(source_filter: dict, event: GameEvent, context: GameContext, shield_source: Any) -> bool:
@@ -71,8 +88,8 @@ def _prevent_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
     effect's controller controls, optionally narrowed by ``recipient_filter``
     — a `combat.matches_object_filter`-shaped dict, e.g. Daunting Defender's
     ``{"subtype": "cleric"}``, Djeru's ``{"card_type": "planeswalker"}``,
-    Temple Altisaur's ``{"subtype": "dinosaur", "exclude_self": True}`` for
-    "**another** Dinosaur" — ``exclude_self`` resolves to a
+    Temple Altisaur's ``{"subtype": "dinosaur", "excludes_source": True}`` for
+    "**another** Dinosaur" — ``excludes_source`` (RULE 109.5) resolves to a
     ``without_instance_id`` filter against the shield's own source at match
     time, since that id isn't known until bind time). ``recipient_union`` (a
     list of ``"controller"``/``"any_player"``/filter-dict entries) is the
@@ -149,10 +166,8 @@ def _prevent_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
             return False
         from .. import combat  # local: avoid the combat<->effects import cycle
 
-        resolved_filt = dict(filt or {})
-        if resolved_filt.pop("exclude_self", False):
-            resolved_filt["without_instance_id"] = src.instance_id
-        return combat.matches_object_filter(target_obj, resolved_filt)
+        resolved_filt = _resolve_source_exclusion(filt, src)
+        return resolved_filt is not None and combat.matches_object_filter(target_obj, resolved_filt)
 
     def _recipient_entry_matches(entry: Any, event: GameEvent, context: GameContext, src: Any) -> bool:
         if entry == "controller":
@@ -206,10 +221,8 @@ def _prevent_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
                 return True
             from .. import combat  # local: avoid the combat<->effects import cycle
 
-            resolved_filter = dict(recipient_filter)
-            if resolved_filter.pop("exclude_self", False) and src is not None:
-                resolved_filter["without_instance_id"] = src.instance_id  # "other creatures you control"
-            return combat.matches_object_filter(target_obj, resolved_filter)
+            resolved_filter = _resolve_source_exclusion(recipient_filter, src)  # "other creatures you control"
+            return resolved_filter is not None and combat.matches_object_filter(target_obj, resolved_filter)
         if to in ("any_player", "opponent_player"):
             return _recipient_entry_matches(to, event, context, src)
         if to == "any":

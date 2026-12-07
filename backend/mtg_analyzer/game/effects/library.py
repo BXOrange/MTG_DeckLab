@@ -1895,46 +1895,6 @@ def _printed_main_types(card: Any) -> set[str]:
     return {w for w in head.strip().lower().split() if w}
 
 
-class RandomGraveyardExileCopyLoopEffect(GameEffect):
-    """"Exile a permanent card from your graveyard at random, then create a
-    tapped token that's a copy of that card. If the exiled card is a land
-    card, repeat this process." (Sin, Spira's Punishment) — RULE 706
-    randomization + RULE 707.2 token copy, looped while each exiled card is
-    a land (so it terminates the moment a non-land is hit, or the graveyard
-    runs out of permanent cards)."""
-
-    #: A graveyard can't realistically hold this many permanent cards; a
-    #: hard stop regardless, so a modeling slip can't spin forever.
-    MAX_ITER = 200
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        player = _controller_of(self.source, context)
-        if player is None:
-            return
-        for _ in range(self.MAX_ITER):
-            pool = [
-                o for o in list(player.graveyard)
-                if _printed_main_types(o.card) & _PERMANENT_TYPE_WORDS
-            ]
-            if not pool:
-                return
-            chosen = context.engine.random_choice(pool)
-            player.remove_from_zone(chosen, Zone.GRAVEYARD)
-            player.add_to_zone(chosen, Zone.EXILE)
-            context.state.fire_event(
-                GameEvent(
-                    EventType.EXILE, player_id=player.id, object=chosen.name,
-                    from_zone="graveyard",
-                )
-            )
-            made = context.engine.create_token(player.id, chosen.card, 1) or []
-            for tok in made:
-                tok.tapped = True
-            context.created_objects.extend(made)
-            if "land" not in _printed_main_types(chosen.card):
-                return
-
-
 class PutFromHandOntoBattlefieldEffect(GameEffect):
     """"Put up to two creature cards from your hand onto the battlefield."
     (Tooth and Nail's second mode) — RULE 701.19-adjacent, but from **hand**.

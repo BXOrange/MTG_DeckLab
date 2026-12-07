@@ -75,3 +75,4 @@ from . import lwaxana_troi_charming_guest  # noqa: F401
 from . import lieutenant_nyota_uhura  # noqa: F401
 
 from . import lich  # noqa: F401
+from . import lamplight_phoenix  # noqa: F401

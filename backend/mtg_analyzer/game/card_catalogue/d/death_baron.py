@@ -9,7 +9,7 @@ def _death_baron() -> list[AbilitySpec]:
 
     — PLAY-ALL Step 2 (Wretched Ranks). Two statics so "other" applies only to the Zombies: non-Zombie Skeletons
     through a structured selector (``subtype`` + ``without_subtype``), every other Zombie through the usual
-    ``exclude_self`` subtype scope. A Zombie Skeleton is in the second group only, so it is buffed once.
+    ``not_reference`` ("another") subtype scope. A Zombie Skeleton is in the second group only, so it is buffed once.
     """
     skeletons = {"zone": "battlefield", "of": "you", "filter": {
         "card_type": "creature", "subtype": "skeleton", "without_subtype": "zombie"}}

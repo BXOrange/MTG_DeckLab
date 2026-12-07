@@ -49,19 +49,6 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
     The ENG-72 placement words (`parser/oracle/placements.py`) are likewise checked per key, not per type
     (`dig_until` accepts `library_top` as a rest destination no code reads): narrow them per type too. The same holds
     for `keywords` on `player_hexproof` (ENG-73 M2: only `hexproof` / `shroud`, rejected at bind, not by the gate).
-- **ENG-75 · Reclassify the effect types left under `game/effects/` as one-card specials.** ENG-73 pinned 12
-  one-card specials that stay under `game/effects/` (`SPECIALS_WITHOUT_CARD` in
-  `tests/test_eng73_growth_gate.py`). Most are not specific to one card.
-  - Give each one an `isa.py` classification as an instruction or an alias with a frame, or move it behind the
-    catalogue. Then shrink the pinned set:
-    - event hooks: `connived_event`, `crewed_event`, `trained_event`;
-    - generic shapes the parser emits: `become_aura`, `dies_return_as_enchantment`, `time_counters`,
-      `action_stamp`, `random_graveyard_exile_copy_loop`, `exile_self_collect_evidence_return`;
-    - referenced from a mixin: `expropriate_gain_control`;
-    - follow-ups built inside generic classes: `draw_lose_life_counter_removed_delta`,
-      `draw_mill_if_discarded`.
-  - Fold the `exclude_self` word inside object-filter dicts (`recipient_filter`, `recipient_union`, prevention
-    statics, `RETIRED_FLAT_GROUP_PARAMS`) into the `excludes_source` meaning, which ENG-73 gave the param key.
 ## PAR — Parser
 
 Fragment-axis tickets carry `touched` / `only` counts from a `find-fragments`

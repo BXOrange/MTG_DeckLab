@@ -1015,20 +1015,6 @@ def _parse_effect_body_inner(
             EffectSpec("draw", {"count": 2}, condition={"sacrificed_cost_was_suspected": True}),
         ]
 
-    # Lamplight Phoenix — the whole optional reflexive sequence is one
-    # atomic action.  It cannot be split at "and"/"if you do": exile and
-    # collect evidence must both happen before the card returns.
-    lamplight = re.fullmatch(
-        r"exile (?:it|~) and collect evidence (?P<n>\d+)\. if you do, "
-        r"return this card to the battlefield(?P<tapped> tapped)?",
-        body,
-        re.IGNORECASE,
-    )
-    if lamplight is not None:
-        return [EffectSpec("exile_self_collect_evidence_return", {
-            "amount": int(lamplight.group("n")), "tapped": bool(lamplight.group("tapped")),
-        })]
-
     # Primetime Suspect — both branches are the same optional library search,
     # but the Aura host's suspected state changes its cardinality.  This is
     # deliberately kept to the complete printed search sentence; a general
