@@ -1,8 +1,8 @@
 """Megatron's optional conversion and sacrifice-triggered excess-damage split."""
-from .core import GameEffect, _controller_of
-from ..continuations import choice, ANSWER_STR
-from ..targeting import TargetSpec
-from ...models.game.events import EventType, GameEvent
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
+from ...continuations import choice, ANSWER_STR
+from ...targeting import TargetSpec
+from ....models.game.events import EventType, GameEvent
 
 
 def _same_visit(state, source, incarnation):
@@ -116,3 +116,9 @@ class MegatronExcessConvertEffect(GameEffect):
         if ((context.trigger_event or {}).get("megatron_excess")
                 and _same_visit(context.state, self.source, self.source_incarnation)):
             context.engine.transform_permanent(self.source)
+
+
+EffectRegistry.register("megatron_convert_mana", lambda p: MegatronConvertManaEffect())
+EffectRegistry.register("megatron_sacrifice", lambda p: MegatronSacrificeEffect())
+EffectRegistry.register("megatron_split_damage", lambda p: MegatronSplitDamageEffect(p.get("amount", 0), p.get("source_incarnation")))
+EffectRegistry.register("megatron_excess_convert", lambda p: MegatronExcessConvertEffect(p.get("source_incarnation")))

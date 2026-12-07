@@ -19,6 +19,14 @@ across two sibling packages:
   entry. `card_catalogue/_shared/` holds the rare helper genuinely reused by
   several cards that don't fit `register_family`'s template (e.g. the
   Tempest Licid cycle's `_shared/licid.py`).
+  A card whose behaviour needs its own effect class keeps it in a sibling
+  `<letter>/<card>_runtime.py` (classes plus their `EffectRegistry.register`
+  calls), imported by the card's module with
+  `from . import <card>_runtime  # noqa: F401`. Never add a card-named module
+  under `game/effects/` (the ENG-73 gate fails it). Letter packages list
+  their card modules explicitly, so a `_runtime` file is only loaded by the
+  card that imports it; `EffectRegistry.is_registered` loads `card_registry`
+  once for standalone callers.
 
 Claude Code users: this guide is the field reference the
 **`hand-author-card`** skill leans on for the mechanical steps (finding the

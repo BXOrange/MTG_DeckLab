@@ -1,7 +1,7 @@
 """Human Torch's paid, repeating combat-damage trigger."""
-from .core import GameEffect, TriggeredAbility, _controller_of
-from ...models.game.events import EventType
-from ...models.game.game_state import TurnScopedTrigger
+from ...effects.core import EffectRegistry, GameEffect, TriggeredAbility, _controller_of
+from ....models.game.events import EventType
+from ....models.game.game_state import TurnScopedTrigger
 
 
 class HumanTorchDamageEffect(GameEffect):
@@ -48,3 +48,6 @@ class HumanTorchCreateTriggerEffect(GameEffect):
         # RULE 603.7b: an explicit turn duration permits repeated triggers.
         context.state.turn_scoped_triggers.append(
             TurnScopedTrigger(ability, context.state.internal_turn.number))
+
+
+EffectRegistry.register("human_torch_create_trigger", lambda p: HumanTorchCreateTriggerEffect())

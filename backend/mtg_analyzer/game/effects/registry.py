@@ -26,26 +26,6 @@ from .mountain_recoil import MountainRecoilEffect
 from .war_cry import WarCryEffect
 from .combat_rules import EachPlayerMayCounterThenAttackBarEffect, FloatingCombatTaxEffect
 from .time_counters import TimeCountersEffect
-from .fell_beast_shriek import FellBeastShriekEffect
-from .blitzwing import BlitzwingLifeEchoEffect, BlitzwingRandomAbilityEffect, BlitzwingConvertEffect
-from .flamewar import FlamewarUpgradeEffect, FlamewarIntelExileEffect, FlamewarRecoverIntelEffect
-from .optimus_prime import OptimusAttackBolsterEffect, OptimusReturnConvertedEffect
-from .megatron import MegatronConvertManaEffect, MegatronSacrificeEffect, MegatronSplitDamageEffect, MegatronExcessConvertEffect
-from .dragon_brothers import DragonBrothersMemoryEffect, DragonBrothersChooseEffect, DragonBrothersManifestHandEffect, DragonBrothersElderEffect
-from .arni_metalbrow import ArniPutAttackingEffect
-from .sasaya import SasayaManaEffect
-from .autumn_tail import AutumnTailAttachEffect
-from .homura import HomuraReturnFlippedEffect
-from .fire_penguin import FirePenguinReturnEffect
-from .skyway_robber import SkywayRobberCastEffect
-from .eriette_the_beguiler import ErietteAttachmentControlEffect
-from .archnemesis import ArchnemesisAttachEffect
-from .maddening_hex import MaddeningHexDamageEffect, MaddeningHexAttachEffect
-from .human_torch import HumanTorchCreateTriggerEffect
-from .guile import GuileShuffleEffect
-from .invasion_of_alara import AlaraExileEffect, AlaraTakeHandEffect, AlaraBottomRestEffect, MaelstromArtifactEffect, MaelstromCopyEffect, MaelstromCountersEffect
-from .invasion_of_arcavios import ArcaviosSearchEffect
-from .invasion_of_tarkir import TarkirRevealDragonsEffect, TarkirRevealedDragonsDamageEffect
 from .inspection import InspectCardsEffect
 from .physical_properties import MeasurePhysicalPropertyEffect
 from .additional_steps import AdditionalBeginningPhaseEffect, AdditionalEndStepEffect
@@ -128,44 +108,6 @@ EffectRegistry.register(
         mass=bool(p.get("mass", False)),
     ),
 )
-EffectRegistry.register("fell_beast_shriek", lambda p: FellBeastShriekEffect())
-EffectRegistry.register("blitzwing_life_echo", lambda p: BlitzwingLifeEchoEffect())
-EffectRegistry.register("blitzwing_random_ability", lambda p: BlitzwingRandomAbilityEffect())
-EffectRegistry.register("blitzwing_convert", lambda p: BlitzwingConvertEffect())
-EffectRegistry.register("flamewar_upgrade", lambda p: FlamewarUpgradeEffect())
-EffectRegistry.register("flamewar_intel_exile", lambda p: FlamewarIntelExileEffect())
-EffectRegistry.register("flamewar_recover_intel", lambda p: FlamewarRecoverIntelEffect())
-EffectRegistry.register("optimus_attack_bolster", lambda p: OptimusAttackBolsterEffect())
-EffectRegistry.register("optimus_return_converted", lambda p: OptimusReturnConvertedEffect())
-EffectRegistry.register("megatron_convert_mana", lambda p: MegatronConvertManaEffect())
-EffectRegistry.register("megatron_sacrifice", lambda p: MegatronSacrificeEffect())
-EffectRegistry.register("megatron_split_damage", lambda p: MegatronSplitDamageEffect(p.get("amount", 0), p.get("source_incarnation")))
-EffectRegistry.register("megatron_excess_convert", lambda p: MegatronExcessConvertEffect(p.get("source_incarnation")))
-EffectRegistry.register("dragon_brothers_memory", lambda p: DragonBrothersMemoryEffect())
-EffectRegistry.register("dragon_brothers_choose", lambda p: DragonBrothersChooseEffect())
-EffectRegistry.register("dragon_brothers_manifest_hand", lambda p: DragonBrothersManifestHandEffect())
-EffectRegistry.register("dragon_brothers_elder", lambda p: DragonBrothersElderEffect())
-EffectRegistry.register("arni_put_attacking", lambda p: ArniPutAttackingEffect())
-EffectRegistry.register("sasaya_mana", lambda p: SasayaManaEffect())
-EffectRegistry.register("autumn_tail_attach", lambda p: AutumnTailAttachEffect())
-EffectRegistry.register("homura_return_flipped", lambda p: HomuraReturnFlippedEffect())
-EffectRegistry.register("fire_penguin_return", lambda p: FirePenguinReturnEffect())
-EffectRegistry.register("skyway_robber_cast", lambda p: SkywayRobberCastEffect())
-EffectRegistry.register("eriette_attachment_control", lambda p: ErietteAttachmentControlEffect())
-EffectRegistry.register("archnemesis_attach", lambda p: ArchnemesisAttachEffect())
-EffectRegistry.register("maddening_hex_damage", lambda p: MaddeningHexDamageEffect())
-EffectRegistry.register("maddening_hex_attach", lambda p: MaddeningHexAttachEffect())
-EffectRegistry.register("human_torch_create_trigger", lambda p: HumanTorchCreateTriggerEffect())
-EffectRegistry.register("guile_shuffle", lambda p: GuileShuffleEffect())
-EffectRegistry.register("alara_exile", lambda p: AlaraExileEffect())
-EffectRegistry.register("alara_take_hand", lambda p: AlaraTakeHandEffect())
-EffectRegistry.register("alara_bottom_rest", lambda p: AlaraBottomRestEffect())
-EffectRegistry.register("maelstrom_artifact", lambda p: MaelstromArtifactEffect())
-EffectRegistry.register("maelstrom_copy", lambda p: MaelstromCopyEffect())
-EffectRegistry.register("maelstrom_counters", lambda p: MaelstromCountersEffect())
-EffectRegistry.register("arcavios_search", lambda p: ArcaviosSearchEffect())
-EffectRegistry.register("tarkir_reveal_dragons", lambda p: TarkirRevealDragonsEffect())
-EffectRegistry.register("tarkir_revealed_dragons_damage", lambda p: TarkirRevealedDragonsDamageEffect(p.get("amount", 2), p.get("source_incarnation"), p.get("source_id")))
 EffectRegistry.register("coin_flip_destroy_or_pay_repeat", lambda p: RepeatingCoinDestructionEffect(
     visits=p.get("visits"), destroy_own=bool(p.get("destroy_own", False))))
 

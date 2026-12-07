@@ -1,7 +1,7 @@
 """Arcavios searches only the places its controller actually chooses to inspect."""
-from .core import GameEffect, _controller_of
-from ..continuations import choice, ANSWER_STR
-from ...models.game.events import EventType, GameEvent
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
+from ...continuations import choice, ANSWER_STR
+from ....models.game.events import EventType, GameEvent
 
 
 _PLACES = {"library": "Bibliothek", "graveyard": "Friedhof", "outside": "Außerhalb des Spiels"}
@@ -68,3 +68,6 @@ class ArcaviosSearchEffect(GameEffect):
         # after searching the first; do not expose the library before that choice.
         player = _controller_of(self.source, context)
         _offer(context.engine, {"player_id": player.id, "visited": []})
+
+
+EffectRegistry.register("arcavios_search", lambda p: ArcaviosSearchEffect())

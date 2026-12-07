@@ -1,6 +1,6 @@
 """Skyway Robber offers one spell from its original escape-cost exile visits."""
-from .core import GameEffect, _controller_of
-from ..linked_exile import linked_cards
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
+from ...linked_exile import linked_cards
 
 
 class SkywayRobberCastEffect(GameEffect):
@@ -20,3 +20,6 @@ class SkywayRobberCastEffect(GameEffect):
                     break
         context.engine._request_resolution_play(player, candidates, only_spells=True, free=True,
                                                  allowed_spell_types=allowed)
+
+
+EffectRegistry.register("skyway_robber_cast", lambda p: SkywayRobberCastEffect())

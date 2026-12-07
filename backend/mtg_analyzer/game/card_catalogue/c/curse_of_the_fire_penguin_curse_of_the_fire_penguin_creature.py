@@ -3,6 +3,7 @@ from __future__ import annotations
 from ....models.game.events import EventType
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from . import fire_penguin_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 
 def _curse_of_the_fire_penguin() -> list[AbilitySpec]:

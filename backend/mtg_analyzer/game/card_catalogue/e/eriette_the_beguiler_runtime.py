@@ -1,7 +1,7 @@
 """Eriette anchors her control effect to the firing Aura's attachment visit."""
-from .core import GameEffect, _controller_of
-from .exile_control import GainControlUntilEndOfTurnEffect
-from ...models.game.game_object import Zone
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
+from ...effects.exile_control import GainControlUntilEndOfTurnEffect
+from ....models.game.game_object import Zone
 
 
 class ErietteAttachmentControlEffect(GameEffect):
@@ -29,3 +29,6 @@ class ErietteAttachmentControlEffect(GameEffect):
             context.recompute()
         finally:
             context.resolving_source_incarnation=outer
+
+
+EffectRegistry.register("eriette_attachment_control", lambda p: ErietteAttachmentControlEffect())

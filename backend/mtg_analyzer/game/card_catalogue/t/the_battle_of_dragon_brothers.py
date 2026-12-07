@@ -2,6 +2,7 @@
 from ....models.game.events import EventType
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from . import dragon_brothers_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 
 def _the_battle_of_dragon_brothers():

@@ -1,7 +1,8 @@
 """Guile replaces a controlled counter instruction with exile and an immediate play."""
-from .core import GameEffect, ReplacementEffect
-from ...models.game.game_object import Zone
-from ...models.game.events import EventType
+from ...effects.core import EffectRegistry, GameEffect, ReplacementEffect
+from ...effects.replacements import ReplacementRegistry
+from ....models.game.game_object import Zone
+from ....models.game.events import EventType
 
 
 class GuileCounterReplacement(ReplacementEffect):
@@ -29,3 +30,7 @@ class GuileShuffleEffect(GameEffect):
         if (obj is not None and obj.zone == Zone.GRAVEYARD and obj.zone_incarnation == visit
                 and obj in context.state.player_by_id(obj.owner_id).graveyard):
             context.shuffle_into_library(obj)
+
+
+EffectRegistry.register("guile_shuffle", lambda p: GuileShuffleEffect())
+ReplacementRegistry.register("guile_counter", lambda p: GuileCounterReplacement())

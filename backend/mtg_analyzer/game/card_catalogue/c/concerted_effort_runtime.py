@@ -1,9 +1,9 @@
 """Resolution-time sharing of the abilities named by Concerted Effort."""
 from __future__ import annotations
 
-from .core import YOUR_CREATURES_GROUP, GameEffect, EffectRegistry, _controller_of
-from .counters_tokens import GrantUntilEffect
-from .. import combat
+from ...effects.core import YOUR_CREATURES_GROUP, GameEffect, EffectRegistry, _controller_of
+from ...effects.counters_tokens import GrantUntilEffect
+from ... import combat
 
 SHARED_KEYWORDS = frozenset({'flying', 'fear', 'first_strike', 'double_strike', 'trample', 'vigilance'})
 
@@ -35,6 +35,9 @@ class ShareCreatureCombatAbilitiesEffect(GameEffect):
             extra_statics=[{'type': 'grant_protection_static', 'params': {
                 'affects': YOUR_CREATURES_GROUP, 'protections': sorted(protections)}}],
         ).apply(context)
+
+
+EffectRegistry.register('share_creature_combat_abilities', lambda p: ShareCreatureCombatAbilitiesEffect())
 
 
 EffectRegistry.register('share_creature_combat_abilities', lambda p: ShareCreatureCombatAbilitiesEffect())

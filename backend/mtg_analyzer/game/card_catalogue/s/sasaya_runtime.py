@@ -1,5 +1,5 @@
 """Sasaya's same-name land multiplier with independently chosen mana types."""
-from .core import GameEffect
+from ...effects.core import EffectRegistry, GameEffect
 
 
 class SasayaManaEffect(GameEffect):
@@ -25,3 +25,6 @@ class SasayaManaEffect(GameEffect):
         while not context.state.pending_choice and context.state.deferred_effects:
             if not context.engine.resume_deferred_effects():
                 break
+
+
+EffectRegistry.register("sasaya_mana", lambda p: SasayaManaEffect())

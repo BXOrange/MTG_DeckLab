@@ -1,6 +1,6 @@
 """Blitzwing's life-loss echo and random combat ability."""
-from .core import GameEffect
-from ..targeting import TargetSpec
+from ...effects.core import EffectRegistry, GameEffect
+from ...targeting import TargetSpec
 
 
 def _same_visit(context, source):
@@ -38,3 +38,8 @@ class BlitzwingConvertEffect(GameEffect):
     def apply(self, context, targets=None):
         if _same_visit(context, self.source):
             context.engine.transform_permanent(self.source)
+
+
+EffectRegistry.register("blitzwing_life_echo", lambda p: BlitzwingLifeEchoEffect())
+EffectRegistry.register("blitzwing_random_ability", lambda p: BlitzwingRandomAbilityEffect())
+EffectRegistry.register("blitzwing_convert", lambda p: BlitzwingConvertEffect())

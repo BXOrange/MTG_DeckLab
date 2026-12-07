@@ -3,7 +3,7 @@ import pytest
 
 from mtg_analyzer.game.card_registry import specs_for
 from mtg_analyzer.game.game_engine import GameEngine
-from mtg_analyzer.game.effects.dragon_brothers import LEGENDS_ELDER_DRAGONS
+from mtg_analyzer.game.card_catalogue.t.dragon_brothers_runtime import LEGENDS_ELDER_DRAGONS
 from mtg_analyzer.models.game.events import EventType, GameEvent
 from mtg_analyzer.models.game.game_object import Zone
 from tests.support.deck_batch import card, cast, filler, game

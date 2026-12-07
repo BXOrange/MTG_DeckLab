@@ -3,6 +3,7 @@ from __future__ import annotations
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ....models.game.events import EventType
 from ...card_registry.core import register
+from . import concerted_effort_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 
 def _concerted_effort() -> list[AbilitySpec]:

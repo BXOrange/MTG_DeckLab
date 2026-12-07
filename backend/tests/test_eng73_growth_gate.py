@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -179,6 +181,42 @@ def test_the_placement_allowlist_only_shrinks():
     gone = sorted(SPECIALS_UNDER_EFFECTS - _specials_registered_under_effects())
     assert not gone, f"remove these from SPECIALS_UNDER_EFFECTS (moved or reclassified): {gone}"
     assert len(SPECIALS_UNDER_EFFECTS) == SPECIALS_UNDER_EFFECTS_COUNT, len(SPECIALS_UNDER_EFFECTS)
+
+
+#: Effect-module file names that equal a card name's slug but hold generic behaviour (none today; add with a reason).
+CARD_NAMED_MODULE_EXEMPT: frozenset[str] = frozenset()
+#: Standalone check: a fresh interpreter that imports only the registries must resolve catalogue-owned types.
+STANDALONE_PROBE = (
+    "from mtg_analyzer.game.effects.core import EffectRegistry\n"
+    "from mtg_analyzer.game.effects.replacements import ReplacementRegistry\n"
+    "assert EffectRegistry.create('megatron_sacrifice') is not None\n"
+    "assert ReplacementRegistry.create('guile_counter') is not None\n"
+)
+
+
+def _card_name_slugs() -> set[str]:
+    import mtg_analyzer.game.card_catalogue  # noqa: F401
+    from mtg_analyzer.game.card_registry import core
+
+    def slug(text: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+
+    slugs: set[str] = set()
+    for name in core._REGISTRY:
+        for face in name.split(" // "):
+            slugs.update({slug(face), slug(face.split(",")[0])})
+    return slugs
+
+
+def test_no_effects_module_is_named_after_a_card():
+    modules = {p.stem for p in (BACKEND / "mtg_analyzer" / "game" / "effects").glob("*.py")}
+    offenders = sorted((modules & _card_name_slugs()) - CARD_NAMED_MODULE_EXEMPT)
+    assert not offenders, f"card-specific runtime code belongs in game/card_catalogue/<letter>/<card>_runtime.py: {offenders}"
+
+
+def test_catalogue_owned_types_resolve_from_a_fresh_interpreter():
+    result = subprocess.run([sys.executable, "-c", STANDALONE_PROBE], cwd=BACKEND, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 # --- ceilings ---------------------------------------------------------------------------------------------

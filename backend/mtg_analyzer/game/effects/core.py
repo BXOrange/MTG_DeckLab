@@ -2568,7 +2568,7 @@ class EffectRegistry:
 
     @classmethod
     def create(cls, effect_type: str, params: Optional[dict[str, Any]] = None) -> GameEffect:
-        if effect_type not in cls._factories:
+        if not cls.is_registered(effect_type):
             raise ValueError(f"unknown effect type: {effect_type!r}")
         from . import operands  # function-scoped: operands is a leaf module beside this one
 
@@ -2589,6 +2589,11 @@ class EffectRegistry:
 
     @classmethod
     def is_registered(cls, effect_type: str) -> bool:
+        if effect_type not in cls._factories:
+            # A card-specific type registers from its `game/card_catalogue/` runtime module. A caller that reached
+            # the registry without going through `card_registry` (an isolated script or test) loads the catalogue
+            # once and asks again; the import is function-scoped to keep `effects/` free of a load-time catalogue edge.
+            from .. import card_registry  # noqa: F401
         return effect_type in cls._factories
 
 

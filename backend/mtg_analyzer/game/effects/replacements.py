@@ -2110,12 +2110,15 @@ class ReplacementRegistry:
 
     @classmethod
     def create(cls, name: str, params: Optional[dict[str, Any]] = None) -> ReplacementEffect:
-        if name not in cls._factories:
+        if not cls.is_registered(name):
             raise ValueError(f"unknown replacement type: {name!r}")
         return cls._factories[name](params or {})
 
     @classmethod
     def is_registered(cls, name: str) -> bool:
+        if name not in cls._factories:
+            # Same lazy catalogue load as `EffectRegistry.is_registered`: card-specific replacements register there.
+            from .. import card_registry  # noqa: F401
         return name in cls._factories
 
 
@@ -2214,10 +2217,6 @@ ReplacementRegistry.register("first_draw_look_two", _first_draw_look_two_replace
 ReplacementRegistry.register("discard_to_battlefield", _discard_to_battlefield_replacement)
 
 ReplacementRegistry.register("optional_draw_dig", _optional_draw_dig_replacement)
-
-from .guile import GuileCounterReplacement
-
-ReplacementRegistry.register("guile_counter", lambda p: GuileCounterReplacement())
 
 register(globals())
 

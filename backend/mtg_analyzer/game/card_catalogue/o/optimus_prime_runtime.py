@@ -1,10 +1,10 @@
 """Optimus Prime: bolster's chosen creature and its turn-scoped conversion trigger."""
-from .core import GameEffect, TriggeredAbility, _controller_of
-from .attachments_transforms import ReturnFromGraveyardTransformedEffect
-from ..continuations import choice, ANSWER_INT
-from ...models.game.events import EventType
-from ...models.game.game_object import Zone
-from ...models.game.game_state import TurnScopedTrigger
+from ...effects.core import EffectRegistry, GameEffect, TriggeredAbility, _controller_of
+from ...effects.attachments_transforms import ReturnFromGraveyardTransformedEffect
+from ...continuations import choice, ANSWER_INT
+from ....models.game.events import EventType
+from ....models.game.game_object import Zone
+from ....models.game.game_state import TurnScopedTrigger
 
 
 class OptimusConvertEffect(GameEffect):
@@ -39,7 +39,7 @@ def _finish_bolster(rules, frame, chosen):
     # RULE 603.7b: the stated "this turn" duration allows repeated firings.
     rules.state.turn_scoped_triggers.append(TurnScopedTrigger(
         ability, rules.state.internal_turn.number, bound_object_id=chosen_id, bound_incarnation=chosen_visit))
-    from ..continuous import recompute
+    from ...continuous import recompute
     recompute(rules.state)
 
 
@@ -84,3 +84,7 @@ class OptimusReturnConvertedEffect(ReturnFromGraveyardTransformedEffect):
         if (source is not None and source.zone == Zone.GRAVEYARD
                 and source.zone_incarnation == expected):
             context.engine.return_from_graveyard(source, "battlefield", controller_id=source.owner_id, transformed=True)
+
+
+EffectRegistry.register("optimus_attack_bolster", lambda p: OptimusAttackBolsterEffect())
+EffectRegistry.register("optimus_return_converted", lambda p: OptimusReturnConvertedEffect())

@@ -1,7 +1,7 @@
 """Archnemesis attaches its original Aura to the attacking player."""
-from .core import GameEffect
-from ...models.game.game_object import Zone
-from ...models.game.player import Player
+from ...effects.core import EffectRegistry, GameEffect
+from ....models.game.game_object import Zone
+from ....models.game.player import Player
 
 
 class ArchnemesisAttachEffect(GameEffect):
@@ -15,3 +15,6 @@ class ArchnemesisAttachEffect(GameEffect):
         player = next((p for p in (targets or []) if isinstance(p, Player)), None)
         if player is not None:
             context.engine.attach_to_target(source, player, check_control=False)
+
+
+EffectRegistry.register("archnemesis_attach", lambda p: ArchnemesisAttachEffect())

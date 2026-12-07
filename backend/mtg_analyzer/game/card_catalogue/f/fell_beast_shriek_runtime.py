@@ -1,6 +1,6 @@
 """Fell Beast's Shriek: collect opponent choices before tapping and goading."""
-from .core import GameEffect, _controller_of
-from ..continuations import choice, ANSWER_INT
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
+from ...continuations import choice, ANSWER_INT
 
 
 def _offer_shriek(rules, frame):
@@ -51,3 +51,6 @@ class FellBeastShriekEffect(GameEffect):
             "remaining_players": [p.id for p in context.state.living_players_apnap()
                                   if p.id != controller.id],
         })
+
+
+EffectRegistry.register("fell_beast_shriek", lambda p: FellBeastShriekEffect())

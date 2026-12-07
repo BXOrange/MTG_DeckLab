@@ -1,5 +1,5 @@
 """Flamewar's upgrade, face-down intel exile, and owned intel recovery."""
-from .core import GameEffect, _controller_of
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
 
 
 def _same_visit(context, source):
@@ -44,3 +44,8 @@ class FlamewarRecoverIntelEffect(GameEffect):
                 obj.counters.clear()
                 obj.controller_id = obj.owner_id
                 obj.face_down_exile_viewers.clear()
+
+
+EffectRegistry.register("flamewar_upgrade", lambda p: FlamewarUpgradeEffect())
+EffectRegistry.register("flamewar_intel_exile", lambda p: FlamewarIntelExileEffect())
+EffectRegistry.register("flamewar_recover_intel", lambda p: FlamewarRecoverIntelEffect())

@@ -1,10 +1,10 @@
 """Invasion of Tarkir's counted reveal and independently targeted reflexive trigger."""
 from dataclasses import replace
 
-from .core import GameEffect, _controller_of
-from .damage_draw import DealDamageEffect
-from ..continuations import choice, ANSWER_STR
-from ...models.game.events import EventType, GameEvent
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
+from ...effects.damage_draw import DealDamageEffect
+from ...continuations import choice, ANSWER_STR
+from ....models.game.events import EventType, GameEvent
 
 
 def _pool(rules, frame):
@@ -90,3 +90,7 @@ class TarkirRevealedDragonsDamageEffect(DealDamageEffect):
             super().apply(context, targets)
         finally:
             self.source = source
+
+
+EffectRegistry.register("tarkir_reveal_dragons", lambda p: TarkirRevealDragonsEffect())
+EffectRegistry.register("tarkir_revealed_dragons_damage", lambda p: TarkirRevealedDragonsDamageEffect(p.get("amount", 2), p.get("source_incarnation"), p.get("source_id")))

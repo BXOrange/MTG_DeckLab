@@ -1,9 +1,9 @@
 """Alara's two-hit exile and the Maelstrom's resolution-time choices."""
 from collections import Counter
 
-from .core import GameEffect, _controller_of, _apply_effects_partitioned
-from ..continuations import choice, ANSWER_STR
-from ...models.game.game_object import Zone
+from ...effects.core import EffectRegistry, GameEffect, _controller_of, _apply_effects_partitioned
+from ...continuations import choice, ANSWER_STR
+from ....models.game.game_object import Zone
 
 
 _ALARA_HITS = 2
@@ -151,3 +151,11 @@ class MaelstromCountersEffect(GameEffect):
     def apply(self, context, targets=None):
         _offer_counters(context.engine, {"player_id": _controller_of(self.source, context).id,
             "source_id": self.source.instance_id, "remaining": _MAELSTROM_COUNTERS, "allocations": []})
+
+
+EffectRegistry.register("alara_exile", lambda p: AlaraExileEffect())
+EffectRegistry.register("alara_take_hand", lambda p: AlaraTakeHandEffect())
+EffectRegistry.register("alara_bottom_rest", lambda p: AlaraBottomRestEffect())
+EffectRegistry.register("maelstrom_artifact", lambda p: MaelstromArtifactEffect())
+EffectRegistry.register("maelstrom_copy", lambda p: MaelstromCopyEffect())
+EffectRegistry.register("maelstrom_counters", lambda p: MaelstromCountersEffect())

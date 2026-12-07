@@ -1,7 +1,7 @@
 """Fire Penguin's granted death ability returns the exact Aura, attached anew."""
-from .core import GameEffect
-from ..continuations import choice, ANSWER_STR
-from ...models.game.game_object import Zone
+from ...effects.core import EffectRegistry, GameEffect
+from ...continuations import choice, ANSWER_STR
+from ....models.game.game_object import Zone
 
 
 @choice('fire_penguin_return', answer=ANSWER_STR, rule='303.4f')
@@ -35,3 +35,6 @@ class FirePenguinReturnEffect(GameEffect):
         context.engine.open_choice({'kind':'fire_penguin_return','player_id':aura.owner_id,
             'aura_id':aura.instance_id,'aura_visit':aura.zone_incarnation,
             'prompt':'Wähle die neue Kreatur für Curse of the Fire Penguin', 'options':options})
+
+
+EffectRegistry.register("fire_penguin_return", lambda p: FirePenguinReturnEffect())

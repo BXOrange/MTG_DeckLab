@@ -1,6 +1,6 @@
 """Homura's exact-visit death return enters as the flipped enchantment."""
-from .core import GameEffect
-from ...models.game.game_object import Zone
+from ...effects.core import EffectRegistry, GameEffect
+from ....models.game.game_object import Zone
 
 
 class HomuraReturnFlippedEffect(GameEffect):
@@ -18,3 +18,6 @@ class HomuraReturnFlippedEffect(GameEffect):
         context.engine._flip_permanent(source, as_enters=True)
         source.controller_id=owner.id
         context.engine._put_searched_card(owner,source,'battlefield')
+
+
+EffectRegistry.register("homura_return_flipped", lambda p: HomuraReturnFlippedEffect())

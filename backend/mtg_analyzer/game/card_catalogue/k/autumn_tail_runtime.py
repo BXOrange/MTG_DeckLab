@@ -1,8 +1,8 @@
 """Autumn-Tail targets an attached Aura, then chooses its untargeted new host."""
-from .core import GameEffect, _controller_of
-from ..targeting import TargetSpec
-from ..continuations import choice, ANSWER_STR
-from ...models.game.game_object import Zone
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
+from ...targeting import TargetSpec
+from ...continuations import choice, ANSWER_STR
+from ....models.game.game_object import Zone
 
 
 def _hosts(rules,aura):
@@ -43,3 +43,6 @@ class AutumnTailAttachEffect(GameEffect):
             'prompt':'Wähle eine andere Kreatur für die Aura',
             'options':[{'id':str(o.instance_id),'instance_id':o.instance_id,'visit':o.zone_incarnation,'label':o.name}
                        for o in hosts]})
+
+
+EffectRegistry.register("autumn_tail_attach", lambda p: AutumnTailAttachEffect())

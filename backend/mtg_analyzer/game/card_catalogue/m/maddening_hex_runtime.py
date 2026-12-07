@@ -1,6 +1,6 @@
 """Maddening Hex's firing player and random, untargeted attachment."""
-from .core import GameEffect, _controller_of
-from ...models.game.game_object import Zone
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
+from ....models.game.game_object import Zone
 
 
 def _source_visit(context, source):
@@ -39,3 +39,7 @@ class MaddeningHexAttachEffect(GameEffect):
             chosen = opponents[context.engine.random_int(len(opponents))]
             # RULE 701.3: this instruction attaches without targeting the player.
             context.engine.attach_to_target(source, chosen, check_control=False)
+
+
+EffectRegistry.register("maddening_hex_damage", lambda p: MaddeningHexDamageEffect())
+EffectRegistry.register("maddening_hex_attach", lambda p: MaddeningHexAttachEffect())

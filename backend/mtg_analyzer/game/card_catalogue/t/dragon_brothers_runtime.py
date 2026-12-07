@@ -1,7 +1,7 @@
 """The Dragon Brothers playtest card's named path and closed Legends token pool."""
-from .core import ALL_CREATURES_GROUP, GameEffect, StaticAbility, _controller_of
-from ..continuations import choice, ANSWER_STR
-from ...models.game.game_object import Zone
+from ...effects.core import EffectRegistry, ALL_CREATURES_GROUP, GameEffect, StaticAbility, _controller_of
+from ...continuations import choice, ANSWER_STR
+from ....models.game.game_object import Zone
 
 
 # The five Elder Dragons printed in Legends, as specified by chapter II.
@@ -64,7 +64,7 @@ def _resume_elder(rules, frame, answer):
     if answer not in LEGENDS_ELDER_DRAGONS:
         rules.open_choice(frame)
         raise ValueError("Choose a Legends Elder Dragon")
-    from ...services.card_lookup import card_by_name
+    from ....services.card_lookup import card_by_name
     dragon = card_by_name(answer)
     if dragon is not None:
         rules.create_token(frame["player_id"], dragon, 1)
@@ -75,3 +75,9 @@ class DragonBrothersElderEffect(GameEffect):
         context.engine.open_choice({"kind": "dragon_brothers_elder", "player_id": _controller_of(self.source, context).id,
             "prompt": "Einen Uralten Drachen aus Legends wählen",
             "options": [{"id": name, "label": name} for name in LEGENDS_ELDER_DRAGONS]})
+
+
+EffectRegistry.register("dragon_brothers_memory", lambda p: DragonBrothersMemoryEffect())
+EffectRegistry.register("dragon_brothers_choose", lambda p: DragonBrothersChooseEffect())
+EffectRegistry.register("dragon_brothers_manifest_hand", lambda p: DragonBrothersManifestHandEffect())
+EffectRegistry.register("dragon_brothers_elder", lambda p: DragonBrothersElderEffect())

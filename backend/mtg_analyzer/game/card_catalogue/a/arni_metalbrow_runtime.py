@@ -1,7 +1,7 @@
 """Arni Metalbrow's optional hand placement after the attack payment."""
-from .core import GameEffect, _controller_of
-from ..continuations import choice, ANSWER_STR
-from ...models.game.game_object import Zone
+from ...effects.core import EffectRegistry, GameEffect, _controller_of
+from ...continuations import choice, ANSWER_STR
+from ....models.game.game_object import Zone
 
 
 @choice('arni_put_attacking', answer=ANSWER_STR, rule='508.4')
@@ -43,3 +43,6 @@ class ArniPutAttackingEffect(GameEffect):
             'options': [{'id': str(o.instance_id), 'instance_id': o.instance_id,
                          'incarnation': o.zone_incarnation, 'label': o.name} for o in candidates]
                        + [{'id': 'decline', 'label': 'Keine Karte ins Spiel bringen'}]})
+
+
+EffectRegistry.register("arni_put_attacking", lambda p: ArniPutAttackingEffect())
