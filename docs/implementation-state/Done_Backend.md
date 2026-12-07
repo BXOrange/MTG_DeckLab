@@ -1381,7 +1381,7 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
 - **Close:** `P2 Ersatzeffekte` fell from 523 / 515 / 292 (v1101) to 425 / 421 / 210 (v1110); no clause template is
   shared by 3 or more remaining only-cards. The 210 only-cards are in `singletons.md` ("Replacement-effect residue
   (PAR-294 close)"), 30 of them annotated with their gap. A life payment meeting two life-loss replacements would
-  need a RULE 616.1 order choice mid-payment: ENG-69. Not listed: Enduring Angel and Cry of the Carnarium (also open
+  need a RULE 616.1 order choice mid-payment; ENG-69 found the payment already pauses for it. Not listed: Enduring Angel and Cry of the Carnarium (also open
   on other packages).
 - **Tests:** `tests/test_par294_*.py` (damage modifiers, loss, die-to-exile, draw, tokens, spell-conditional, counter,
   life floor, damage reduction, state-conditioned, damage this turn), each through the real engine path with in- and
@@ -2759,6 +2759,14 @@ The counter-removal and excess-damage tallies survive nested composition.
 - **What:** When exactly one replacement applies it's used automatically; when 2+ apply simultaneously, `apply_replacements` opens a `replacement_order` `pending_choice` fo…
 - **Files:** `game/rules_engine.py`, `game/effects/core.py`, `game/ability_catalogue.py`, `gameBoardView.js`
 - **Why:** Mirrors RULE 603.3b's trigger-order pause/resume but is always interactive rather than opt-in, since replacement collisions are rare and always rules-meaningful…
+
+- **During a life payment (ENG-69):** paying life is losing life (RULE 119.4), so the payment goes through
+  `lose_life`'s replaceable `LIFE_LOSS` pre-event. With two applicable replacements, `_run_replacement_loop` stores
+  `GameState.replacement_continuation`, asks the paying player for the order, and finishes the payment on resume.
+  This holds for a fetchland's "Pay 1 life" and a Phyrexian pip (RULE 107.4f), and through clone and `GameSession`.
+  No real life-loss pair is order-sensitive today (doublers commute; Lich's Duel Mastery replaces the loss
+  outright). The order-sensitive life-gain pair (Angel of Vitality +1, Boon Reflection ×2) resumes through the same
+  loop. Tests: `tests/test_eng69_life_payment_replacement_order.py`.
 
 ### Conditional enters-tapped choice (RULE 614.1 replacement)
 

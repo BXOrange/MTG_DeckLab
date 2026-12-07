@@ -62,9 +62,6 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
       `draw_mill_if_discarded`.
   - Fold the `exclude_self` word inside object-filter dicts (`recipient_filter`, `recipient_union`, prevention
     statics, `RETIRED_FLAT_GROUP_PARAMS`) into the `excludes_source` meaning, which ENG-73 gave the param key.
-- **ENG-69 · Replacement order choice during a life payment.** Paying life is losing life (RULE 119.4), so it passes the replaceable `LIFE_LOSS` pre-event (`lose_life`). With two applicable life-loss replacements (two Bloodletter of Aclazotz, an opponent paying Phyrexian mana on your turn) RULE 616.1 asks the affected player to order them, which a synchronous cost payment cannot resume; `LIFE_GAIN` has the same shape. Not reproduced yet: write the failing test first.
-
-
 ## PAR — Parser
 
 Fragment-axis tickets carry `touched` / `only` counts from a `find-fragments`
