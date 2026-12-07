@@ -117,7 +117,7 @@ def test_blocking_is_a_combat_status_not_a_subtype():
 
 def test_you_have_shroud_is_a_player_static():
     for name in ("Ivory Mask", "True Believer", "Solitary Confinement"):
-        assert any(e.type == "player_shroud" for s in _filters(name) for e in s.effects)
+        assert any(e.type == "player_hexproof" and e.params["keywords"] == ["shroud"] for s in _filters(name) for e in s.effects)
 
 
 def test_withdrawn_false_claims_stay_unmodeled():

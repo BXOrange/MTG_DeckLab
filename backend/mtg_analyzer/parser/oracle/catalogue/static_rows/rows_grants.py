@@ -691,11 +691,11 @@ def static_grant(ctx: StaticContext) -> StaticResult:
     if re.fullmatch(r"you have hexproof\.?", text):
         # RULE 702.11b (PAR-298): the PLAYER has hexproof (Leyline of Sanctity), not a creature "You" (the grant scope
         # would otherwise read "you" as a creature subtype and silently grant nothing).
-        return [EffectSpec("player_hexproof", {})]
+        return [EffectSpec("player_hexproof", {"keywords": ["hexproof"]})]
     if re.fullmatch(r"you have shroud\.?", text):
         # RULE 702.18b (BUG-92): the PLAYER has shroud (Ivory Mask, True Believer, Solitary Confinement), not a creature
         # subtype "You"; unlike hexproof it also stops the player's own spells and abilities.
-        return [EffectSpec("player_shroud", {})]
+        return [EffectSpec("player_hexproof", {"keywords": ["shroud"]})]
     m = GRANT_RE.fullmatch(text)
     if m is not None:
         if not qualifier_ok(m):

@@ -109,7 +109,8 @@ PAR-335 are closed; the §9 rules stay.
     contexts, and it is per key, not per (type, key) (`acting: controller` passes on `optional`, whose consumer
     reads only `chooser`). Trace those consumers and narrow per type where they differ.
     The ENG-72 placement words (`parser/oracle/placements.py`) are likewise checked per key, not per type
-    (`dig_until` accepts `library_top` as a rest destination no code reads): narrow them per type too.
+    (`dig_until` accepts `library_top` as a rest destination no code reads): narrow them per type too. The same holds
+    for `keywords` on `player_hexproof` (ENG-73 M2: only `hexproof` / `shroud`, rejected at bind, not by the gate).
 - **ENG-69 · Replacement order choice during a life payment.** Paying life is losing life (RULE 119.4), so it passes the replaceable `LIFE_LOSS` pre-event (`lose_life`). With two applicable life-loss replacements (two Bloodletter of Aclazotz, an opponent paying Phyrexian mana on your turn) RULE 616.1 asks the affected player to order them, which a synchronous cost payment cannot resume; `LIFE_GAIN` has the same shape. Not reproduced yet: write the failing test first.
 
 

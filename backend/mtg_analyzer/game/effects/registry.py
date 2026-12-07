@@ -5286,17 +5286,25 @@ EffectRegistry.register(
     lambda p: StaticAbility("hexproof_ignored", affects="self",
                             params={"players": bool(p.get("players", False)), "scope": str(p.get("scope", "creature"))}),
 )
+def _player_keywords_static(p: dict) -> StaticAbility:
+    from ..continuous import PLAYER_KEYWORDS, PLAYER_KEYWORDS_LAYER  # avoid the continuous<->effects cycle
+
+    keywords = ["hexproof"] if "keywords" not in p else list(p["keywords"])  # absent: the original "You have hexproof"
+    # RULE 702.11b / 702.18b: a player has hexproof or shroud and nothing else here; an unknown word or an empty list
+    # would bind a static that does nothing, so it fails closed instead.
+    unknown = [k for k in keywords if k not in PLAYER_KEYWORDS]
+    if unknown or not keywords:
+        raise ValueError(f"player_hexproof keywords must be a non-empty subset of {PLAYER_KEYWORDS}, got {keywords!r}")
+    return StaticAbility(PLAYER_KEYWORDS_LAYER, affects="self", params={"keywords": keywords})
+
+
 EffectRegistry.register(
-    # "You have hexproof." (Shalai, Voice of Plenty) — a static read by
-    # `continuous.player_has_hexproof`; see its docstring.
+    # "You have hexproof." (Shalai, Voice of Plenty; RULE 702.11b) / "You have shroud." (Ivory Mask, True Believer,
+    # Solitary Confinement; RULE 702.18b): one static whose `keywords` name what the player has, read by
+    # `continuous.player_has_hexproof` / `player_has_shroud` (shroud also stops its controller). ENG-73 merged the
+    # former `player_shroud` type into this one; an absent `keywords` is the original "You have hexproof".
     "player_hexproof",
-    lambda p: StaticAbility("player_hexproof", affects="self", params={}),
-)
-EffectRegistry.register(
-    # "You have shroud." (Ivory Mask, True Believer, Solitary Confinement; RULE 702.18b) -- read by
-    # `continuous.player_has_shroud`, the player-subject sibling of `player_hexproof` that also stops its controller.
-    "player_shroud",
-    lambda p: StaticAbility("player_shroud", affects="self", params={}),
+    _player_keywords_static,
 )
 EffectRegistry.register(
     # "Skip your draw step." (MEC-38, Necropotence) — consulted directly by

@@ -4879,9 +4879,26 @@ def standing_mana_wildcard(state: "GameState", player: "Player") -> Optional[str
     return None
 
 
+#: The keywords a player can have (the `keywords` of a `player_hexproof` static): RULE 702.11b hexproof, RULE 702.18b
+#: shroud. The two differ only in who they stop (shroud also stops the player's own spells), so one static carries both.
+PLAYER_KEYWORDS: tuple[str, ...] = ("hexproof", "shroud")
+#: The `layer` of the static a `player_hexproof` effect builds (not a RULE 613 layer; see `_NON_RULE_613_LAYERS`).
+PLAYER_KEYWORDS_LAYER = "player_keywords"
+
+
+def _player_static_grants(state: "GameState", player_id: str, keyword: str) -> bool:
+    """Whether a battlefield / command-zone static controlled by ``player_id`` gives that player ``keyword``."""
+    return any(
+        ability.layer == PLAYER_KEYWORDS_LAYER
+        and keyword in ability.params.get("keywords", ())
+        and getattr(ability.source, "controller_id", None) == player_id
+        for ability in _battlefield_static_abilities(state)
+    )
+
+
 def player_has_hexproof(state: "GameState", player_id: str) -> bool:
     """RULE 702.11b for a *player*: "You … have hexproof." (Shalai, Voice of Plenty; Leyline of
-    Sanctity-shaped) — true while a `player_hexproof` static controlled by ``player_id`` is on the
+    Sanctity-shaped) — true while a `player_hexproof` static carrying `hexproof`, controlled by ``player_id`` is on the
     battlefield (or in an emblem/command zone — `_battlefield_static_abilities`). Not a RULE 613
     layer: nothing here is a characteristic, so it is read live by `targeting.legal_targets`, which
     removes such a player from an *opponent's* target pool (the hexproof player can still target
@@ -4894,23 +4911,15 @@ def player_has_hexproof(state: "GameState", player_id: str) -> bool:
         for effect in player.player_effects
     ):
         return True
-    return any(
-        ability.layer == "player_hexproof"
-        and getattr(ability.source, "controller_id", None) == player_id
-        for ability in _battlefield_static_abilities(state)
-    )
+    return _player_static_grants(state, player_id, "hexproof")
 
 
 def player_has_shroud(state: "GameState", player_id: str) -> bool:
     """RULE 702.18b for a *player*: "You have shroud." (Ivory Mask, True Believer, Solitary Confinement) -- true while
-    a `player_shroud` static controlled by ``player_id`` is on the battlefield. Unlike hexproof (RULE 702.11b) it also
+    a `player_hexproof` static carrying the `shroud` keyword, controlled by ``player_id``, is on the battlefield. Unlike hexproof (RULE 702.11b) it also
     stops the player's own spells and abilities, and no "as though it didn't have hexproof" permission lifts it. Read
     live by `targeting.legal_targets`, not a RULE 613 layer."""
-    return any(
-        ability.layer == "player_shroud"
-        and getattr(ability.source, "controller_id", None) == player_id
-        for ability in _battlefield_static_abilities(state)
-    )
+    return _player_static_grants(state, player_id, "shroud")
 
 
 def hexproof_ignored_for(state: "GameState", controller_id: Optional[str], target: Any) -> bool:
@@ -7807,7 +7816,7 @@ _NON_RULE_613_LAYERS: frozenset[str] = frozenset(
      "uncast_creature_entry_exile",
      "mana_multiplier", "mana_type_override", "skip_step", "search_redirect",
      "cost_restriction", "life_gain_prohibition",
-     "damage_prevention_prohibition", "global_wither", "attack_tax", "block_tax", "cant_lose_game", "opponents_cant_win", "player_hexproof", "player_shroud", "hexproof_ignored",
+     "damage_prevention_prohibition", "global_wither", "attack_tax", "block_tax", "cant_lose_game", "opponents_cant_win", "player_keywords", "hexproof_ignored",
      "mana_wildcard", "retain_mana", "unspent_mana_colorless", "spell_help_pay_grant", "entry_counters_self", "counter_placement_prohibition", "sacrifice_prohibition"}
 )
 

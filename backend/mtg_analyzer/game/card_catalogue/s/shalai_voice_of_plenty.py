@@ -20,7 +20,7 @@ def _shalai_voice_of_plenty() -> list[AbilitySpec]:
     (the parser's own ``other_creatures_you_control`` grant).
     """
     return [
-        AbilitySpec("static", [EffectSpec("player_hexproof", {})]),
+        AbilitySpec("static", [EffectSpec("player_hexproof", {"keywords": ["hexproof"]})]),
         AbilitySpec(
             "static",
             [EffectSpec("grant_keyword", {

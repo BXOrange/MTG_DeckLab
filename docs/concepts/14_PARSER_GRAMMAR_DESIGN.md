@@ -529,6 +529,10 @@ build, check it by hand until that ticket lands; afterwards the ticket enforces 
    handler recipe, "Decompose into atomic grammar units"). Every
    `PARSER_VERSION_HISTORY.md` entry records handler rows, registered effect types
    and distinct param keys before and after; any growth needs a one-line reason.
+   ENG-73 enforces it: an entry after v1176 ends with the `Model counts:` suffix printed by
+   `backend/scripts/model_counts.py [--keys]`, and `tests/test_eng73_growth_gate.py` holds rows, types and keys
+   under recorded ceilings (edit a ceiling in the same change as a justified rise), rejects an unclassified type or an
+   alias without a frame, and pins the one-card specials still registered under `game/effects/` in a shrinking list.
    Coverage bought with one-card rows makes the ratio worse (§6).
 6. **Evidence.** MODELED is a claim. Newly claimed cards are executed
    (`engine_bench.py play` or a test on a real engine), and the vocabulary invariant
