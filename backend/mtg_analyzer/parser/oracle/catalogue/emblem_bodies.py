@@ -11,9 +11,9 @@ def emblem_body_spec(inner: str):
         r'(?P<control>gain control of target haunted creature for as long as it remains haunted))', text)
     if haunted:
         kind = 'control_while_haunted' if haunted.group('control') else 'haunted_owner_damage'
-        return AbilitySpec('triggered', [EffectSpec(kind, {
-            'amount': int(haunted.group('n') or 0),
-        })], trigger={'event': 'STEP_BEGIN', 'filter': {'step': 'upkeep'},
+        # Only the damage kind reads an amount (`haunted_owner_damage`); "gain control" has none (ENG-71 frames).
+        params = {} if haunted.group('control') else {'amount': int(haunted.group('n'))}
+        return AbilitySpec('triggered', [EffectSpec(kind, params)], trigger={'event': 'STEP_BEGIN', 'filter': {'step': 'upkeep'},
                      'phase_relation': 'you'})
     loss_floor = re.fullmatch(
         r'whenever an opponent is dealt combat damage by 1 or more creatures you control, '

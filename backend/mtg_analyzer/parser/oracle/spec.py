@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from ...models.cards.creature_types import CREATURE_SUBTYPES
+from . import frame_check
 
 #: The kinds of ability an `AbilitySpec` can describe (docs/09 IR).
 #: Mirrors the effect hierarchy in game/effects/core.py plus "keyword".
@@ -971,14 +972,17 @@ class AbilitySpec:
 
     def vocabulary_violations(self) -> list[tuple[str, Any]]:
         """ENG-70 (§9 rule 3): `subtype_violations` plus every other categorical param (card types, colors, keywords,
-        zones, `$chosen_*` sentinels) whose value is outside its closed vocabulary (`vocabulary.KEY_CHECKS`).
+        zones, `$chosen_*` sentinels) whose value is outside its closed vocabulary (`vocabulary.KEY_CHECKS`), plus
+        (ENG-71, §9 rule 2) every effect param outside its type's frame (`frame_check.frame_violations`).
 
         The one fail-closed check `validate` raises on and the coverage gate (`gate.spec_subtype_violations`) leaves
         the clause unclaimed for."""
         from .vocabulary import vocabulary_violations  # function-scoped, as `subtype_violations`
 
         nodes = [self.effects, self.modes, self.trigger, self.cost, self.target, self.additional_cost, self.keyword]
-        return self.subtype_violations() + vocabulary_violations(nodes)
+        # ENG-71: a key outside its type's frame, or a value outside the key's domain, fails the same two places.
+        frames = [(f"{kind}.{key}", reason) for kind, key, reason in frame_check.frame_violations(nodes)]
+        return self.subtype_violations() + vocabulary_violations(nodes) + frames
 
     def _validate_modes(self) -> None:
         """Structural check for a modal ``modes`` block (RULE 700.2).
@@ -1852,6 +1856,13 @@ class AbilitySpec:
         for retired, replacement in RETIRED_EFFECT_PARAMS.items():
             if retired in params:
                 raise SpecValidationError(f"{retired!r} is retired: use {replacement}")
+        if _effect_type is not None:
+            # ENG-71 (section 9 rule 2): a key outside the type's frame, or a value outside the key's domain, is a
+            # key nothing reads. Fail closed here and in the coverage gate (`gate.spec_subtype_violations`).
+            if frame_check.ENFORCE:
+                bad = frame_check.node_violations(_effect_type, params)
+                if bad:
+                    raise SpecValidationError(f"param outside the {_effect_type!r} frame: {bad[:3]!r}")
         if _effect_type == 'complete_turn_life_loss':
             params['threshold'] = max(0, min(int(params.get('threshold', 0)), MAX_EFFECT_MAGNITUDE))
         if _effect_type == 'free_cast_from_hand' and 'zones' in params:

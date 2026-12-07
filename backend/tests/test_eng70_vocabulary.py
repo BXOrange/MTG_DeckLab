@@ -14,6 +14,15 @@ from mtg_analyzer.parser.oracle.spec import AbilitySpec, EffectSpec, SpecValidat
 GAME_DIR = Path(vocab.__file__).resolve().parents[2] / "game"
 
 
+@pytest.fixture(autouse=True)
+def _vocabulary_values_only(monkeypatch):
+    """These tests probe one categorical key at a time under a stand-in type; the per-type frame check (ENG-71,
+    `tests/test_eng71_frames.py`) is a separate axis, so it is off here."""
+    from mtg_analyzer.parser.oracle import frame_check
+
+    monkeypatch.setattr(frame_check, "ENFORCE", False)
+
+
 def _spec(**params) -> AbilitySpec:
     return AbilitySpec("spell_effect", [EffectSpec("pump", params)])
 

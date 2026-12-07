@@ -3,8 +3,8 @@
 `validate()` walked only `self.effects`, so docs/09's two security-model
 guarantees — *clamp numeric params*, *whitelist conditions* — held at depth 0
 and nowhere else. The engine has carried nested spec lists for a long time
-(`pay_cost_then`'s `on_pay_effect_specs`, `repeat_process`'s `effects`,
-`create_delayed_trigger`, `choose_objects`' `then_specs`, a modal option's
+(`pay_cost_then`'s `effects`, `repeat_process`'s `effects`,
+`create_delayed_trigger`, `choose_objects`' `then`, a modal option's
 own list), and a "draw 10^9 cards" parked one level down inside one of those
 wedged a session exactly as well as at depth 0.
 
@@ -36,34 +36,34 @@ class TestNestedClamping:
     def test_a_nested_spec_list_is_clamped(self) -> None:
         # The `pay_cost_then` shape: "you may pay {2}. If you do, draw N."
         spec = _spell(EffectSpec("pay_cost_then", {
-            "on_pay_effect_specs": [
+            "effects": [
                 {"type": "draw", "params": {"count": 10 ** 9}},
             ],
         })).validate()
-        nested = spec.effects[0].params["on_pay_effect_specs"][0]
+        nested = spec.effects[0].params["effects"][0]
         assert nested["params"]["count"] == MAX_EFFECT_MAGNITUDE
 
     def test_clamping_reaches_two_levels_down(self) -> None:
         spec = _spell(EffectSpec("repeat_process", {
             "effects": [
                 {"type": "pay_cost_then", "params": {
-                    "then_specs": [
+                    "effects": [
                         {"type": "damage", "params": {"amount": 10 ** 9}},
                     ],
                 }},
             ],
         })).validate()
         inner = (spec.effects[0].params["effects"][0]
-                 ["params"]["then_specs"][0]["params"])
+                 ["params"]["effects"][0]["params"])
         assert inner["amount"] == MAX_EFFECT_MAGNITUDE
 
     def test_a_nested_effect_spec_object_is_clamped(self) -> None:
         # Modal options carry `EffectSpec` objects rather than dicts, so both
         # forms have to be recognised.
         spec = _spell(EffectSpec("choose_objects", {
-            "then_specs": [EffectSpec("mill", {"count": 10 ** 9})],
+            "then": [EffectSpec("mill", {"count": 10 ** 9})],
         })).validate()
-        assert spec.effects[0].params["then_specs"][0].params["count"] == (
+        assert spec.effects[0].params["then"][0].params["count"] == (
             MAX_EFFECT_MAGNITUDE
         )
 
@@ -84,7 +84,7 @@ class TestNestedConditionWhitelist:
     def test_a_nested_unknown_condition_key_is_rejected(self) -> None:
         with pytest.raises(SpecValidationError, match="unknown effect condition key"):
             _spell(EffectSpec("pay_cost_then", {
-                "then_specs": [
+                "effects": [
                     {"type": "draw", "params": {},
                      "condition": {"arbitrary_evil_key": True}},
                 ],
@@ -92,11 +92,11 @@ class TestNestedConditionWhitelist:
 
     def test_a_nested_known_condition_key_is_accepted(self) -> None:
         spec = _spell(EffectSpec("pay_cost_then", {
-            "then_specs": [
+            "effects": [
                 {"type": "draw", "params": {}, "condition": {"kicked": True}},
             ],
         })).validate()
-        assert spec.effects[0].params["then_specs"][0]["condition"] == {"kicked": True}
+        assert spec.effects[0].params["effects"][0]["condition"] == {"kicked": True}
 
 
 class TestWhitelistMatchesEvaluator:
@@ -149,7 +149,7 @@ class TestDepthCap:
         # service — same reasoning as MAX_EFFECT_MAGNITUDE.
         node: dict = {"type": "draw", "params": {"count": 1}}
         for _ in range(AbilitySpec.MAX_SPEC_DEPTH + 4):
-            node = {"type": "pay_cost_then", "params": {"then_specs": [node]}}
+            node = {"type": "pay_cost_then", "params": {"effects": [node]}}
         with pytest.raises(SpecValidationError, match="nests deeper than"):
             _spell(EffectSpec(node["type"], node["params"])).validate()
 
@@ -157,11 +157,11 @@ class TestDepthCap:
         # The deepest shipped shapes are around three levels; the cap must
         # not be tight enough to reject a real card.
         spec = _spell(EffectSpec("pay_cost_then", {
-            "then_specs": [
+            "effects": [
                 {"type": "choose_objects", "params": {
-                    "then_specs": [
+                    "then": [
                         {"type": "pay_cost_then", "params": {
-                            "then_specs": [
+                            "effects": [
                                 {"type": "draw", "params": {"count": 2}},
                             ],
                         }},

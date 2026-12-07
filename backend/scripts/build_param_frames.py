@@ -1,0 +1,592 @@
+"""Regenerate ``parser/oracle/frames.py`` (ENG-71, S0b part 2, section 9 rule 2): one frame per effect type.
+
+A *frame* is the set of param keys an effect type may carry, each key with a role (an ``isa.ROLES`` role) or a
+modifier class (filter, condition, selector, rider, presentation) and a value domain.  The baseline is measured, not
+hand-written: this script
+
+1. parses the whole card cache and evaluates every hand-authored catalogue card, collecting every effect node (a
+   top-level ``EffectSpec`` or a nested ``{"type", "params"}`` node inside a composition) with the keys it emits;
+2. runs every distinct emitted ``(type, params)`` through the real factory with a *recording* mapping, so the keys a
+   factory reads are observed, not guessed (``EffectRegistry`` factories, ``ReplacementRegistry`` factories, and the
+   binder-read marker types);
+3. adds the keys the factory source reads on a path the cache does not reach (static AST read of ``p.get("k")``,
+   ``p["k"]``, ``"k" in p`` on the factory and the module functions it calls), so a type nothing emits still gets a
+   frame;
+4. keeps a key *emitted but never read* out of the frame (section 9 rule 2: a key the effect does not read is a bug)
+   and lists it in ``UNREAD_KEYS_PENDING_M3`` so the baseline stays zero-loss until the read-coverage test (M3)
+   fixes, drops or withdraws each one.
+
+Run it after the parser or an effect factory changes::
+
+    python scripts/build_param_frames.py                    # rewrite the module (about three minutes: a full parse)
+    python scripts/build_param_frames.py --check            # exit 1 if frames.py is stale
+    python scripts/build_param_frames.py --table PATH       # also write the per-type inventory table (markdown)
+    python scripts/build_param_frames.py --specs-cache P    # reuse / write a pickle of the harvested specs (dev only)
+
+Reads the card cache only (offline).  Never point ``MTG_CACHE_DIR`` at the production cache for a test run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import collections
+import inspect
+import json
+import pickle
+import sys
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND))
+
+TARGET = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "frames.py"
+PACKAGE = BACKEND / "mtg_analyzer"
+
+#: Keys the binder / registry reads for every effect type outside the factory (`EffectRegistry.create`,
+#: `binding.core.build_effects`): stamped onto the built effect's target requirement, so no factory names them.
+UNIVERSAL_EFFECT_KEYS = frozenset({
+    "excludes_source", "target_chooser", "target_chooser_controls", "target_chooser_slots", "per_player",
+    "excluding_trigger_subject", "excluding_trigger_subject_key", "distinct_from_others", "choose_new_targets",
+})
+#: `binding.core.build_replacements` pops ``active_if`` off every replacement before the factory runs.
+UNIVERSAL_REPLACEMENT_KEYS = frozenset({"active_if"})
+#: Keys read off a marker `EffectSpec` by `binding.core` (markers have no factory; the binder strips and folds them).
+MARKER_READS: dict[str, frozenset[str]] = {
+    "x_spend_color_marker": frozenset({"color"}),
+    "x_cap_marker": frozenset({"selector"}),
+    "once_per_turn_marker": frozenset({"count", "keyword"}),
+    "activate_only_once_marker": frozenset({"keyword"}),
+    "activation_condition_marker": frozenset({"condition"}),
+}
+#: Keys `game/effects/operands.pump_counted` reads off a pump's params (a plain dict after lowering, so unrecorded).
+LOWERING_READS: dict[str, frozenset[str]] = {"pump": frozenset({"amount_from_count_selector_negative"})}
+
+#: Receiver names a factory binds its params to; an AST read on one of these is a param-key read.
+PARAM_NAMES = frozenset({"p", "params"})
+STATIC_DEPTH = 3
+
+RECORDED_CLASSES = ("agent", "patient", "source_zone", "dest_zone", "amount", "duration",
+                    "filter", "condition", "selector", "rider", "presentation")
+
+
+def log(message: str) -> None:
+    print(message, file=sys.stderr, flush=True)
+
+
+# --- harvesting ------------------------------------------------------------------------------------------------------
+
+def harvest(specs_cache: Path | None):
+    """``(parser_specs_by_card, authored_specs_by_card)``: every MODELED parser spec and every catalogue spec."""
+    if specs_cache is not None and specs_cache.exists():
+        return pickle.loads(specs_cache.read_bytes())
+    from mtg_analyzer.config import DB_PATH
+    from mtg_analyzer.parser.oracle import frame_check
+    from mtg_analyzer.parser.oracle.gate import parse_oracle
+    from mtg_analyzer.services.card_database import CardDatabase
+
+    frame_check.ENFORCE = False  # the baseline must not be filtered by the frames it is about to replace
+    with CardDatabase(DB_PATH) as db:
+        cards = db.list_cards()
+    parsed: dict[str, list] = {}
+    for index, card in enumerate(cards):
+        result = parse_oracle(card)
+        if result.modeled:
+            parsed[card.name] = result.specs
+        if index % 5000 == 0:
+            log(f"  parsed {index}/{len(cards)}")
+    import mtg_analyzer.game.card_catalogue  # noqa: F401  registers every authored card
+    from mtg_analyzer.game.card_registry import core
+
+    authored = {name: factory() for name, factory in core._REGISTRY.items()}
+    if specs_cache is not None:
+        specs_cache.write_bytes(pickle.dumps((parsed, authored)))
+    return parsed, authored
+
+
+def families():
+    """``(effect factories, replacement factories, marker names)``."""
+    import mtg_analyzer.game.card_catalogue  # noqa: F401
+    from mtg_analyzer.game.effects import EffectRegistry
+    from mtg_analyzer.game.effects.replacements import ReplacementRegistry
+    from mtg_analyzer.parser.oracle.catalogue import clause_primitives as cp
+
+    markers = {value for name, value in vars(cp).items() if name.endswith("_MARKER") and isinstance(value, str)}
+    return dict(EffectRegistry._factories), dict(ReplacementRegistry._factories), markers
+
+
+def effect_nodes(obj, known: set[str], out: list) -> None:
+    """Every effect node under ``obj`` (shape-based, as `AbilitySpec._clamp_nested`): ``(type, params)`` pairs."""
+    from mtg_analyzer.parser.oracle.spec import AbilitySpec, EffectSpec
+
+    if isinstance(obj, EffectSpec):
+        out.append((obj.type, obj.params))
+        effect_nodes(obj.params, known, out)
+        effect_nodes(obj.condition, known, out)
+    elif isinstance(obj, AbilitySpec):
+        for name in ("effects", "modes", "trigger", "cost", "target", "additional_cost", "keyword", "alt_cost"):
+            effect_nodes(getattr(obj, name, None), known, out)
+    elif isinstance(obj, dict):
+        node_type, node_params = obj.get("type"), obj.get("params")
+        if isinstance(node_type, str) and isinstance(node_params, dict) and node_type in known:
+            out.append((node_type, node_params))
+            effect_nodes(node_params, known, out)
+            effect_nodes(obj.get("condition"), known, out)
+            return
+        for value in obj.values():
+            effect_nodes(value, known, out)
+    elif isinstance(obj, (list, tuple)):
+        for value in obj:
+            effect_nodes(value, known, out)
+
+
+def static_emissions(known: set[str]) -> dict[str, set[str]]:
+    """Keys written as literals into ``EffectSpec("type", {...})`` / ``{"type": ..., "params": {...}}`` in the source tree
+    (engine-built and rarely-reached parser specs the cache walk cannot see)."""
+    found: dict[str, set[str]] = collections.defaultdict(set)
+
+    def literal_keys(node) -> set[str]:
+        if isinstance(node, ast.Dict):
+            return {k.value for k in node.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dict":
+            return {kw.arg for kw in node.keywords if kw.arg}
+        return set()
+
+    for path in PACKAGE.rglob("*.py"):
+        if "__pycache__" in path.parts:
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", None)
+                if name == "EffectSpec" and node.args and isinstance(node.args[0], ast.Constant) \
+                        and isinstance(node.args[0].value, str) and node.args[0].value in known:
+                    params = node.args[1] if len(node.args) > 1 else next((k.value for k in node.keywords if k.arg == "params"), None)
+                    if params is not None:
+                        found[node.args[0].value] |= literal_keys(params)
+            elif isinstance(node, ast.Dict):
+                items = {k.value: v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+                kind, params = items.get("type"), items.get("params")
+                if isinstance(kind, ast.Constant) and isinstance(kind.value, str) and kind.value in known and params is not None:
+                    found[kind.value] |= literal_keys(params)
+    return found
+
+
+# --- reads ---------------------------------------------------------------------------------------------------------------
+
+class Recording(dict):
+    """A params mapping that records every key a factory looks at; a bulk read (iteration, ``**p``, ``dict(p)``) flags
+    the type, because the keys are then read later by whatever received the copy."""
+
+    def __init__(self, data, record):
+        super().__init__(data)
+        self.record = record
+
+    def get(self, key, *default):
+        self.record["read"].add(key)
+        return dict.get(self, key, *default)
+
+    def __getitem__(self, key):
+        self.record["read"].add(key)
+        return dict.__getitem__(self, key)
+
+    def __contains__(self, key):
+        self.record["read"].add(key)
+        return dict.__contains__(self, key)
+
+    def pop(self, key, *default):
+        self.record["read"].add(key)
+        return dict.pop(self, key, *default)
+
+    def setdefault(self, key, *default):
+        self.record["read"].add(key)
+        return dict.setdefault(self, key, *default)
+
+    def _bulk(self):
+        self.record["bulk"] = True
+
+    def __iter__(self):
+        self._bulk()
+        return dict.__iter__(self)
+
+    def keys(self):
+        self._bulk()
+        return dict.keys(self)
+
+    def items(self):
+        self._bulk()
+        return dict.items(self)
+
+    def values(self):
+        self._bulk()
+        return dict.values(self)
+
+    def copy(self):
+        self._bulk()
+        return dict.copy(self)
+
+
+def _holds(obj, target, depth=0, seen=None) -> bool:
+    """Whether ``obj`` (an effect) keeps a reference to ``target`` (its recording params) for a later read."""
+    seen = seen if seen is not None else set()
+    if id(obj) in seen or depth > 3:
+        return False
+    seen.add(id(obj))
+    if obj is target:
+        return True
+    if isinstance(obj, dict):
+        values = list(obj.values())
+    elif isinstance(obj, (list, tuple, set)):
+        values = list(obj)
+    elif hasattr(obj, "__dict__") and not isinstance(obj, type):
+        values = list(vars(obj).values())
+    else:
+        return False
+    return any(_holds(value, target, depth + 1, seen) for value in values)
+
+
+_AST_CACHE: dict[str, ast.AST] = {}
+
+
+def _function_nodes(fn):
+    """The AST node(s) of ``fn``: its ``def``, or every lambda that starts on its first line."""
+    try:
+        path = inspect.getsourcefile(fn)
+    except TypeError:
+        return []
+    if not path:
+        return []
+    tree = _AST_CACHE.get(path)
+    if tree is None:
+        tree = _AST_CACHE[path] = ast.parse(Path(path).read_text(encoding="utf-8"))
+    first = fn.__code__.co_firstlineno
+    nodes = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and first in (
+                node.lineno, *(d.lineno for d in node.decorator_list)) and node.name == fn.__name__:
+            nodes.append(node)
+        elif isinstance(node, ast.Lambda) and node.lineno == first and fn.__name__ == "<lambda>":
+            nodes.append(node)
+    return nodes
+
+
+def static_reads(fn, depth=STATIC_DEPTH, seen=None) -> set[str]:
+    """Keys read by ``p.get("k")`` / ``p["k"]`` / ``"k" in p`` (receiver ``p`` or ``params``) in ``fn`` and in the
+    module-level functions of ``mtg_analyzer.game`` it calls."""
+    seen = seen if seen is not None else set()
+    if fn in seen or depth < 0 or not hasattr(fn, "__code__"):
+        return set()
+    seen.add(fn)
+    reads: set[str] = set()
+    for root in _function_nodes(fn):
+        receivers = set(PARAM_NAMES) | {a.arg for a in root.args.args[:1]}
+        for node in ast.walk(root):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("get", "pop", "setdefault") \
+                    and isinstance(node.func.value, ast.Name) and node.func.value.id in receivers \
+                    and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                reads.add(node.args[0].value)
+            elif isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id in receivers \
+                    and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, str):
+                reads.add(node.slice.value)
+            elif isinstance(node, ast.Compare) and isinstance(node.left, ast.Constant) and isinstance(node.left.value, str) \
+                    and any(isinstance(op, (ast.In, ast.NotIn)) for op in node.ops) \
+                    and any(isinstance(c, ast.Name) and c.id in receivers for c in node.comparators):
+                reads.add(node.left.value)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                callee = fn.__globals__.get(node.func.id)
+                if inspect.isfunction(callee) and callee.__module__.startswith("mtg_analyzer.game"):
+                    reads |= static_reads(callee, depth - 1, seen)
+    return reads
+
+
+# --- classification ------------------------------------------------------------------------------------------------------
+
+#: Exact-name roles.  The agent / patient synonym groups (section 9 rule 2: about 112 spellings) are the M4 merge
+#: targets; this table only labels each spelling with the role it already plays.
+AGENT_KEYS = frozenset({
+    "player", "chooser", "payer", "acting", "whose", "who", "each_player", "opponent", "owner", "controller", "caster",
+    "players", "player_selector", "player_role", "defender_scope", "group_player", "selector_player", "per_player",
+    "separator", "divider", "creators", "digger", "holder", "as", "scope", "owners", "relation", "caster_relation",
+    "recipient_relation", "target_chooser", "target_chooser_controls", "target_chooser_slots", "chooser_scope",
+})
+PATIENT_KEYS = frozenset({
+    "target_kind", "target", "targets", "referent", "subject", "recipient", "recipients", "object", "affects", "affected",
+    "attach_to", "to", "redirect_to", "target_kinds", "target_spec", "attached_to",
+})
+SOURCE_ZONE_KEYS = frozenset({"from_zone", "from_zone_not", "source_zone", "pool_zones", "pool_zone", "from_zones", "previous_zone"})
+DEST_ZONE_KEYS = frozenset({"to_zone", "to_zone_not", "destination", "dest", "destination_zone", "grant_zone", "to_zones"})
+AMOUNT_KEYS = frozenset({
+    "amount", "count", "power", "toughness", "x", "n", "times", "multiplier", "plus", "minus", "number", "limit", "max",
+    "min", "at_least", "cap_to", "half", "fixed_amount", "amount_multiplier", "count_max", "count_plus", "at_most",
+    "up_to", "per", "divide",
+})
+PRESENTATION_KEYS = frozenset({"description", "label", "text", "note", "prompt", "reveal", "message", "title", "flavor", "reminder"})
+DURATION_KEYS = frozenset({"duration", "until", "until_end_of_turn", "for_turns", "turns", "this_turn", "next_turn", "during_next_turn"})
+
+
+def classify(key: str, vocab_class: str | None) -> str:
+    """The role or modifier class of one param key, by its spelling (a table of the existing synonym groups; M4 merges
+    the groups).  A key with no rule is a ``rider`` (a modifier that changes how the instruction applies)."""
+    if key in DURATION_KEYS or "duration" in key or key.startswith("until_"):
+        return "duration"
+    if key in SOURCE_ZONE_KEYS or (key.startswith("from_") and "zone" in key):
+        return "source_zone"
+    if key in DEST_ZONE_KEYS or (key.startswith("to_") and "zone" in key):
+        return "dest_zone"
+    if "selector" in key:
+        return "selector"
+    if key in PRESENTATION_KEYS or "description" in key or key.endswith("_label") or key.endswith("_prompt"):
+        return "presentation"
+    if "condition" in key or key in {"active_if", "only_if", "gate", "when", "while", "unless", "if"} or key.endswith(("_if", "_unless")) \
+            or key.startswith(("if_", "unless_", "while_", "only_if_")):
+        return "condition"
+    if key in AMOUNT_KEYS or key.startswith(("amount_", "count_", "times_")) or key.endswith(("_amount", "_count", "_multiplier", "_times")):
+        return "amount"
+    if key in AGENT_KEYS or key.endswith("_player") or key.startswith("player_"):
+        return "agent"
+    if key in PATIENT_KEYS or key.startswith("target_") or key.endswith("_target"):
+        return "patient"
+    if vocab_class is not None or key.endswith(("_only", "_filter", "_criteria", "_types", "_type", "_color", "_colors", "_keywords")) \
+            or key.startswith(("only_", "non", "without_", "with_", "filter", "criteria")) or "filter" in key or "criteria" in key:
+        return "filter"
+    if key in {"zone", "zones"}:
+        return "filter"
+    return "rider"
+
+
+def vocabulary_class_of(key: str) -> str | None:
+    from mtg_analyzer.parser.oracle import vocabulary as V
+    from mtg_analyzer.parser.oracle.subtype_forms import SUBTYPE_PARAM_KEYS
+
+    for name, keys in (("counter", V.COUNTER_KEYS), ("player_scope", V.PLAYER_SCOPE_KEYS), ("card_type", V.CARD_TYPE_KEYS),
+                       ("type_line", V.TYPE_LINE_KEYS), ("color", V.COLOR_KEYS), ("keyword", V.KEYWORD_KEYS),
+                       ("zone", V.ZONE_KEYS), ("subtype", SUBTYPE_PARAM_KEYS)):
+        if key in keys:
+            return name
+    return None
+
+
+def value_token(value) -> str | None:
+    from mtg_analyzer.parser.oracle.spec import EffectSpec
+
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return "bool"
+    if isinstance(value, int):
+        return "int"
+    if isinstance(value, float):
+        return "float"
+    if isinstance(value, str):
+        return "str"
+    if isinstance(value, dict):
+        return "dict"
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return "list"
+    if isinstance(value, EffectSpec):
+        return "spec"
+    return "other"
+
+
+# --- the build -----------------------------------------------------------------------------------------------------------
+
+def build(specs_cache: Path | None, specs=None):
+    """``(rows, key_table, stats)``; ``specs`` is an already harvested ``(parsed, authored)`` pair (the full-cache test's)."""
+    effect_factories, replacement_factories, markers = families()
+    factories = {**replacement_factories, **effect_factories}
+    assert not set(effect_factories) & set(replacement_factories)
+    known = set(factories) | markers
+    parsed, authored = specs if specs is not None else harvest(specs_cache)
+
+    emit = {"parser": collections.defaultdict(collections.Counter), "authored": collections.defaultdict(collections.Counter)}
+    cards: dict[str, dict[str, set]] = collections.defaultdict(lambda: collections.defaultdict(set))
+    tokens: dict[str, set[str]] = collections.defaultdict(set)  # key -> python value tokens, over every type
+    samples: dict[tuple[str, str], dict] = {}
+    for source, data in (("parser", parsed), ("authored", authored)):
+        for name, specs in data.items():
+            for spec in specs:
+                nodes: list = []
+                effect_nodes(spec, known, nodes)
+                for node_type, params in nodes:
+                    for key, value in params.items():
+                        emit[source][node_type][key] += 1
+                        cards[node_type][key].add(name)
+                        token = value_token(value)
+                        if token:
+                            tokens[key].add(token)
+                    samples.setdefault((node_type, repr(sorted(params.items(), key=lambda kv: kv[0]))), params)
+    log(f"distinct emitted nodes: {len(samples)}")
+    code_emitted = static_emissions(known)
+
+    from mtg_analyzer.game.effects import operands
+
+    records: dict[str, dict] = collections.defaultdict(lambda: {"read": set(), "bulk": False, "retained": False,
+                                                                "errors": 0, "runs": 0})
+    for (node_type, _), params in samples.items():
+        if node_type in markers or node_type not in factories:
+            continue
+        record = records[node_type]
+        record["runs"] += 1
+        try:
+            lowered = operands.lower(node_type, dict(params)) if node_type in effect_factories else dict(params)
+        except Exception:
+            record["errors"] += 1
+            continue
+        record["read"] |= {key for key in params if key not in lowered}  # a legacy spelling the lowering consumed
+        recording = Recording(lowered, record)
+        try:
+            effect = factories[node_type](recording)
+        except Exception:
+            record["errors"] += 1
+            continue
+        if _holds(effect, recording):
+            record["retained"] = True
+
+    rows: dict[str, dict] = {}
+    for node_type in sorted(known):
+        family = "effect" if node_type in effect_factories else "replacement" if node_type in replacement_factories else "marker"
+        emitted_parser = dict(emit["parser"].get(node_type, {}))
+        emitted_authored = dict(emit["authored"].get(node_type, {}))
+        emitted_code = set(code_emitted.get(node_type, set()))
+        emitted = set(emitted_parser) | set(emitted_authored) | emitted_code
+        record = records.get(node_type)
+        runtime = set(record["read"]) if record else set()
+        static = static_reads(factories[node_type]) if node_type in factories else set()
+        universal = set(UNIVERSAL_EFFECT_KEYS if family == "effect" else UNIVERSAL_REPLACEMENT_KEYS if family == "replacement" else ())
+        specific = set(MARKER_READS.get(node_type, ())) | set(LOWERING_READS.get(node_type, ()))
+        specific |= {legacy for legacy, _, _ in operands._RULES.get(node_type, ())}  # spellings `operands.lower` consumes
+        opaque = bool(record and (record["bulk"] or record["retained"]))
+        read = (runtime | static | specific | (emitted if opaque else set())) - universal
+        unread = sorted(emitted - read - universal)
+        frame = sorted(read)
+        rows[node_type] = {
+            "family": family, "opaque": opaque, "emitted_parser": emitted_parser, "emitted_authored": emitted_authored,
+            "emitted_code": sorted(emitted_code - set(emitted_parser) - set(emitted_authored)),
+            "runtime_read": sorted(runtime), "static_read": sorted(static | specific), "universal": sorted(universal & emitted),
+            "unread": unread, "frame": frame,
+            "read_never_emitted": sorted(read - emitted), "errors": record["errors"] if record else 0,
+            "runs": record["runs"] if record else 0, "cards": {key: len(cards[node_type][key]) for key in emitted if key in cards[node_type]},
+        }
+
+    all_keys = sorted({key for row in rows.values() for key in (*row["frame"], *row["unread"], *row["universal"])})
+    key_table = {}
+    for key in all_keys:
+        vocab = vocabulary_class_of(key)
+        domain = sorted(tokens.get(key, set()))
+        key_table[key] = (classify(key, vocab), tuple(domain), vocab)
+    return rows, key_table, {"parsed_cards": len(parsed), "authored_cards": len(authored), "emitted_nodes": len(samples),
+                             "parser_keys": len({k for t in emit["parser"].values() for k in t}),
+                             "authored_keys": len({k for t in emit["authored"].values() for k in t}),
+                             "parser_types": len(emit["parser"])}
+
+
+# --- output --------------------------------------------------------------------------------------------------------------
+
+def _wrapped_tuple(items, indent: str) -> str:
+    if not items:
+        return "()"
+    one = "(" + ", ".join(repr(i) for i in items) + ("," if len(items) == 1 else "") + ")"
+    if len(indent) + len(one) + 4 <= 118:
+        return one
+    lines, current = [], indent + "    "
+    for item in items:
+        piece = repr(item) + ", "
+        if len(current) + len(piece) > 118:
+            lines.append(current.rstrip())
+            current = indent + "    "
+        current += piece
+    lines.append(current.rstrip())
+    return "(\n" + "\n".join(lines) + "\n" + indent + ")"
+
+
+def render(rows, key_table) -> str:
+    out = ['"""Typed parameter frames: the param keys each effect type may carry (generated).',
+           "",
+           "Regenerate with ``python scripts/build_param_frames.py`` -- do not edit by hand.  ENG-71 (S0b, section 9 rule 2):",
+           "every effect type (`EffectRegistry`, `ReplacementRegistry`, and the binder-read marker types) has a frame of",
+           "allowed keys; every key has a role (an `isa.ROLES` role) or a modifier class and a value domain.  The baseline",
+           "is measured from the card pool, the hand-authored catalogue and the factories' own reads; `frame_check`",
+           "rejects a key outside the frame and a value outside the key's domain.  Pure data, no ``game/`` imports.",
+           '"""',
+           "", "from __future__ import annotations", "",
+           "#: key -> (class, python value types observed, vocabulary family or None).  A class is an `isa.ROLES` role",
+           "#: (agent, patient, source_zone, dest_zone, amount, duration) or a modifier class (filter, condition, selector,",
+           "#: rider, presentation).  The value types are the baseline observed across the pool and the catalogue (None is",
+           "#: always allowed: an unset optional param); the vocabulary family is checked through `vocabulary.KEY_CHECKS`.",
+           "KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {"]
+    for key, (klass, domain, vocab) in key_table.items():
+        out.append(f"    {key!r}: ({klass!r}, {domain!r}, {vocab!r}),")
+    out += ["}", "",
+            "#: Keys the binder reads for every effect type of a family (`EffectRegistry.create`, `build_effects`,",
+            "#: `build_replacements`) and stamps onto what it built: allowed on every type of that family, so no frame lists them.",
+            f"UNIVERSAL_EFFECT_KEYS: frozenset[str] = frozenset({sorted(UNIVERSAL_EFFECT_KEYS)!r})",
+            f"UNIVERSAL_REPLACEMENT_KEYS: frozenset[str] = frozenset({sorted(UNIVERSAL_REPLACEMENT_KEYS)!r})",
+            "#: Types the replacement registry builds (their universal keys differ from an effect type's).",
+            f"REPLACEMENT_TYPES: frozenset[str] = frozenset({_wrapped_tuple(sorted(t for t, r in rows.items() if r['family'] == 'replacement'), '')})",
+            "",
+            "#: Types whose params dict is kept and read later by a consumer outside the factory (a `StaticAbility` read by the",
+            "#: casting / damage code, an effect class reading `self.params`).  Their frames list what the pool emits but the",
+            "#: key check is OFF for them until ENG-71 M3 declares each consumer's reads; the vocabulary check still applies.",
+            f"OPEN_FRAME_TYPES: frozenset[str] = frozenset({_wrapped_tuple(sorted(t for t, r in rows.items() if r['opaque']), '')})",
+            "",
+            "#: effect type -> the keys its frame allows (every key is read by the type's factory, by the binder for every",
+            "#: type, or retained and read later by the effect it builds).",
+            "FRAMES: dict[str, tuple[str, ...]] = {"]
+    for node_type, row in rows.items():
+        out.append(f"    {node_type!r}: {_wrapped_tuple(row['frame'], '    ')},")
+    out += ["}", "",
+            "#: Keys a spec emits that the type's factory does not read: bugs (section 9 rule 2), allowlisted here only so the",
+            "#: baseline stays zero-loss until ENG-71 M3's read-coverage test wires, drops or withdraws each one.  A key listed",
+            "#: here is not part of the frame; the list may only shrink.",
+            "UNREAD_KEYS_PENDING_M3: dict[str, tuple[str, ...]] = {"]
+    for node_type, row in rows.items():
+        if row["unread"]:
+            out.append(f"    {node_type!r}: {_wrapped_tuple(row['unread'], '    ')},")
+    out += ["}", ""]
+    return "\n".join(out)
+
+
+def table(rows, key_table, stats) -> str:
+    out = ["# ENG-71 inventory: per effect type, keys emitted (parser,authored) vs keys read", "",
+           f"stats: {json.dumps(stats)}", ""]
+    for node_type, row in rows.items():
+        emitted = sorted(set(row["emitted_parser"]) | set(row["emitted_authored"]) | set(row["emitted_code"]))
+        if not emitted and not row["frame"]:
+            continue
+        out.append(f"## {node_type} [{row['family']}]{' RETAINED/BULK' if row['opaque'] else ''}")
+        out.append("emitted: " + ", ".join(
+            f"{k}={row['emitted_parser'].get(k, 0)}/{row['emitted_authored'].get(k, 0)}" + ("/code" if k in row["emitted_code"] else "")
+            for k in emitted))
+        out.append("read: " + ", ".join(sorted(set(row["runtime_read"]) | set(row["static_read"]) | set(row["universal"]))))
+        out.append("emitted-not-read: " + (", ".join(row["unread"]) or "-"))
+        out.append("read-never-emitted: " + (", ".join(row["read_never_emitted"]) or "-"))
+        out.append("")
+    return "\n".join(out)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true", help="exit 1 if frames.py differs from a fresh build")
+    parser.add_argument("--table", type=Path, help="also write the per-type inventory table here")
+    parser.add_argument("--specs-cache", type=Path, help="pickle of the harvested specs (dev: skips the 2.5 minute parse)")
+    args = parser.parse_args()
+    rows, key_table, stats = build(args.specs_cache)
+    text = render(rows, key_table)
+    if args.table:
+        args.table.write_text(table(rows, key_table, stats), encoding="utf-8")
+    log(json.dumps(stats))
+    log(f"types framed {len(rows)}; keys declared {len(key_table)}; unread pending {sum(len(r['unread']) for r in rows.values())}")
+    if args.check:
+        if TARGET.read_text(encoding="utf-8") != text:
+            log("frames.py is stale: run python scripts/build_param_frames.py")
+            return 1
+        return 0
+    TARGET.write_text(text, encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
