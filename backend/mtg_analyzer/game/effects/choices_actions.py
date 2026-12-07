@@ -959,46 +959,6 @@ class PayEnergyThenEffect(GameEffect):
         )
 
 
-class BackFromTheBrinkEffect(GameEffect):
-    """MEC-52 — Back from the Brink: "Exile a creature card from your
-    graveyard **and pay its mana cost**: Create a token that's a copy of
-    that card. Activate only as a sorcery."
-
-    The cost is a *pick-then-price* one — a variable mana cost the payer
-    can't know until they've chosen the graveyard card. `game/costs.py` and
-    the activation flow have no such cost, so this is modeled as the
-    **resolution** of an otherwise free (sorcery-speed-only) activated
-    ability: on resolution the controller picks a creature card in their
-    graveyard (`_request_choose_objects` ``action="exile"``, which now also
-    seeds `GameContext.previous_targets` with the exiled card), then a
-    `PayCostThenPreviousMvEffect` prices the "pay its mana cost" half off
-    that card and, if paid, creates the copy (`copy_permanent`
-    ``referent="previous"``).
-
-    **Documented simplification:** the exile + payment happen as the
-    ability resolves rather than as an activation cost, so (a) the ability
-    can be activated with no eligible creature card in the graveyard (it
-    then resolves into nothing) and (b) the choice/payment can't be
-    responded to between announcement and payment. No printed interaction
-    depends on either in a practice game.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        controller = _controller_of(self.source, context)
-        if controller is None:
-            return
-        candidates = [o for o in controller.graveyard if o.is_creature]
-        if not candidates:
-            return
-        context.engine._request_choose_objects(
-            controller,
-            candidates,
-            action="exile",
-            count=1,
-            source=self.source,
-            prompt="Kreaturenkarte aus deinem Friedhof ins Exil schicken",
-            then_specs=[{"type": "pay_cost_then_previous_mv", "params": {}}],
-        )
 
 
 class PayCostThenPreviousMvEffect(GameEffect):
@@ -3889,71 +3849,8 @@ class ReturnDyingSubjectToBattlefieldEffect(GameEffect):
             )
 
 
-class GiftOfImmortalityDiesEffect(GameEffect):
-    """Return the dying host and remember its new incarnation for the Aura.
-
-    RULE 400.7e/f/j: the death trigger can find only the immediate graveyard
-    visits of its host and Aura, then the delayed effect can find the host
-    returned by this effect, rather than a later permanent using the same id.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        from ...models.game.game_state import DelayedTrigger
-
-        event = context.trigger_event or {}
-        creature = context.state.find_object(event.get("instance_id"))
-        host_id = host_incarnation = None
-        if (creature is not None and creature.zone == Zone.GRAVEYARD
-                and creature.zone_incarnation == event.get("graveyard_incarnation")):
-            context.return_from_graveyard(creature, "battlefield")
-            if creature.zone == Zone.BATTLEFIELD:
-                host_id = creature.instance_id
-                host_incarnation = creature.zone_incarnation
-        source_incarnation = event.get("source_zone_incarnation")
-        aura_incarnation = source_incarnation + 1 if source_incarnation is not None else None
-        context.state.delayed_triggers.append(
-            DelayedTrigger(
-                controller_id=getattr(self.source, "controller_id", None)
-                or context.active_player.id,
-                step="end",
-                scope="any",
-                effects=[ReturnSelfAttachedEffect(
-                    attach_to_id=host_id, host_incarnation=host_incarnation,
-                    aura_incarnation=aura_incarnation, source=self.source,
-                )],
-                description="Gift of Immortality: Aura re-attach",
-            )
-        )
 
 
-class ReturnSelfAttachedEffect(GameEffect):
-    """Return the remembered Aura attached to the exact returned permanent.
-
-    RULE 303.4i: an undefined or illegal host leaves the Aura in its graveyard;
-    it must not enter unattached and generate an erroneous entry event.
-    """
-
-    def __init__(self, attach_to_id: Optional[int] = None,
-                 host_incarnation: Optional[int] = None,
-                 aura_incarnation: Optional[int] = None,
-                 source: Optional["GameObject"] = None) -> None:
-        super().__init__(source)
-        self.attach_to_id = attach_to_id
-        self.host_incarnation = host_incarnation
-        self.aura_incarnation = aura_incarnation
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        # Resolve ids against the current state, including after snapshot undo.
-        aura = context.state.find_object(getattr(self.source, "instance_id", None))
-        host = context.state.find_object(self.attach_to_id) if self.attach_to_id is not None else None
-        if (aura is None or aura.zone != Zone.GRAVEYARD
-                or aura.zone_incarnation != self.aura_incarnation
-                or host is None or host.zone != Zone.BATTLEFIELD
-                or host.zone_incarnation != self.host_incarnation
-                or not context.engine._attachment_legal(aura, host, check_control=False)):
-            return
-        context.return_from_graveyard(aura, "battlefield", attach_to=host)
-        context.recompute()
 
 
 class ReturnSelfFromGraveyardEffect(GameEffect):

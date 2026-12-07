@@ -7,15 +7,15 @@ from __future__ import annotations
 
 from mtg_analyzer.game.binding.core import bind_from_catalogue, build_effects
 from mtg_analyzer.game.effects.core import (
-    CulturalExchangeEffect,
     ExchangeControlEffect,
     ExchangeControlSpellEffect,
-    ExchangeControlThenCopyTokenEffect,
     GameContext,
-    JuxtaposeEffect,
     TripleExchangeEffect,
     _apply_effects_partitioned,
 )
+from mtg_analyzer.game.card_catalogue.a.arteeoh_dread_scavenger_runtime import ExchangeControlThenCopyTokenEffect
+from mtg_analyzer.game.card_catalogue.c.cultural_exchange_runtime import CulturalExchangeEffect
+from mtg_analyzer.game.card_catalogue.j.juxtapose_runtime import JuxtaposeEffect
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.cards.card import Card
 from mtg_analyzer.models.game.events import EventType, GameEvent

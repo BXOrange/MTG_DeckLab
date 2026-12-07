@@ -1,7 +1,7 @@
 """Destruction, life, prevention, sacrifice, and player-resource effects."""
 from __future__ import annotations
 
-from ..control import exchange_control, gain_control
+from ..control import gain_control
 
 from .core import GameEffect, EffectRegistry, GROUP_REFERENCES
 from ._runtime import install, register
@@ -1844,59 +1844,6 @@ class TripleExchangeEffect(GameEffect):
             you.zones[zone], them.zones[zone] = them_cards, you_cards
 
 
-class JuxtaposeEffect(GameEffect):
-    """"You and target player exchange control of the creature you each
-    control with the greatest mana value. Then exchange control of
-    artifacts the same way." (Juxtapose) — RULE 701.10's own "the X with
-    the greatest mana value" dynamic selection, run twice (creatures, then
-    artifacts) against the same pair of players.
-
-    **Documented simplification**: "If two or more permanents a player
-    controls are tied for greatest, their controller chooses one of them."
-    is read as the lowest ``instance_id`` among the tied permanents (the
-    one that entered the battlefield first) rather than an interactive
-    choice — a real board tie has no gameplay-relevant difference between
-    the tied permanents' mana values, so this one card doesn't justify a
-    new interactive-choice type of its own.
-    """
-
-    def __init__(self, source: Optional["GameObject"] = None) -> None:
-        super().__init__(source)
-        self.target_spec = TargetSpec(kind="player")
-
-    def target_polarity(self) -> Optional[str]:
-        return "harmful"
-
-    @staticmethod
-    def _greatest(state: "GameState", player_id: str, want_creature: bool) -> Optional["GameObject"]:
-        candidates = [
-            o for o in state.permanents()
-            if o.controller_id == player_id
-            and (o.is_creature if want_creature else bool(o.is_artifact))
-        ]
-        if not candidates:
-            return None
-        best_mv = max(o.mana_value or 0 for o in candidates)
-        tied = [o for o in candidates if (o.mana_value or 0) == best_mv]
-        return min(tied, key=lambda o: o.instance_id)
-
-    def _swap_round(self, context: GameContext, you: "Player", them: "Player", want_creature: bool) -> None:
-        mine = self._greatest(context.state, you.id, want_creature)
-        theirs = self._greatest(context.state, them.id, want_creature)
-        if mine is None or theirs is None:
-            return
-        exchange_control(context.state, mine, theirs)
-        mine.summoning_sick = True
-        theirs.summoning_sick = True
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        you = _controller_of(self.source, context)
-        them = targets[0] if targets else None
-        if you is None or them is None or you is them:
-            return
-        self._swap_round(context, you, them, want_creature=True)
-        self._swap_round(context, you, them, want_creature=False)
-        context.recompute()
 
 
 class CulturalExchangeRound2Effect(GameEffect):
@@ -1936,61 +1883,6 @@ class CulturalExchangeRound2Effect(GameEffect):
         )
 
 
-class CulturalExchangeEffect(GameEffect):
-    """"Choose any number of creatures target player controls. Choose the
-    same number of creatures another target player controls. Those players
-    exchange control of those creatures. (This effect lasts indefinitely.)"
-    (Cultural Exchange) — two independent RULE 115 player targets, then two
-    chained interactive rounds: this ability's own controller picks any
-    number of the *first* target's creatures to hand to the *second*
-    (`RulesEngine._request_choose_objects`, action ``"gain_control_for"``),
-    then — via `CulturalExchangeRound2Effect`, run through the first
-    round's own ``then_specs``/``else_specs`` so it fires either way — the
-    same from the second target's creatures back to the first.
-
-    **Documented simplification**: the printed "choose the **same**
-    number" — the second round's count matching however many the first
-    round picked exactly — isn't modeled; both rounds are independently
-    "any number of" instead (`_request_choose_objects` has no "count =
-    however many a separate, already-finished choice ended up with"
-    primitive, and this is the only card that would ever need one). The
-    actual control transfer — every creature picked from the first target
-    moves to the second and vice versa — is otherwise exact, including
-    "lasts indefinitely" (a bare `controller_id` reassignment, permanent
-    like every other exchange-control effect, never a duration-bounded
-    grab).
-    """
-
-    def __init__(self, source: Optional["GameObject"] = None) -> None:
-        super().__init__(source)
-        self.target_spec = TargetSpec(kind="player")
-        self.extra_target_specs = (TargetSpec(kind="player"),)
-
-    def target_polarity(self) -> Optional[str]:
-        return "harmful"
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        a = targets[0] if targets and len(targets) > 0 else None
-        b = targets[1] if targets and len(targets) > 1 else None
-        caster = _controller_of(self.source, context)
-        if a is None or b is None or a is b or caster is None:
-            return
-        round2 = [{
-            "type": "cultural_exchange_round2",
-            "params": {"from_player_id": b.id, "to_player_id": a.id},
-        }]
-        a_creatures = [
-            o for o in context.state.permanents() if o.controller_id == a.id and o.is_creature
-        ]
-        if not a_creatures:
-            context.apply_effect_specs(round2, self.source)
-            return
-        context.engine._request_choose_objects(
-            caster, a_creatures, "gain_control_for", count=len(a_creatures), optional=True,
-            source=self.source, control_recipient_id=b.id,
-            prompt="Kreatur an den anderen Spieler abgeben?",
-            then_specs=round2, else_specs=round2,
-        )
 
 
 #: `LoseLifeEffect`'s mass-selector vocabulary ("each opponent loses N
@@ -2775,73 +2667,8 @@ class SacrificeUnlessAttackedEffect(GameEffect):
             context.put_into_graveyard(self.source)
 
 
-class HofriGhostforgeDiesEffect(GameEffect):
-    """"Whenever another nontoken creature you control dies, exile it. If you
-    do, create a token that's a copy of that creature, except it's a Spirit
-    in addition to its other types and it has 'When this token leaves the
-    battlefield, return the exiled card to its owner's graveyard.'" (Hofri
-    Ghostforge, PAR-60.)
-
-    Reads the firing DIES event's ``instance_id`` (the dead creature, now in
-    its owner's graveyard), exiles it, and makes a token copy with Spirit
-    added to its types (`RulesEngine.copy_permanent`'s ``add_subtypes``).
-    Documented simplification: the "when this token leaves … return the
-    exiled card to its owner's graveyard" rider is dropped — the reanimated
-    Spirit copy is the effect's payoff.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        cid = getattr(self.source, "controller_id", None)
-        iid = (context.trigger_event or {}).get("instance_id")
-        if cid is None or iid is None:
-            return
-        dead = context.state.find_object(iid)
-        if dead is None or dead.zone != Zone.GRAVEYARD:
-            return
-        context.exile(dead)
-        context.engine.copy_permanent(cid, dead, 1, add_subtypes=["Spirit"])
-        context.recompute()
 
 
-class BrudicladCombatEffect(GameEffect):
-    """"At the beginning of combat on your turn, create a 2/1 blue Phyrexian
-    Myr artifact creature token. Then you may choose a token you control. If
-    you do, each other token you control becomes a copy of that token."
-    (Brudiclad, Telchor Engineer, PAR-60.)
-
-    Makes the Myr, then opens an optional pick among the tokens this
-    ability's controller controls; `brudiclad_become_copies` (its
-    ``then_specs`` tail) turns every *other* token into a copy of the pick
-    (RULE 707.2 permanent mutation via `RulesEngine.become_copy`).
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        from ...services.token_database import synthesize_token_card
-
-        cid = getattr(self.source, "controller_id", None)
-        if cid is None:
-            return
-        card = synthesize_token_card(
-            "Myr", power=2, toughness=1, colors=["U"], subtypes=["Phyrexian", "Myr"],
-        )
-        card.type_line = "Artifact Creature — Phyrexian Myr"
-        context.create_token(cid, card, 1)
-        try:
-            player = context.state.player_by_id(cid)
-        except (KeyError, ValueError):
-            return
-        tokens = [
-            o for o in context.state.permanents_controlled_by(cid)
-            if getattr(o, "is_token", False)
-        ]
-        if len(tokens) < 2:
-            return
-        context.engine._request_choose_objects(
-            player, tokens, "choose_permanent", count=1, optional=True,
-            prompt="Brudiclad: einen Spielstein waehlen (andere werden zu Kopien)",
-            source=self.source,
-            then_specs=[{"type": "brudiclad_become_copies", "params": {}}],
-        )
 
 
 class BrudicladBecomeCopiesEffect(GameEffect):

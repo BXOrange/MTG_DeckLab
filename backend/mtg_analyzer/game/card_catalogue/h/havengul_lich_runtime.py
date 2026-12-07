@@ -1,10 +1,11 @@
-"""Cast a particular graveyard visit, then borrow that spell's activated abilities."""
-from .core import GameEffect, EffectRegistry, TriggeredAbility, StaticAbility, _controller_of
+"""Runtime effects for the `graveyard_cast_borrow_activated` effect type(s), owned by the card catalogue (ENG-73 M4b)."""
+
 from copy import deepcopy
-from .game_status import GrantFlashbackToTargetEffect
-from ...models.game.events import EventType
-from ...models.game.game_object import Zone
-from ...models.game.game_state import TurnScopedTrigger
+from ....models.game.game_object import Zone
+from ....models.game.game_state import TurnScopedTrigger
+from ....models.game.events import EventType
+from ...effects.game_status import GrantFlashbackToTargetEffect
+from ...effects.core import EffectRegistry, GameEffect, StaticAbility, TriggeredAbility, _controller_of
 
 
 class _BorrowCastAbilities(GameEffect):
@@ -22,7 +23,7 @@ class _BorrowCastAbilities(GameEffect):
         for ability in self.snapshot:
             ability._last_activated_turn = None
             ability._activations_this_turn = 0
-        from ..mana_abilities import parse_mana_abilities
+        from ...mana_abilities import parse_mana_abilities
         self.mana_snapshot = deepcopy(parse_mana_abilities(spell.card))
 
     def apply(self, context, targets=None):
@@ -30,7 +31,7 @@ class _BorrowCastAbilities(GameEffect):
                 and self.source.zone_incarnation == self.incarnation):
             self.source.temp_granted_activated_abilities.extend(self.snapshot)
             if self.mana_snapshot:
-                from ..durations import stamp
+                from ...durations import stamp
                 ability = StaticAbility("ability", affects="objects", params={
                     "borrowed_mana_snapshots": self.mana_snapshot,
                     "object_incarnations": {self.source.instance_id: self.incarnation},

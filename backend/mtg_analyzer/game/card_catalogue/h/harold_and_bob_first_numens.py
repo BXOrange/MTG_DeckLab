@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from . import harold_and_bob_first_numens_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 
 def _harold_and_bob() -> list[AbilitySpec]:

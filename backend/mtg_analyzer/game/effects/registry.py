@@ -363,43 +363,16 @@ EffectRegistry.register(
     lambda p: RevealOpponentLibraryStealEffect(criteria=p.get("criteria")),
 )
 EffectRegistry.register(
-    # "Reveal the top X cards. Put all land cards onto the battlefield
-    # tapped … Spell mastery — … untap those lands." (Animist's Awakening)
-    "animists_awakening",
-    lambda p: AnimistsAwakeningEffect(count=p.get("count", "x")),
-)
-EffectRegistry.register(
-    # "Look at the top N cards. Put any number of nonland permanent cards
-    # with total mana value M or less onto the battlefield …" (Ao, the Dawn
-    # Sky's first mode, PAR-60)
-    "budget_dig_onto_battlefield",
-    lambda p: BudgetDigOntoBattlefieldEffect(
-        look=int(p.get("look", 7)), budget=int(p.get("budget", 4)),
-    ),
-)
-EffectRegistry.register(
     # "Shuffle. Exile top cards while total MV <= 13; cast any of those free
     # this turn." (Dance with Calamity, PAR-60)
     "dance_with_calamity",
     lambda p: DanceWithCalamityEffect(),
 )
 EffectRegistry.register(
-    # "Exile two piles of four. An opponent chooses one -> graveyard. From
-    # the other, cast one spell free; rest to hand." (Abstract Performance)
-    "abstract_performance",
-    lambda p: AbstractPerformanceEffect(),
-)
-EffectRegistry.register(
     # "…each player exiles from the top until a nonland. An opponent denies
     # one; cast up to two of the rest free." (Plargg and Nassari, PAR-60)
     "plargg_and_nassari",
     lambda p: PlarggAndNassariEffect(),
-)
-EffectRegistry.register(
-    # "Look at the top three cards … one to hand, one to bottom, exile one
-    # (playable this turn)." (Expressive Iteration, PAR-60)
-    "expressive_iteration",
-    lambda p: ExpressiveIterationEffect(),
 )
 EffectRegistry.register(
     # Primo, the Unbounded's second ability — base-power-0 creatures deal
@@ -426,27 +399,10 @@ EffectRegistry.register(
     lambda p: NilsEndStepCountersEffect(),
 )
 EffectRegistry.register(
-    # Intermediate Chirography level 3 — "at the beginning of each end step,
-    # if a modified creature died under your control this turn, create an
-    # Inkling." (PAR-60 round 4)
-    "intermediate_chirography_l3",
-    lambda p: IntermediateChirographyL3Effect(),
-)
-EffectRegistry.register(
-    # Advanced Reconstruction level 1 — "mill a card, then exile a card from
-    # your graveyard at random. You may play it this turn." (PAR-60 round 4)
-    "advanced_reconstruction_l1",
-    lambda p: AdvancedReconstructionL1Effect(),
-)
-EffectRegistry.register(
     "expressive_iteration_exile_step", lambda p: ExpressiveIterationExileStepEffect(),
 )
 EffectRegistry.register(
     "expressive_iteration_finish", lambda p: ExpressiveIterationFinishEffect(),
-)
-EffectRegistry.register(
-    "descendants_fury_sacrifice",
-    lambda p: DescendantsFurySacrificeEffect(),
 )
 EffectRegistry.register(
     "inspect_top_choose",
@@ -962,17 +918,6 @@ EffectRegistry.register(
     # Perdition) — hand-authored singleton, see the effect's docstring.
     "exchange_life_total_with_toughness",
     lambda p: ExchangeLifeTotalWithToughnessEffect(player_scope=str(p.get("player", "opponent"))),
-)
-EffectRegistry.register(
-    # PAR-30 (RULE 701.10 residue, Juxtapose) — see JuxtaposeEffect.
-    "juxtapose",
-    lambda p: JuxtaposeEffect(),
-)
-EffectRegistry.register(
-    # PAR-30 (RULE 701.10 residue, Cultural Exchange) — see
-    # CulturalExchangeEffect.
-    "cultural_exchange",
-    lambda p: CulturalExchangeEffect(),
 )
 EffectRegistry.register(
     "cultural_exchange_round2",
@@ -1531,17 +1476,6 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    # "Destroy/Exile target creature. … Its controller reveals cards from
-    # the top of their library until they reveal a creature card, puts it
-    # onto the battlefield, then shuffles the rest into their library."
-    # (Polymorph destroy-mode / Transmogrify exile-mode)
-    "destroy_exile_then_controller_reveal_creature",
-    lambda p: DestroyExileThenControllerRevealCreatureEffect(
-        target=p.get("target"), target_kind=p.get("target_kind", "creature"),
-        mode=p.get("mode", "destroy"), criteria=p.get("criteria", "Creature"),
-    ),
-)
-EffectRegistry.register(
     # Zealous Conscripts / Coercive Recruiter (default: end-of-turn, untap,
     # haste); with ``duration="permanent"`` + ``untap=False`` + ``haste=
     # False`` it is the Mind Control / Control Magic / Entrancing Melody
@@ -1592,23 +1526,10 @@ EffectRegistry.register(
     lambda p: MayBeholdThenUntapLinkedEffect(quality=p.get("quality", "Elf")),
 )
 EffectRegistry.register(
-    # Incinerator of the Guilty (PAR-30): dynamic "collect evidence X" +
-    # "X damage to each creature and planeswalker that player controls".
-    "collect_evidence_x_then_board_damage",
-    lambda p: CollectEvidenceXThenBoardDamageEffect(),
-)
-EffectRegistry.register(
     # Memory Vampire (PAR-30): dynamic multi-target mill + collect evidence
     # 9 + free-cast a nonland card from the defending player's graveyard.
     "memory_vampire_combat",
     lambda p: MemoryVampireCombatEffect(),
-)
-EffectRegistry.register(
-    # Celestial Reunion (PAR-30): search for a creature card with mana value
-    # X or less; onto the battlefield instead of into hand if the optional
-    # behold-two additional cost was paid and it's the chosen type.
-    "celestial_reunion_search",
-    lambda p: CelestialReunionSearchEffect(),
 )
 EffectRegistry.register(
     "return_all_exiled_with",
@@ -1619,10 +1540,6 @@ EffectRegistry.register(
                                       own_only=bool(p.get("own_only", False))),
 )
 EffectRegistry.register("transfer_exiled_with_to_created", lambda p: TransferExiledWithToCreatedEffect())  # Mechtitan Core
-EffectRegistry.register(  # "Exile ~ with three time counters on it." (Suspended Sentence)
-    "exile_self_with_counters",
-    lambda p: ExileSelfWithCountersEffect(kind=str(p.get("kind", "time")), count=int(p.get("count", 1) or 1)),
-)
 EffectRegistry.register(
     "exile_any_number_you_control",
     lambda p: ExileAnyNumberYouControlEffect(other_only=bool(p.get("other_only", True))),
@@ -1855,15 +1772,6 @@ EffectRegistry.register(
     "grant_keyword_to_trigger_subject",  # Tyvar Kell's emblem
     lambda p: GrantKeywordToTriggerSubjectEffect(
         keyword=p.get("keyword", "haste"), event_key=p.get("event_key", "instance_id"),
-    ),
-)
-EffectRegistry.register(
-    # "each player exiles a card from their graveyard. When one or more
-    # nonland cards are exiled this way, put that many +1/+1 counters on
-    # target attacking creature." (Augusta, Order Returned, PAR-60)
-    "each_player_exile_from_graveyard_then_counters",
-    lambda p: EachPlayerExileFromGraveyardThenCountersEffect(
-        target_kind=p.get("target_kind", "creature"),
     ),
 )
 EffectRegistry.register(
@@ -2219,15 +2127,6 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    # MEC-52 — Back from the Brink: "Exile a creature card from your
-    # graveyard and pay its mana cost: Create a token that's a copy of that
-    # card." The whole ability body, modeled as a resolution-time flow (a
-    # pick-then-price cost the activation flow has no primitive for). See
-    # `BackFromTheBrinkEffect`.
-    "back_from_the_brink",
-    lambda p: BackFromTheBrinkEffect(),
-)
-EffectRegistry.register(
     # MEC-52 — the "and pay its mana cost" half of Back from the Brink:
     # `_request_pay_cost_then` priced off the just-exiled graveyard card.
     # Never placed in an `AbilitySpec` directly — only chained by
@@ -2433,20 +2332,6 @@ EffectRegistry.register(
     # rider dropped)
     "surge_to_victory",
     lambda p: SurgeToVictoryEffect(),
-)
-EffectRegistry.register(
-    # "…create a 2/1 blue Phyrexian Myr … Then you may choose a token you
-    # control. If you do, each other token you control becomes a copy of
-    # that token." (Brudiclad, Telchor Engineer, PAR-60)
-    "brudiclad_combat",
-    lambda p: BrudicladCombatEffect(),
-)
-EffectRegistry.register(
-    # "Whenever another nontoken creature you control dies, exile it. If you
-    # do, create a token that's a copy of that creature, except it's a
-    # Spirit …" (Hofri Ghostforge, PAR-60 — leave-return rider dropped)
-    "hofri_ghostforge_dies",
-    lambda p: HofriGhostforgeDiesEffect(),
 )
 EffectRegistry.register(
     "brudiclad_become_copies", lambda p: BrudicladBecomeCopiesEffect(),
@@ -2703,26 +2588,6 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    # Possibility Storm / Tibalt's Trickery: answer a spell, then dig its
-    # *controller's* library for a replacement they may cast for free.
-    "scramble_spell",
-    lambda p: ScrambleSpellEffect(
-        answer=p.get("answer", "counter"),
-        match=p.get("match", "different_name"),
-        mill_random_max=int(p.get("mill_random_max", 0) or 0),
-        card_types=p.get("card_types"),
-    ),
-)
-EffectRegistry.register(
-    # RULE 603.1 (MEC-43 round 4D, Jodah, the Unifier): "whenever you cast
-    # a legendary spell from your hand, exile cards from the top of your
-    # library until you exile a legendary nonland card with lesser mana
-    # value. You may cast that card without paying its mana cost. Put the
-    # rest on the bottom of your library in a random order."
-    "legendary_spell_free_dig",
-    lambda p: LegendarySpellFreeDigEffect(),
-)
-EffectRegistry.register(
     # RULE 603.1 (MEC-43 round 4D, Kodama of the East Tree): "you may put
     # a permanent card with equal or lesser mana value from your hand
     # onto the battlefield."
@@ -2781,11 +2646,6 @@ EffectRegistry.register(
     lambda p: ExchangeControlThenEnergySacrificeEffect(
         target_kind=p.get("target_kind", "creature"),
     ),
-)
-EffectRegistry.register(
-    # PAR-30 (Arteeoh, Dread Scavenger) — see ExchangeControlThenCopyTokenEffect.
-    "exchange_control_then_copy_token",
-    lambda p: ExchangeControlThenCopyTokenEffect(),
 )
 EffectRegistry.register(
     # RULE 702.26b + 611.2b: "all permanents you control phase out", plus
@@ -3378,15 +3238,6 @@ EffectRegistry.register(
     # 303.4f, MEC-44 — Necromancy) — see `BecomeAuraEffect`.
     "become_aura",
     lambda p: BecomeAuraEffect(quality=p.get("quality", "creature")),
-)
-EffectRegistry.register(
-    # MEC-47 (Tempest Licid cycle) — see `LicidBecomeAuraEffect`.
-    "licid_become_aura",
-    lambda p: LicidBecomeAuraEffect(keep_creature=bool(p.get("keep_creature", False))),
-)
-EffectRegistry.register(
-    "licid_revert",  # MEC-47 — "you may pay {cost} to end this effect"
-    lambda p: LicidRevertEffect(),
 )
 EffectRegistry.register(
     # "Whenever a[n] <X> you control enters, you may attach it to target
@@ -4137,13 +3988,6 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    # "…return that card under its owner's control. Return this card
-    # attached to that creature at the beginning of the next end step."
-    # (Gift of Immortality, PAR-60)
-    "gift_of_immortality_dies",
-    lambda p: GiftOfImmortalityDiesEffect(),
-)
-EffectRegistry.register(
     # "…that creature gains 'when this creature dies, return it to the
     # battlefield tapped under its owner's control.'" (Malakir Rebirth's
     # granted death-return, temporary — unlike `return_self_from_graveyard`
@@ -4175,17 +4019,6 @@ EffectRegistry.register(
     "put_self_onto_battlefield_from_hand",
     lambda p: PutSelfOntoBattlefieldFromHandEffect(
         tapped=bool(p.get("tapped", False)), attacking=bool(p.get("attacking", False)),
-    ),
-)
-EffectRegistry.register(
-    # "return it to the battlefield. It's a[n] <type> with '<ability>'. ~
-    # loses all other abilities." (Harold and Bob, First Numens) —
-    # hand-authored only, no oracle-text grammar for this shape yet.
-    "return_dies_as_new_permanent",
-    lambda p: ReturnDiesAsNewPermanentEffect(
-        new_type_line=p.get("new_type_line", ""),
-        new_oracle_text=p.get("new_oracle_text", ""),
-        target_kind=p.get("target_kind"),
     ),
 )
 EffectRegistry.register(
@@ -6583,7 +6416,6 @@ from . import room_tokens  # noqa: F401 - registers the random Room-half token e
 from . import type_picks  # noqa: F401 - registers the per-card-type reveal pick effect (Hurkyl, Master Wizard)
 from . import alternative_payment  # noqa: F401
 from . import treasure_transformation  # noqa: F401
-from . import graveyard_cast_borrow  # noqa: F401
 
 EffectRegistry.register("grant_warp", lambda p: StaticAbility(
     "grant_warp", affects="self", params={"cost": p.get("cost"), "filter": p.get("filter")},

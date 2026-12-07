@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
+from . import licid_runtime  # noqa: F401  (registers the Licid runtime effect types)
 
 #: MEC-47 — the Tempest Licid cycle. Every Licid shares the same activation
 #: line ("{cost}, {T}: This creature loses this ability and becomes an Aura

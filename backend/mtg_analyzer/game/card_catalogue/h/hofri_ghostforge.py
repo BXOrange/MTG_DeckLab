@@ -3,6 +3,7 @@ from __future__ import annotations
 from ....models.game.events import EventType
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from . import hofri_ghostforge_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 
 # ===========================================================================

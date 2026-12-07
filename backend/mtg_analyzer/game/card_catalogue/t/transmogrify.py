@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from .._shared import destroy_exile_then_controller_reveal_creature_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 
 def _transmogrify() -> list[AbilitySpec]:

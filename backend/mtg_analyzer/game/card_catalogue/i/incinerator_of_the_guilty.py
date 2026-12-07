@@ -3,6 +3,7 @@ from __future__ import annotations
 from ....models.game.events import EventType
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from . import incinerator_of_the_guilty_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 
 def _incinerator_of_the_guilty() -> list[AbilitySpec]:

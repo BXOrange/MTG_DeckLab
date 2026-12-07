@@ -13,7 +13,7 @@ from mtg_analyzer.game.effects.attachments_transforms import MadnessToGraveyardE
 from mtg_analyzer.game.effects.library import ReturnRemainingExiledEffect
 from mtg_analyzer.game.effects.life_sacrifice import CurrencyConverterCashOutEffect
 from mtg_analyzer.game.effects.replacements import _first_draw_look_two_replacement
-from mtg_analyzer.game.effects.returns_graveyards import AbstractPerformanceEffect
+from mtg_analyzer.game.card_catalogue.a.abstract_performance_runtime import AbstractPerformanceEffect
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.game.events import EventType, GameEvent
 from mtg_analyzer.models.game.game_object import GameObject, Zone

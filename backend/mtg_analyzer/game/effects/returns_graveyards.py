@@ -1964,34 +1964,6 @@ class ReturnTriggerSubjectToHandEffect(GameEffect):
         context.return_from_graveyard(obj, "hand")
 
 
-class ExpressiveIterationEffect(GameEffect):
-    """"Look at the top three cards of your library. Put one of them into
-    your hand, put one of them on the bottom of your library, and exile one
-    of them. You may play the exiled card this turn." (Expressive Iteration,
-    PAR-60.)
-
-    Two interactive picks: the hand card (``"library_to_hand"``), then which
-    of the remaining two to exile (``"choose_permanent"`` stamps the id,
-    `expressive_iteration_exile_step` finishes — exile it with a
-    this-turn play window, the last card to the bottom).
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        player = _controller_of(self.source, context) or context.active_player
-        if player is None or not player.library:
-            return
-        top3 = list(reversed(player.library[-3:]))  # top-of-library first
-        # Stashed on the state, not the source: a resolving *spell* has
-        # already left the stack by the time `then_specs` run and cannot be
-        # recovered by instance id (`_object_by_instance_id`).
-        context.state._expressive_iteration_ids = [o.instance_id for o in top3]
-        context.state._expressive_iteration_player = player.id
-        context.engine._request_choose_objects(
-            player, top3, "library_to_hand", count=1, optional=False,
-            prompt="Expressive Iteration: eine Karte auf die Hand",
-            source=self.source,
-            then_specs=[{"type": "expressive_iteration_exile_step", "params": {}}],
-        )
 
 
 class ExpressiveIterationExileStepEffect(GameEffect):
@@ -2120,68 +2092,6 @@ class PlarggAndNassariEffect(GameEffect):
         _ = denied  # stays exiled with no permission
 
 
-class AbstractPerformanceEffect(GameEffect):
-    """"Exile the top four cards of your library in a face-down pile, then
-    exile the top four cards of your library in a face-up pile. An opponent
-    chooses one of those piles. Put that pile into your graveyard. Look at
-    the cards in the other pile. You may cast a spell from among them
-    without paying its mana cost. Put the rest into your hand." (Abstract
-    Performance, PAR-60.)
-
-    Documented simplification: "an opponent chooses one of those piles" is
-    auto-resolved — the pile with the higher total mana value goes to your
-    graveyard (the denial an opponent would pick). From the kept pile, the
-    highest-mana-value non-land card gets a this-turn free-cast window; the
-    rest go to your hand.
-    """
-
-    _PILE = 4
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        player = _controller_of(self.source, context)
-        if player is None:
-            return
-
-        def _take(n: int) -> list[GameObject]:
-            out: list[GameObject] = []
-            for _ in range(n):
-                if not player.library:
-                    break
-                out.append(player.library.pop())
-            return out
-
-        pile_a = _take(self._PILE)
-        pile_b = _take(self._PILE)
-        if not pile_a and not pile_b:
-            return
-
-        def _mv(pile: list[GameObject]) -> int:
-            return sum(int(getattr(o, "mana_value", 0) or 0) for o in pile)
-
-        to_graveyard, kept = (
-            (pile_a, pile_b) if _mv(pile_a) >= _mv(pile_b) else (pile_b, pile_a)
-        )
-        for o in to_graveyard:
-            context.engine._move_to_graveyard(o)  # RULE 614.1: the pile is put into the graveyard
-        spells = sorted(
-            (o for o in kept if not o.card.is_land),
-            key=lambda o: int(getattr(o, "mana_value", 0) or 0),
-            reverse=True,
-        )
-        free = spells[0] if spells else None
-        name = self.source.name if self.source is not None else "Abstract Performance"
-        for o in kept:
-            if o is free:
-                o.zone = Zone.EXILE
-                player.exile.append(o)
-                context.state.fire_event(GameEvent(
-                    EventType.EXILE, player_id=player.id, object=o.name, from_zone="library",
-                ))
-                context.engine._grant_temp_play_permission(o, player, name, True, None)
-                context.state.free_cast_instance_ids.add(o.instance_id)
-            else:
-                o.zone = Zone.HAND
-                player.hand.append(o)
 
 
 class DanceWithCalamityEffect(GameEffect):
@@ -2224,55 +2134,6 @@ class DanceWithCalamityEffect(GameEffect):
                 context.state.free_cast_instance_ids.add(top.instance_id)
 
 
-class BudgetDigOntoBattlefieldEffect(GameEffect):
-    """"Look at the top N cards of your library. Put any number of nonland
-    permanent cards with total mana value M or less from among them onto the
-    battlefield. Put the rest on the bottom of your library in a random
-    order." (Ao, the Dawn Sky's first mode, PAR-60.)
-
-    Documented simplification: "any number … with total mana value M or
-    less" is auto-resolved greedily — take nonland permanent cards
-    cheapest-first while the running total stays within ``budget`` — rather
-    than an interactive multi-pick.
-    """
-
-    def __init__(
-        self, look: int = 7, budget: int = 4, source: Optional["GameObject"] = None,
-    ) -> None:
-        super().__init__(source)
-        self.look = int(look)
-        self.budget = int(budget)
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        import random
-
-        player = _controller_of(self.source, context)
-        if player is None or not player.library:
-            return
-        looked = []
-        for _ in range(min(self.look, len(player.library))):
-            obj = player.library[-1]
-            context.state.reveal_card(obj, player.id)
-            looked.append(player.library.pop())
-        cands = sorted(
-            (o for o in looked if _is_permanent_card_obj(o) and not o.card.is_land),
-            key=lambda o: int(getattr(o, "mana_value", 0) or 0),
-        )
-        taken: list[GameObject] = []
-        total = 0
-        for o in cands:
-            mv = int(getattr(o, "mana_value", 0) or 0)
-            if total + mv <= self.budget:
-                total += mv
-                taken.append(o)
-        for o in taken:
-            context.engine._put_searched_card(player, o, "battlefield")
-        rest = [o for o in looked if o not in taken]
-        random.shuffle(rest)
-        for o in rest:
-            o.zone = Zone.LIBRARY
-            player.library.insert(0, o)
-        context.recompute()
 
 
 def _is_permanent_card_obj(obj: Any) -> bool:
@@ -2428,146 +2289,12 @@ class NilsEndStepCountersEffect(GameEffect):
         context.recompute()
 
 
-class IntermediateChirographyL3Effect(GameEffect):
-    """Intermediate Chirography's level-3 body — "At the beginning of each
-    end step, if a modified creature died under your control this turn,
-    create a 2/1 white and black Inkling creature token with flying."
-
-    Self-gates on `GameState.modified_creatures_died_this_turn` (a
-    ``creatures_died_this_turn`` sibling), the same inline-gate idiom
-    `ZimoneAllQuestioningEndStepEffect` uses rather than a `static_
-    conditions` intervening-if. Fires at every player's end step (no
-    ``phase_relation``); the level-3 gate is on the trigger.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        from ...services.token_database import synthesize_token_card
-
-        cid = getattr(self.source, "controller_id", None)
-        if cid is None:
-            return
-        if context.state.modified_creatures_died_this_turn.get(cid, 0) <= 0:
-            return
-        card = synthesize_token_card(
-            "Inkling", power=2, toughness=1, colors=["W", "B"],
-            subtypes=["Inkling"], keywords=["Flying"],
-        )
-        context.create_token(cid, card, 1)
 
 
-class AdvancedReconstructionL1Effect(GameEffect):
-    """Advanced Reconstruction's level-1 body — "At the beginning of your
-    first main phase, mill a card, then exile a card from your graveyard at
-    random. You may play the exiled card this turn."
-
-    Mill + a uniformly-random graveyard pick + `RulesEngine._grant_temp_
-    play_permission` (a normal-cost "you may play this" window, not a free
-    cast).
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        import random
-
-        player = _controller_of(self.source, context)
-        if player is None:
-            return
-        context.mill(player, 1)
-        if not player.graveyard:
-            return
-        pick = random.choice(list(player.graveyard))
-        context.exile(pick)
-        name = self.source.name if self.source is not None else "Advanced Reconstruction"
-        context.engine._grant_temp_play_permission(pick, player, name, True, None)
 
 
-class AnimistsAwakeningEffect(GameEffect):
-    """"Reveal the top X cards of your library. Put all land cards from among
-    them onto the battlefield tapped and the rest on the bottom of your
-    library in a random order. Spell mastery — If there are two or more
-    instant and/or sorcery cards in your graveyard, untap those lands."
-    (Animist's Awakening, PAR-60.)
-
-    ``count`` accepts the ``"x"`` sentinel `_substitute_x` rewrites with the
-    announced {X}. Distinct from `RevealUntilMatchingEffect` (reveal *until*
-    N hits): this reveals a *fixed* X and takes *every* land among them.
-    """
-
-    #: RULE 702.101a — spell mastery threshold.
-    _SPELL_MASTERY_MIN = 2
-
-    def __init__(self, count: Any = "x", source: Optional["GameObject"] = None) -> None:
-        super().__init__(source)
-        self.count = count
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        import random
-
-        player = _controller_of(self.source, context)
-        if player is None:
-            return
-        count = self.count if isinstance(self.count, int) else 0
-        if count <= 0 or not player.library:
-            return
-        revealed: list[GameObject] = []
-        for _ in range(count):
-            if not player.library:
-                break
-            obj = player.library[-1]
-            context.state.reveal_card(obj, player.id)
-            player.library.pop()
-            revealed.append(obj)
-        lands = [o for o in revealed if o.card.is_land]
-        rest = [o for o in revealed if o not in lands]
-        placed: list[GameObject] = []
-        for land in lands:
-            context.engine._put_searched_card(player, land, "battlefield_tapped")
-            placed.append(land)
-        random.shuffle(rest)
-        for o in rest:
-            o.zone = Zone.LIBRARY
-            player.library.insert(0, o)  # bottom
-        # spell mastery
-        is_count = sum(
-            1 for c in player.graveyard
-            if getattr(c.card, "is_instant", False) or getattr(c.card, "is_sorcery", False)
-        )
-        if is_count >= self._SPELL_MASTERY_MIN:
-            for land in placed:
-                context.set_tapped(land, tapped=False)
 
 
-class DescendantsFurySacrificeEffect(GameEffect):
-    """Descendants' Fury triggered ability (MEC-72).
-
-    Prompts the controller with an optional choice to sacrifice one of the
-    creatures that dealt combat damage to a player.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        player = _controller_of(self.source, context)
-        if player is None:
-            return
-        event = context.trigger_event
-        contributor_ids = event.get("contributor_ids") if event else []
-        candidates = [
-            context.state.find_object(iid)
-            for iid in contributor_ids
-        ]
-        candidates = [
-            c for c in candidates
-            if c is not None and c in context.state.battlefield and c.controller_id == player.id
-        ]
-        if not candidates:
-            return
-        context.engine._request_choose_objects(
-            player,
-            candidates,
-            action="sacrifice_for_descendants_fury",
-            count=1,
-            optional=True,
-            prompt="Kreatur für Nachfahrenzorn opfern",
-            source=self.source,
-        )
 
 
 #: `card_query`'s ``shares_creature_type_with`` placeholders `InspectTopChooseEffect._resolved_criteria` resolves

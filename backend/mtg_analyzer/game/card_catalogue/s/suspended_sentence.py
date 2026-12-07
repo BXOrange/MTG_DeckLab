@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from .._shared import exile_self_with_counters_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 #: "Exile Suspended Sentence with three time counters on it" — the printed count.
 _TIME_COUNTERS = 3

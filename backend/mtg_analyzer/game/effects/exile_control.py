@@ -1465,61 +1465,6 @@ class AttackerCreatesAttackingTokenEffect(GameEffect):
             context.engine.put_onto_battlefield_attacking(tok, defender=defender)
 
 
-class DestroyExileThenControllerRevealCreatureEffect(GameEffect):
-    """"Destroy/Exile target creature. It can't be regenerated
-    [destroy mode only]. Its controller reveals cards from the top of
-    their library until they reveal a creature card. [That/The] player
-    puts that card onto the battlefield, then shuffles [all other cards
-    revealed this way/the rest] into their library." (Polymorph/
-    Transmogrify-shaped) — one atomic effect, not a two-effect list,
-    since the dig is run by the *target's own controller* (read before the
-    removal — RULE 400.7's zone change would otherwise leave nothing to
-    read a controller off of once it's in the graveyard/exile) rather than
-    this ability's own controller, the same "read before it leaves the
-    battlefield" idiom Nature's Claim's composition (`destroy` + a referent recipient, ENG-37) uses.
-
-    ``mode`` picks destroy (``can_be_regenerated=False``, Polymorph) or
-    exile (Transmogrify, which has no regeneration clause to carry since
-    exile was never regenerable in the first place).
-    """
-
-    def __init__(
-        self,
-        target: Any = None,
-        source: Optional["GameObject"] = None,
-        target_kind: str = "creature",
-        mode: str = "destroy",
-        criteria: Any = "Creature",
-    ) -> None:
-        super().__init__(source)
-        self.target = target
-        self.target_spec = TargetSpec(kind=target_kind)
-        self.mode = mode
-        self.criteria = criteria
-
-    def target_polarity(self) -> Optional[str]:
-        return "harmful"
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        target = (targets[0] if targets else None) or self.target
-        if target is None:
-            return
-        controller_id = getattr(target, "controller_id", None)
-        if self.mode == "exile":
-            context.exile(target)
-        else:
-            context.destroy(target, can_be_regenerated=False)
-        if controller_id is None:
-            return
-        try:
-            player = context.state.player_by_id(controller_id)
-        except (KeyError, ValueError):
-            return
-        context.engine.dig_until(
-            player, self.criteria,
-            hit_destination="battlefield", rest_destination="library_shuffled",
-            reveal=True,  # RULE 701.20a: "reveals cards ... until they reveal" (Polymorph)
-        )
 
 
 class OwnerDrawThenShuffleEffect(GameEffect):
@@ -2342,89 +2287,8 @@ class ExileTopPlayThenBurnEffect(GameEffect):
         ))
 
 
-class CollectEvidenceXThenBoardDamageEffect(GameEffect):
-    """Incinerator of the Guilty (PAR-30): "Whenever this creature deals
-    combat damage to a player, you may collect evidence X. When you do, this
-    creature deals X damage to each creature and planeswalker **that
-    player** controls."
-
-    "That player" is the combat-damage recipient, read off the firing
-    `DAMAGE` event's ``target_id``.
-
-    **Documented simplification:** X — the player's choice of how much
-    evidence to collect — is taken as the maximum (every card in the
-    controller's graveyard is exiled), since a larger X is strictly better
-    for the payoff and costs nothing beyond those graveyard cards; the same
-    "auto-pick the strongest line" idiom `RulesEngine.collect_evidence`'s
-    own highest-MV-first exile already uses. The RULE 603.11 reflexive "when
-    you do" is folded in here rather than fired as its own trigger, because
-    the payoff takes no RULE 115 target (an untargeted mass selector).
-    """
-
-    def target_polarity(self) -> Optional[str]:
-        return "harmful"
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        src = self.source
-        if src is None:
-            return
-        controller = _controller_of(src, context)
-        event = context.trigger_event or {}
-        victim = None
-        vid = event.get("target_id")
-        if vid is not None:
-            try:
-                victim = context.state.player_by_id(vid)
-            except (KeyError, ValueError):
-                victim = None
-        if controller is None or victim is None:
-            return
-        x = sum(c.mana_value for c in controller.graveyard)
-        if x <= 0:
-            return
-        context.engine.collect_evidence(controller, x)  # exiles all; fires COLLECTED_EVIDENCE
-        for obj in list(context.state.battlefield):
-            if obj.controller_id == victim.id and (
-                getattr(obj, "is_creature", False) or getattr(obj, "is_planeswalker", False)
-            ):
-                context.deal_damage(obj, x, src)
 
 
-class CelestialReunionSearchEffect(GameEffect):
-    """Celestial Reunion (PAR-30): "Search your library for a creature card
-    with mana value X or less, reveal it, put it into your hand, then
-    shuffle. If this spell's additional cost was paid and the revealed card
-    is the chosen type, put that card onto the battlefield instead of
-    putting it into your hand."
-
-    X is the spell's own announced ``{X}`` (`GameObject.x_paid`). The
-    conditional destination rides `_request_search`'s ``destination_if``: a
-    ``{"type": <chosen creature type>}`` criteria → ``"battlefield"``,
-    active only when the optional "choose a creature type and behold two
-    creatures of that type" additional cost was paid
-    (`GameObject.additional_cost_paid` + `GameObject.chosen_type`, both
-    stamped by `GameEngine._pay_additional_cast_cost`).
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        src = self.source
-        if src is None:
-            return
-        player = _controller_of(src, context)
-        if player is None:
-            return
-        x = getattr(src, "x_paid", 0) or 0
-        criteria: dict[str, Any] = {"type": "Creature", "max_mana_value": x}
-        destination_if = None
-        chosen = getattr(src, "chosen_type", None)
-        if getattr(src, "additional_cost_paid", False) and chosen:
-            destination_if = [
-                {"criteria": {"type": str(chosen)}, "destination": "battlefield"}
-            ]
-        context._request_search(
-            player, criteria, "hand", 1, optional=True,
-            destination_if=destination_if, source=src,
-        )
 
 
 class MemoryVampireCombatEffect(GameEffect):
@@ -3760,47 +3624,6 @@ class TargetPlayerCounterEachCreatureEffect(GameEffect):
         context.recompute()
 
 
-class EachPlayerExileFromGraveyardThenCountersEffect(GameEffect):
-    """"Whenever Augusta attacks, each player exiles a card from their
-    graveyard. When one or more nonland cards are exiled this way, put that
-    many +1/+1 counters on target attacking creature." (Augusta, Order
-    Returned, PAR-60.)
-
-    A single atomic effect over one shared RULE 115 target (``creature`` +
-    ``{"attacking": True}``), the same "two targeting effects would
-    double-prompt" reason `CounterUntapGrantKeywordEffect` is one effect.
-    Documented simplification: "each player exiles a card **of their
-    choice**" is modeled as auto-exiling each player's oldest graveyard card
-    — the interactive per-player pick would need the `SacrificeEffect.
-    _sacrifice_each_in_order` deferred-choice chain threaded through the
-    counter payoff, disproportionate for one card; the payoff (growth
-    scaled by how many nonland cards were dredged up) is preserved.
-    """
-
-    def __init__(
-        self, target: Any = None, source: Optional["GameObject"] = None,
-        target_kind: str = "creature",
-    ) -> None:
-        super().__init__(source)
-        self.target = target
-        self.target_spec = TargetSpec(
-            kind=target_kind, creature_filter={"attacking": True},
-        )
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        target = (targets[0] if targets else None) or self.target
-        nonland = 0
-        for player in context.state.players:
-            if not player.graveyard:
-                continue
-            card_obj = player.graveyard[0]  # oldest — see class docstring
-            was_land = bool(getattr(card_obj, "is_land", False))
-            context.exile(card_obj)
-            if not was_land:
-                nonland += 1
-        if nonland > 0 and target is not None:
-            context.add_counters(target, nonland, "+1/+1", source=self.source)
-            context.recompute()
 
 
 class PeekTopLandBattlefieldTappedEffect(GameEffect):
@@ -3914,23 +3737,6 @@ class TransferExiledWithToCreatedEffect(GameEffect):
             token.exiled_with_ids = [instance_id for instance_id, _ in visits]
 
 
-class ExileSelfWithCountersEffect(GameEffect):
-    """"Exile ~ with three time counters on it." (Suspended Sentence — a resolving instant/sorcery exiles *itself* instead of going to the
-    graveyard, `RulesEngine._resolve_spell_post`'s "an effect already moved it" branch honouring it.) With its printed Suspend, the
-    time counters then run the card's own suspend upkeep trigger (RULE 702.62a)."""
-
-    def __init__(self, kind: str = "time", count: int = 1, source: Optional["GameObject"] = None) -> None:
-        super().__init__(source)
-        self.kind = str(kind)
-        self.count = max(0, int(count))
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        source = self.source
-        if source is None:
-            return
-        context.exile(source)
-        if source.zone == Zone.EXILE:
-            source.add_counters(self.kind, self.count)
 
 
 class ReturnNamedExiledCardEffect(GameEffect):
