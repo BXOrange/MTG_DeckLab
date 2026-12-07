@@ -119,7 +119,7 @@ def test_return_from_graveyard_recognizes_any_card_type():
     # Generalized (2026-07-16) from a creature-only, own-graveyard-only
     # clause to the full Regrowth/Reanimate/Deathrite-adjacent family —
     # card type × graveyard scope, see game/targeting.py's
-    # `_GRAVEYARD_TARGET_KINDS`.
+    # `target_frames.GRAVEYARD_KINDS`.
     artifact = parse_effect_body(
         "return target artifact card from your graveyard to the battlefield"
     )[0]

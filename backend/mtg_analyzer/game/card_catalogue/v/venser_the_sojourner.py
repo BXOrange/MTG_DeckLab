@@ -16,7 +16,7 @@ def _venser_the_sojourner() -> list[AbilitySpec]:
     parser emits). The +2 is Teferi's Time Twist's delayed-return flicker
     (`exile` with ``track_exiled_with`` + an any-end-step `create_delayed_
     trigger` running `return_all_exiled_with`) over the new owner-scoped
-    ``permanent_you_own`` target frame (`targeting.TARGET_FRAMES`). It returns
+    ``permanent_you_own`` target frame (`target_frames.KIND_FRAMES`). It returns
     under its owner's control, which is "your control" because you own it.
     """
     return [

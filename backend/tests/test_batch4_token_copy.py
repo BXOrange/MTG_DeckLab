@@ -5,7 +5,7 @@ New axes (each measured over the whole card cache, 0 regressed):
 * the head takes a count and flags — "create 2 tokens that are copies of …", "create X tokens …", "create a
   tapped token that's a copy of ~" (`handlers._COPY_HEAD`);
 * "target token [you control]" and the "you control" scope over artifact / enchantment / artifact-or-enchantment
-  (`subgrammars.YOU_TARGET_KINDS`, `targeting.TARGET_FRAMES`);
+  (`subgrammars.YOU_TARGET_KINDS`, `target_frames.KIND_FRAMES`);
 * the pronoun row takes "that creature/permanent/artifact/enchantment/land" after a clause that chose it;
 * the bare "It gains haste." tail of a copy / reanimation clause — an indefinite grant, as printed.
 
@@ -25,6 +25,7 @@ from mtg_analyzer.parser.oracle.catalogue.subgrammars import (
     SCOPED_TARGET_BASE, YOU_TARGET_KINDS, resolve_target_kind,
 )
 from mtg_analyzer.parser.oracle.normalize import normalize
+from mtg_analyzer.parser.oracle import target_frames
 from mtg_analyzer.parser.oracle.segmenter import parse_effect_body
 
 
@@ -91,10 +92,10 @@ def test_a_pool_without_a_you_control_frame_stays_unclaimed():
 @pytest.mark.parametrize("base, scoped", sorted(YOU_TARGET_KINDS.items()))
 def test_you_kinds_are_real_engine_frames_over_the_same_pool(base, scoped):
     assert scoped in targeting.ALLOWED_TARGET_KINDS and base in targeting.ALLOWED_TARGET_KINDS
-    frame = targeting.TARGET_FRAMES[scoped]
-    assert frame.scope == targeting.SCOPE_YOU
-    base_frame = targeting.TARGET_FRAMES.get(base)
-    assert frame.types == (base_frame.types if base_frame is not None else base)
+    [pool] = target_frames.KIND_FRAMES[scoped].pools
+    assert pool.scope == targeting.SCOPE_YOU
+    [base_pool] = target_frames.frame_for(base).pools
+    assert pool.terms == base_pool.terms
     assert SCOPED_TARGET_BASE[scoped] == base
 
 

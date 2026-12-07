@@ -664,7 +664,7 @@ ATTACH_HOSTS = (ATTACH_HOST_SOURCE, ATTACH_HOST_ENCHANTED)
 class ReturnFromGraveyardEffect(GameEffect):
     """Return/put a target card from a graveyard onto the battlefield or to
     a hand (RULE 701.3, the Regrowth/Reanimate/Deathrite-adjacent recursion
-    family — see `targeting.legal_targets`'s `_GRAVEYARD_TARGET_KINDS` for
+    family — see `targeting.legal_targets`'s `target_frames.GRAVEYARD_KINDS` for
     the full ``target_kind`` vocabulary: own/any/opponent graveyard scope ×
     card/creature/land/artifact/enchantment/instant-or-sorcery/permanent
     type). ``destination`` is ``"battlefield"`` (default) or ``"hand"``.

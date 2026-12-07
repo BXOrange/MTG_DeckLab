@@ -26,7 +26,7 @@ Two pieces:
     recognizes the oracle-text template, reusing the graveyard-recursion
     family's own `_GRAVEYARD_TYPE_WORD`/`_GRAVEYARD_SCOPE_WORD`/
     `_graveyard_target_kind` vocabulary (extended with a bare "sorcery" type
-    word for Recoup, plus a matching `targeting._GRAVEYARD_TYPE_FILTERS`
+    word for Recoup, plus a matching `target_frames.GRAVEYARD_CLASSES`
     entry).
 
 Reference: mtg_analyzer/game/effects/core.py (`GrantFlashbackToTargetEffect`),

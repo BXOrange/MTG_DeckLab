@@ -29,191 +29,31 @@ from ..models.game.game_object import GameObject, Zone
 from ..models.game.game_state import GameState
 from ..models.game.player import Player
 from ..models.cards import card_query
-from ..models.cards.card_query import is_nonland_permanent_card, is_permanent_card
-from ..parser.oracle.spec import GRAVEYARD_UNION_CARD_TYPES, TARGET_CHOOSER_OPPONENT, UNION_KIND_PREFIX
+from ..parser.oracle import target_frames as tf
+from ..parser.oracle.spec import TARGET_CHOOSER_OPPONENT
 from . import combat
 from .hexproof_from_quality import blocked_by_scoped_hexproof
 
-#: A graveyard-card target's *scope* — whose graveyard(s) are searched — by
-#: its `graveyard_*`/`any_graveyard_*`/`opponent_graveyard_*` kind prefix.
-#: ``"own"`` is the controller's own graveyard (RULE 115, the recursion/
-#: reanimation family — Regrowth/Reanimate-shaped, always says "your
-#: graveyard"); ``"any"`` is Magic's "a graveyard" — one card from any single
-#: graveyard, whosever it is (Deathrite Shaman, Virtue of Persistence);
-#: ``"opponent"`` is "an opponent's graveyard" specifically (Puppeteer
-#: Clique). Each maps to a `_GRAVEYARD_TYPE_FILTERS` suffix appended after
-#: the prefix, e.g. ``graveyard_creature``/``any_graveyard_land``/
-#: ``opponent_graveyard_card``.
-_GRAVEYARD_SCOPE_PREFIXES: dict[str, str] = {
-    "graveyard": "own",
-    "any_graveyard": "any",
-    "opponent_graveyard": "opponent",
-    "defending_graveyard": "defending",
-    # "choose up to one target creature card in **that player's** graveyard" (Afterlife from the Loam) — the player
-    # a `per_player` round is scoped to (`TargetSpec.scoped_player_id`).
-    "that_player_graveyard": "that_player",
+#: The German stem a graveyard-union kind's label is built from, per card type (the union frames themselves are
+#: `target_frames.GRAVEYARD_CLASSES`).
+_GRAVEYARD_UNION_STEMS: dict[str, str] = {
+    "artifact": "Artefakt", "battle": "Schlacht", "creature": "Kreaturen", "enchantment": "Verzauberungs",
+    "instant": "Spontanzauber", "land": "Land", "planeswalker": "Planeswalker", "sorcery": "Hexerei",
 }
-#: A graveyard-card target's card-*type* filter, by kind suffix — the same
-#: characteristics `_spell_matches_filter` checks for a "spell" target, just
-#: read off the graveyard card's printed characteristics instead (no
-#: layer-engine pass applies to a card that isn't on the battlefield).
-_GRAVEYARD_TYPE_FILTERS: dict[str, Any] = {
-    "card": lambda o: True,
-    "creature": lambda o: o.is_creature,
-    "noncreature": lambda o: not o.is_creature,
-    "attacking_or_blocking_creature": lambda o: (
-        o.is_creature and (o.attacking or o.blocking is not None)
-    ),
-    "land": lambda o: o.is_land,
-    # "target basic land card in your graveyard" (Groundskeeper).
-    "basic_land": lambda o: bool(o.is_land) and o.has_supertype("basic"),
-    "artifact": lambda o: bool(o.is_artifact),
-    "enchantment": lambda o: bool(o.is_enchantment),
-    "planeswalker": lambda o: bool(o.is_planeswalker),
-    # "exile up to one target non-Aura enchantment card from your graveyard"
-    # (Anikthea, Hand of Erebos — PAR-30 reanimator-token residue): an
-    # enchantment whose printed type line carries no "Aura" subtype.
-    "non_aura_enchantment": lambda o: bool(o.is_enchantment)
-    and not o.has_subtype("aura"),
-    "instant_or_sorcery": lambda o: bool(o.is_instant or o.is_sorcery),
-    # "target instant card from your graveyard" (Torrential Gearhulk).
-    "instant": lambda o: bool(o.is_instant),
-    # "target instant, sorcery, or artifact card from your graveyard" (Scholar of the Lost Trove).
-    "instant_sorcery_or_artifact": lambda o: bool(o.is_instant or o.is_sorcery or o.is_artifact),
-    # "target **sorcery** card in your graveyard gains flashback…" (MEC-24,
-    # Recoup) — the sorcery-only narrowing of the combined filter above.
-    "sorcery": lambda o: bool(o.is_sorcery),
-    # RULE 110.4: a permanent card has any permanent type -- battle included (`card_query.is_permanent_card`).
-    "permanent": lambda o: is_permanent_card(o.card),
-    "nonland_permanent": lambda o: is_nonland_permanent_card(o.card),
-    # "Put target artifact or creature card from a graveyard onto the
-    # battlefield…" (MEC-43 round 2, Beacon of Unrest) — the artifact
-    # sibling of `creature_or_planeswalker` below.
-    "artifact_or_creature": lambda o: o.is_creature or bool(o.is_artifact),
-    # "return all artifact and enchantment cards from your graveyard to the battlefield" (Brilliant
-    # Restoration, Redress Fate) — the artifact/enchantment union, same idiom as above.
-    "artifact_or_enchantment": lambda o: bool(o.is_artifact or o.is_enchantment),
-    # "return a creature or planeswalker card from your graveyard to your
-    # hand" (Takenuma, Abandoned Mire's Channel ability) — the union of the
-    # two single-type filters, same idiom as `instant_or_sorcery` above.
-    "creature_or_planeswalker": lambda o: o.is_creature or o.is_planeswalker,
-    # "return target rebel/mercenary permanent card … from your graveyard
-    # to the battlefield." (PAR-77, Ramosian Revivalist) — Rebel/Mercenary
-    # are exclusively creature subtypes in paper Magic, so a type-line
-    # substring check alone already narrows correctly (mirrors PAR-70's
-    # identical reasoning for the search-criteria sibling of this filter).
-    "rebel_permanent": lambda o: o.has_subtype("rebel"),
-    "mercenary_permanent": lambda o: o.has_subtype("mercenary"),
-    # "exile target equipment, instant, or sorcery card from your graveyard" (Thor, God of Thunder).
-    "equipment_instant_or_sorcery": lambda o: bool(o.is_instant or o.is_sorcery)
-    or o.has_subtype("equipment"),
-    # "exile target noncreature, nonland card from your graveyard" (Practiced Scrollsmith).
-    "noncreature_nonland": lambda o: not o.is_creature and not o.is_land,
-    # "return target noncreature artifact card with mana value 1 or less from your graveyard to the battlefield"
-    # (Salvaging Station): an artifact card that is not also a creature card (RULE 205.4b).
-    "noncreature_artifact": lambda o: bool(o.is_artifact) and not o.is_creature,
-    # "exile target card with a cycling ability from your graveyard" (Rooting Moloch) -- RULE 702.29: cycling, and
-    # typecycling/landcycling, are cycling abilities; the word marks them all in the printed rules text.
-    "card_with_cycling": lambda o: "cycling" in (o.card.oracle_text or "").lower()
-    or any("cycling" in str(k).lower() for k in o.card.keywords),
-    # "target Zombie card from your graveyard" (Unholy Grotto, Rot Hulk) — a creature subtype on the printed type line.
-    "zombie_card": lambda o: o.has_subtype("zombie"),
-    # "put target creature or battle card from your graveyard on top of your library" (Flitting Guerrilla, PAR-162).
-    "creature_or_battle": lambda o: o.is_creature or bool(o.is_battle),
-    # "put an instant, sorcery, or battle card from your graveyard on top of your library" (Halo-Charged Skaab).
-    "instant_sorcery_or_battle": lambda o: bool(o.is_instant or o.is_sorcery or o.is_battle),
-    # "return target creature or Vehicle card from your graveyard to the battlefield" (Back on Track). RULE 301.7: a Vehicle
-    # is an artifact whose printed type line is never "creature", so a graveyard card must match either word.
-    "creature_or_vehicle": lambda o: o.is_creature or o.has_subtype("vehicle"),
-    # "return a creature or land card from your graveyard to your hand" (Grapple with the Past).
-    "creature_or_land": lambda o: o.is_creature or o.is_land,
-    # "return a nonland card of an opponent's choice from your graveyard to your hand" (Tasigur, the Golden Fang).
-    "nonland_card": lambda o: not o.is_land,
-    # "return X target nonlegendary cards from your graveyard to your hand" (Shigeki, Jukai Visionary).
-    "nonlegendary_card": lambda o: not o.is_legendary,
-    # "put target non-Dragon creature card from a graveyard onto the battlefield" (Junji, the Midnight Sky).
-    "non_dragon_creature": lambda o: o.is_creature and not o.has_subtype("dragon"),
-    # "return target Aura or Equipment card from your graveyard to your hand" (Red XIII, Proud Warrior).
-    "aura_or_equipment": lambda o: any(w in o.card.type_line.lower() for w in ("aura", "equipment")),
-    # "return target Equipment or Vehicle card from your graveyard to your hand" (Cid, Freeflier Pilot).
-    "equipment_or_vehicle": lambda o: any(w in o.card.type_line.lower() for w in ("equipment", "vehicle")),
-    # "return target non-Assassin historic card from your graveyard to your hand" (Elena, Turk Recruit) — historic is artifact,
-    # legendary or Saga (RULE 700.6).
-    "non_assassin_historic": lambda o: (
-        (bool(o.is_artifact) or o.is_legendary or o.has_subtype("saga"))
-        and not o.has_subtype("assassin")
-    ),
-    # "exile target historic card from your graveyard" (Rona, Disciple of Gix): RULE 700.6 -- artifact, legendary or Saga.
-    "historic_card": lambda o: bool(o.is_artifact) or o.is_legendary or o.has_subtype("saga"),
-    # "exile up to 2 target legendary creature cards from your graveyard" (The Kenriths' Royal Funeral).
-    "legendary_creature": lambda o: o.is_creature and o.is_legendary,
-    # "return target artifact creature card with mana value 3 or less from your graveyard to the battlefield" (Resistance Is
-    # Futile): both card types at once (an intersection, unlike the unions above).
-    "artifact_creature": lambda o: o.is_creature and bool(o.is_artifact),
-    # "return target Spacecraft card from your graveyard to your hand" (Emergency Holographic Crew): a Spacecraft is an
-    # artifact subtype (RULE 301.7-adjacent), so the printed type line is the test.
-    "spacecraft_card": lambda o: o.has_subtype("spacecraft"),
-    # "return one or two target creature and/or Spacecraft cards ..." (Stray from History): "and/or" is a card of either type.
-    "creature_or_spacecraft": lambda o: o.is_creature or o.has_subtype("spacecraft"),
-    # "return target non-Doctor permanent card from your graveyard to your hand" (Dr. Leonard "Bones" McCoy).
-    "non_doctor_permanent": lambda o: is_permanent_card(o.card) and not o.has_subtype("doctor"),
-}
-#: PAR-295 (RULE 205.2a): a graveyard pick naming any union of card types ("creature or enchantment card", "artifact,
-#: enchantment, or planeswalker card", "instant and/or sorcery cards") is one generated kind per subset of the card types,
-#: ``types_<a>_<b>...`` in alphabetical order; a card matches when it has any listed type. The parser builds the suffix
-#: with `spec.UNION_KIND_PREFIX` + the sorted type words.
-#: Card types a graveyard union may list, with the German stem the pick's label is built from.
-_GRAVEYARD_UNION_TYPES: dict[str, tuple[str, Any]] = {
-    "artifact": ("Artefakt", lambda o: bool(o.is_artifact)),
-    "battle": ("Schlacht", lambda o: bool(o.is_battle)),
-    "creature": ("Kreaturen", lambda o: o.is_creature),
-    "enchantment": ("Verzauberungs", lambda o: bool(o.is_enchantment)),
-    "instant": ("Spontanzauber", lambda o: bool(o.is_instant)),
-    "land": ("Land", lambda o: o.is_land),
-    "planeswalker": ("Planeswalker", lambda o: o.is_planeswalker),
-    "sorcery": ("Hexerei", lambda o: bool(o.is_sorcery)),
-}
-assert tuple(_GRAVEYARD_UNION_TYPES) == GRAVEYARD_UNION_CARD_TYPES  # the parser's vocabulary is this table's keys
-#: A union names at least two types (one type is its own kind).
-_GRAVEYARD_UNION_MIN_TYPES = 2
-
-
-def _union_filter(words: tuple[str, ...]) -> Any:
-    predicates = [_GRAVEYARD_UNION_TYPES[w][1] for w in words]
-    return lambda o: any(p(o) for p in predicates)
+assert tuple(_GRAVEYARD_UNION_STEMS) == tf.GRAVEYARD_UNION_CARD_TYPES  # the labels cover the frames' vocabulary
 
 
 def _union_label(words: tuple[str, ...]) -> str:
-    stems = [_GRAVEYARD_UNION_TYPES[w][0] for w in words]
+    stems = [_GRAVEYARD_UNION_STEMS[w] for w in words]
     return f"{'-, '.join(stems[:-1])}- oder {stems[-1]}karte"
 
 
 _GRAVEYARD_UNION_LABELS: dict[str, str] = {}
-for _size in range(_GRAVEYARD_UNION_MIN_TYPES, len(_GRAVEYARD_UNION_TYPES) + 1):
-    for _words in itertools.combinations(sorted(_GRAVEYARD_UNION_TYPES), _size):
-        _GRAVEYARD_TYPE_FILTERS[UNION_KIND_PREFIX + "_".join(_words)] = _union_filter(_words)
-        _GRAVEYARD_UNION_LABELS[UNION_KIND_PREFIX + "_".join(_words)] = _union_label(_words)
-#: Every ``{prefix}_{suffix}`` combination — the full graveyard-target kind
-#: vocabulary (docs/09's Regrowth/Reanimate/Deathrite Shaman/Virtue of
-#: Persistence family). ``graveyard_creature`` keeps its pre-existing bare
-#: name (no redundant "_card"), matching the one kind this module already
-#: had before generalizing.
-_GRAVEYARD_TARGET_KINDS: frozenset[str] = frozenset(
-    f"{prefix}_{suffix}" for prefix in _GRAVEYARD_SCOPE_PREFIXES for suffix in _GRAVEYARD_TYPE_FILTERS
-)
+for _size in range(tf.GRAVEYARD_UNION_MIN_TYPES, len(_GRAVEYARD_UNION_STEMS) + 1):
+    for _words in itertools.combinations(sorted(_GRAVEYARD_UNION_STEMS), _size):
+        _GRAVEYARD_UNION_LABELS[tf.UNION_KIND_PREFIX + "_".join(_words)] = _union_label(_words)
 
-#: The target categories the engine can resolve to concrete board objects.
-#: "any" is Magic's "any target" (RULE 115.4): a creature, player,
-#: planeswalker, or battle (MEC-43 widened `legal_targets`'s own "any"
-#: branch to the last two — previously creature/player only, a stale
-#: simplification from before either card type was modeled). Extend as new
-#: restrictions land.
-#: ``creature_you_control``/``land_you_control`` narrow a battlefield pick to
-#: the controller's own permanents (RULE 115/603.3c, or a non-"target"
-#: resolve-time choice among one's own permanents modeled the same way, e.g.
-#: a bounce-land's "return a land you control…"); the `graveyard_*`/
-#: `any_graveyard_*`/`opponent_graveyard_*` family (see
-#: `_GRAVEYARD_TARGET_KINDS`) is a card of some type in some graveyard.
+
 #: RULE 702.5's "Enchant `<X>` or `<Y>`" compound quality (Swift
 #: Reconfiguration, MEC-43 round 4E) — one predicate per word an Aura's
 #: printed "Enchant" line can name, unioned by ``" or "`` in
@@ -273,304 +113,12 @@ TRIGGER_MANA_VALUE_LESS_THAN_BOUND = "trigger_mana_value_less_than"
 #: RULE 115.1/601.2c: the value of `TargetSpec.chooser` for "of an opponent's choice".
 CHOOSER_OPPONENT = TARGET_CHOOSER_OPPONENT
 
-ALLOWED_TARGET_KINDS: frozenset[str] = frozenset(
-    {
-        "any", "creature", "haunted_creature", "attacking_or_blocking_creature", "creature_blocking_source", "permanent", "permanent_or_player", "player", "spell",
-        # RULE 702.165a Backup — "target creature" that explicitly includes
-        # the source itself (PAR-26). Since BUG-57 the plain `creature` branch offers the source too, so this kind
-        # differs from it only by name.
-        "creature_including_self",
-        # Single-type permanent targets (RULE 115.1c — "target artifact"/
-        # "target enchantment"/"target land"), any controller's.
-        "artifact", "enchantment", "land", "planeswalker", "battle", "noncreature_artifact",
-        # "target activated or triggered ability" (RULE 115/608.2b — Stifle/
-        # Trickbind-shaped, ENG-26) — the stack-item-identity sibling of
-        # ``"spell"``: an ability `StackItem` has no `.obj` a target
-        # descriptor could key off (see `StackItem.stack_id`'s own
-        # docstring), so these kinds are keyed by that instead. RULE 602.1
-        # activated-only counters narrow the stack item's category.
-        "ability", "ability_you_control", "activated_ability",
-        # "target spell or ability" (Deflecting Swat's real printed
-        # wording) — the union of ``"spell"`` and ``"ability"`` above, both
-        # option shapes side by side in one list.
-        "spell_or_ability",
-        # "target player who was dealt combat damage by ~ this turn" (Hope of
-        # Ghirapur) — `player` narrowed by a per-turn damage *history*, the
-        # one target kind here answered from a record rather than the board.
-        "player_dealt_combat_damage_by_source",
-        # "target opponent" (MEC-11's Indoraptor-shaped, simplified from "an
-        # opponent **at random**" — see the catalogue entry) — `player`
-        # narrowed to exclude the ability's own controller.
-        "opponent",
-        "creature_you_control", "land_you_control", "other_land", "other_land_you_control",
-        # "target land an opponent controls" (Political Trickery/Vedalken
-        # Plotter's own exchange-control targets, PAR-29) — the
-        # `land_you_control` mirror, same "you control"/"you don't
-        # control" pairing `nonland_permanent_you_control`/`_dont_control`
-        # already has.
-        "land_you_dont_control",
-        # RULE 109.5's "*another* target creature you control" (Giver of
-        # Runes) — `creature_you_control` minus the ability's own source.
-        "other_creature_you_control",
-        "other_creature",
-        # "target creature or enchantment you control" (MEC-43 round 4D,
-        # Heliod, Sun-Crowned) — the two-type-union sibling of
-        # `creature_you_control`, same "you control" scoping.
-        "creature_or_enchantment_you_control",
-        # "target creature or land you control" (PAR-124, Vengeant Earth) —
-        # the land sibling of `creature_or_enchantment_you_control` above.
-        "creature_or_land_you_control",
-        # "target creature or Vehicle you control" (Roaring Earth).
-        "creature_or_vehicle_you_control",
-        # "target Vehicle" / "another target Vehicle you control" (Mech Hangar, Peacewalker Colossus, Mobilizer Mech).
-        "vehicle",
-        "other_vehicle_you_control",
-        # "choose another target player" under a spell-cast trigger (The Lord of Pain): any living player except the one
-        # who cast the spell (the firing event's ``player_id``).
-        "player_other_than_event_player",
-        # "another target creature or land you control" (Saryth, the Viper's
-        # Fang) — the source-excluding sibling of the entry above.
-        "another_creature_or_land_you_control",
-        # "another target planeswalker or creature you control" (Jace, Multiverse Architect's −3) — the planeswalker
-        # sibling of the entry above.
-        "another_creature_or_planeswalker_you_control",
-        # "Equip planeswalker {1}" / "Equip creature or planeswalker {3}" (Luxior, Giada's Gift; Luxior and Shadowspear)
-        # -- the equip ability's own RULE 115 target (hexproof and protection apply), unlike the enter-as-copy pool
-        # `creature_or_planeswalker_you_control`.
-        "planeswalker_you_control",
-        "targetable_creature_or_planeswalker_you_control",
-        # "two target artifacts, creatures, and/or lands you control" (Ghostly
-        # Flicker) — the three-type union sibling of the entries above.
-        "artifact_creature_or_land_you_control",
-        # "target permanent you own" (Venser, the Sojourner) — owner-scoped, unlike
-        # `permanent_you_control`: a permanent an opponent controls but you own counts.
-        "permanent_you_own",
-        # "target creature you **don't** control" (Archdruid's Charm's second
-        # mode) — the mirror image of `creature_you_control`.
-        "creature_you_dont_control",
-        "werewolf_creature",
-        "creature_defending_player_controls",
-        # "target artifact you don't control" (Vandalblast) — the same
-        # mirror-image shape as `creature_you_dont_control`, for artifacts.
-        "artifact_you_dont_control",
-        # PAR-128: the rest of the "an opponent controls / you don't control"
-        # scope over a permanent-type pool, composed by the parser's target
-        # grammar (`subgrammars.NOT_YOU_TARGET_KINDS`) rather than per phrase.
-        "enchantment_you_dont_control",
-        "artifact_or_enchantment_you_dont_control",
-        "artifact_or_creature_you_dont_control",
-        # "choose target Human or artifact an opponent controls" (Opportunistic Dragon) — a creature-subtype
-        # word unioned with the artifact type, scoped to an opponent's permanents.
-        "human_or_artifact_you_dont_control",
-        # PAR-104: the three-type union scoped to an opponent ("exile target artifact, creature, or enchantment an
-        # opponent controls" — Trapped in the Screen, Banishment-shaped), composed by the same target grammar.
-        "artifact_creature_or_enchantment_you_dont_control",
-        # "target permanent an opponent controls" (Assassin's Trophy/
-        # Geomancer's Gambit) — the same mirror-image shape, unscoped by
-        # permanent type (unlike the narrower `nonland_permanent_you_dont_
-        # control` a couple of names).
-        "permanent_you_dont_control",
-        # "target permanent you own/control." (Reality Scramble) — the
-        # controller-scoped mirror of `permanent_you_dont_control` above.
-        "permanent_you_control",
-        # "target permanent you neither own nor control" (PAR-30 — Conjured
-        # Currency) — the double-negative sibling excluding both ownership
-        # and control, unlike either single-negative kind above.
-        "permanent_you_neither_own_nor_control",
-        # "{T}: Transform target Incubator token you control." (Progenitor
-        # Exarch) — a name-keyed token target, the Incubate family's own
-        # two-state token (`card_registry` "Incubator").
-        "incubator_token_you_control",
-        # Batch 4 ("create a token that's a copy of target token/artifact you control" — Esika's Chariot,
-        # Donatello, Adagia): the controller-scoped pools the parser's "you control" slot composes
-        # (`subgrammars.YOU_TARGET_KINDS`) plus the bare token pool.
-        "token", "token_you_control", "artifact_you_control", "enchantment_you_control",
-        # "target noncreature artifact you control" (Depthshaker Titan) /
-        # "target nontoken artifact you control" (The Mycosynth Gardens).
-        "noncreature_artifact_you_control", "nontoken_artifact_you_control",
-        "artifact_or_enchantment_you_control",
-        # "target nonland permanent" (Retraction Helix-shaped) — any
-        # controller's, unlike the `_you_control`/`_you_dont_control`
-        # suffixed forms (which have their own `legal_targets` branch); the
-        # bare unscoped form's own `legal_targets` branch already existed
-        # but was never whitelisted.
-        "nonland_permanent",
-        # "Exile target monocolored permanent." (Vanishing Verse, PAR-60) —
-        # RULE 105.3: exactly one colour.
-        "monocolored_permanent",
-        # "destroy target noncreature, nonland permanent with mana value 2
-        # or less" (Witherbloom Command mode 2) — `nonland_permanent`
-        # further excluding creatures (an artifact creature is still a
-        # creature and stays out).
-        "noncreature_nonland_permanent",
-        # "destroy target noncreature permanent" (Bramblecrush, PAR-128) — any
-        # permanent that is not a creature; unlike the nonland sibling above,
-        # lands are legal (RULE 205.4a — a land is a noncreature permanent).
-        "noncreature_permanent",
-        # "target nonland permanent an opponent controls" / "… you don't
-        # control" (Lyev Skyknight/New Prahv Guildmage's detain, PAR-29) and
-        # its "you control" mirror — the `legal_targets` branch has always
-        # handled both (see the ``nonland_permanent_you_control`` case), just
-        # never whitelisted here until a real card's TARGET row needed it.
-        "nonland_permanent_you_control", "nonland_permanent_you_dont_control",
-        # PAR-98: "another target historic permanent you control" (Guardians
-        # of Koilos) — artifact, legendary or Saga (RULE 700.6), your own.
-        "historic_permanent_you_control",
-        # "target spell or nonland permanent an opponent controls" (Sink
-        # into Stupor) — the ``"spell"``/``nonland_permanent_you_dont_
-        # control`` union.
-        "spell_or_nonland_permanent_you_dont_control",
-        # "target spell, nonland permanent, or card in a graveyard" (Endless Detour) — the unscoped three-way union.
-        "spell_nonland_permanent_or_graveyard_card",
-        # "other target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity,
-        # Aurelia's Vindicator, Savior of Ollenbock): one pool of battlefield creatures plus creature cards in any graveyard.
-        "creature_or_any_graveyard_creature",
-        # "target permanent or suspended card" / "target permanent with a time counter on it or suspended card" (Shivan
-        # Sand-Mage, Timebender, Timecrafting): a battlefield permanent or an exiled card with suspend and a time counter.
-        "permanent_or_suspended_card", "permanent_with_time_counter_or_suspended_card",
-        # "target commander that entered this turn" (Forge of Heroes) — a commander on the battlefield that arrived this turn.
-        "commander_entered_this_turn",
-        # "target artifact, enchantment, or tapped creature an opponent controls" (Summon: Yojimbo)
-        "artifact_enchantment_or_tapped_creature_you_dont_control",
-        # "target spell or creature" (Unsubstantiate, MEC-43).
-        "spell_or_creature",
-        # PAR-161: "target spell or nonland permanent" (Sudden Setback) / "target creature or spacecraft" (Guidance Failure).
-        "spell_or_nonland_permanent", "spell_or_permanent", "creature_or_spacecraft",
-        # "target spell you don't control" (Hullbreaker Horror) — the
-        # controller-scoped mirror of the plain ``"spell"`` kind.
-        "spell_you_control", "spell_you_dont_control",
-        # RULE 702.140a's "target **non-Human** creature you own" — mutate's
-        # own target line. Note *own*, not control (RULE 108.3): a creature
-        # you own but an opponent controls is still a legal mutate host, and
-        # the Human exclusion is the reason Humans dodge the mechanic.
-        "non_human_creature_you_own",
-        # "target artifact or enchantment" (Archdruid's Charm) — the union of
-        # the two single-type kinds, a common printed phrasing.
-        "artifact_or_enchantment",
-        "artifact_or_enchantment_defending_player_controls",
-        # "target artifact or creature" (Touch the Spirit Realm, MEC-42).
-        "artifact_or_creature",
-        # "target artifact or creature **you control**" (Oko, Thief of
-        # Crowns' -5, MEC-43 round 4E) — the controller-scoped sibling of
-        # the bare union above, same shape `creature_or_planeswalker_you_
-        # control` already is for its own pair of types.
-        "artifact_or_creature_you_control",
-        # "target artifact, creature, or enchantment" (March of
-        # Otherworldly Light, MEC-43) — the three-kind union, no
-        # planeswalker (unlike `artifact_creature_enchantment_or_
-        # planeswalker`, a different printed template).
-        "artifact_creature_or_enchantment",
-        # "target artifact, enchantment, or nonbasic land" (Boseiju, Who
-        # Endures's Channel ability) — `artifact_or_enchantment` widened
-        # with `nonbasic_land`, the same three-kind-union idiom
-        # `artifact_creature_planeswalker_or_opponent` already uses.
-        "artifact_enchantment_or_nonbasic_land",
-        # "target opponent or planeswalker" (MEC-11's Enrage cluster —
-        # Frilled Deathspitter/Sun-Crowned Hunters-shaped, but a common
-        # printed phrasing well beyond just those two) — a player who isn't
-        # this ability's own controller, unioned with any planeswalker.
-        "opponent_or_planeswalker",
-        # "target player or planeswalker" (ENG-52, RULE 115.1) — `opponent_or_planeswalker` with the
-        # controller's own seat a legal player too, as printed (Hungry Flames, Punish the Enemy).
-        "player_or_planeswalker",
-        # "target creature, planeswalker, or player" (PAR-216, Captain's Maneuver): "any target" without battles
-        # (RULE 115.4), as printed before battles existed.
-        "creature_planeswalker_or_player",
-        # "target Aura or Equipment attached to a creature you control"
-        # (Halvar, God of Battle) — `attached_equipment_you_control` widened
-        # to Auras, and narrowed to hosts you control.
-        "attached_aura_or_equipment_you_control",
-        # An Equipment you control that's *currently attached* to something
-        # (Akiri, Fearless Voyager's "unattach an Equipment from a creature
-        # you control") — narrower than a bare "Equipment you control", since
-        # an unattached one has nothing to unattach *from*.
-        "attached_equipment_you_control",
-        # An Equipment you control, attached or not (Nahiri, Heir of the
-        # Ancients' +1: "you may attach an Equipment you control to it") —
-        # broader than `attached_equipment_you_control` above.
-        "equipment_you_control",
-        # PAR-135: "target Equipment" (any player's) and "target Equipment an opponent controls"
-        # (Ogre Geargrabber) — the unscoped and not-you siblings of `equipment_you_control`.
-        "equipment", "equipment_you_dont_control",
-        # "Target nonbasic land" (Encroaching Wastes) — any player's, unlike
-        # the controller-restricted kinds above. ``nonbasic_land_you_dont_
-        # control`` is the "an opponent controls" narrowing (Field of Ruin).
-        "nonbasic_land", "basic_land", "nonbasic_land_you_dont_control",
-        "mountain", "forest",
-        # "Target legendary permanent" (Minamo, School at Water's Edge,
-        # RULE 205.4a) — any player's, supertype-filtered.
-        "legendary_permanent",
-        # "another target legendary permanent you control" (Thancred Waters) — the controller-scoped, source-excluding sibling.
-        "another_legendary_permanent_you_control",
-        # "Target Forest" (Arbor Elf) — any player's, subtype-filtered to
-        # one specific basic land type. Only Forest exists so far (the one
-        # real card in this codebase needing it); add its WUBRG siblings
-        # here the same way once a card needs "target Island"/etc.
-        "forest",
-        # "target artifact, creature, planeswalker, or opponent" (PAR-2,
-        # Price of Betrayal's "Remove up to five counters from target
-        # artifact, creature, planeswalker, or opponent.") — RULE 122.5 lets
-        # "remove counters" name a player (their poison/energy/experience)
-        # right alongside the three permanent types; wider than `any` (which
-        # deliberately excludes non-creature artifacts, RULE 115.9c) and
-        # wider than `opponent_or_planeswalker` (which excludes artifacts).
-        "artifact_creature_planeswalker_or_opponent",
-        # "target artifact, creature, enchantment, or planeswalker" (Otawara,
-        # Soaring City's Channel ability) — the same four-permanent-type
-        # union idiom, no player half, enchantment instead of opponent.
-        "artifact_creature_enchantment_or_planeswalker",
-        # "target creature or planeswalker that player controls" (Chandra's
-        # Incinerator, MEC-45 — "that player" is whichever opponent the
-        # firing DAMAGE trigger event named as its recipient, not a fixed
-        # "opponent" role) — the trigger-event-scoped sibling of
-        # `creature_or_planeswalker_you_control`; only resolvable when
-        # `legal_targets` is given the firing ``trigger_event``.
-        "creature_or_planeswalker_that_player_controls",
-        # PAR-32: the creature-only sibling (Popular Entertainer's granted
-        # "goad target creature that player controls" — the damaged player
-        # off `CREATURES_DEALT_COMBAT_DAMAGE_TO_PLAYER`).
-        "creature_that_player_controls",
-        # PAR-130: the same "that player" scope over every other base pool
-        # the parser's target grammar names (`THAT_PLAYER_KINDS`, below).
-        *(f"{base}_that_player_controls" for base in (
-            "permanent", "nonland_permanent", "land", "nonbasic_land", "artifact",
-            "enchantment", "artifact_or_enchantment", "artifact_or_creature", "equipment",
-        )),
-        # "target creature or planeswalker" (Imodane deck batch —
-        # Stonesplitter Bolt/Lithomantic Barrage/Torch Breath/Torch the
-        # Tower, a hugely common modern removal-spell template) — the
-        # two-kind union idiom `artifact_or_enchantment` already uses.
-        "creature_or_planeswalker",
-        # "target creature or planeswalker you don't control" / "… an opponent
-        # controls" (Bite Down, Dreadbore's scoped siblings — PAR-127) — the
-        # opponent-scoped sibling of the bare union just above.
-        "creature_or_planeswalker_you_dont_control",
-        "planeswalker_you_dont_control",
-        # "a creature or planeswalker you control" (Spark Double's own
-        # enter-as-copy candidate pool) — the controller-scoped sibling of
-        # the bare union kind just above.
-        "creature_or_planeswalker_you_control",
-        # "another target battle or opponent" (Invasion of Regatha) — the
-        # `opponent_or_planeswalker`-shaped union, just with a battle
-        # (RULE 310) instead of a planeswalker.
-        "battle_or_opponent",
-        # "target creature, planeswalker, or battle" (Volcanic Spite) —
-        # the same three-permanent-type union idiom, no player half.
-        "creature_planeswalker_or_battle",
-        # "enchant Forest you control" (Harold and Bob, First Numens) —
-        # `forest` narrowed to the controller's own, the same split
-        # `land_you_control` is to a bare "land".
-        "forest_you_control",
-        # "target Room" / "target Room you control" (RULE 709.5, MEC-111: Anthropede, Marina Vendrell, Keys to the House).
-        "room", "room_you_control",
-        # "target creature it's blocking" (Tinder Wall, MEC-40) — narrowed
-        # to whichever attacker(s) this ability's own source currently has
-        # assigned via `GameObject.blocking`/`additional_blocking`.
-        "creature_source_is_blocking",
-    }
-) | _GRAVEYARD_TARGET_KINDS | {"exiled_creature_card"}
+#: Every target-kind string that has a frame (`target_frames.every_kind`): the hand-named kinds and the generated graveyard
+#: family. A documentation set; `legal_targets` itself dispatches on the frame, and a string without one offers nothing.
+ALLOWED_TARGET_KINDS: frozenset[str] = tf.every_kind()
 
-#: German noun phrase per `_GRAVEYARD_TYPE_FILTERS` suffix, for `_graveyard_label`.
+
+#: German noun phrase per graveyard card class (`target_frames.CARD_CLASSES`) suffix, for `_graveyard_label`.
 _GRAVEYARD_TYPE_LABELS: dict[str, str] = {
     "card": "Karte",
     "creature": "Kreaturenkarte",
@@ -608,27 +156,26 @@ _GRAVEYARD_TYPE_LABELS: dict[str, str] = {
     "card_with_cycling": "Karte mit Cycling",
     **_GRAVEYARD_UNION_LABELS,
 }
-#: German "whose graveyard" phrase per `_GRAVEYARD_SCOPE_PREFIXES` scope.
+#: German "whose graveyard" phrase per graveyard pool scope (`target_frames.GRAVEYARD_SCOPE_PREFIXES`).
 _GRAVEYARD_SCOPE_LABELS: dict[str, str] = {
-    "own": "in deinem Friedhof",
-    "any": "in einem Friedhof",
-    "opponent": "im Friedhof eines Gegners",
-    "defending": "im Friedhof des verteidigenden Spielers",
-    "that_player": "im Friedhof dieses Spielers",
+    tf.SCOPE_YOU: "in deinem Friedhof",
+    tf.SCOPE_ANY: "in einem Friedhof",
+    tf.SCOPE_NOT_YOU: "im Friedhof eines Gegners",
+    tf.SCOPE_DEFENDING: "im Friedhof des verteidigenden Spielers",
+    tf.SCOPE_THAT_PLAYER: "im Friedhof dieses Spielers",
 }
 
 
 def _graveyard_label(kind: str) -> Optional[str]:
-    """A `TargetSpec.label()` for a `_GRAVEYARD_TARGET_KINDS` member, or
-    ``None`` for any other kind."""
-    for prefix, scope in _GRAVEYARD_SCOPE_PREFIXES.items():
-        if kind.startswith(prefix + "_"):
-            suffix = kind[len(prefix) + 1:]
-            type_label = _GRAVEYARD_TYPE_LABELS.get(suffix)
-            if type_label is None:
-                return None
-            return f"{type_label} {_GRAVEYARD_SCOPE_LABELS[scope]}"
-    return None
+    """A `TargetSpec.label()` for a graveyard-family kind, or ``None`` for any other kind."""
+    parts = tf.split_graveyard_kind(kind)
+    if parts is None:
+        return None
+    prefix, suffix = parts
+    type_label = _GRAVEYARD_TYPE_LABELS.get(suffix)
+    if type_label is None:
+        return None
+    return f"{type_label} {_GRAVEYARD_SCOPE_LABELS[tf.GRAVEYARD_SCOPE_PREFIXES[prefix]]}"
 
 
 @dataclass(frozen=True)
@@ -1469,58 +1016,26 @@ def _within_mana_value_ceiling(state: Optional[GameState], ceiling: Any, obj: Ga
     return obj.mana_value <= ceiling
 
 
-# --- ENG-34 S0b: the battlefield target frame ------------------------------
+# --- ENG-72 S0b: the target frame interpreter -------------------------------
 #
-# `14_` §4 names `TargetSpec.kind` as the place axis 2 (operands) is spelled
-# out instead of declared: 59 explicit opaque strings dispatched by as many
-# hand-written `kind == …` branches, with union types written as single
-# strings (`artifact_creature_planeswalker_or_opponent`) rather than
-# composed. Reading those branches shows they are one shape:
+# A target requirement is a *frame*: an ordered union of pools, each pool one object class in one zone narrowed by
+# terms (card types, subtypes, supertypes, state), a controller/owner scope and the spec qualifiers it honours
+# (`parser/oracle/target_frames`, pure data). `_legal_from_frame` is the one place that reads a frame and the board:
+# it holds no kind string. The kind strings of `TargetSpec.kind` stay readable through the compatibility map
+# `target_frames.KIND_FRAMES` (and the generated graveyard family) until no spec emits one.
 #
-#     [descriptor(o) for o in state.permanents()
-#      if <type predicate> and <controller scope>
-#      and <source exclusion> and _targetable_by(o, source, controller_id, state)
-#      and <optional colour / mana-value / creature filters>]
-#     (+ optionally the opponent players, on one side or the other)
-#
-# So the frame below is that shape's parameters, and `_legal_from_frame` is
-# the single branch. The **graveyard family already worked this way** — 36
-# kinds composed as scope × type-filter through one branch
-# (`_GRAVEYARD_SCOPE_PREFIXES` × `_GRAVEYARD_TYPE_FILTERS`), which `14_` §4
-# calls out as "the one place the codebase already demonstrates the
-# alternative". This extends that demonstration to the battlefield.
-#
-# The kind *strings* are deliberately unchanged: they are `AbilitySpec` IR
-# and part of the security whitelist, so renaming them would be a schema
-# break for no gain. What changes is that they now decompose — a parser
-# handler or a `PAR-63` slot grammar can ask "what types, whose, excluding
-# what" instead of matching a name.
-#
-# Kinds NOT here read from somewhere other than the battlefield (the stack,
-# a player list, a per-turn damage record, `source.blocking`) or carry
-# attachment-legality logic of their own, and keep their branches: `any`,
-# `creature`, `creature_including_self`, `permanent`, `player`, `opponent`,
-# `player_dealt_combat_damage_by_source`, `spell`, `ability`, the
-# `spell_or_*` unions, `creature_source_is_blocking`, and the graveyard
-# family.
+# Frames record which qualifiers a pool honours *per pool*, exactly as the v1164 branches did (several silently ignored
+# `color`, `max_mana_value` or `creature_filter`): ENG-72 is a no-behaviour-change ticket, and normalising them is a
+# separate change. `unhonoured_qualifiers` names a qualifier a spec sets and no pool of its frame reads (BUG-87).
 
-#: Controller/ownership scopes a frame can restrict to (RULE 108.3/109.5).
-#: ``not_you`` and ``not_you_strict`` differ on an ownerless permanent:
-#: the strict form (`permanent_you_dont_control`) excludes a `None`
-#: controller, the plain one does not. That difference is real in the
-#: branches this replaces, so it is preserved rather than smoothed over.
-SCOPE_ANY = "any"
-SCOPE_YOU = "you"
-SCOPE_NOT_YOU = "not_you"
-SCOPE_NOT_YOU_STRICT = "not_you_strict"
-SCOPE_NEITHER_OWN_NOR_CONTROL = "neither_own_nor_control"
-SCOPE_OWNER_YOU = "owner_you"
-#: Whoever the firing trigger event named — the RULE 508.1a defender
-#: (`defending_player_id`) or a damage event's player recipient
-#: (`target_id` + `is_player`). Both fail closed to an empty list with no
-#: event in hand rather than guessing a fixed role.
-SCOPE_DEFENDING = "defending"
-SCOPE_THAT_PLAYER = "that_player"
+SCOPE_ANY = tf.SCOPE_ANY
+SCOPE_YOU = tf.SCOPE_YOU
+SCOPE_NOT_YOU = tf.SCOPE_NOT_YOU
+SCOPE_NOT_YOU_STRICT = tf.SCOPE_NOT_YOU_STRICT
+SCOPE_NEITHER_OWN_NOR_CONTROL = tf.SCOPE_NEITHER_OWN_NOR_CONTROL
+SCOPE_OWNER_YOU = tf.SCOPE_OWNER_YOU
+SCOPE_DEFENDING = tf.SCOPE_DEFENDING
+SCOPE_THAT_PLAYER = tf.SCOPE_THAT_PLAYER
 
 #: `TargetSpec.per_player` vocabulary (PAR-130): whose permanents each round
 #: of a "for each opponent/player, … target `<X>` that player controls"
@@ -1534,421 +1049,45 @@ PER_PLAYER_SCOPES: frozenset[str] = frozenset({"opponents", "players", "any_oppo
 #: board UI supports (`services/lobby.MAX_SEATS`) without being unbounded.
 PER_PLAYER_TARGET_CAP = 16
 
-
-@dataclass(frozen=True)
-class TargetFrame:
-    """The decomposition of one `TargetSpec.kind` into structured operands.
-
-    This is axis 2 of `14_` §2 for battlefield targets: an operand shape,
-    not a name. ``types`` is a key into `_FRAME_TYPE_PREDICATES` (itself
-    composed from single-type predicates, so a union is spelled as a tuple
-    rather than as a new word).
-
-    The remaining fields exist because the branches being replaced are not
-    uniform, and ENG-34 is a no-behaviour-change ticket: several kinds
-    silently ignore `spec.color` / `spec.max_mana_value` / `spec.
-    creature_filter`, one skips `_targetable_by` entirely, and only three
-    emit ``controller_id`` in their descriptors. Those are recorded here
-    per kind rather than normalized, so this refactor cannot change what
-    any card does. **Normalizing them is a real follow-up** — a spec that
-    sets `color` on a kind that ignores it is a latent bug — but it is a
-    behaviour change and belongs in its own ticket.
-    """
-
-    types: str
-    scope: str = SCOPE_ANY
-    #: The frame itself is an "another"/"other" pool (RULE 109.5): the ability's own source is never offered. Only the
-    #: ``other_*`` / ``another_*`` kinds set it. A plain frame offers its source (RULE 115.1: any object that fits the
-    #: description is a legal choice, and RULE 603.3d needs the source to be offered when it is the only one); a
-    #: requirement whose printed phrase says "another" says so on `TargetSpec.exclude_source` instead.
-    exclude_source: bool = False
-    #: Whether RULE 702.11b/702.16b targetability filtering applies.
-    #: ``False`` only for `creature_or_planeswalker_you_control`, which is
-    #: an enter-as-copy candidate pool (RULE 614.12 "any"), not a target.
-    targetable: bool = True
-    apply_color: bool = False
-    apply_max_mana_value: bool = False
-    apply_creature_filter: bool = False
-    #: ``creature_filter`` narrows only the *creatures* of a mixed pool ("target artifact, enchantment, or creature
-    #: **with flying**" — the quality belongs to the creature alternative, never to the artifact or the enchantment).
-    creature_filter_creatures_only: bool = False
-    #: Descriptors carry ``controller_id`` only where the branch being
-    #: replaced did — it flows to the UI and back through
-    #: `game_session._resolve_targets`, so the shape is not free to change.
-    emit_controller: bool = False
-    #: Union this frame's permanents with the opponent players (RULE 115.1's
-    #: "target … or opponent"). ``players_first`` preserves each branch's
-    #: printed order, which is the order the UI offers.
-    with_opponents: bool = False
-    #: ENG-52: as ``with_opponents`` but every living player, the controller included ("target player or
-    #: planeswalker" — RULE 115.1 names no controller restriction).
-    with_all_players: bool = False
-    players_first: bool = False
-    #: Attachment narrowing (RULE 701.3): ``"any"`` = attached to anything,
-    #: ``"to_source"`` = attached to this ability's own source,
-    #: ``"host_you_control"`` = attached to a creature this controller
-    #: controls (both the attachment and its host must be theirs).
-    attached: str = ""
-
-
-#: Per-qualifier frame flag that makes `_legal_from_frame` honour it (a `TargetSpec` field -> `TargetFrame` attribute).
-#: The mana-value trio shares one flag: a frame that cares about a target's mana value at all cares about all three.
-FRAME_QUALIFIER_FLAGS: dict[str, str] = {
-    "color": "apply_color", "colors": "apply_color",
-    "max_mana_value": "apply_max_mana_value", "min_mana_value": "apply_max_mana_value",
-    "exact_mana_value": "apply_max_mana_value", "creature_filter": "apply_creature_filter",
+#: The `TargetSpec` field(s) each pool qualifier reads (`target_frames.QUALIFIERS`).
+QUALIFIER_FIELDS: dict[str, tuple[str, ...]] = {
+    tf.Q_COLOR: ("color", "colors"),
+    tf.Q_MANA_VALUE: ("max_mana_value", "min_mana_value", "exact_mana_value"),
+    tf.Q_CREATURE_FILTER: ("creature_filter",),
+    tf.Q_CREATURE_FILTER_CREATURES: (),  # narrows `creature_filter` to the creature members; reads no field of its own
+    tf.Q_SUBTYPE: ("subtype",),
+    tf.Q_EXCLUDE_LEGENDARY: ("exclude_legendary",),
+    tf.Q_SPELL_FILTER: ("spell_filter",),
+    tf.Q_STACK_SOURCE_FILTER: ("stack_source_filter",),
+    tf.Q_ACTIVE_PLAYER: ("active_player_only",),
+    tf.Q_PLAYER_RELATION: ("player_relation",),
 }
+assert set(QUALIFIER_FIELDS) == tf.QUALIFIERS  # every qualifier a frame can name has a reader here
+
+#: The qualifiers a battlefield-object requirement's parser may attach; a frame that honours none of a set one offers an
+#: unbounded pool (BUG-87). Only these are swept: a spell or ability filter is its own pool's business.
+BOUND_QUALIFIERS: tuple[str, ...] = (tf.Q_COLOR, tf.Q_MANA_VALUE, tf.Q_CREATURE_FILTER)
 
 
 def unhonoured_qualifiers(spec: TargetSpec) -> tuple[str, ...]:
-    """The qualifiers set on ``spec`` that its battlefield frame would silently ignore (BUG-87).
+    """The bounds set on ``spec`` that its frame would silently ignore (BUG-87).
 
-    Empty for a kind with no frame (those branches read their own fields) and for a spec whose every bound the frame
-    applies. A non-empty result means an unbounded target is offered, so a parsed bound must never reach it."""
-    frame = TARGET_FRAMES.get(spec.kind)
+    A bound is honoured when any pool of the frame honours it. Empty for a kind with no frame and for a spec whose every
+    bound the frame applies. A non-empty result means an unbounded target is offered, so a parsed bound must never reach it."""
+    frame = tf.frame_for(spec.kind)
     if frame is None:
         return ()
+    honoured = frame.honours()
     return tuple(
-        field for field, flag in FRAME_QUALIFIER_FLAGS.items()
-        if getattr(spec, field) not in (None, False) and not getattr(frame, flag)
+        field for qualifier in BOUND_QUALIFIERS for field in QUALIFIER_FIELDS[qualifier]
+        if getattr(spec, field) not in (None, False) and qualifier not in honoured
     )
 
 
-def _fp_nonbasic(o: "GameObject") -> bool:
-    return bool(o.is_land) and not o.has_supertype("basic")
-
-
-def _fp_subtype(o: "GameObject", word: str) -> bool:
-    return word in o.card.type_line.lower()
-
-
-#: Type predicates a frame's ``types`` names. Unions are composed from the
-#: single-type rows rather than written as new words — the thing `14_` §4
-#: says `artifact_creature_planeswalker_or_opponent` fails to do.
-_FRAME_TYPE_PREDICATES: dict[str, Any] = {
-    "permanent": lambda o: True,
-    "creature": lambda o: o.is_creature,
-    "attacking_or_blocking_creature": lambda o: (
-        o.is_creature and (o.attacking or o.blocking is not None)
-    ),
-    "werewolf_creature": lambda o: o.is_creature and _fp_subtype(o, "werewolf"),
-    "land": lambda o: o.is_land,
-    "artifact": lambda o: bool(o.is_artifact),
-    "enchantment": lambda o: bool(o.is_enchantment),
-    "planeswalker": lambda o: o.is_planeswalker,
-    "battle": lambda o: o.is_battle,
-    "noncreature_artifact": lambda o: bool(o.is_artifact) and not o.is_creature,
-    "nontoken_artifact": lambda o: bool(o.is_artifact) and not getattr(o, "is_token", False),
-    "nonbasic_land": _fp_nonbasic,
-    "basic_land": lambda o: bool(o.is_land) and o.has_supertype("basic"),
-    "mountain": lambda o: bool(o.is_land) and o.has_subtype("mountain"),
-    "forest": lambda o: bool(o.is_land) and o.has_subtype("forest"),
-    "forest": lambda o: bool(o.is_land) and _fp_subtype(o, "forest"),
-    "room": lambda o: _fp_subtype(o, "room"),
-    "legendary_permanent": lambda o: bool(o.card.is_legendary),
-    "historic_permanent": lambda o: (
-        bool(o.is_artifact) or bool(o.card.is_legendary)
-        or o.has_subtype("saga")
-    ),
-    # RULE 105.3: exactly one colour — a colourless permanent is not
-    # monocolored.
-    "monocolored_permanent": lambda o: len(o.colors or ()) == 1,
-    "nonland_permanent": lambda o: (
-        not o.is_land and (o.is_creature or o.is_planeswalker or o.is_battle
-        or bool(o.is_artifact) or bool(o.is_enchantment))
-    ),
-    "noncreature_nonland_permanent": lambda o: (
-        (o.is_planeswalker or o.is_battle or bool(o.is_artifact) or bool(o.is_enchantment))
-        and not o.is_creature and not o.is_land
-    ),
-    "noncreature_permanent": lambda o: not o.is_creature,
-    "creature_or_enchantment": lambda o: o.is_creature or bool(o.is_enchantment),
-    # "target creature or land you control" (PAR-124, Vengeant Earth) — the
-    # land sibling of `creature_or_enchantment` just above.
-    "creature_or_land": lambda o: o.is_creature or o.is_land,
-    # "target artifact, enchantment, or tapped creature an opponent controls" (Summon: Yojimbo).
-    "artifact_enchantment_or_tapped_creature": lambda o: (
-        bool(o.is_artifact) or bool(o.is_enchantment) or (o.is_creature and bool(o.tapped))
-    ),
-    "creature_or_vehicle": lambda o: o.is_creature or o.has_subtype("vehicle"),
-    "creature_or_spacecraft": lambda o: o.is_creature or o.has_subtype("spacecraft"),
-    "vehicle": lambda o: o.has_subtype("vehicle"),
-    "human_or_artifact": lambda o: bool(o.is_artifact) or (o.is_creature and _fp_subtype(o, "human")),
-    "artifact_creature_or_land": lambda o: o.is_creature or o.is_land or o.is_artifact,
-    "creature_or_planeswalker": lambda o: o.is_creature or o.is_planeswalker,
-    "creature_planeswalker_or_battle": lambda o: (
-        o.is_creature or o.is_planeswalker or o.is_battle
-    ),
-    "artifact_or_creature": lambda o: bool(o.is_artifact) or o.is_creature,
-    "artifact_or_enchantment": lambda o: (
-        bool(o.is_artifact) or bool(o.is_enchantment)
-    ),
-    "artifact_creature_or_enchantment": lambda o: (
-        bool(o.is_artifact) or o.is_creature or bool(o.is_enchantment)
-    ),
-    "artifact_creature_or_planeswalker": lambda o: (
-        bool(o.is_artifact) or o.is_creature or o.is_planeswalker
-    ),
-    "artifact_creature_enchantment_or_planeswalker": lambda o: (
-        bool(o.is_artifact) or o.is_creature
-        or bool(o.is_enchantment) or o.is_planeswalker
-    ),
-    "artifact_enchantment_or_nonbasic_land": lambda o: (
-        bool(o.is_artifact) or bool(o.is_enchantment) or _fp_nonbasic(o)
-    ),
-    "equipment": lambda o: _fp_subtype(o, "equipment"),
-    "aura_or_equipment": lambda o: (
-        _fp_subtype(o, "aura") or _fp_subtype(o, "equipment")
-    ),
-    # RULE 702.140a mutate's own target, keyed to ownership and excluding
-    # Humans by subtype (RULE 205.3m).
-    "non_human_creature": lambda o: o.is_creature and not _is_human(o),
-    # "{T}: Transform target Incubator token you control." (Progenitor
-    # Exarch) — the Incubate family's own two-state token (RULE 111.1).
-    "incubator_token": lambda o: (
-        bool(getattr(o, "is_token", False)) and (o.name or "") == "Incubator"
-    ),
-    # "target token [you control]" (RULE 111.1) — any token, whatever its type.
-    "token": lambda o: bool(getattr(o, "is_token", False)),
-}
-
-
-#: `TargetSpec.kind` -> its decomposition. **This table is ENG-34's S0b
-#: deliverable**: the shared operand vocabulary, in one place, machine-
-#: readable by both the engine (`_legal_from_frame` below) and the parser
-#: (PAR-63's slot grammars). `tests/test_target_frames.py` asserts every
-#: kind here is a real `ALLOWED_TARGET_KINDS` entry and that the ones left
-#: out are exactly the irreducible list documented above.
-TARGET_FRAMES: dict[str, TargetFrame] = {
-    # --- whole-permanent, by controller scope ---------------------------
-    # PAR-233: the quality filter the parser already attaches ("target tapped permanent you control") is now enforced.
-    "permanent_you_control": TargetFrame(
-        "permanent", SCOPE_YOU, apply_color=True, apply_max_mana_value=True,
-        apply_creature_filter=True, emit_controller=True),
-    # Summon: Yojimbo's chapter I; the tapped-creature half is the predicate's.
-    "artifact_enchantment_or_tapped_creature_you_dont_control": TargetFrame(
-        "artifact_enchantment_or_tapped_creature", SCOPE_NOT_YOU_STRICT),
-    # "target commander that entered this turn" (Forge of Heroes) — any permanent; the effect narrows it with a
-    # ``creature_filter`` of ``{"is_commander": True, "entered_this_turn": True}`` (`combat.matches_object_filter`).
-    "commander_entered_this_turn": TargetFrame("permanent", exclude_source=False, apply_creature_filter=True),
-    "permanent_you_dont_control": TargetFrame(
-        "permanent", SCOPE_NOT_YOU_STRICT, apply_color=True,
-        apply_max_mana_value=True, apply_creature_filter=True, emit_controller=True),
-    "permanent_you_neither_own_nor_control": TargetFrame(
-        "permanent", SCOPE_NEITHER_OWN_NOR_CONTROL, apply_color=True,
-        emit_controller=True),
-    "legendary_permanent": TargetFrame("legendary_permanent", apply_color=True),
-    "another_legendary_permanent_you_control": TargetFrame("legendary_permanent", SCOPE_YOU, exclude_source=True),
-    "historic_permanent_you_control": TargetFrame("historic_permanent", SCOPE_YOU, apply_color=True),
-    "monocolored_permanent": TargetFrame("monocolored_permanent"),
-    "incubator_token_you_control": TargetFrame("incubator_token", SCOPE_YOU),
-    "token": TargetFrame("token"),
-    "token_you_control": TargetFrame("token", SCOPE_YOU, exclude_source=False),
-    "artifact_you_control": TargetFrame("artifact", SCOPE_YOU, exclude_source=False, apply_creature_filter=True),
-    "noncreature_artifact_you_control": TargetFrame("noncreature_artifact", SCOPE_YOU, exclude_source=False),
-    "nontoken_artifact_you_control": TargetFrame("nontoken_artifact", SCOPE_YOU, apply_max_mana_value=True),
-    "enchantment_you_control": TargetFrame("enchantment", SCOPE_YOU, exclude_source=False),
-    "artifact_or_enchantment_you_control": TargetFrame(
-        "artifact_or_enchantment", SCOPE_YOU, exclude_source=False),
-
-    # --- nonland permanents ---------------------------------------------
-    "nonland_permanent": TargetFrame(
-        "nonland_permanent", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
-    "nonland_permanent_you_control": TargetFrame(
-        "nonland_permanent", SCOPE_YOU, apply_color=True,
-        apply_max_mana_value=True, apply_creature_filter=True),
-    "nonland_permanent_you_dont_control": TargetFrame(
-        "nonland_permanent", SCOPE_NOT_YOU, apply_color=True,
-        apply_max_mana_value=True, apply_creature_filter=True),
-    "noncreature_nonland_permanent": TargetFrame(
-        "noncreature_nonland_permanent", apply_color=True,
-        apply_max_mana_value=True),
-    "noncreature_permanent": TargetFrame(
-        "noncreature_permanent", apply_color=True, apply_max_mana_value=True),
-
-    # --- single permanent types ---------------------------------------
-    # PAR-285 (RULE 115.1 / 205): the parsed quality of "X target noncreature artifacts" / "target snow land" rides
-    # `creature_filter` (`combat.matches_object_filter` reads any object, not only creatures), so these pools apply it
-    # as the creature-shaped pools do; before, "noncreature artifact" offered artifact creatures and "snow land" any land.
-    "artifact": TargetFrame("artifact", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
-    "enchantment": TargetFrame("enchantment", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
-    "land": TargetFrame(
-        "land", exclude_source=False, apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
-    "other_land": TargetFrame(
-        "land", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True, exclude_source=True),
-    "planeswalker": TargetFrame(
-        "planeswalker", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
-    "battle": TargetFrame(
-        "battle", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
-    "noncreature_artifact": TargetFrame(
-        "noncreature_artifact", apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
-    "nonbasic_land": TargetFrame("nonbasic_land"),
-    "basic_land": TargetFrame("basic_land"),
-    "mountain": TargetFrame("mountain"),
-    "forest": TargetFrame("forest"),
-    "forest": TargetFrame("forest"),
-    "forest_you_control": TargetFrame("forest", SCOPE_YOU),
-    "room": TargetFrame("room", exclude_source=False),
-    "room_you_control": TargetFrame("room", SCOPE_YOU, exclude_source=False),
-
-    # --- controller-scoped single types ---------------------------------
-    # RULE 115: "target creature you control" includes the source itself,
-    # which is why `other_creature_you_control` (RULE 109.5's "another")
-    # is its own kind rather than a flag.
-    "creature_you_control": TargetFrame(
-        "creature", SCOPE_YOU, exclude_source=False,
-        apply_color=True, apply_creature_filter=True),
-    "other_creature_you_control": TargetFrame(
-        "creature", SCOPE_YOU, apply_color=True, apply_creature_filter=True, exclude_source=True),
-    "other_creature": TargetFrame("creature", apply_color=True, apply_creature_filter=True, exclude_source=True),
-    "land_you_control": TargetFrame(
-        "land", SCOPE_YOU, exclude_source=False,
-        apply_color=True, apply_creature_filter=True),
-    "other_land_you_control": TargetFrame(
-        "land", SCOPE_YOU, apply_color=True, apply_creature_filter=True, exclude_source=True),
-    "creature_you_dont_control": TargetFrame(
-        "creature", SCOPE_NOT_YOU, exclude_source=False,
-        apply_creature_filter=True, apply_max_mana_value=True, apply_color=True),
-    "haunted_creature": TargetFrame("creature"),
-    "werewolf_creature": TargetFrame("werewolf_creature", apply_creature_filter=True),
-    "attacking_or_blocking_creature": TargetFrame("attacking_or_blocking_creature"),
-    "artifact_you_dont_control": TargetFrame(
-        "artifact", SCOPE_NOT_YOU, exclude_source=False, apply_creature_filter=True),
-    "enchantment_you_dont_control": TargetFrame(
-        "enchantment", SCOPE_NOT_YOU, exclude_source=False,
-        apply_color=True, apply_max_mana_value=True),
-    "artifact_or_enchantment_you_dont_control": TargetFrame(
-        "artifact_or_enchantment", SCOPE_NOT_YOU, exclude_source=False, apply_max_mana_value=True),
-    "artifact_or_creature_you_dont_control": TargetFrame(
-        "artifact_or_creature", SCOPE_NOT_YOU, exclude_source=False, apply_max_mana_value=True),
-    "human_or_artifact_you_dont_control": TargetFrame(
-        "human_or_artifact", SCOPE_NOT_YOU, exclude_source=False),
-    "artifact_creature_or_enchantment_you_dont_control": TargetFrame(
-        "artifact_creature_or_enchantment", SCOPE_NOT_YOU, exclude_source=False,
-        apply_max_mana_value=True, apply_creature_filter=True, creature_filter_creatures_only=True),
-    "land_you_dont_control": TargetFrame(
-        "land", SCOPE_NOT_YOU, exclude_source=False),
-    "nonbasic_land_you_dont_control": TargetFrame(
-        "nonbasic_land", SCOPE_NOT_YOU, exclude_source=False),
-    "non_human_creature_you_own": TargetFrame(
-        "non_human_creature", SCOPE_OWNER_YOU, exclude_source=False),
-    "permanent_you_own": TargetFrame("permanent", SCOPE_OWNER_YOU, exclude_source=False),
-
-    # --- type unions -----------------------------------------------------
-    "creature_or_enchantment_you_control": TargetFrame(
-        "creature_or_enchantment", SCOPE_YOU, exclude_source=False),
-    "creature_or_land_you_control": TargetFrame(
-        "creature_or_land", SCOPE_YOU, exclude_source=False),
-    "creature_or_vehicle_you_control": TargetFrame(
-        "creature_or_vehicle", SCOPE_YOU, exclude_source=False),
-    "vehicle": TargetFrame("vehicle", exclude_source=False),
-    "creature_or_spacecraft": TargetFrame("creature_or_spacecraft"),
-    "other_vehicle_you_control": TargetFrame("vehicle", SCOPE_YOU, exclude_source=True),
-    "another_creature_or_land_you_control": TargetFrame("creature_or_land", SCOPE_YOU, exclude_source=True),
-    "another_creature_or_planeswalker_you_control": TargetFrame("creature_or_planeswalker", SCOPE_YOU, exclude_source=True),
-    "planeswalker_you_control": TargetFrame("planeswalker", SCOPE_YOU, exclude_source=False),
-    "planeswalker_you_dont_control": TargetFrame("planeswalker", SCOPE_NOT_YOU_STRICT, exclude_source=False),
-    "targetable_creature_or_planeswalker_you_control": TargetFrame(
-        "creature_or_planeswalker", SCOPE_YOU, exclude_source=False),
-    "artifact_creature_or_land_you_control": TargetFrame(
-        "artifact_creature_or_land", SCOPE_YOU, exclude_source=False),
-    "artifact_or_enchantment": TargetFrame("artifact_or_enchantment", apply_max_mana_value=True),
-    "artifact_or_creature": TargetFrame("artifact_or_creature", apply_max_mana_value=True, apply_creature_filter=True),
-    "artifact_or_creature_you_control": TargetFrame(
-        "artifact_or_creature", SCOPE_YOU),
-    "artifact_creature_or_enchantment": TargetFrame(
-        "artifact_creature_or_enchantment", apply_max_mana_value=True,
-        apply_creature_filter=True, creature_filter_creatures_only=True),
-    "artifact_creature_enchantment_or_planeswalker": TargetFrame(
-        "artifact_creature_enchantment_or_planeswalker"),
-    "artifact_enchantment_or_nonbasic_land": TargetFrame(
-        "artifact_enchantment_or_nonbasic_land"),
-    # PAR-127: the mana-value bound applies ("destroy target creature or
-    # planeswalker with mana value 3 or less" — Bloodchief's Thirst-shaped),
-    # as it does on the plain `creature` branch these kinds replaced.
-    "creature_or_planeswalker": TargetFrame(
-        "creature_or_planeswalker", apply_max_mana_value=True),
-    "creature_or_planeswalker_you_dont_control": TargetFrame(
-        "creature_or_planeswalker", SCOPE_NOT_YOU, exclude_source=False,
-        apply_max_mana_value=True),
-    "creature_planeswalker_or_battle": TargetFrame("creature_planeswalker_or_battle"),
-    # RULE 614.12 enter-as-copy candidate pool, not a RULE 115 target —
-    # which is why targetability filtering is off.
-    "creature_or_planeswalker_you_control": TargetFrame(
-        "creature_or_planeswalker", SCOPE_YOU, targetable=False),
-
-    # --- trigger-event-scoped -------------------------------------------
-    "artifact_or_enchantment_defending_player_controls": TargetFrame(
-        "artifact_or_enchantment", SCOPE_DEFENDING),
-    "creature_defending_player_controls": TargetFrame("creature", SCOPE_DEFENDING),
-    # PAR-130: "target `<X>` that player controls" over every base pool the
-    # parser composes the slot onto; the per-kind filter flags mirror the
-    # unscoped kind's, so "that player" narrows the pool and nothing else.
-    "creature_that_player_controls": TargetFrame(
-        "creature", SCOPE_THAT_PLAYER, exclude_source=False, apply_color=True,
-        apply_max_mana_value=True, apply_creature_filter=True),
-    "creature_or_planeswalker_that_player_controls": TargetFrame(
-        "creature_or_planeswalker", SCOPE_THAT_PLAYER, exclude_source=False,
-        apply_max_mana_value=True),
-    # PAR-286: "target tapped nonland permanent that player controls" (The Spear of Bashenga) -- the quality filter
-    # applies like it does for the creature and "you don't control" pools.
-    "permanent_that_player_controls": TargetFrame(
-        "permanent", SCOPE_THAT_PLAYER, exclude_source=False, apply_color=True,
-        apply_max_mana_value=True, apply_creature_filter=True),
-    "nonland_permanent_that_player_controls": TargetFrame(
-        "nonland_permanent", SCOPE_THAT_PLAYER, exclude_source=False,
-        apply_color=True, apply_max_mana_value=True, apply_creature_filter=True),
-    "land_that_player_controls": TargetFrame(
-        "land", SCOPE_THAT_PLAYER, exclude_source=False, apply_color=True,
-        apply_max_mana_value=True),
-    "nonbasic_land_that_player_controls": TargetFrame(
-        "nonbasic_land", SCOPE_THAT_PLAYER, exclude_source=False),
-    "artifact_that_player_controls": TargetFrame(
-        "artifact", SCOPE_THAT_PLAYER, exclude_source=False, apply_color=True,
-        apply_max_mana_value=True),
-    "enchantment_that_player_controls": TargetFrame(
-        "enchantment", SCOPE_THAT_PLAYER, exclude_source=False, apply_color=True,
-        apply_max_mana_value=True),
-    "artifact_or_enchantment_that_player_controls": TargetFrame(
-        "artifact_or_enchantment", SCOPE_THAT_PLAYER, exclude_source=False),
-    "artifact_or_creature_that_player_controls": TargetFrame(
-        "artifact_or_creature", SCOPE_THAT_PLAYER, exclude_source=False),
-    "equipment_that_player_controls": TargetFrame(
-        "equipment", SCOPE_THAT_PLAYER, exclude_source=False),
-
-    # --- attachments (RULE 701.3) ---------------------------------------
-    "equipment": TargetFrame("equipment", exclude_source=False),
-    "equipment_you_control": TargetFrame(
-        "equipment", SCOPE_YOU, exclude_source=False),
-    "equipment_you_dont_control": TargetFrame(
-        "equipment", SCOPE_NOT_YOU, exclude_source=False),
-    "attached_equipment_you_control": TargetFrame(
-        "equipment", SCOPE_YOU, exclude_source=False, attached="any"),
-    "equipment_attached_to_source": TargetFrame(
-        "equipment", exclude_source=False, attached="to_source"),
-    "attached_aura_or_equipment_you_control": TargetFrame(
-        "aura_or_equipment", SCOPE_YOU, exclude_source=False,
-        attached="host_you_control"),
-
-    # --- permanents unioned with the opponent players --------------------
-    "opponent_or_planeswalker": TargetFrame(
-        "planeswalker", with_opponents=True, players_first=True),
-    "player_or_planeswalker": TargetFrame(
-        "planeswalker", with_all_players=True, players_first=True),
-    "permanent_or_player": TargetFrame("permanent", with_all_players=True),
-    "creature_planeswalker_or_player": TargetFrame("creature_or_planeswalker", with_all_players=True),
-    "battle_or_opponent": TargetFrame("battle", with_opponents=True),
-    "artifact_creature_planeswalker_or_opponent": TargetFrame(
-        "artifact_creature_or_planeswalker", with_opponents=True),
-}
-
-
-def _frame_scope_ok(
-    obj: "GameObject", frame: TargetFrame, controller_id: str,
-    scoped_player_id: Optional[str],
+def _scope_ok(
+    obj: "GameObject", scope: str, controller_id: str, scoped_player_id: Optional[str],
 ) -> bool:
-    """Whether ``obj`` satisfies ``frame``'s controller/ownership scope."""
-    scope = frame.scope
+    """Whether ``obj`` satisfies a pool's controller/ownership scope."""
     if scope == SCOPE_ANY:
         return True
     if scope == SCOPE_YOU:
@@ -1965,9 +1104,10 @@ def _frame_scope_ok(
     if scope == SCOPE_OWNER_YOU:
         return obj.owner_id == controller_id
     # The two event-scoped forms; `scoped_player_id` is None when the
-    # firing event named nobody, which `_legal_from_frame` fails closed on
+    # firing event named nobody, which `_event_scoped_player` fails closed on
     # before reaching here.
     return obj.controller_id == scoped_player_id
+
 
 
 def trigger_player_antecedent(state: "GameState", event: Any) -> Optional[str]:
@@ -2001,108 +1141,493 @@ def trigger_player_antecedent(state: "GameState", event: Any) -> Optional[str]:
     return None
 
 
+def _attach_host_options(state: GameState, controller_id: str, source: Optional[GameObject]) -> Optional[list[dict[str, Any]]]:
+    """The host list of the source's own attach keyword (RULE 702.6a equip, 702.67a fortify, 702.151a reconfigure, 303.4 enchant),
+    or ``None`` when the source has none or its quality is one no table here names (the plain pool then applies)."""
+    if source is None:
+        return None
+    attachment_kind = None
+    if hasattr(source, "parametric_keywords"):
+        keywords = source.parametric_keywords or {}
+        for name in ("equip", "fortify", "reconfigure", "enchant"):
+            if name in keywords:
+                attachment_kind = name
+                break
+    if attachment_kind == "equip":
+        # RULE 702.6a: "Attach this permanent to target creature you
+        # control." Control is the *activating player's* — this is an
+        # ability of the Equipment, whose own controller need not be the
+        # equipped creature's controller (RULE 301.5d) — not the
+        # Equipment's own, so this checks `controller_id`, not `source`.
+        return [
+            {"instance_id": o.instance_id, "name": o.name}
+            for o in state.permanents()
+            if o.is_creature
+            and o.controller_id == controller_id
+            and o is not source
+            and _targetable_by(o, source, controller_id, state)
+        ]
+    if attachment_kind == "reconfigure":
+        # RULE 702.151a: "Attach this permanent to another target
+        # creature you control."
+        return [
+            {"instance_id": o.instance_id, "name": o.name}
+            for o in state.permanents()
+            if o.is_creature
+            and o.controller_id == controller_id
+            and o is not source
+            and _targetable_by(o, source, controller_id, state)
+        ]
+    if attachment_kind == "fortify":
+        # RULE 702.67a: "Attach this Fortification to target land you
+        # control."
+        return [
+            {"instance_id": o.instance_id, "name": o.name}
+            for o in state.permanents()
+            if o.is_land
+            and o.controller_id == controller_id
+            and o is not source
+            and _targetable_by(o, source, controller_id, state)
+        ]
+    if attachment_kind == "enchant":
+        enchant_params = (source.parametric_keywords or {}).get("enchant") or {}
+        quality = str(enchant_params.get("quality", "")).strip().lower()
+        # RULE 303.4c: "Enchant creature **you control**" / "… **you
+        # don't control**" / "Enchant creature **an opponent
+        # controls**" (Betrayal, MEC-63 bug report 2026-09-04) — a real
+        # targeting restriction the parser used to discard entirely
+        # (`keywords.py`'s own regex only ever captured the bare type),
+        # so nothing here ever filtered by it: a bot's "first legal
+        # target" default (or a human clicking without reading closely)
+        # could enchant a creature this Aura can't legally attach to at
+        # all. ``None`` (no qualifier printed, e.g. plain "Enchant
+        # creature") means unrestricted, same as before this existed.
+        enchant_controller = enchant_params.get("controller")
+
+        def controller_ok(o: Any, want=enchant_controller) -> bool:
+            if want == "you":
+                return o.controller_id == controller_id
+            if want == "not_you":
+                return o.controller_id != controller_id
+            return True
+        if quality.endswith("card in a graveyard"):
+            # RULE 303.4f (MEC-34): "Enchant creature card in a
+            # graveyard" (Animate Dead-shaped reanimator Auras) — the
+            # target is a graveyard *card*, not a battlefield permanent,
+            # so it's drawn from every player's graveyard instead and
+            # skips `_targetable_by`'s protection/hexproof checks
+            # entirely (those are battlefield-only qualities a
+            # graveyard card never has). ``type_word`` is whatever
+            # precedes "card in a graveyard" ("creature" for every
+            # printed card today; bare "card in a graveyard" — no type
+            # word — matches anything).
+            type_word = quality[: -len("card in a graveyard")].strip()
+            results = []
+            for player in state.players:
+                for o in player.graveyard:
+                    if type_word == "creature" and not o.is_creature:
+                        continue
+                    results.append({"instance_id": o.instance_id, "name": o.name})
+            return results
+        if not quality or quality in {"permanent", "anything"}:
+            return [
+                {"instance_id": o.instance_id, "name": o.name}
+                for o in state.permanents()
+                if o is not source and controller_ok(o) and _targetable_by(o, source, controller_id, state)
+            ]
+        if " or " in quality:
+            # "Enchant creature or Vehicle" (Swift Reconfiguration,
+            # MEC-43 round 4E) — RULE 702.5's compound quality: the
+            # union of each word's own predicate. Every real printed
+            # card pairs two simple type/subtype words this way, so a
+            # plain split is safe; an unrecognized word is just
+            # dropped (fails closed toward fewer legal targets, never
+            # a crash) rather than widened to "anything".
+            words = [w.strip() for w in quality.split(" or ") if w.strip()]
+            predicates = [
+                _ENCHANT_QUALITY_PREDICATES[w] for w in words
+                if w in _ENCHANT_QUALITY_PREDICATES
+            ]
+            if predicates:
+                return [
+                    {"instance_id": o.instance_id, "name": o.name}
+                    for o in state.permanents()
+                    if any(p(o) for p in predicates)
+                    and o is not source and controller_ok(o) and _targetable_by(o, source, controller_id, state)
+                ]
+        non_subtype = enchant_non_subtype_predicate(quality)
+        if non_subtype is not None:
+            return [
+                {"instance_id": o.instance_id, "name": o.name}
+                for o in state.permanents()
+                if non_subtype(o) and o is not source and controller_ok(o) and _targetable_by(o, source, controller_id, state)
+            ]
+        if quality == "creature":
+            return [
+                {"instance_id": o.instance_id, "name": o.name}
+                for o in state.permanents()
+                if o.is_creature and o is not source
+                and controller_ok(o) and _targetable_by(o, source, controller_id, state)
+            ]
+        if quality == "artifact":
+            return [
+                {"instance_id": o.instance_id, "name": o.name}
+                for o in state.permanents()
+                if o.is_artifact and o is not source
+                and controller_ok(o) and _targetable_by(o, source, controller_id, state)
+            ]
+        if quality == "enchantment":
+            return [
+                {"instance_id": o.instance_id, "name": o.name}
+                for o in state.permanents()
+                if o.is_enchantment and o is not source
+                and controller_ok(o) and _targetable_by(o, source, controller_id, state)
+            ]
+        if quality == "land":
+            return [
+                {"instance_id": o.instance_id, "name": o.name}
+                for o in state.permanents()
+                if o.is_land and o is not source
+                and controller_ok(o) and _targetable_by(o, source, controller_id, state)
+            ]
+        if quality == "planeswalker":
+            return [
+                {"instance_id": o.instance_id, "name": o.name}
+                for o in state.permanents()
+                if o.is_planeswalker and o is not source
+                and controller_ok(o) and _targetable_by(o, source, controller_id, state)
+            ]
+    return None
+
+
+#: Object states a term may require, each one named game predicate (`target_frames.TERM_STATES`).
+def _is_haunted(state: Optional[GameState], obj: GameObject) -> bool:
+    from .effects.haunted import is_haunted  # function-scoped: the effects layer imports this module
+
+    return state is not None and is_haunted(state, obj)
+
+
+def _is_suspended(state: Optional[GameState], obj: GameObject) -> bool:
+    from .suspended_cards import is_suspended  # function-scoped: the rules package imports the effects layer
+
+    return is_suspended(obj)
+
+
+_TERM_STATES: dict[str, Callable[[Optional[GameState], GameObject], bool]] = {
+    "tapped": lambda state, o: bool(o.tapped),
+    # RULE 506.4 / 509.1: a creature in combat, as an attacker or a blocker.
+    "attacking_or_blocking": lambda state, o: bool(o.attacking or o.blocking is not None),
+    "haunted": _is_haunted,
+    "suspended": _is_suspended,
+}
+assert set(_TERM_STATES) == tf.TERM_STATES  # every state a frame can name has a predicate here
+
+#: The `GameObject` flag that answers "currently has card type X" (layer-aware on the battlefield, printed elsewhere).
+_CARD_TYPE_FLAGS: dict[str, str] = {
+    "artifact": "is_artifact", "battle": "is_battle", "creature": "is_creature", "enchantment": "is_enchantment",
+    "instant": "is_instant", "land": "is_land", "planeswalker": "is_planeswalker", "sorcery": "is_sorcery",
+}
+
+
+def _has_card_type(obj: GameObject, word: str) -> bool:
+    flag = _CARD_TYPE_FLAGS.get(word)
+    if flag is not None:
+        return bool(getattr(obj, flag))
+    return word in obj.card.type_line.lower()  # a type no engine flag models: the printed type line
+
+
+def _term_matches(term: tf.Term, obj: GameObject, state: Optional[GameState], creature_filter: Optional[dict[str, Any]]) -> bool:
+    """Whether ``obj`` satisfies every set field of one frame term."""
+    if term.types and not any(_has_card_type(obj, word) for word in term.types):
+        return False
+    if term.all_types and not all(_has_card_type(obj, word) for word in term.all_types):
+        return False
+    if any(_has_card_type(obj, word) for word in term.not_types):
+        return False
+    # RULE 205.3: a whole subtype word of the object (a Changeling has every creature type), layer-aware on the battlefield.
+    if term.subtypes and not any(obj.has_subtype(word) for word in term.subtypes):
+        return False
+    if any(obj.has_subtype(word) for word in term.not_subtypes):
+        return False
+    if term.type_line_words:
+        type_line = obj.card.type_line.lower()
+        if not any(word in type_line for word in term.type_line_words):
+            return False
+    if term.supertypes and not any(obj.has_supertype(word) for word in term.supertypes):
+        return False
+    if any(obj.has_supertype(word) for word in term.not_supertypes):
+        return False
+    if term.token is not None and bool(getattr(obj, "is_token", False)) != term.token:
+        return False
+    if term.name is not None and (obj.name or "") != term.name:
+        return False
+    if not all(_TERM_STATES[word](state, obj) for word in term.states):
+        return False
+    if term.keyword_family is not None and not (
+        term.keyword_family in (obj.card.oracle_text or "").lower()
+        or any(term.keyword_family in str(keyword).lower() for keyword in obj.card.keywords)
+    ):
+        return False
+    if not all((obj.counters or {}).get(kind, 0) > 0 for kind in term.counters):
+        return False
+    if term.color_class == "monocolored" and len(obj.colors or ()) != 1:  # RULE 105.3: colourless is not monocoloured
+        return False
+    if term.face_down is not None and bool(obj.face_down_in_exile) != term.face_down:
+        return False
+    if term.subtype_from_filter and not obj.has_subtype(str((creature_filter or {}).get("subtype", ""))):
+        return False
+    return True
+
+
+def _pool_terms_match(pool: tf.Pool, obj: GameObject, state: Optional[GameState], spec: Optional[TargetSpec]) -> bool:
+    """Whether ``obj`` satisfies one of the pool's terms (an empty pool names every object of its class)."""
+    creature_filter = spec.creature_filter if spec is not None else None
+    return not pool.terms or any(_term_matches(term, obj, state, creature_filter) for term in pool.terms)
+
+
+def _mana_value_ok(state: GameState, spec: TargetSpec, obj: GameObject) -> bool:
+    """RULE 202.3: ``obj`` meets the requirement's mana-value ceiling, floor and exact value (each only when set)."""
+    if isinstance(spec.max_mana_value, (dict, int, float)) and not _within_mana_value_ceiling(state, spec.max_mana_value, obj):
+        return False
+    if spec.min_mana_value is not None and obj.mana_value < spec.min_mana_value:
+        return False
+    return spec.exact_mana_value is None or obj.mana_value == spec.exact_mana_value
+
+
+def _honours_ok(
+    state: GameState, controller_id: str, spec: TargetSpec, pool: tf.Pool, obj: GameObject,
+    source: Optional[GameObject], trigger_event: Optional[dict[str, Any]],
+) -> bool:
+    """Whether ``obj`` meets every spec qualifier the pool honours (an ignored qualifier is simply not read)."""
+    honours = pool.honours
+    if tf.Q_COLOR in honours and not _color_ok(spec, obj.colors):
+        return False
+    if tf.Q_MANA_VALUE in honours and not _mana_value_ok(state, spec, obj):
+        return False
+    if tf.Q_CREATURE_FILTER in honours and spec.creature_filter and not (
+        tf.Q_CREATURE_FILTER_CREATURES in honours and not obj.is_creature
+    ) and not _creature_matches_filter(obj, spec.creature_filter, source, state, trigger_event, controller_id):
+        return False
+    # RULE 205.3 / 702.73: a whole subtype word of the card, never a substring of another type word.
+    if tf.Q_SUBTYPE in honours and spec.subtype and not obj.has_subtype(spec.subtype):
+        return False
+    return not (tf.Q_EXCLUDE_LEGENDARY in honours and spec.exclude_legendary and obj.card.is_legendary)
+
+
+def _event_scoped_player(state: GameState, spec: TargetSpec, scope: str, trigger_event: Optional[dict[str, Any]]) -> Optional[str]:
+    """The player a ``defending`` / ``that_player`` scope names (PAR-130), or ``None`` (the pool then offers nothing)."""
+    event = trigger_event or {}
+    if scope == SCOPE_DEFENDING:
+        return event.get("defending_player_id")
+    # A `per_player` round names its player outright; else the one the firing event names.
+    return spec.scoped_player_id or trigger_player_antecedent(state, event)
+
+
+def _option(obj: GameObject, pool: tf.Pool) -> dict[str, Any]:
+    descriptor = {"instance_id": obj.instance_id, "name": obj.name}
+    if pool.emit_controller:
+        # Only ever consumed client-side when `spec.distinct_controllers` is set (`gameBoardView.js`'s per-round exclusion).
+        descriptor["controller_id"] = obj.controller_id
+    return descriptor
+
+
+def _player_options(
+    state: GameState, controller_id: str, spec: TargetSpec, pool: tf.Pool, source: Optional[GameObject],
+    trigger_event: Optional[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    if tf.Q_COLOR in pool.honours and (spec.color or spec.colors):
+        return []  # "any target" restricted to a colour names permanents only
+    players = state.living_players() if pool.living else list(state.players)
+    scoped = (
+        _event_scoped_player(state, spec, pool.scope, trigger_event) if pool.scope in (SCOPE_DEFENDING, SCOPE_THAT_PLAYER) else None
+    )
+    excluded = (trigger_event or {}).get("player_id") if trigger_event else None
+    dealt: set[str] = set()
+    if pool.relation == tf.RELATION_DEALT_COMBAT_DAMAGE_BY_SOURCE:
+        # RULE 120.3: answered from the turn's damage record, not the board; no connection this turn offers nothing.
+        dealt = state.combat_damage_to_players_this_turn.get(getattr(source, "instance_id", None), set())
+    found = []
+    for player in players:
+        if pool.scope == SCOPE_YOU and player.id != controller_id:
+            continue
+        if pool.scope == SCOPE_NOT_YOU and player.id == controller_id:
+            continue
+        if pool.scope == tf.SCOPE_NOT_EVENT_PLAYER and player.id == excluded:
+            continue
+        if pool.scope in (SCOPE_DEFENDING, SCOPE_THAT_PLAYER) and player.id != scoped:
+            continue
+        if pool.relation == tf.RELATION_DEALT_COMBAT_DAMAGE_BY_SOURCE and player.id not in dealt:
+            continue
+        if tf.Q_ACTIVE_PLAYER in pool.honours and spec.active_player_only and player is not state.active_player:
+            continue
+        if tf.Q_PLAYER_RELATION in pool.honours and spec.player_relation is not None and not player_relation_holds(
+                state, controller_id, player, spec.player_relation):
+            continue
+        found.append({"player_id": player.id, "name": player.name})
+    return found
+
+
+def _permanent_options(
+    state: GameState, controller_id: str, spec: TargetSpec, pool: tf.Pool, source: Optional[GameObject],
+    trigger_event: Optional[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    scoped_player_id: Optional[str] = None
+    deferred_that_player_scope = False
+    if pool.scope in (SCOPE_DEFENDING, SCOPE_THAT_PLAYER):
+        scoped_player_id = _event_scoped_player(state, spec, pool.scope, trigger_event)
+        if scoped_player_id is None:
+            if pool.scope == SCOPE_THAT_PLAYER and spec.prior_target_antecedent:
+                # A spell/activation may establish "that player" with an earlier player target. Offer the union here; the
+                # finalized target groups are cross-validated by ``validate_that_player_groups``. Parser gating means a
+                # context-free standalone phrase never reaches the engine.
+                deferred_that_player_scope = True
+            else:
+                return []
+    if pool.attach_host:
+        hosts_of_source = _attach_host_options(state, controller_id, source)
+        if hosts_of_source is not None:
+            return hosts_of_source
+    blocked_ids: set[Any] = set()
+    if pool.relation == tf.RELATION_BLOCKED_BY_SOURCE:
+        # "target creature it's blocking" (Tinder Wall, MEC-40): the attacker(s) the source is assigned to (RULE 509.1b's
+        # multi-block permission's own ids); still a RULE 115 target, so `_targetable_by` below still runs.
+        if source is None:
+            return []
+        blocked_ids = {source.blocking} if source.blocking else set()
+        blocked_ids |= set(getattr(source, "additional_blocking", []) or [])
+    if pool.relation == tf.RELATION_BLOCKING_SOURCE and source is None:
+        return []
+    hosts: set[int] = set()
+    if pool.attached == "host_you_control":
+        hosts = {o.instance_id for o in state.permanents() if o.is_creature and o.controller_id == controller_id}
+    source_id = getattr(source, "instance_id", None)
+
+    found: list[dict[str, Any]] = []
+    for obj in state.permanents():
+        if not _pool_terms_match(pool, obj, state, spec):
+            continue
+        if pool.relation == tf.RELATION_BLOCKED_BY_SOURCE and obj.instance_id not in blocked_ids:
+            continue
+        if pool.relation == tf.RELATION_BLOCKING_SOURCE and obj.blocking != source_id:
+            continue  # "target creature that's blocking it" (Arc Spitter): the source is the attacker
+        if deferred_that_player_scope:
+            if obj.controller_id is None:
+                continue
+        elif not _scope_ok(obj, pool.scope, controller_id, scoped_player_id):
+            continue
+        if (pool.exclude_source or spec.exclude_source) and obj is source:
+            continue  # RULE 109.5: an "another"/"other" pool (named kind or marked requirement)
+        if pool.attached == "any" and obj.attached_to is None:
+            continue
+        if pool.attached == "to_source" and (source_id is None or obj.attached_to != source_id):
+            continue
+        if pool.attached == "host_you_control" and obj.attached_to not in hosts:
+            continue
+        if pool.targetable and not _targetable_by(obj, source, controller_id, state):
+            continue
+        if not _honours_ok(state, controller_id, spec, pool, obj, source, trigger_event):
+            continue
+        found.append(_option(obj, pool))
+    return found
+
+
+def _card_options(
+    state: GameState, controller_id: str, spec: TargetSpec, pool: tf.Pool, source: Optional[GameObject],
+    trigger_event: Optional[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """A card in a graveyard or exile zone (RULE 115): never a permanent or spell, so no protection / hexproof applies."""
+    if pool.scope == SCOPE_YOU:
+        try:
+            owners = [state.player_by_id(controller_id)]
+        except KeyError:
+            owners = []
+    else:
+        everyone = state.living_players() if pool.living else list(state.players)
+        if pool.scope == SCOPE_NOT_YOU:
+            owners = [p for p in everyone if p.id != controller_id]
+        elif pool.scope in (SCOPE_DEFENDING, SCOPE_THAT_PLAYER):
+            scoped = _event_scoped_player(state, spec, pool.scope, trigger_event)
+            owners = [p for p in everyone if p.id == scoped]
+        else:
+            owners = everyone
+    found = []
+    for owner in owners:
+        for obj in getattr(owner, pool.zone):
+            if pool.zone == "exile" and obj.zone != Zone.EXILE:
+                continue
+            if not _pool_terms_match(pool, obj, state, spec):
+                continue
+            if not _honours_ok(state, controller_id, spec, pool, obj, source, trigger_event):
+                continue
+            if (pool.exclude_source or spec.exclude_source) and obj is source:
+                continue
+            found.append(_option(obj, pool))
+    return found
+
+
+def _spell_options(
+    state: GameState, controller_id: str, spec: TargetSpec, pool: tf.Pool, source: Optional[GameObject],
+) -> list[dict[str, Any]]:
+    # RULE 115.4a: a spell's controller is whoever put it on the stack (`StackItem.controller_id`), not the object's.
+    items = [
+        item for item in state.stack
+        if item.kind == "spell" and item.obj is not None and not (pool.exclude_source and item.obj is source)
+        and (pool.scope != SCOPE_YOU or item.controller_id == controller_id)
+        and (pool.scope != SCOPE_NOT_YOU or item.controller_id != controller_id)
+    ]
+    if tf.Q_SPELL_FILTER in pool.honours and spec.spell_filter:
+        card_filter = dict(spec.spell_filter)
+        if card_filter.get("mana_value") == "x":
+            # "counter target spell with mana value X" — the announced {X}, as for `exact_mana_value`.
+            card_filter["mana_value"] = int(getattr(source, "x_paid", 0) or 0)
+        if card_filter.pop("name_from_source", False):
+            # "target spell with the chosen name" (Declaration of Naught): nothing chosen offers nothing.
+            card_filter["name"] = getattr(source, "chosen_card_name", None) or ""
+        if card_filter.pop("single_target", False):
+            items = [item for item in items if len(item.targets) == 1]
+        if card_filter:
+            items = [item for item in items if _spell_matches_filter(item.obj, card_filter, state)]
+    return [{"instance_id": item.obj.instance_id, "name": item.description or item.obj.name} for item in items]
+
+
+def _ability_options(
+    state: GameState, controller_id: str, spec: TargetSpec, pool: tf.Pool,
+) -> list[dict[str, Any]]:
+    # `.obj` is `None` for an ability item, so it is keyed by `StackItem.stack_id` instead (ENG-26). ``item.source is None``
+    # is the rare hand-built ability with no bound permanent; fail closed on it like a spell with no object.
+    return [
+        {"stack_id": item.stack_id, "name": item.description or item.source.name}
+        for item in state.stack
+        if item.kind == "ability" and item.source is not None
+        and (pool.scope != SCOPE_YOU or item.controller_id == controller_id)
+        and (not pool.stack_category or item.category == pool.stack_category)  # RULE 602.1: activated abilities only
+        and stack_source_matches(item.source, spec.stack_source_filter)
+    ]
+
+
 def _legal_from_frame(
     state: "GameState",
     controller_id: str,
     spec: "TargetSpec",
-    frame: TargetFrame,
+    frame: tf.Frame,
     source: Optional["GameObject"],
     trigger_event: Optional[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """One branch for every kind in `TARGET_FRAMES` (ENG-34 S0b).
+    """The offered targets of every pool of ``frame``, in pool order (ENG-72): the one reader of a frame and the board."""
+    options: list[dict[str, Any]] = []
+    for pool in frame.pools:
+        if pool.object == "player":
+            options.extend(_player_options(state, controller_id, spec, pool, source, trigger_event))
+        elif pool.object == "permanent":
+            options.extend(_permanent_options(state, controller_id, spec, pool, source, trigger_event))
+        elif pool.object == "card":
+            options.extend(_card_options(state, controller_id, spec, pool, source, trigger_event))
+        elif pool.object == "spell":
+            options.extend(_spell_options(state, controller_id, spec, pool, source))
+        elif pool.object == "ability":
+            options.extend(_ability_options(state, controller_id, spec, pool))
+    return options
 
-    Replaces ~40 hand-written `kind == …` bodies that differed only in the
-    operands now carried by ``frame``.
-    """
-    scoped_player_id: Optional[str] = None
-    deferred_that_player_scope = False
-    if frame.scope in (SCOPE_DEFENDING, SCOPE_THAT_PLAYER):
-        event = trigger_event or {}
-        if frame.scope == SCOPE_DEFENDING:
-            scoped_player_id = event.get("defending_player_id")
-        else:
-            # A `per_player` round names its player outright (PAR-130).
-            scoped_player_id = spec.scoped_player_id or trigger_player_antecedent(state, event)
-        if scoped_player_id is None:
-            if frame.scope == SCOPE_THAT_PLAYER and spec.prior_target_antecedent:
-                # A spell/activation may establish "that player" with an
-                # earlier player target. Offer the union here; the finalized
-                # target groups are cross-validated by
-                # ``validate_that_player_groups`` below. Parser gating means
-                # a context-free standalone phrase never reaches the engine.
-                deferred_that_player_scope = True
-            else:
-                return []
-
-    type_ok = _FRAME_TYPE_PREDICATES[frame.types]
-    hosts: set[int] = set()
-    if frame.attached == "host_you_control":
-        hosts = {
-            o.instance_id for o in state.permanents()
-            if o.is_creature and o.controller_id == controller_id
-        }
-    source_id = getattr(source, "instance_id", None)
-
-    objects: list[dict[str, Any]] = []
-    for obj in state.permanents():
-        if not type_ok(obj):
-            continue
-        if spec.kind == "haunted_creature":
-            from .effects.haunted import is_haunted
-            if not is_haunted(state, obj):
-                continue
-        if deferred_that_player_scope:
-            if obj.controller_id is None:
-                continue
-        elif not _frame_scope_ok(obj, frame, controller_id, scoped_player_id):
-            continue
-        if (frame.exclude_source or spec.exclude_source) and obj is source:
-            continue  # RULE 109.5: an "another"/"other" pool (named kind or marked requirement)
-        if frame.attached == "any" and obj.attached_to is None:
-            continue
-        if frame.attached == "to_source" and (
-            source_id is None or obj.attached_to != source_id
-        ):
-            continue
-        if frame.attached == "host_you_control" and obj.attached_to not in hosts:
-            continue
-        if frame.targetable and not _targetable_by(obj, source, controller_id, state):
-            continue
-        if frame.apply_color and not _color_ok(spec, obj.colors):
-            continue
-        if frame.apply_max_mana_value and isinstance(spec.max_mana_value, dict) \
-                and "candidate_controller_count" in spec.max_mana_value \
-                and obj.mana_value > _candidate_mana_value_bound(state, spec.max_mana_value, obj):
-            continue
-        if frame.apply_max_mana_value and isinstance(spec.max_mana_value, (int, float)) and (
-            obj.mana_value > spec.max_mana_value
-        ):
-            continue
-        if frame.apply_max_mana_value and spec.min_mana_value is not None and (
-            obj.mana_value < spec.min_mana_value
-        ):
-            continue
-        if frame.apply_max_mana_value and spec.exact_mana_value is not None and (
-            obj.mana_value != spec.exact_mana_value
-        ):
-            continue
-        if frame.apply_creature_filter and spec.creature_filter and not (
-            frame.creature_filter_creatures_only and not obj.is_creature
-        ) and not _creature_matches_filter(obj, spec.creature_filter, reference=source, state=state, controller_id=controller_id):
-            continue
-        descriptor = {"instance_id": obj.instance_id, "name": obj.name}
-        if frame.emit_controller:
-            descriptor["controller_id"] = obj.controller_id
-        objects.append(descriptor)
-
-    if not (frame.with_opponents or frame.with_all_players):
-        return objects
-    players = [
-        {"player_id": p.id, "name": p.name}
-        for p in state.living_players()
-        if frame.with_all_players or p.id != controller_id
-    ]
-    return players + objects if frame.players_first else objects + players
 
 
 def _cast_time_flag(source: Optional[GameObject], flag: str) -> bool:
@@ -2128,13 +1653,10 @@ def _cast_time_flag(source: Optional[GameObject], flag: str) -> bool:
 
 
 def graveyard_card_matches(kind: str, obj: GameObject) -> bool:
-    """Whether ``obj`` is a card of the type a `_GRAVEYARD_TARGET_KINDS` ``kind`` names — the
-    type half of `legal_targets`' graveyard branch, for an untargeted mass/pick (PAR-143)."""
-    prefix = next((p for p in _GRAVEYARD_SCOPE_PREFIXES if kind.startswith(p + "_")), None)
-    if prefix is None:
-        return False
-    type_filter = _GRAVEYARD_TYPE_FILTERS.get(kind[len(prefix) + 1:])
-    return bool(type_filter and type_filter(obj))
+    """Whether ``obj`` is a card of the type a graveyard-family ``kind`` names — the type half of the graveyard pool, for an
+    untargeted mass/pick (PAR-143)."""
+    frame = tf.graveyard_frame(kind)
+    return frame is not None and _pool_terms_match(frame.pools[0], obj, None, None)
 
 
 def _blocked_by_artifact_ability(target: Any, source: Optional[GameObject],
@@ -2216,8 +1738,9 @@ def _announce_relative(spec: TargetSpec) -> bool:
     per-opponent round come from the firing event or the round being expanded, an antecedent target is
     another slot's pick, and a string-valued mana-value bound is a sentinel resolved from the trigger
     event, X or a count read when the spell or ability was put on the stack."""
-    frame = TARGET_FRAMES.get(spec.kind)
-    if frame is not None and frame.scope in (SCOPE_DEFENDING, SCOPE_THAT_PLAYER):
+    frame = tf.frame_for(spec.kind)
+    if frame is not None and any(
+            pool.object == "permanent" and pool.scope in (SCOPE_DEFENDING, SCOPE_THAT_PLAYER) for pool in frame.pools):
         return True
     return bool(
         spec.per_player or spec.prior_target_antecedent or spec.excluding_trigger_subject or spec.player_relation
@@ -2385,500 +1908,12 @@ def _legal_targets_for(
         # bound instead of a resolve-time amount).
         spec = replace(spec, exact_mana_value=int((trigger_event or {}).get("mana_value", 0) or 0))
 
-    # ENG-34 S0b: every battlefield kind that decomposes into a structured
-    # frame is dispatched here, on structure, instead of by one hand-written
-    # `kind == …` branch apiece. What is left below reads from somewhere
-    # other than the battlefield (the stack, a player list, a per-turn
-    # damage record, `source.blocking`) or carries attachment-legality logic
-    # of its own — see `TARGET_FRAMES`' own docstring for the list.
-    frame = TARGET_FRAMES.get(kind)
-    if frame is not None:
-        return _legal_from_frame(state, controller_id, spec, frame, source, trigger_event)
-
-    if kind == "player_or_planeswalker_or_creature_subtype":
-        # MEC-45's own sibling family: unlike `with_opponents`' opponents-only
-        # union, this wants *every* player (RULE 115.1's plain "target player or
-        # planeswalker"), and its type predicate depends on `spec.creature_
-        # filter`'s subtype at call time rather than being fixed — neither fits
-        # `TargetFrame`'s existing shape, so it stays its own branch.
-        from . import continuous
-        subtype = str((spec.creature_filter or {}).get("subtype", ""))
-        players = [{"player_id": p.id, "name": p.name} for p in state.players]
-        objects = [
-            {"instance_id": o.instance_id, "name": o.name}
-            for o in state.permanents()
-            if not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
-            and (o.is_planeswalker or (o.is_creature and continuous.has_subtype(o, subtype)))
-        ]
-        return players + objects
-
-    if kind == "permanent" and source is not None:
-        attachment_kind = None
-        if hasattr(source, "parametric_keywords"):
-            keywords = source.parametric_keywords or {}
-            for name in ("equip", "fortify", "reconfigure", "enchant"):
-                if name in keywords:
-                    attachment_kind = name
-                    break
-        if attachment_kind == "equip":
-            # RULE 702.6a: "Attach this permanent to target creature you
-            # control." Control is the *activating player's* — this is an
-            # ability of the Equipment, whose own controller need not be the
-            # equipped creature's controller (RULE 301.5d) — not the
-            # Equipment's own, so this checks `controller_id`, not `source`.
-            return [
-                {"instance_id": o.instance_id, "name": o.name}
-                for o in state.permanents()
-                if o.is_creature
-                and o.controller_id == controller_id
-                and o is not source
-                and _targetable_by(o, source, controller_id, state)
-            ]
-        if attachment_kind == "reconfigure":
-            # RULE 702.151a: "Attach this permanent to another target
-            # creature you control."
-            return [
-                {"instance_id": o.instance_id, "name": o.name}
-                for o in state.permanents()
-                if o.is_creature
-                and o.controller_id == controller_id
-                and o is not source
-                and _targetable_by(o, source, controller_id, state)
-            ]
-        if attachment_kind == "fortify":
-            # RULE 702.67a: "Attach this Fortification to target land you
-            # control."
-            return [
-                {"instance_id": o.instance_id, "name": o.name}
-                for o in state.permanents()
-                if o.is_land
-                and o.controller_id == controller_id
-                and o is not source
-                and _targetable_by(o, source, controller_id, state)
-            ]
-        if attachment_kind == "enchant":
-            enchant_params = (source.parametric_keywords or {}).get("enchant") or {}
-            quality = str(enchant_params.get("quality", "")).strip().lower()
-            # RULE 303.4c: "Enchant creature **you control**" / "… **you
-            # don't control**" / "Enchant creature **an opponent
-            # controls**" (Betrayal, MEC-63 bug report 2026-09-04) — a real
-            # targeting restriction the parser used to discard entirely
-            # (`keywords.py`'s own regex only ever captured the bare type),
-            # so nothing here ever filtered by it: a bot's "first legal
-            # target" default (or a human clicking without reading closely)
-            # could enchant a creature this Aura can't legally attach to at
-            # all. ``None`` (no qualifier printed, e.g. plain "Enchant
-            # creature") means unrestricted, same as before this existed.
-            enchant_controller = enchant_params.get("controller")
-
-            def controller_ok(o: Any, want=enchant_controller) -> bool:
-                if want == "you":
-                    return o.controller_id == controller_id
-                if want == "not_you":
-                    return o.controller_id != controller_id
-                return True
-            if quality.endswith("card in a graveyard"):
-                # RULE 303.4f (MEC-34): "Enchant creature card in a
-                # graveyard" (Animate Dead-shaped reanimator Auras) — the
-                # target is a graveyard *card*, not a battlefield permanent,
-                # so it's drawn from every player's graveyard instead and
-                # skips `_targetable_by`'s protection/hexproof checks
-                # entirely (those are battlefield-only qualities a
-                # graveyard card never has). ``type_word`` is whatever
-                # precedes "card in a graveyard" ("creature" for every
-                # printed card today; bare "card in a graveyard" — no type
-                # word — matches anything).
-                type_word = quality[: -len("card in a graveyard")].strip()
-                results = []
-                for player in state.players:
-                    for o in player.graveyard:
-                        if type_word == "creature" and not o.is_creature:
-                            continue
-                        results.append({"instance_id": o.instance_id, "name": o.name})
-                return results
-            if not quality or quality in {"permanent", "anything"}:
-                return [
-                    {"instance_id": o.instance_id, "name": o.name}
-                    for o in state.permanents()
-                    if o is not source and controller_ok(o) and _targetable_by(o, source, controller_id, state)
-                ]
-            if " or " in quality:
-                # "Enchant creature or Vehicle" (Swift Reconfiguration,
-                # MEC-43 round 4E) — RULE 702.5's compound quality: the
-                # union of each word's own predicate. Every real printed
-                # card pairs two simple type/subtype words this way, so a
-                # plain split is safe; an unrecognized word is just
-                # dropped (fails closed toward fewer legal targets, never
-                # a crash) rather than widened to "anything".
-                words = [w.strip() for w in quality.split(" or ") if w.strip()]
-                predicates = [
-                    _ENCHANT_QUALITY_PREDICATES[w] for w in words
-                    if w in _ENCHANT_QUALITY_PREDICATES
-                ]
-                if predicates:
-                    return [
-                        {"instance_id": o.instance_id, "name": o.name}
-                        for o in state.permanents()
-                        if any(p(o) for p in predicates)
-                        and o is not source and controller_ok(o) and _targetable_by(o, source, controller_id, state)
-                    ]
-            non_subtype = enchant_non_subtype_predicate(quality)
-            if non_subtype is not None:
-                return [
-                    {"instance_id": o.instance_id, "name": o.name}
-                    for o in state.permanents()
-                    if non_subtype(o) and o is not source and controller_ok(o) and _targetable_by(o, source, controller_id, state)
-                ]
-            if quality == "creature":
-                return [
-                    {"instance_id": o.instance_id, "name": o.name}
-                    for o in state.permanents()
-                    if o.is_creature and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
-                ]
-            if quality == "artifact":
-                return [
-                    {"instance_id": o.instance_id, "name": o.name}
-                    for o in state.permanents()
-                    if o.is_artifact and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
-                ]
-            if quality == "enchantment":
-                return [
-                    {"instance_id": o.instance_id, "name": o.name}
-                    for o in state.permanents()
-                    if o.is_enchantment and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
-                ]
-            if quality == "land":
-                return [
-                    {"instance_id": o.instance_id, "name": o.name}
-                    for o in state.permanents()
-                    if o.is_land and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
-                ]
-            if quality == "planeswalker":
-                return [
-                    {"instance_id": o.instance_id, "name": o.name}
-                    for o in state.permanents()
-                    if o.is_planeswalker and o is not source
-                    and controller_ok(o) and _targetable_by(o, source, controller_id, state)
-                ]
-    if kind == "player":
-        return [
-            {"player_id": p.id, "name": p.name}
-            for p in state.living_players()
-            if not spec.active_player_only or p is state.active_player
-        ]
-    if kind == "player_dealt_combat_damage_by_source":
-        # "target player who was dealt combat damage by ~ this turn" (Hope of
-        # Ghirapur) — a *history*-filtered player target (RULE 115/120.3),
-        # answered from `GameState.combat_damage_to_players_this_turn` rather
-        # than any live board state: by the time this ability is activated
-        # the damage step is long over. Fails closed to no legal targets when
-        # the source hasn't connected this turn, which is exactly right —
-        # RULE 601.2c then makes the ability unactivatable.
-        hit = state.combat_damage_to_players_this_turn.get(
-            getattr(source, "instance_id", None), set()
-        )
-        return [
-            {"player_id": p.id, "name": p.name}
-            for p in state.living_players()
-            if p.id in hit
-        ]
-    if kind == "any":
-        # RULE 115.4: "any target" is a creature, player, planeswalker, or
-        # battle — not just creature/player (MEC-43, Drain Life's own
-        # "or the planeswalker's loyalty" rider text has no legal
-        # planeswalker target to actually apply to without this). Battles
-        # and planeswalkers carry no printed colour identity worth gating
-        # on the same ``_color_ok`` a coloured-source restriction checks
-        # for creatures (no real card restricts "any target" by colour
-        # *and* wants a planeswalker/battle to still qualify), so they skip
-        # that filter rather than being excluded by it.
-        objs = [
-            {"instance_id": o.instance_id, "name": o.name}
-            for o in state.permanents()
-            if o.is_creature and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
-            and _color_ok(spec, o.colors)
-            # PAR-135: "any target that isn't a Dinosaur" — the identity filter reads the creature; a
-            # player/planeswalker/battle is none of those things and stays legal.
-            and (not spec.creature_filter or _creature_matches_filter(o, spec.creature_filter, source, state, trigger_event, controller_id))
-        ]
-        other_permanents = [
-            {"instance_id": o.instance_id, "name": o.name}
-            for o in state.permanents()
-            if (o.is_planeswalker or o.is_battle) and not o.is_creature
-            and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
-        ]
-        players = [{"player_id": p.id, "name": p.name} for p in state.living_players()]
-        return objs + other_permanents + (players if not (spec.color or spec.colors) else [])
-    if kind in ("creature", "permanent", "creature_including_self", "attacking_or_blocking_creature"):
-        # RULE 115.1 / 603.3d: a plain "target creature" may be the ability's own source (RULE 702.165a Backup
-        # says so outright: it enters alone); only a requirement marked "another"/"other" (RULE 109.5) leaves it out.
-        want_creature = kind != "permanent"
-        return [
-            # ``controller_id`` is only ever consumed client-side when
-            # `spec.distinct_controllers` is set (`gameBoardView.js`'s
-            # per-round exclusion) — harmless to always include otherwise.
-            {"instance_id": o.instance_id, "name": o.name, "controller_id": o.controller_id}
-            for o in state.permanents()
-            if (not want_creature or o.is_creature)
-            and (kind != "attacking_or_blocking_creature" or o.attacking or o.blocking is not None)
-            and not _excludes_source(spec, o, source)
-            and _targetable_by(o, source, controller_id, state)
-            and _color_ok(spec, o.colors)
-            and _within_mana_value_ceiling(state, spec.max_mana_value, o)
-            and (spec.min_mana_value is None or o.mana_value >= spec.min_mana_value)
-            and (spec.exact_mana_value is None or o.mana_value == spec.exact_mana_value)
-            and (
-                not spec.creature_filter
-                or _creature_matches_filter(o, spec.creature_filter, source, state, trigger_event, controller_id)
-            )
-        ]
-    if kind == "creature_source_is_blocking":
-        # "{R}, Sacrifice ~: It deals 2 damage to target creature it's
-        # blocking." (Tinder Wall, MEC-40) — a genuine RULE 115 target (RULE
-        # 115.1a still applies, so a hexproof/protected attacker can't be
-        # named even though it's the only creature this Wall is currently
-        # blocking), narrowed to `source.blocking`/`source.additional_
-        # blocking` (RULE 509.1b's multi-block permission's own ids) instead
-        # of the whole battlefield. `_targetable_by` still runs — this is a
-        # target restriction, not a bypass of one.
-        attacker_ids = {i for i in ([source.blocking] if source.blocking else [])}
-        attacker_ids |= set(getattr(source, "additional_blocking", []) or [])
-        return [
-            {"instance_id": o.instance_id, "name": o.name}
-            for o in state.permanents()
-            if o.instance_id in attacker_ids
-            and _targetable_by(o, source, controller_id, state)
-        ]
-    if kind == "creature_blocking_source":
-        # "target creature that's blocking it" (Arc Spitter): the granted
-        # ability's source is the attacker, so select only creatures whose
-        # combat assignment names that attacker.
-        return [
-            {"instance_id": o.instance_id, "name": o.name}
-            for o in state.permanents()
-            if o.is_creature and o.blocking == source.instance_id
-            and _targetable_by(o, source, controller_id, state)
-        ]
-    if kind in ("spell_or_nonland_permanent_you_dont_control", "spell_or_nonland_permanent", "spell_or_permanent"):
-        # PAR-161 (Sudden Setback): ``spell_or_nonland_permanent`` is the same union with no controller restriction.
-        unscoped = kind in ("spell_or_nonland_permanent", "spell_or_permanent")
-        # "Return target spell or nonland permanent an opponent controls to
-        # its owner's hand." (Sink into Stupor) — the union of the plain
-        # ``"spell"`` branch's own options (any spell on the stack; nothing
-        # printed here restricts by spell type/colour/etc, unlike
-        # Misdirection's own ``single_target`` narrowing) and
-        # ``nonland_permanent_you_dont_control``'s options, side by side —
-        # the same two-branches-concatenated idiom ``spell_or_ability``
-        # uses for its own spell+ability union.
-        spells = [
-            {"instance_id": item.obj.instance_id, "name": item.description or item.obj.name}
-            for item in state.stack
-            if item.kind == "spell" and item.obj is not None and item.obj is not source
-        ]
-        permanents = [
-            {"instance_id": o.instance_id, "name": o.name}
-            for o in state.permanents()
-            # RULE 110.4: every nonland permanent qualifies, battles included -- not a re-enumeration of types.
-            if (kind == "spell_or_permanent" or not o.is_land)
-            and (unscoped or o.controller_id not in (None, controller_id))
-            and not _excludes_source(spec, o, source)
-            and _targetable_by(o, source, controller_id, state)
-        ]
-        return spells + permanents
-    if kind in ("permanent_or_suspended_card", "permanent_with_time_counter_or_suspended_card"):
-        # RULE 702.62b: a suspended card is exiled with suspend and a time counter; a battlefield permanent is a normal
-        # RULE 115 target (hexproof / protection apply, an exiled card has none). Only the put-mode kind asks the
-        # permanent for a time counter already.
-        from .suspended_cards import time_counter_pool  # function-scoped: keeps this module's import list unchanged
-
-        return [
-            {"instance_id": o.instance_id, "name": o.name}
-            for o in time_counter_pool(
-                state, permanents_need_counter=kind == "permanent_with_time_counter_or_suspended_card")
-            if (o.zone != Zone.BATTLEFIELD or _targetable_by(o, source, controller_id, state)) and not _excludes_source(spec, o, source)
-        ]
-    if kind == "creature_or_any_graveyard_creature":
-        # RULE 115.1 / 115.4: a battlefield creature (hexproof/protection apply) or a creature card in any graveyard
-        # (never targetable by anything, so no such filtering); each half reads its own existing branch.
-        return [
-            *_legal_targets_for(state, controller_id, replace(spec, kind="creature"), source, trigger_event),
-            *_legal_targets_for(state, controller_id, replace(spec, kind="any_graveyard_creature"), source, trigger_event),
-        ]
-    if kind == "spell_nonland_permanent_or_graveyard_card":
-        spells = [
-            {"instance_id": item.obj.instance_id, "name": item.description or item.obj.name}
-            for item in state.stack
-            if item.kind == "spell" and item.obj is not None and item.obj is not source
-        ]
-        permanents = [
-            {"instance_id": o.instance_id, "name": o.name}
-            for o in state.permanents()
-            if not o.is_land and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
-        ]
-        graveyard = [
-            {"instance_id": o.instance_id, "name": o.name}
-            for p in state.players for o in p.graveyard
-        ]
-        return spells + permanents + graveyard
-    if kind == "spell_or_creature":
-        # "Return target spell or creature to its owner's hand."
-        # (Unsubstantiate, MEC-43) — the same two-branches-concatenated
-        # idiom as ``spell_or_nonland_permanent_you_dont_control`` just
-        # above, narrowed to creatures and with no controller restriction.
-        spells = [
-            {"instance_id": item.obj.instance_id, "name": item.description or item.obj.name}
-            for item in state.stack
-            if item.kind == "spell" and item.obj is not None and item.obj is not source
-        ]
-        creatures = [
-            {"instance_id": o.instance_id, "name": o.name}
-            for o in state.permanents()
-            if o.is_creature and not _excludes_source(spec, o, source) and _targetable_by(o, source, controller_id, state)
-        ]
-        return spells + creatures
-    if kind == "player_other_than_event_player":
-        # The Lord of Pain: "choose another target player" — a living player other than the one the firing event names.
-        excluded = (trigger_event or {}).get("player_id") if trigger_event else None
-        return [
-            {"player_id": p.id, "name": p.name}
-            for p in state.living_players()
-            if p.id != excluded
-        ]
-    if kind == "opponent":
-        # "target opponent" — a living player besides this ability's own
-        # controller. Purely a player list, so it stays a branch; its
-        # ``opponent_or_planeswalker`` sibling, which unions this with a
-        # permanent filter, is a `TARGET_FRAMES` row (``with_opponents``).
-        return [
-            {"player_id": p.id, "name": p.name}
-            for p in state.living_players()
-            if p.id != controller_id
-            and (not spec.active_player_only or p is state.active_player)
-            and (spec.player_relation is None or player_relation_holds(state, controller_id, p, spec.player_relation))
-        ]
-    if kind == "exiled_creature_card":
-        return [{"instance_id": obj.instance_id, "name": obj.name}
-                for player in state.living_players() for obj in player.exile
-                if obj.zone == Zone.EXILE and obj.is_creature and not obj.face_down_in_exile]
-    if kind in _GRAVEYARD_TARGET_KINDS:
-        # RULE 115: a card of some type in some graveyard — the Regrowth/
-        # Reanimate ("your graveyard"), Deathrite Shaman/Virtue of
-        # Persistence ("a graveyard" — any single graveyard, whosever it
-        # is), and Puppeteer Clique ("an opponent's graveyard") families.
-        # A graveyard card is never targetable *by* anything (it isn't a
-        # permanent/spell), so no protection/hexproof filtering applies —
-        # unlike every battlefield-object branch above.
-        prefix, suffix = next(
-            (p, kind[len(p) + 1:]) for p in _GRAVEYARD_SCOPE_PREFIXES if kind.startswith(p + "_")
-        )
-        scope = _GRAVEYARD_SCOPE_PREFIXES[prefix]
-        type_filter = _GRAVEYARD_TYPE_FILTERS[suffix]
-        if scope == "own":
-            try:
-                graveyards = [state.player_by_id(controller_id).graveyard]
-            except KeyError:
-                graveyards = []
-        elif scope == "opponent":
-            graveyards = [p.graveyard for p in state.living_players() if p.id != controller_id]
-        elif scope == "defending":
-            defending = (trigger_event or {}).get("defending_player_id")
-            graveyards = [p.graveyard for p in state.living_players() if p.id == defending]
-        elif scope == "that_player":
-            # "…from **that player's** graveyard" (Zareth San): a `per_player` round's player, else the player the
-            # firing event names (the one just dealt combat damage).
-            that_player = spec.scoped_player_id or trigger_player_antecedent(state, trigger_event)
-            graveyards = [p.graveyard for p in state.living_players() if p.id == that_player]
-        else:  # "any": every player's graveyard, including the controller's own
-            graveyards = [p.graveyard for p in state.living_players()]
-        return [
-            {"instance_id": o.instance_id, "name": o.name}
-            for gy in graveyards
-            for o in gy
-            if type_filter(o)
-            # RULE 205.3 / 702.73: a whole subtype word of the card (a Changeling card in a graveyard has every creature
-            # type), never a substring of another type word.
-            and (not spec.subtype or o.has_subtype(spec.subtype))
-            and not (spec.exclude_legendary and o.card.is_legendary)
-            and _within_mana_value_ceiling(state, spec.max_mana_value, o)
-            and (spec.min_mana_value is None or o.mana_value >= spec.min_mana_value)
-            # "…creature card with mana value X from your graveyard" (Isareth the Awakener, PAR-139).
-            and (spec.exact_mana_value is None or o.mana_value == spec.exact_mana_value)
-            # "return target creature card with power 2 or less from your graveyard" (Alesha,
-            # PAR-143) — the same filter vocabulary a battlefield creature target reads.
-            and (not spec.creature_filter or _creature_matches_filter(o, spec.creature_filter, source, state, trigger_event, controller_id))
-            # "exile target red, white, or black creature card from your
-            # graveyard" (Offspring's Revenge) — the same `_color_ok` colour
-            # narrowing the battlefield-object branches apply (RULE 105).
-            and _color_ok(spec, o.colors)
-            and not _excludes_source(spec, o, source)
-        ]
-    if kind in ("spell", "spell_you_control", "spell_you_dont_control"):
-        items = [
-            item
-            for item in state.stack
-            if item.kind == "spell" and item.obj is not None and item.obj is not source
-        ]
-        # "Copy target instant or sorcery spell you control" (Dual Casting)
-        # and "Return target spell you don't control" (Hullbreaker Horror)
-        # are keyed by `StackItem.controller_id` (RULE 115.4a: whoever put
-        # it on the stack), not the underlying object's controller.  Keep
-        # the two controller-scoped spell kinds in this one structural stack
-        # branch rather than growing a name-dispatch branch for each.
-        items = [
-            item for item in items
-            if (kind != "spell_you_control" or item.controller_id == controller_id)
-            and (kind != "spell_you_dont_control" or item.controller_id != controller_id)
-        ]
-        if spec.spell_filter:
-            card_filter = dict(spec.spell_filter)
-            if card_filter.get("mana_value") == "x":
-                # "counter target spell with mana value X" — the announced {X}, as for `exact_mana_value`.
-                card_filter["mana_value"] = int(getattr(source, "x_paid", 0) or 0)
-            if card_filter.pop("name_from_source", False):
-                # "target spell with the chosen name" (Declaration of Naught): nothing chosen offers nothing.
-                card_filter["name"] = getattr(source, "chosen_card_name", None) or ""
-            if card_filter.pop("single_target", False):
-                items = [item for item in items if len(item.targets) == 1]
-            if card_filter:
-                items = [item for item in items if _spell_matches_filter(item.obj, card_filter, state)]
-        return [
-            {"instance_id": item.obj.instance_id, "name": item.description or item.obj.name}
-            for item in items
-        ]
-    if kind in ("ability", "ability_you_control", "activated_ability", "spell_or_ability"):
-        # `.obj` is `None` for an ability item, so this is keyed by
-        # `StackItem.stack_id` instead — see that field's own docstring
-        # (ENG-26). ``item.source is None`` is the rare hand-built ability
-        # with no bound permanent (`StackItem`'s own docstring); fail closed
-        # on it the same way a spell target fails closed on `item.obj is
-        # None` above, rather than offering an untargetable option.
-        options = [
-            {"stack_id": item.stack_id, "name": item.description or item.source.name}
-            for item in state.stack
-            if item.kind == "ability" and item.source is not None
-            and (kind != "ability_you_control" or item.controller_id == controller_id)
-            and (kind != "activated_ability" or item.category == "activated_ability")
-            and stack_source_matches(item.source, spec.stack_source_filter)
-        ]
-        if kind == "spell_or_ability":
-            # "target spell or ability" (Deflecting Swat) — the plain
-            # ``"spell"`` branch's own options, unfiltered by
-            # ``spell_filter`` since neither real card restricts by spell
-            # type, alongside the ability ones just built.
-            # A `spell_filter` narrows the spell half only ("counter target instant spell, sorcery spell, activated
-            # ability, or triggered ability" — Sister of Silence); the abilities stay offered.
-            options = [
-                {"instance_id": item.obj.instance_id, "name": item.description or item.obj.name}
-                for item in state.stack
-                if item.kind == "spell" and item.obj is not None and item.obj is not source
-                and (not spec.spell_filter or _spell_matches_filter(item.obj, dict(spec.spell_filter), state))
-            ] + options
-        return options
-    return []
+    # ENG-72: every kind is dispatched on its frame (`target_frames.frame_for`), never on its name; a string no frame
+    # describes offers nothing.
+    frame = tf.frame_for(kind)
+    if frame is None:
+        return []
+    return _legal_from_frame(state, controller_id, spec, frame, source, trigger_event)
 
 
 #: The vocabulary `TargetSpec.count_selector` may name. Whitelisted like
@@ -3150,6 +2185,14 @@ def effects_target_specs(effects: Any, *, ability_source: bool = False) -> list[
     return _mark_prior_target_antecedents(specs)
 
 
+def _sole_permanent_scope(kind: str) -> Optional[str]:
+    """The controller scope of a kind whose frame is one battlefield pool; ``None`` for any other frame."""
+    frame = tf.frame_for(kind)
+    if frame is None or len(frame.pools) != 1 or frame.pools[0].object != "permanent":
+        return None
+    return frame.pools[0].scope
+
+
 def _mark_prior_target_antecedents(specs: list[TargetSpec]) -> list[TargetSpec]:
     """Mark dependent requirements backed by the immediately prior target.
 
@@ -3160,19 +2203,15 @@ def _mark_prior_target_antecedents(specs: list[TargetSpec]) -> list[TargetSpec]:
     """
     marked: list[TargetSpec] = []
     for index, spec in enumerate(specs):
-        frame = TARGET_FRAMES.get(spec.kind)
+        scope = _sole_permanent_scope(spec.kind)
         previous = specs[index - 1] if index else None
-        previous_frame = TARGET_FRAMES.get(previous.kind) if previous else None
+        previous_scope = _sole_permanent_scope(previous.kind) if previous else None
         has_antecedent = bool(
-            frame is not None
-            and frame.scope == SCOPE_THAT_PLAYER
+            scope == SCOPE_THAT_PLAYER
             and previous is not None
             and (
                 previous.kind in {"player", "opponent"}
-                or (
-                    previous_frame is not None
-                    and previous_frame.scope in {SCOPE_NOT_YOU, SCOPE_NOT_YOU_STRICT}
-                )
+                or previous_scope in {SCOPE_NOT_YOU, SCOPE_NOT_YOU_STRICT}
             )
         )
         marked.append(replace(spec, prior_target_antecedent=True) if has_antecedent else spec)

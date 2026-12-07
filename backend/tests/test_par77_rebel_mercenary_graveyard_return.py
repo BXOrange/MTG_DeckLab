@@ -3,7 +3,7 @@
 (`handlers._SEARCH_SUBTYPE_WORD`); this extends the identical qualifier to
 the return-from-graveyard-to-battlefield/hand target family
 (`_GRAVEYARD_TYPE_WORD`/`_graveyard_target_kind`), plus the matching engine
-target-kind predicates (`targeting._GRAVEYARD_TYPE_FILTERS`).
+target-kind predicates (`target_frames.GRAVEYARD_CLASSES`).
 
 Ramosian Revivalist: "{6}, {T}: Return target Rebel permanent card with
 mana value 5 or less from your graveyard to the battlefield."

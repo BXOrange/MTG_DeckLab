@@ -432,7 +432,7 @@ _RETURN_TO_HAND_KINDS: frozenset[str] = frozenset(
         "creature", "permanent", "nonland_permanent", "nonland_permanent_you_control", "historic_permanent_you_control", "any", "creature_you_control",
         "land_you_control", "other_creature_you_control",
         # The single-type pools: "return target artifact to its owner's hand" and, plural, "return
-        # X target artifacts …" (`targeting.TARGET_FRAMES`' artifact/enchantment/land).
+        # X target artifacts …" (`target_frames.KIND_FRAMES`' artifact/enchantment/land).
         "artifact", "enchantment", "land",
     }
 )
@@ -948,7 +948,7 @@ def _return_from_graveyard_two_color(m: re.Match[str]) -> Optional[list[EffectSp
 #: graveyard to the battlefield/your hand/its owner's hand" / "put target
 #: [type] card from [scope] graveyard onto the battlefield under its
 #: owner's control" (RULE 701.3, the Regrowth/Reanimate/Deathrite-adjacent
-#: recursion family — see `game/targeting.py`'s `_GRAVEYARD_TARGET_KINDS`
+#: recursion family — see `game/targeting.py`'s `target_frames.GRAVEYARD_KINDS`
 #: for the scope × type vocabulary this claims). Both verb shapes land the
 #: object under its own *owner*'s control — the "steal it for yourself"
 #: shape is `_reanimate_under_your_control` below, a genuinely different

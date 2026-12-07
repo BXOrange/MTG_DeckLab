@@ -18,7 +18,8 @@ from mtg_analyzer.game.binding.core import attach_to_object, bind_from_catalogue
 from mtg_analyzer.parser.oracle.segmenter import segment_line
 from mtg_analyzer.parser.oracle.normalize import normalize
 from mtg_analyzer.game.game_engine import GameEngine
-from mtg_analyzer.game.targeting import TARGET_FRAMES, SCOPE_THAT_PLAYER
+from mtg_analyzer.game.targeting import SCOPE_THAT_PLAYER
+from mtg_analyzer.parser.oracle.target_frames import KIND_FRAMES
 from mtg_analyzer.models.cards.card import Card
 from mtg_analyzer.models.game.events import EventType, GameEvent
 from mtg_analyzer.models.game.game_object import GameObject, Zone
@@ -111,7 +112,7 @@ def test_slot_composes_onto_the_base_kind(phrase, kind):
 def test_every_composed_kind_has_a_that_player_frame():
     # The parser can't import `game/`; this keeps the two tables in step.
     for kind in THAT_PLAYER_TARGET_KINDS.values():
-        assert TARGET_FRAMES[kind].scope == SCOPE_THAT_PLAYER, kind
+        assert [pool.scope for pool in KIND_FRAMES[kind].pools] == [SCOPE_THAT_PLAYER], kind
 
 
 @pytest.mark.parametrize("oracle", [

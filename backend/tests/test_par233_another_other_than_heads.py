@@ -62,9 +62,9 @@ def test_union_targets_that_may_include_the_source_stay_unclaimed_on_a_source_ex
 
 
 def test_permanent_you_control_frame_reads_the_quality_filter():
-    from mtg_analyzer.game.targeting import TARGET_FRAMES
-    assert TARGET_FRAMES["permanent_you_control"].apply_creature_filter
-    assert TARGET_FRAMES["permanent_you_dont_control"].apply_creature_filter
+    from mtg_analyzer.parser.oracle.target_frames import KIND_FRAMES, Q_CREATURE_FILTER
+    assert Q_CREATURE_FILTER in KIND_FRAMES["permanent_you_control"].honours()
+    assert Q_CREATURE_FILTER in KIND_FRAMES["permanent_you_dont_control"].honours()
 
 
 @pytest.mark.parametrize(

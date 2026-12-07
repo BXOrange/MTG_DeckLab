@@ -16,7 +16,7 @@ def _too_evil_to_stay_dead() -> list[AbilitySpec]:
     `unless_flag="teamwork_paid"` cap-drop, just on `ReturnFromGraveyard
     Effect`'s ``graveyard_creature`` target (own graveyard, RULE
     701.3) instead of `ExileEffect`'s battlefield one — `targeting.
-    legal_targets`'s `_GRAVEYARD_TARGET_KINDS` branch reads the very same
+    legal_targets`'s `target_frames.GRAVEYARD_KINDS` branch reads the very same
     `TargetSpec.max_mana_value` field, so no separate wiring was needed
     there.
     """

@@ -168,7 +168,7 @@ _MULTI_TARGET_ROWS: list[tuple[str, str]] = [
     # below since RAW excludes lands, unlike that row.
     (r"target nonland permanents", "nonland_permanent"),
     (r"target permanents", "permanent"),
-    # The single-type pools (`targeting.TARGET_FRAMES`' artifact/enchantment/land): "destroy X
+    # The single-type pools (`target_frames.KIND_FRAMES`' artifact/enchantment/land): "destroy X
     # target artifacts" must not offer a creature or a land.
     (r"target artifacts", "artifact"),
     (r"target enchantments", "enchantment"),
@@ -182,7 +182,7 @@ _MULTI_TARGET_ROWS: list[tuple[str, str]] = [
 #: them would claim a narrower pool than the engine offers — they stay unclaimed.
 MULTI_TARGET_SCOPE_TAIL = r" (?:your opponents control|an opponent controls|you don'?t control|you control)"
 #: "…each of up to 2 target creatures **you control**" — the plural mirror of the singular
-#: `<kind>_you_control` pools (`targeting.TARGET_FRAMES`' ``SCOPE_YOU``).
+#: `<kind>_you_control` pools (`target_frames.KIND_FRAMES`' ``SCOPE_YOU``).
 MULTI_TARGET_YOU_KINDS: dict[str, str] = {
     "land": "land_you_control",
     "creature": "creature_you_control", "permanent": "permanent_you_control",
@@ -922,13 +922,13 @@ GRAVEYARD_TYPE_WORD = (
     # non-Doctor permanent card.
     r"artifact creature|creature and/or spacecraft|spacecraft|non-doctor permanent|"
     # PAR-281: "target nonland / historic / legendary creature card from your graveyard" (Secret Salvage, Rona,
-    # The Kenriths' Royal Funeral); each word has a `targeting._GRAVEYARD_TYPE_FILTERS` predicate.
+    # The Kenriths' Royal Funeral); each word has a `target_frames.GRAVEYARD_CLASSES` predicate.
     r"nonland|historic|legendary creature"
 )
 #: A graveyard clause's *scope* — whose graveyard — "your"/"a" (any single
 #: graveyard)/"an opponent's" (longest-alternative-first, same reason).
 GRAVEYARD_SCOPE_WORD = r"an opponent'?s|your|a"
-#: Scope word → `targeting._GRAVEYARD_SCOPE_PREFIXES` key.
+#: Scope word → `target_frames.GRAVEYARD_SCOPE_PREFIXES` key.
 _GRAVEYARD_SCOPE_KIND: dict[str, str] = {
     "your": "graveyard", "a": "any_graveyard", "an opponents": "opponent_graveyard",
     "defending players": "defending_graveyard", "that players": "that_player_graveyard",
@@ -937,7 +937,7 @@ _GRAVEYARD_SCOPE_KIND: dict[str, str] = {
 
 def graveyard_target_kind(type_word: Optional[str], scope_word: str) -> Optional[str]:
     """A graveyard clause's ``(type_word, scope_word)`` → engine
-    ``target_kind`` string (`game/targeting.py`'s `_GRAVEYARD_TARGET_KINDS`),
+    ``target_kind`` string (`game/targeting.py`'s `target_frames.GRAVEYARD_KINDS`),
     or ``None`` if either half isn't one of the recognised shapes."""
     scope_key = _GRAVEYARD_SCOPE_KIND.get(re.sub(r"'", "", scope_word.strip().lower()))
     if scope_key is None:
@@ -955,12 +955,12 @@ def graveyard_target_kind(type_word: Optional[str], scope_word: str) -> Optional
         "aura and/or equipment": "aura_or_equipment",
         "aura or equipment": "aura_or_equipment",
         "noncreature, nonland": "noncreature_nonland",
-        # PAR-285: "noncreature artifact card" (Salvaging Station): `targeting._GRAVEYARD_TYPE_FILTERS`.
+        # PAR-285: "noncreature artifact card" (Salvaging Station): `target_frames.GRAVEYARD_CLASSES`.
         "noncreature artifact": "noncreature_artifact",
         "instant": "instant",
         "zombie": "zombie_card",
         "creature or battle": "creature_or_battle",
-        # PAR-285: "creature or land card" (Pulse of Murasa, Awaken the Honored Dead): `targeting._GRAVEYARD_TYPE_FILTERS`.
+        # PAR-285: "creature or land card" (Pulse of Murasa, Awaken the Honored Dead): `target_frames.GRAVEYARD_CLASSES`.
         "creature or land": "creature_or_land",
         # PAR-251: Vehicle cards are artifacts, not creature cards, in a graveyard (RULE 301.7), so the union is its own kind.
         "creature or vehicle": "creature_or_vehicle",

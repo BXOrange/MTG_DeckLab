@@ -411,7 +411,7 @@ _TARGET_ROWS: list[tuple[str, str]] = [
     # PAR-104: "target artifact, enchantment, or creature [with flying]" (Mutant Chain Reaction, Spider Food, Broken
     # Wings, Exorcise, Vivien Reid, …) — the three-type union in any printed order, with the dedicated pool the engine
     # already has rather than the broad ``"permanent"`` the N-way row below would pick (which also offers lands). A
-    # trailing quality narrows only its creature members (`TargetFrame.creature_filter_creatures_only`).
+    # trailing quality narrows only its creature members (`target_frames.Q_CREATURE_FILTER_CREATURES`).
     (r"target (?:artifact, enchantment,? or creature|artifact, creature,? or enchantment|"
      r"enchantment, artifact,? or creature|enchantment, creature,? or artifact|"
      r"creature, artifact,? or enchantment|creature, enchantment,? or artifact)",
@@ -664,7 +664,7 @@ TARGET_QUALITY_TAIL = (
     rf"|{_ISNT_A_TAIL}"
     rf"|{_STAT_BOUND_TAIL})"
 )
-#: The pools whose `targeting.TargetFrame` applies ``creature_filter`` — the only kinds a quality
+#: The pools whose `target_frames.Pool` applies ``creature_filter`` — the only kinds a quality
 #: may narrow (any other would carry a filter nothing reads).
 _QUALITY_TARGET_KINDS = frozenset({
     "creature", "creature_you_control", "other_creature_you_control",
@@ -885,7 +885,7 @@ def subtype_count_selector(word: str) -> Optional[dict[str, Any]]:
 
 
 #: PAR-128: a target kind → the same pool scoped to permanents you don't
-#: control (`targeting.TARGET_FRAMES`' ``SCOPE_NOT_YOU`` over that kind's type
+#: control (`target_frames.KIND_FRAMES`' ``SCOPE_NOT_YOU`` over that kind's type
 #: pool; `tests/test_par128_target_scope.py` keeps the two in step — this
 #: module can't import `game/`). A kind missing here has no scoped engine
 #: kind, so its scoped phrase stays unclaimed.
@@ -904,7 +904,7 @@ NOT_YOU_TARGET_KINDS: dict[str, str] = {
     "creature_or_planeswalker": "creature_or_planeswalker_you_dont_control",
     "planeswalker": "planeswalker_you_dont_control",
 }
-#: Batch 4: a target kind → the same pool scoped to permanents you control (`targeting.TARGET_FRAMES`'
+#: Batch 4: a target kind → the same pool scoped to permanents you control (`target_frames.KIND_FRAMES`'
 #: ``SCOPE_YOU`` over that kind's pool; `tests/test_par102_...`-style sync test in `test_batch4_token_copy`).
 YOU_TARGET_KINDS: dict[str, str] = {
     "token": "token_you_control",
@@ -916,7 +916,7 @@ YOU_TARGET_KINDS: dict[str, str] = {
     "creature_or_planeswalker": "targetable_creature_or_planeswalker_you_control",
 }
 #: PAR-130: a target kind → the same pool scoped to "that player"
-#: (`targeting.TARGET_FRAMES`' ``SCOPE_THAT_PLAYER`` rows). Same contract as
+#: (`target_frames.KIND_FRAMES`' ``SCOPE_THAT_PLAYER`` rows). Same contract as
 #: `NOT_YOU_TARGET_KINDS`: a kind missing here stays unclaimed.
 THAT_PLAYER_TARGET_KINDS: dict[str, str] = {
     base: f"{base}_that_player_controls" for base in (

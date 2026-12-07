@@ -78,7 +78,7 @@ _TYPE_WORDS = frozenset({'creature', 'artifact', 'enchantment', 'land', 'planesw
 #: grammar has no such controller, so the operand strips the tail and carries this marker; `resolve_target_kind` scopes
 #: the pool and `gate` insists that a head names that player.
 THAT_PLAYER_CONTROLLER = 'that_player'
-#: The "that player" pools whose `targeting.TargetFrame` applies the operand's quality filter (a pool without
+#: The "that player" pools whose `target_frames.Pool` applies the operand's quality filter (a pool without
 #: ``apply_creature_filter`` would silently drop "tapped" and the like).
 _THAT_PLAYER_FILTERED_KINDS = frozenset({
     'creature_that_player_controls', 'permanent_that_player_controls', 'nonland_permanent_that_player_controls',

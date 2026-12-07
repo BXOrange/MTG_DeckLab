@@ -9,7 +9,7 @@ def _groundskeeper() -> list[AbilitySpec]:
 
     — PLAY-ALL Step 2 (World Shaper). The parser's own `return_from_graveyard`
     shape for "target land card", narrowed with the new graveyard target kind
-    ``graveyard_basic_land`` (a `_GRAVEYARD_TYPE_FILTERS` suffix — "basic" in the
+    ``graveyard_basic_land`` (a `target_frames.GRAVEYARD_CLASSES` suffix — "basic" in the
     printed type line).
     """
     return [

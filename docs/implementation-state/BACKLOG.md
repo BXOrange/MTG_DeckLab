@@ -262,6 +262,15 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
+- **BUG-96 · "Lander" counts as a land: `is_land` is a substring test.** RULE 205.2a: "land" is a card-type word,
+  but `services/scryfall_client.py:257` sets `is_land="Land" in type_line`, and the back-face builders in
+  `models/cards/card.py` (lines 445, 500) use `"land" in btl.lower()`. Lander Rizzi ("Legendary Artifact
+  Creature — Lander Rogue") is a land in the cache, and so is any card or token whose subtype contains "land"
+  (the Lander token is "Token Artifact — Lander"; 21 cards create one). `game/effects/life_sacrifice.py:1633`
+  repeats the substring test on `type_line`. The cached blob stores `is_land`, so `Card.from_dict` (line 959)
+  carries the wrong flag forward: derive it from the type-line words (the type part before the dash) on import
+  and on load, fix the effect check, and test Lander Rizzi, a Lander token, a Land Creature and a back-face land.
+  Found by ENG-72 M2 (its graveyard `nonland_permanent` frame reads `is_land`).
 ## REL — Release & deployment
 
 - **REL-1 · Hash-pinned dependency lock.** `requirements.txt` has only `>=` bounds;

@@ -523,7 +523,7 @@ build, check it by hand until that ticket lands; afterwards the ticket enforces 
    subtypes; ENG-70 extends it to every category.
 4. **Targets as structure.** A new target is expressed as a frame: object class or
    card types, zone, controller or owner scope, qualifiers. Until ENG-72 lands, a new
-   `TargetSpec.kind` string needs a `TARGET_FRAMES` row; afterwards no new kind
+   `TargetSpec.kind` string needs a `target_frames.KIND_FRAMES` row; afterwards no new kind
    strings are added.
 5. **Rows.** Widen a shared axis before adding a handler row (the `extend-parser`
    handler recipe, "Decompose into atomic grammar units"). Every

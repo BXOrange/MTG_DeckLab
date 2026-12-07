@@ -1,6 +1,6 @@
 """BUG-87 / RULE 115.1 + 601.2c: a target frame offers only objects that meet every bound its spec carries.
 
-`TargetFrame`s without the matching ``apply_*`` flag used to drop a parsed mana-value / colour / quality bound silently
+Frames whose pools do not honour a qualifier used to drop a parsed mana-value / colour / quality bound silently
 (Annex Sentry's "mana value 3 or less" offered any artifact or creature). `targeting.unhonoured_qualifiers` names the
 bounds a frame ignores; the full-cache sweep below proves no covered card binds a target the frame would not bound."""
 import pytest
@@ -64,7 +64,7 @@ def test_unhonoured_qualifiers_names_a_frame_that_ignores_a_bound():
     # A frame without the flag is reported, so the sweep below fails instead of an unbounded target slipping through.
     spec = TargetSpec(kind="artifact_enchantment_or_tapped_creature_you_dont_control", max_mana_value=3)
     assert unhonoured_qualifiers(spec) == ("max_mana_value",)
-    assert unhonoured_qualifiers(TargetSpec(kind="graveyard_creature", max_mana_value=3)) == ()  # no frame: own branch
+    assert unhonoured_qualifiers(TargetSpec(kind="graveyard_creature", max_mana_value=3)) == ()  # the graveyard pool honours it
 
 
 #: Binding every covered card that names a target takes minutes; the suite's 20s default would cut it off.

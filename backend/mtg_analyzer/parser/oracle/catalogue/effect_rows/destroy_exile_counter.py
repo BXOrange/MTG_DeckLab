@@ -264,7 +264,7 @@ _exile_creature_filter = _quality_filter_builder("exile")
 #: PAR-104: "destroy|exile [up to 1] target artifact, enchantment, or creature with flying / power 4 or greater"
 #: (Mutant Chain Reaction, Spider Food, Broken Wings, Return to the Earth, Shoot Down, Exorcise, Make Your Move,
 #: Vivien Reid's -3, …) — the three-type pool with the quality on its *creature* members only
-#: (`TargetFrame.creature_filter_creatures_only`: an artifact or enchantment needs no flying).
+#: (`target_frames.Q_CREATURE_FILTER_CREATURES`: an artifact or enchantment needs no flying).
 _ARTIFACT_ENCHANTMENT_OR_CREATURE_FILTER_RE = compile_clause(
     rf"(?P<verb>destroy|exile) (?P<up_to>up to 1 )?target artifact, enchantment, or creature {CREATURE_FILTER_SUFFIX}"
 )

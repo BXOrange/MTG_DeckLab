@@ -11,7 +11,7 @@ new ``zones`` param (Kunoros, Hound of Athreos — "graveyards", no
 `reveal_hand_choose_discard`'s new ``max_mana_value``/trailing ``lose_life``
 riders (Inquisition of Kozilek/Thoughtseize).
 
-Hand-authored, new/widened primitives: `targeting._GRAVEYARD_TYPE_FILTERS`'s
+Hand-authored, new/widened primitives: `target_frames.GRAVEYARD_CLASSES`'s
 ``artifact_or_creature`` combined filter (Beacon of Unrest);
 `GrantUntilEffect`'s ``duration="rest_of_game"``/``previous_subject`` combo
 applied to `type_change`/`color_change` (Rise from the Grave/Chainer,

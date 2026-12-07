@@ -16,7 +16,7 @@ def _takenuma_abandoned_mire() -> list[AbilitySpec]:
     or planeswalker card from your graveyard to your hand" is untargeted
     RAW (no "target"), but reuses `ReturnFromGraveyardEffect`'s own new
     `graveyard_creature_or_planeswalker` kind (`targeting.py`'s
-    `_GRAVEYARD_TYPE_FILTERS`) as a targeted choice instead — the same
+    `target_frames.GRAVEYARD_CLASSES`) as a targeted choice instead — the same
     targeted-vs-untargeted-choice simplification this engine's whole
     Regrowth-adjacent recursion family already makes.
     """

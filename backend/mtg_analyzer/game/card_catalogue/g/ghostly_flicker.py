@@ -11,7 +11,7 @@ def _ghostly_flicker() -> list[AbilitySpec]:
     — PLAY-ALL Step 2 (Wick Snail Boom). Cloudshift's `blink`
     (``under_your_control``) with ``target_count: 2`` over the new
     ``artifact_creature_or_land_you_control`` target frame
-    (`targeting.TARGET_FRAMES`: whitelist, German label, a three-type
+    (`target_frames.KIND_FRAMES`: whitelist, German label, a three-type
     predicate). The two targets are distinct, as RULE 115.3 requires of two
     "target" words in one instruction.
     """

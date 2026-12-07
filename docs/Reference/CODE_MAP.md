@@ -29,7 +29,7 @@ Task → entry point. Load when you do not know where a behaviour lives.
 | Payments, votes, object selections, variants and miscellaneous rules operations | `game/rules/misc_mixin.py` composes focused topic mixins; [engine mechanic notes](ENGINE_MECHANICS_NOTES.md#rules-subsystem-navigation) maps responsibilities to modules |
 | What an effect type/engine method *is* (instruction/fusion/alias/…) | `backend/mtg_analyzer/game/isa.py`, `scripts/isa_report.py --registry` |
 | Which operations the corpus actually uses, and their argument frames | `scripts/isa_report.py --corpus` (re-derives `13_` §5.6b from the ledger) |
-| What a `TargetSpec.kind` decomposes into (types × scope × filters) | `game/targeting.py`'s `TARGET_FRAMES` |
+| What a `TargetSpec.kind` decomposes into (pools: zone × types × scope × honoured qualifiers) | `parser/oracle/target_frames.py` (`KIND_FRAMES`, pure data); the interpreter is `game/targeting.py`'s `_legal_from_frame` |
 | Mana abilities with “Activate only if …” (Mox Opal / Metalcraft) | `game/mana_abilities.py` parses the shared activation condition and gates production options; `engine/activation_mixin.py` rechecks it during cost validation, including mana abilities and auto-tap |
 | On-disk paths / env-var config | `backend/mtg_analyzer/config.py` |
 | Goldfish UI | `frontend/src/js/goldfishView.js` |

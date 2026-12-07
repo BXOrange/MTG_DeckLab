@@ -8,7 +8,7 @@ because one list had been widened and the other hadn't. Now:
 
 * `TARGET` accepts the scope tail after any row and `resolve_target_kind`
   composes it onto the row's kind (`NOT_YOU_TARGET_KINDS`), mirroring
-  `targeting.TARGET_FRAMES`' ``SCOPE_NOT_YOU`` over the same type pool.
+  `target_frames.KIND_FRAMES`' ``SCOPE_NOT_YOU`` over the same type pool.
 * `target_kind_allowed` reads a verb's whitelist through `SCOPED_TARGET_BASE`:
   a scoped kind (or a type union) is a narrowing of its base, so a verb that
   takes the base takes it.
@@ -32,6 +32,7 @@ from mtg_analyzer.parser.oracle.catalogue.subgrammars import (
     resolve_target_kind,
     target_kind_allowed,
 )
+from mtg_analyzer.parser.oracle import target_frames
 from mtg_analyzer.parser.oracle.segmenter import parse_effect_body
 
 
@@ -97,11 +98,10 @@ def test_a_state_qualifier_survives_the_scope_tail():
 @pytest.mark.parametrize("base, scoped", sorted(NOT_YOU_TARGET_KINDS.items()))
 def test_not_you_kinds_are_real_engine_frames_over_the_same_pool(base, scoped):
     assert scoped in targeting.ALLOWED_TARGET_KINDS
-    frame = targeting.TARGET_FRAMES[scoped]
-    assert frame.scope in (targeting.SCOPE_NOT_YOU, targeting.SCOPE_NOT_YOU_STRICT)
-    base_frame = targeting.TARGET_FRAMES.get(base)
-    expected_pool = base_frame.types if base_frame is not None else base
-    assert frame.types == expected_pool
+    [pool] = target_frames.KIND_FRAMES[scoped].pools
+    assert pool.scope in (targeting.SCOPE_NOT_YOU, targeting.SCOPE_NOT_YOU_STRICT)
+    [base_pool] = target_frames.frame_for(base).pools
+    assert pool.terms == base_pool.terms
 
 
 def test_every_scoped_base_is_a_real_kind():
@@ -293,8 +293,8 @@ def test_source_excluded_kinds_really_exclude_the_source():
     # kind the parser also reads "another target <X>" down to excludes it through the clause's `excludes_source`
     # marker (see `test_another_target_plain_kind_is_marked`), not through its frame.
     for kind in OTHER_TARGET_KINDS.values():
-        frame = targeting.TARGET_FRAMES.get(kind)
-        assert frame is not None and frame.exclude_source, kind
+        frame = target_frames.frame_for(kind)
+        assert frame is not None and all(pool.exclude_source for pool in frame.pools), kind
 
 
 def test_another_target_plain_kind_is_marked():

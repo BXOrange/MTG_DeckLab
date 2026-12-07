@@ -285,7 +285,7 @@ def announces_creature_target(specs: list[EffectSpec]) -> bool:
     token that's a copy of **that card**.") is recognized by prefix rather
     than an enumerated set: this module has no `game/` import (the front-end
     security boundary), so it can't pull `game/targeting.py`'s
-    `_GRAVEYARD_TARGET_KINDS` frozenset directly, and the prefix is the same
+    `target_frames.GRAVEYARD_KINDS` frozenset directly, and the prefix is the same
     one `catalogue.effect_rows.shared.graveyard_target_kind` builds every such kind
     from.
     """

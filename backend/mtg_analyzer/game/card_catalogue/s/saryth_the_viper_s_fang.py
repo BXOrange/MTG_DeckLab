@@ -13,7 +13,7 @@ def _saryth_the_vipers_fang() -> list[AbilitySpec]:
     claims, reproduced verbatim (a registered card never falls back to the
     parser). The activated untap is `tap` with ``untap=True`` on the new
     ``another_creature_or_land_you_control`` target frame
-    (`targeting.TARGET_FRAMES`) — "another" keeps Saryth itself out of the
+    (`target_frames.KIND_FRAMES`) — "another" keeps Saryth itself out of the
     pool, unlike `creature_or_land_you_control` (Vengeant Earth).
     """
     return [
