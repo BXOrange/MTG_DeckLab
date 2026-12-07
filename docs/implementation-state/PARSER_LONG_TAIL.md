@@ -14,7 +14,7 @@ PAR-12. Parser recognition alone is not proof of gameplay support.
 
 ## Where coverage stands
 
-Measured on 2026-12-07 at PARSER_VERSION 1167 (`coverage_report.py --no-db`),
+Measured on 2026-12-07 at PARSER_VERSION 1168 (`coverage_report.py --no-db`),
 including hand-authored cards, coverage is **27,717 / 35,444 (78.2%)**.
 Commander-legal coverage is **27,159 / 32,595 (83.3%)**.
 

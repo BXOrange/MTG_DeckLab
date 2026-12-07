@@ -677,8 +677,11 @@ def resolve_keyword(slug: str) -> Optional[KeywordDef]:
 
 
 def _clause_for(text: str, display: str) -> str:
-    """The oracle line the keyword appears on, for the spec's provenance."""
-    pattern = re.compile(r"\b" + re.escape(display), re.I)
+    """The oracle line the keyword appears on, for the spec's provenance.
+
+    BUG-93: the keyword is a whole word. "equip" must not match "Equipped creature gets ..." (nor "overload" the
+    word "overloaded"), or a keyword refusal lands on, and unclaims, an unrelated line."""
+    pattern = re.compile(r"\b" + re.escape(display) + r"(?![A-Za-z])", re.I)
     for line in text.splitlines():
         if pattern.search(line):
             return line.strip()

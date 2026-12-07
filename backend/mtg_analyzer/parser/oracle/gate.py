@@ -89,7 +89,7 @@ _ATTACH_KEYWORDS = frozenset({"equip", "fortify", "reconfigure"})
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1167"
+PARSER_VERSION = "1168"
 
 
 def parser_source_hash() -> str:
@@ -2861,24 +2861,31 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
 
     # BUG-1: an attach keyword whose cost the parser could not carry binds no ability (`_keyword_activated_ability` refuses a cost-less
     # equip), so the card would be MODELED with its equip silently missing. Keep the claim and the binder in agreement.
+    def _unclaim_keyword_line(kw_spec: AbilitySpec) -> None:
+        """BUG-93: a refused keyword leaves its own printed line unclaimed, in the normalized form every other line uses
+        (the raw line would list the same clause twice, once per case)."""
+        line = normalize(kw_spec.raw_text, getattr(card, "name", None), getattr(card, "keywords", None))
+        if line not in unclaimed:
+            unclaimed.append(line)
+
     for kw_spec in keyword_specs:
         kw = kw_spec.keyword or {}
         if spec_subtype_violations(kw_spec):  # BUG-92: "protection from <quality>" nothing can judge claims no protection
             all_claimed = False
-            unclaimed.append(kw_spec.raw_text)
+            _unclaim_keyword_line(kw_spec)
         # Scryfall lists a DFC's keywords across both faces; only a keyword printed on this face's own text must bind.
         if kw.get("name") in _ATTACH_KEYWORDS and not kw.get("cost") and re.search(
             rf"\b{kw['name']}\b", raw, re.IGNORECASE
         ):
             all_claimed = False
-            unclaimed.append(kw_spec.raw_text)
+            _unclaim_keyword_line(kw_spec)
         # RULE 702.185a: Warp cannot work without the complete alternative
         # cost. Do not claim an unsupported native cost as a bare keyword.
         if kw.get("name") == "warp" and not kw.get("cost") and re.search(
             r"^warp\b", raw, re.IGNORECASE | re.MULTILINE
         ):
             all_claimed = False
-            unclaimed.append(kw_spec.raw_text)
+            _unclaim_keyword_line(kw_spec)
 
     _restore_printed_token_names(effect_specs, raw)
     return ParseResult(
