@@ -79,6 +79,14 @@ EQUIP_ONCE_EACH_TURN_RE = re.compile(rf"^equip\s+{_COST_RUN}\.\s*activate only o
 CREW_ONCE_EACH_TURN_RE = re.compile(r"^crew\s+\d+\.\s*activate only once each turn\.?(?:\s*\([^)]*\))?\s*$", re.I | re.M)
 
 
+#: RULE 702.6a/702.6e (BUG-94): a printed "Equip <quality> {N}" line ("Equip Knight {1}", "Equip legendary creature {1}") is its own
+#: restricted equip ability, bound by the segmenter; only a line whose cost follows the keyword directly is the plain keyword.
+EQUIP_QUALIFIED_LINE_RE = re.compile(
+    rf"^equip\s+(?!abilities\b|costs?\b)(?P<quality>[^\n{{\u2014\u2013.-]*?[^\s{{])\s+(?P<cost>{_COST_RUN})\s*\.?(?:\s*\(.*)?$", re.I | re.M
+)
+#: The plain keyword line: "Equip {N}", a dash cost, or "Equip {N}. Activate only once each turn."
+EQUIP_PLAIN_LINE_RE = re.compile(r"^equip\s*(?:\{|[\u2014\u2013-])", re.I | re.M)
+
 #: RULE 702.6a: "Equip—<cost>[. Activate only once each turn.]" -- a cost with no mana symbol leading it ("Sacrifice a creature",
 #: "Pay 3 life", "{2}, Pay 2 life"). The mana-only `equip` regex below would read a stray "{3}" out of "Pay {3} or discard a card".
 EQUIP_DASH_COST_RE = re.compile(
@@ -214,7 +222,7 @@ _SPECIAL_REGEX: dict[str, re.Pattern[str]] = {
     # BUG-1: "Equip abilities you activate … cost {1} less" (Bladehold War-Whip) is a static, not the keyword line — without the
     # ``abilities`` exclusion the gap ran on into that line's discount and stamped {1} as the card's equip cost.
     "equip": re.compile(
-        rf"\bEquip\b(?!\s+(?:commander|legendary creature|abilities|planeswalker)\b){_GAP}(?P<cost>{_COST_RUN})", re.I,
+        rf"\bEquip\b(?!\s+[A-Za-z]){_GAP}(?P<cost>{_COST_RUN})", re.I,
     ),
 }
 
@@ -688,6 +696,12 @@ def _clause_for(text: str, display: str) -> str:
     return display
 
 
+def _equip_plain_line(text: str) -> str:
+    """The plain "Equip {N}" line (not a qualified sibling such as "Equip Knight {1}"), for the keyword spec's provenance."""
+    match = EQUIP_PLAIN_LINE_RE.search(text)
+    return text[match.start():].split("\n", 1)[0].strip() if match else _clause_for(text, "Equip")
+
+
 #: Reminder text inside a keyword line ("Cascade, cascade (When you cast …)").
 _REMINDER_RE = re.compile(r"\([^)]*\)")
 
@@ -865,6 +879,10 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
         kdef = _resolve(slug)
         if kdef is None:  # unknown keyword — skip, never guess (fail-closed)
             continue
+        if kdef.slug == "equip" and EQUIP_QUALIFIED_LINE_RE.search(text) and not EQUIP_PLAIN_LINE_RE.search(text):
+            # RULE 702.6e (BUG-94): every printed Equip line is qualified (Excalibur), so there is no plain equip ability to
+            # bind; each qualified line is its own restricted activated ability (`segmenter.line_rows_triggers`).
+            continue
         # A landwalk variant ("Islandwalk") carries its land type in the slug.
         forced_quality = (
             slug[:-4]
@@ -942,7 +960,7 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
         spec = AbilitySpec(
             ability_kind="keyword",
             keyword=param,
-            raw_text=_clause_for(text, kdef.display),
+            raw_text=_equip_plain_line(text) if kdef.slug == "equip" else _clause_for(text, kdef.display),
             parser=ParserProvenance(version="1", source=f"rule:{kdef.rule}"),
         )
         try:

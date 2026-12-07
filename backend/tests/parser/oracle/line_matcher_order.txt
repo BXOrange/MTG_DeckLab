@@ -1,6 +1,7 @@
 neither_day_nor_night
 kw_labeled
 equip_dash
+equip_qualified
 equip_once_each_turn
 suspended_card_trigger
 etb_and_cast

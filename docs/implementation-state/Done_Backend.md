@@ -7398,6 +7398,22 @@ Not ticketed (PLAY-ALL Step 1). The plan called it "cycles through `register_fam
   once (`_unclaim_keyword_line`). Zero coverage change: the five cards stay UNMODELED for their real open
   clause (restricted or non-mana equip, warp from graveyard, overload), now reported correctly. A full-pool
   sweep found no other raw-case copy of a printed line in `unclaimed`. Tests: `tests/test_bug93_keyword_clause.py`.
+- **BUG-94 (PARSER_VERSION 1169): qualified equips are their own abilities.** The plain `equip` regex let its gap
+  swallow a qualifier ("Knight", "legendary creature"), and the segmenter treated "Equip <quality> {N}" as a bare
+  keyword line, so MODELED cards dropped the qualified equip (Brotherhood Regalia) or kept only its cost and lost
+  the plain one (Steelclaw Lance). Each qualified line is now an activated `attach{target_kind:
+  creature_you_control, creature_filter}` with `cost{text, sorcery_speed_only, attach_kind: equip}` (RULE 702.6a,
+  702.6e; the Wrecking Ball Arm shape) beside the keyword's plain equip
+  (`segmenter.line_rows_triggers.line_equip_qualified`, `keywords.EQUIP_QUALIFIED_LINE_RE`). Qualifiers map onto
+  existing `combat.matches_object_filter` keys only: legendary creature → `legendary`, creature token → `token`,
+  commander → `is_commander`, creature types through `subtype_forms.subtype_set` (`subtype` / `subtype_any`);
+  any other word ("worthy", "planeswalker") leaves the line unclaimed. Fixed on 14 MODELED cards (Brotherhood
+  Regalia, Steelclaw Lance, Wizard's Staff, Pirate Hat, Lothlórien Blade, Dúnedain Blade, Veteran's Powerblade,
+  Ceremonial Groundbreaker, Team Pennant, Thinking Cap, Hulkbuster Armor, Bilbo's Ring, Unstable Molecule Suit,
+  and the hand-authored Blackblade Reforged, whose legendary equip had been dropped as a simplification); newly
+  MODELED: Excalibur, Sword of Eden and Robe of the Archmagi; 0 withdrawn. Mjölnir, Hammer of Thor stays open
+  ("worthy" plus other clauses). Model counts unchanged (808 effect types, 788 param keys, 1,081 handler rows; the
+  new matcher is a segmenter line row). Tests: `tests/test_bug94_qualified_equip.py` (26, executed equips).
 
 ### PAR-82: Quoted Static Grants — historical scope (PARSER_VERSION 397)
 

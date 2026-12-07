@@ -104,8 +104,11 @@ class TestCostKeywords:
         assert specs[0].keyword == {"name": "ward", "cost": "{2}"}
 
     def test_equip_skips_a_qualifier_before_the_cost(self):
-        specs = parse_keywords(_card(["Equip"], "Equip Bird {2}"))
-        assert specs[0].keyword == {"name": "equip", "cost": "{2}"}
+        # BUG-94: a qualified line is its own restricted ability (segmenter); the plain keyword reads the plain line's cost.
+        specs = parse_keywords(_card(["Equip"], "Equip Bird {2}\nEquip {3}"))
+        assert specs[0].keyword == {"name": "equip", "cost": "{3}"}
+        assert specs[0].raw_text == "Equip {3}"
+        assert parse_keywords(_card(["Equip"], "Equip Bird {2}")) == []
 
     def test_escape_reads_cost_after_the_dash(self):
         # The full clause is captured (not just the mana pips) — the

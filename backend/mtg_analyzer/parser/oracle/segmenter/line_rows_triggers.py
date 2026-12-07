@@ -8,7 +8,8 @@ from typing import Any, Optional
 from ..catalogue.cost_text import scan_cost_text
 from ..catalogue.spell_phrase import parse_spell_phrase
 from ..catalogue.effect_rows.draw_discard_cast import CYCLING_XX_TOKEN_RE, cycling_xx_token
-from ..catalogue.keywords import EQUIP_DASH_COST_RE, EQUIP_ONCE_EACH_TURN_RE
+from ..catalogue.keywords import EQUIP_DASH_COST_RE, EQUIP_ONCE_EACH_TURN_RE, EQUIP_QUALIFIED_LINE_RE
+from ..subtype_forms import subtype_set
 from ..spec import AbilitySpec, EffectSpec, ParserProvenance
 from .segment_types import Segment
 from .optional_peel import peel_optional
@@ -106,6 +107,51 @@ def line_equip_dash(ctx: LineContext) -> Optional[Segment]:
             return Segment(raw=raw, claimed=True, keyword_line=True)
         return Segment(raw=raw, claimed=False)
     return None
+
+
+# BUG-94 (RULE 702.6a, 702.6e): "Equip <quality> {N}" is a second Equip ability that may only attach to a creature that has the quality,
+# beside the plain "Equip {M}" (the keyword's). Only a quality the creature filter can judge is claimed: a card type word, a subtype (or a list
+# of them, via the subtype vocabulary), "creature token" or "commander"; any other word ("worthy", "planeswalker") leaves the line unclaimed.
+_EQUIP_QUALITY_FILTERS: dict[str, dict[str, Any]] = {
+    "legendary creature": {"legendary": True},
+    "creature token": {"token": True},
+    "commander": {"is_commander": True},
+}
+_EQUIP_QUALITY_SEPARATOR_RE = re.compile(r",\s*(?:or\s+)?|\s+or\s+", re.I)
+
+
+def equip_quality_filter(quality: str) -> Optional[dict[str, Any]]:
+    """The `creature_filter` an "Equip <quality> {N}" line restricts its attach target to, or ``None`` when the quality is no
+    word the filter vocabulary judges (the line then stays unclaimed)."""
+    wanted = quality.strip().lower()
+    if wanted in _EQUIP_QUALITY_FILTERS:
+        return dict(_EQUIP_QUALITY_FILTERS[wanted])
+    subtypes: list[str] = []
+    for word in _EQUIP_QUALITY_SEPARATOR_RE.split(wanted):
+        members = subtype_set(word)
+        if members is None:
+            return None
+        subtypes.extend(m for m in members if m not in subtypes)
+    if not subtypes:
+        return None
+    return {"subtype": subtypes[0]} if len(subtypes) == 1 else {"subtype_any": subtypes}
+
+
+def line_equip_qualified(ctx: LineContext) -> Optional[Segment]:
+    raw = ctx.raw
+    match = EQUIP_QUALIFIED_LINE_RE.fullmatch(raw.strip())
+    if match is None:
+        return None
+    creature_filter = equip_quality_filter(match.group("quality"))
+    if creature_filter is None:
+        return Segment(raw=raw, claimed=False)
+    spec = AbilitySpec(
+        "activated",
+        [EffectSpec("attach", {"target_kind": "creature_you_control", "creature_filter": creature_filter})],
+        cost={"text": re.sub(r"\s+", "", match.group("cost")), "sorcery_speed_only": True, "attach_kind": "equip"},
+        raw_text=raw, parser=ctx.provenance,
+    )
+    return Segment(raw=raw, spec=spec, claimed=True)
 
 
 # BUG-1: an "Equip abilities you activate …" static, or an "Equip {N}. <rider>" sentence, is not a bare equip cost. The keyword

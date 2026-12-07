@@ -43,7 +43,7 @@ def test_riders_are_no_longer_keyword_lines():
         assert not seg.claimed
 
 
-@pytest.mark.parametrize("line", ["Equip {2}", "Equip legendary creature {3}", "Equip—Pay 3 life.", "Equip {1}{W}"])
+@pytest.mark.parametrize("line", ["Equip {2}", "Equip—Pay 3 life.", "Equip {1}{W}"])
 def test_bare_equip_lines_stay_keyword_lines(line):
     seg = segment_line(line.lower(), allow_spell_effect=False, provenance=None)
     assert seg.keyword_line and seg.claimed

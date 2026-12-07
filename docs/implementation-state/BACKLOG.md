@@ -270,18 +270,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
-- **BUG-94 · Qualified equip lines are dropped or bound unrestricted.** "Equip <quality> {N}" next to a plain
-  "Equip {M}" is not bound as its own restricted ability (RULE 702.6a, 702.6e), yet the card is MODELED.
-  Reproduce with `engine_bench.py inspect`: Brotherhood Regalia (EDHREC 568) binds only Equip {3}, and
-  "Equip legendary creature {1}" is silently dropped. Steelclaw Lance binds a single equip for {1}, so the plain
-  Equip {3} is missing, and the Knight restriction is unverified. Sweep every card printing a qualified equip
-  (about 25, e.g. Wizard's Staff, Pirate Hat, Lothlórien Blade, Dúnedain Blade, Veteran's Powerblade, Ceremonial
-  Groundbreaker, Team Pennant, Thinking Cap, Hulkbuster Armor, Bilbo's Ring, Unstable Molecule Suit). Bind each
-  qualified line as its own activated `attach` with `creature_filter` (existing keys: the hand-authored Wrecking
-  Ball Arm and Blackblade Reforged already use this shape) beside the plain equip. This also claims the
-  qualified-equip-only cards Excalibur, Sword of Eden (EDHREC 935) and, if "worthy" has a rules definition on
-  the card, Mjölnir, Hammer of Thor. A qualifier outside the vocabulary fails closed.
-
 ## REL — Release & deployment
 
 - **REL-1 · Hash-pinned dependency lock.** `requirements.txt` has only `>=` bounds;
