@@ -11,6 +11,8 @@ rather than the spell itself.
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.parser.oracle.catalogue.clause_reading import ClauseReading
 from mtg_analyzer.game.binding.core import bind_from_catalogue
 from mtg_analyzer.game.effects.core import FightEffect
@@ -208,7 +210,7 @@ def test_prey_upon_parses_into_one_two_target_fight():
     assert result.modeled
     effects = [e for spec in result.specs for e in spec.effects]
     assert [e.type for e in effects] == ["fight"]
-    assert effects[0].params == {
+    assert kind_names(effects[0].params) == {
         "fighter_kind": "creature_you_control", "other_kind": "creature_you_dont_control",
     }
 
@@ -218,7 +220,7 @@ def test_koglas_etb_fights_with_the_source_as_the_fighter():
     fights = [e for spec in result.specs for e in spec.effects if e.type == "fight"]
     assert len(fights) == 1
     # "it" is Kogla itself — no ``fighter_kind``, and "up to one" is optional.
-    assert fights[0].params == {"other_kind": "creature_you_dont_control", "optional": True}
+    assert kind_names(fights[0].params) == {"other_kind": "creature_you_dont_control", "optional": True}
 
 
 def test_a_may_have_it_fight_trigger_is_modeled_and_optional():
@@ -529,7 +531,7 @@ def test_the_one_sided_family_parses_off_real_cards():
         assert result.modeled, name
         effects = [e for spec in result.specs for e in spec.effects]
         assert [e.type for e in effects] == ["damage_equal_to_power"], name
-        assert effects[0].params == params, name
+        assert kind_names(effects[0].params) == params, name
 
 
 def test_clear_shot_chains_a_pump_into_a_one_sided_bite():

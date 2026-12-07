@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.parser.oracle.catalogue.clause_reading import ClauseReading
 import pytest
 
@@ -318,17 +320,17 @@ def _enter_copy_effect(oracle: str, type_line: str = "Creature — Shapeshifter"
 
 
 def test_enter_as_copy_forms_parse():
-    assert _enter_copy_effect(CLONE).params == {"target_kind": "creature"}
+    assert kind_names(_enter_copy_effect(CLONE).params) == {"target_kind": "creature"}
     artifact = _enter_copy_effect(
         "You may have this enchantment enter as a copy of any artifact on the battlefield, except it's an "
         "enchantment in addition to its other types.", "Enchantment",
     )
-    assert artifact.params == {"target_kind": "artifact", "add_types": ["Enchantment"]}
+    assert kind_names(artifact.params) == {"target_kind": "artifact", "add_types": ["Enchantment"]}
     soldier = _enter_copy_effect(
         "You may have this creature enter as a copy of any creature on the battlefield, except it isn't legendary, "
         "is an artifact in addition to its other types, and has flying.",
     )
-    assert soldier.params == {
+    assert kind_names(soldier.params) == {
         "target_kind": "creature", "not_legendary": True, "add_types": ["Artifact"], "add_keywords": ["Flying"],
     }
 

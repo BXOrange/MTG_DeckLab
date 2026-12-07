@@ -7,6 +7,8 @@ real engine with the opponent answering yes and no."""
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.config import DB_PATH
@@ -81,13 +83,13 @@ def test_tell_me_what_you_see_parses_to_the_hand_authored_shape():
     parsed = parse_oracle(_named("Tell Me What You See")).specs[0].effects[0]
     authored = _tell_me_what_you_see()[0].effects[0]
     assert parsed.type == authored.type == "pay_cost_then"
-    assert _strip_prompt(parsed.params) == _strip_prompt(authored.params)
+    assert _strip_prompt(kind_names(parsed.params)) == _strip_prompt(kind_names(authored.params))
 
 
 def test_terrapact_intimidator_parses_onto_pay_cost_then_with_an_empty_cost():
     spec = parse_oracle(_named("Terrapact Intimidator")).specs[0].effects[0]
     assert spec.type == "pay_cost_then"
-    assert spec.params["payer"] == "target" and spec.params["target_kind"] == "opponent"
+    assert spec.params["payer"] == "target" and kind_names(spec.params)["target_kind"] == "opponent"
     assert spec.params["cost"] == ""
     assert [e["type"] for e in spec.params["effects"]] == ["create_token"]
     assert [e["type"] for e in spec.params["else_effects"]] == ["add_counters"]

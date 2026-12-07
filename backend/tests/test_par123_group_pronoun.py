@@ -10,6 +10,8 @@ readings apart; execute tests make the triggers fire and watch which permanent m
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.models.cards.card import Card
@@ -311,7 +313,7 @@ def test_it_deals_damage_equal_to_its_power_names_the_trigger_subject():
     [(trigger, effect)] = _effects(WARSTORM, name="Warstorm Surge", types="Enchantment")
     assert effect.type == "damage_equal_to_power"
     assert effect.params["dealer_kind"] == "trigger_subject"
-    assert effect.params["target_kind"] == "any"
+    assert kind_names(effect.params)["target_kind"] == "any"
 
 
 def test_a_self_trigger_it_still_deals_from_the_source():

@@ -139,6 +139,14 @@ def _walk_params(params, effect_type, slots, allowed, on_hit) -> None:
     if not isinstance(params, dict):
         return
     for key, value in params.items():
+        if key in slots and isinstance(value, dict):
+            # ENG-72 M3b: a spec states the requirement as a frame; the inventory counts it under the canonical kind name.
+            from mtg_analyzer.parser.oracle import target_frames
+
+            try:
+                value = target_frames.slot_kind(value)
+            except (ValueError, TypeError):
+                value = None
         if key in slots and isinstance(value, str):
             on_hit(key, value, effect_type, bool(params.get("creature_filter")))
         else:

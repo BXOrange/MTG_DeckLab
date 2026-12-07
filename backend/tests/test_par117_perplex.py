@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game.binding.core import bind_from_catalogue
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.game.game_object import GameObject, Zone
@@ -27,7 +29,7 @@ def test_perplex_is_modeled_as_a_targeted_counter_with_discard_hand_cost():
     assert result.modeled, result.unclaimed
     spec = next(s for s in result.specs if s.ability_kind == "spell_effect")
     assert spec.effects[0].type == "counter_unless_pay"
-    assert spec.effects[0].params == {"cost": "discard your hand", "target_kind": "spell"}
+    assert kind_names(spec.effects[0].params) == {"cost": "discard your hand", "target_kind": "spell"}
 
 
 def test_perplex_target_controller_can_discard_their_hand_to_save_spell():

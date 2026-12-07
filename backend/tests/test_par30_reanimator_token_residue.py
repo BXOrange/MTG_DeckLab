@@ -21,6 +21,8 @@ small gap around an engine primitive that already existed:
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game.binding.core import bind_from_catalogue, build_effects
 from mtg_analyzer.game.effects.core import GameContext, _apply_effects_partitioned
 from mtg_analyzer.game.game_engine import GameEngine
@@ -67,7 +69,7 @@ def test_anikthea_is_modeled():
     trig = next(s for s in res.specs if s.ability_kind == "triggered")
     assert [e.type for e in trig.effects] == ["exile", "copy_permanent"]
     ex, copy = trig.effects
-    assert ex.params["target_kind"] == "graveyard_non_aura_enchantment"
+    assert kind_names(ex.params)["target_kind"] == "graveyard_non_aura_enchantment"
     assert copy.params["referent"] == "previous"
     assert copy.params["set_power"] == 3 and copy.params["set_toughness"] == 3
     assert copy.params["set_colors"] == ["B"]

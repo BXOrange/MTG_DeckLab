@@ -5,6 +5,7 @@ creature would deal this turn", "prevent all [combat] damage that would be dealt
 damage a source of your choice would deal this turn": parse tests pin the specs, execution tests resolve the real cards
 and check what the shield actually stops and when it expires.
 """
+from mtg_analyzer.parser.oracle.target_frames import kind_names
 import pytest
 
 from mtg_analyzer.models.cards.card import Card
@@ -61,7 +62,7 @@ def _fund(eng, player="p1"):
 def test_one_shot_clause_spec(text, effect):
     result = _parse(text)
     assert result.modeled, result.unclaimed
-    assert _effects(result)[0] == effect
+    assert kind_names(_effects(result)[0]) == effect
 
 
 @pytest.mark.parametrize("text", [
@@ -221,7 +222,7 @@ def test_recipient_shield_spec(text, params):
     result = _parse(text)
     assert result.modeled, result.unclaimed
     if params is not None:
-        assert _effects(result)[0] == ("prevent_damage_shield", params)
+        assert kind_names(_effects(result)[0]) == ("prevent_damage_shield", params)
 
 
 def test_land_subtype_recipient_is_not_a_creature_class():

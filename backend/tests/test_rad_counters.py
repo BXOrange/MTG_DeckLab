@@ -21,6 +21,8 @@ energy/experience already use) and `RulesEngine.add_player_counters`/`mill`/
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game.binding.core import attach_to_object, bind_from_catalogue
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.cards.card import Card
@@ -172,7 +174,7 @@ def test_oracle_text_target_player_gets_n_rad_counters():
     result = parse_oracle(_sorcery("iso2", "Target player gets four rad counters."))
     assert result.modeled
     params = result.specs[0].effects[0].params
-    assert params == {"amount": 4, "kind": "rad", "target_kind": "player"}
+    assert kind_names(params) == {"amount": 4, "kind": "rad", "target_kind": "player"}
 
 
 def test_oracle_text_each_opponent_gets_x_rad_counters():
@@ -186,7 +188,7 @@ def test_oracle_text_lose_all_rad_counters():
     result = parse_oracle(_sorcery("iso4", "Target player loses all rad counters."))
     assert result.modeled
     assert result.specs[0].effects[0].type == "lose_all_player_counters"
-    assert result.specs[0].effects[0].params == {"kind": "rad", "target_kind": "player"}
+    assert kind_names(result.specs[0].effects[0].params) == {"kind": "rad", "target_kind": "player"}
 
 
 def test_oracle_text_radiation_life_gain_static():

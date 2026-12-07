@@ -508,7 +508,9 @@ def build(specs_cache: Path | None, specs=None):
         vocab = vocabulary_class_of(key)
         domain = set(tokens.get(key, set()))
         if key in target_frames.KIND_SLOT_KEYS:
-            domain.add("dict")  # ENG-72 M3: a kind slot may hold a target frame (a mapping) besides a kind string
+            # ENG-72 M3: a kind slot holds a target frame (a mapping, what the spec boundary writes), and still accepts a
+            # kind string or a referent word (`trigger_subject`, `created`, ...), so both stay declared however the pool spells it
+            domain.update({"dict", "str"})
         domain = sorted(domain)
         key_table[key] = (classify(key), tuple(domain), vocab)
     return rows, key_table, {"parsed_cards": len(parsed), "authored_cards": len(authored), "emitted_nodes": len(samples),

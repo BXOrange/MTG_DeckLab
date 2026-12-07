@@ -1,6 +1,7 @@
 """PAR-64 — Raid's ``you attacked this turn`` condition outside its ordinary
 ``if <condition>, <body>`` position."""
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
 from mtg_analyzer.game.binding.core import bind_from_catalogue
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.cards.card import Card
@@ -128,8 +129,8 @@ def test_raid_damage_overrides_keep_the_preceding_target_and_rider():
     )
     fire_effect = parse_oracle(firecannon).specs[0].effects[0]
     arrow_effect = parse_oracle(arrow).specs[0].effects[0]
-    assert fire_effect.params == {"amount": 3, "target_kind": "creature", "amount_if_raid": 6}
-    assert arrow_effect.params == {
+    assert kind_names(fire_effect.params) == {"amount": 3, "target_kind": "creature", "amount_if_raid": 6}
+    assert kind_names(arrow_effect.params) == {
         "amount": 4, "target_kind": "any", "amount_if_raid": 5, "unpreventable": True,
     }
     assert parse_oracle(firecannon).coverage == MODELED

@@ -18,6 +18,7 @@ by its own dedicated handler row (`catalogue/handlers.py`'s
 `EffectSpec.condition` — see the END TO END section below.
 """
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
 import pytest
 
 from mtg_analyzer.game.binding.core import attach_to_object
@@ -367,7 +368,7 @@ def test_rite_of_replication_shaped_card_is_fully_modeled():
     (spell_effect,) = [s for s in r.specs if s.ability_kind == "spell_effect"]
     (effect,) = spell_effect.effects
     assert effect.type == "copy_permanent"
-    assert effect.params["target_kind"] == "creature"
+    assert kind_names(effect.params)["target_kind"] == "creature"
     assert effect.params["count_if_kicked"] == 5
 
 

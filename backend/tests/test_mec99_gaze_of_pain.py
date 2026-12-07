@@ -17,6 +17,8 @@ answer the "you may" choice, and check both halves against a live
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game.binding.core import bind_from_catalogue
 from mtg_analyzer.game.effects.core import DamageEqualToPowerEffect, PreventCombatDamageDealtEffect
 from mtg_analyzer.game.game_engine import GameEngine
@@ -53,7 +55,7 @@ def test_gaze_of_pain_is_modeled():
     assert trigger["condition"]["subject"] == "group"
     [optional] = effect.params["effects"]
     assert optional["type"] == "optional"
-    damage, prevent = optional["params"]["effects"]
+    damage, prevent = kind_names(optional["params"]["effects"])
     assert damage == {
         "type": "damage_equal_to_power",
         "params": {"dealer_kind": "trigger_subject", "target_kind": "creature"},

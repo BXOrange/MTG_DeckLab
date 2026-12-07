@@ -5,6 +5,7 @@ controls." (Band Together family) announces the dealers as one requirement and t
 "they each deal damage ..." reuses the preceding clause's targets (Coordinated Clobbering, Terrific Team-Up).
 RULE 115.1a (N targets), RULE 120.1 (simultaneous damage), RULE 608.2b (illegal recipient).
 """
+from mtg_analyzer.parser.oracle.target_frames import kind_names
 import pytest
 
 from mtg_analyzer.models.game.game_object import Zone
@@ -25,7 +26,7 @@ def test_multi_dealer_spec_shape():
     spec = _power_damage(_parse(
         "Up to two target creatures you control each deal damage equal to their power to another target creature."
     ))[0]["params"]
-    assert spec["dealer_kind"] == "creature_you_control" and spec["dealer_count"] == 2
+    assert kind_names(spec)["dealer_kind"] == "creature_you_control" and spec["dealer_count"] == 2
     assert spec["dealer_optional"] and spec["distinct"]
 
 

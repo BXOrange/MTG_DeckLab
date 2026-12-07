@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.game.binding.core import bind_from_catalogue
@@ -106,6 +108,6 @@ def test_bot_decisions_never_pick_the_controller():
 def test_corrected_cards_stay_modeled_with_the_opponent_kind(name):
     result = parse_oracle(_db_card(name))
     assert result.modeled, result.unclaimed
-    assert '"target_kind": "opponent"' in repr(result.specs).replace("'", '"')
+    assert '"target_kind": "opponent"' in repr(kind_names([s.to_dict() for s in result.specs])).replace("'", '"')
 
 

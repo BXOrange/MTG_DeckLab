@@ -9,6 +9,8 @@ game/effects/stack.py (`MillEffect.selector == "defending_player"`).
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game import targeting
 from mtg_analyzer.game.binding.core import bind_from_catalogue
 from mtg_analyzer.game.game_engine import GameEngine
@@ -80,7 +82,7 @@ def test_sister_of_silence_counters_instants_sorceries_and_abilities_but_not_cre
     eng.state.stack.append(StackItem(kind="ability", controller_id="p2", source=sister, description="Some ability",
                                      effects=[], targets=[]))
     effect = next(e for s in result.specs for e in s.effects if e.type == "counter")
-    assert effect.params == {"target_kind": "spell_or_ability", "card_types": ["instant", "sorcery"]}
+    assert kind_names(effect.params) == {"target_kind": "spell_or_ability", "card_types": ["instant", "sorcery"]}
     from mtg_analyzer.game.binding.core import build_effects
 
     [built] = build_effects([effect], sister)

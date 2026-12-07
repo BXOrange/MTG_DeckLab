@@ -3,6 +3,7 @@
 Parse tests pin the spec; execution tests resolve real cards against the real engine (RULE 120.3 damage, RULE
 608.2h last known power, RULE 109.5 "each other creature").
 """
+from mtg_analyzer.parser.oracle.target_frames import kind_names
 import pytest
 
 from mtg_analyzer.models.cards.card import Card
@@ -34,7 +35,7 @@ def _power_damage(result):
 def test_role_recipients_parse(text, params):
     result = _parse(text)
     assert result.modeled, result.unclaimed
-    effect = _power_damage(result)[-1]["params"]
+    effect = kind_names(_power_damage(result)[-1]["params"])
     assert {k: effect.get(k) for k in params} == params
 
 

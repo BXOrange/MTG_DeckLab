@@ -7,6 +7,8 @@ copy, last-known information), 111.4 / 111.10 / 113.1a (a token's own name and a
 """
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game.binding.core import bind_from_catalogue
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.cards.card import Card
@@ -238,13 +240,13 @@ def test_become_copy_base_pt_exception_is_part_of_the_copiable_values():
 def test_sunfrill_pool_is_only_dinosaurs_you_control_other_than_itself():
     spec = parse_oracle(_creature("Sunfrill Imitator", SUNFRILL)).specs[0].effects[0]
     assert spec.params["creature_filter"] == {"subtype": "Dinosaur"}
-    assert spec.params["target_kind"] == "other_creature_you_control" and spec.params["excludes_source"]
+    assert kind_names(spec.params)["target_kind"] == "other_creature_you_control" and spec.params["excludes_source"]
 
 
 def test_tilonalli_pool_is_nonlegendary_attacking_creatures():
     spec = parse_oracle(_creature("Tilonalli's Skinshifter", TILONALLI)).specs[0].effects[0]
     assert spec.params["creature_filter"] == {"nonlegendary": True, "attacking": True}
-    assert spec.params["target_kind"] == "other_creature"
+    assert kind_names(spec.params)["target_kind"] == "other_creature"
 
 
 # -- named noncreature tokens with quoted abilities --------------------------------------------------------------------

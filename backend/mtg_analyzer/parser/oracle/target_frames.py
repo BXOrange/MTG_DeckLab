@@ -22,11 +22,13 @@ graveyard family (a scope x a card class, plus one generated union per set of ca
 
 from __future__ import annotations
 
+import copy
 import itertools
 from dataclasses import dataclass, fields
 from typing import Any, Optional
 
 from .spec import GRAVEYARD_UNION_CARD_TYPES, UNION_KIND_PREFIX
+from .target_slots import KIND_SLOT_KEYS as _KIND_SLOT_KEYS
 from .vocabulary import CARD_TYPES, SUBTYPE_VOCABULARY, SUPERTYPES, ZONES
 
 # --- closed vocabularies -------------------------------------------------------------------------------------------------
@@ -674,15 +676,8 @@ def every_kind() -> frozenset[str]:
 
 # --- frames in specs (ENG-72 M3) ---------------------------------------------------------------------------------------------
 
-#: The param keys whose value is a target requirement: the top-level ``target_kind`` and the per-slot patient keys of the
-#: multi-target types.  Each may carry a kind string (the compatibility spelling) or a `Frame.to_dict()` mapping, the
-#: spec-level form.  ``attach_kind`` (an equip/fortify cost kind) and ``defender_kind`` (an attack defender) are not target
-#: requirements and are not listed; `scripts/target_kind_inventory.py` checks this list against `frames.KEYS`.
-KIND_SLOT_KEYS: frozenset[str] = frozenset({
-    "target_kind", "attach_target_kind", "copy_target_kind", "creature_kind", "dealer_kind", "dest_target_kind",
-    "fighter_kind", "first_target_kind", "from_target_kind", "mover_kind", "other_kind", "permanent_target_kind",
-    "protected_target_kind", "recipient_target_kind", "source_target_kind", "target_creature_kind", "to_kind", "what_kind",
-})
+#: The param keys whose value is a target requirement (see `target_slots`).
+KIND_SLOT_KEYS = _KIND_SLOT_KEYS
 
 
 def _frame_key(frame: Frame) -> str:
@@ -760,3 +755,69 @@ def slot_problems(params: Any) -> list[tuple[str, str]]:
         except (ValueError, TypeError) as error:
             found.append((key, str(error)))
     return found
+
+
+# --- the spec boundary (ENG-72 M3b) ----------------------------------------------------------------------------------------
+
+_SLOT_FRAME_CACHE: dict[str, dict[str, Any]] = {}
+
+
+def _slot_frame(kind: str) -> Optional[dict[str, Any]]:
+    """A fresh ``Frame.to_dict()`` for ``kind``, or ``None`` when no frame describes it (a referent word, a sentinel)."""
+    cached = _SLOT_FRAME_CACHE.get(kind)
+    if cached is None:
+        frame = frame_for(kind)
+        if frame is None:
+            return None
+        cached = _SLOT_FRAME_CACHE[kind] = frame.to_dict()
+    return copy.deepcopy(cached)  # specs are mutable and may be edited per card: never share one mapping between two slots
+
+
+def frame_slots(params: dict[str, Any]) -> None:
+    """Rewrite, in place, every kind string under a kind slot of one effect node's ``params`` into its frame mapping.
+
+    A string no frame describes (``trigger_subject``, ``created``, ``$chosen_*``) and ``None`` stay as they are; so does a
+    mapping already there.  Idempotent."""
+    for key in KIND_SLOT_KEYS & params.keys():
+        value = params[key]
+        if isinstance(value, str):
+            frame = _slot_frame(value)
+            if frame is not None:
+                params[key] = frame
+
+
+def frame_node(node: Any) -> None:
+    """`frame_slots` over every effect node under ``node``: an `EffectSpec`, or the ``{"type", "params"}`` dict form, found by
+    shape through any nesting (the same walk `AbilitySpec._clamp_nested` makes, so a body inside a modal option, a
+    condition branch or a created trigger is reached too)."""
+    if hasattr(node, "params") and hasattr(node, "type") and isinstance(node.params, dict):
+        frame_slots(node.params)
+        frame_node(node.params)
+    elif isinstance(node, dict):
+        if isinstance(node.get("type"), str) and isinstance(node.get("params"), dict):
+            frame_slots(node["params"])
+        for value in node.values():
+            frame_node(value)
+    elif isinstance(node, (list, tuple)):
+        for item in node:
+            frame_node(item)
+
+
+def kind_names(node: Any) -> Any:
+    """A deep copy of ``node`` with every frame under a kind slot written back as the canonical kind name that names it
+    (the reading aid for code and tests that judge a spec by what it targets, not by how the frame is spelt).  A slot
+    whose frame no kind names is left as the mapping."""
+    if isinstance(node, dict):
+        out: dict[str, Any] = {}
+        for key, value in node.items():
+            if key in KIND_SLOT_KEYS and isinstance(value, dict):
+                try:
+                    out[key] = slot_kind(value)
+                    continue
+                except (ValueError, TypeError):
+                    pass
+            out[key] = kind_names(value)
+        return out
+    if isinstance(node, (list, tuple)):
+        return type(node)(kind_names(item) for item in node)
+    return copy.deepcopy(node)

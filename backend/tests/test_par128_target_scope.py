@@ -18,6 +18,8 @@ because one list had been widened and the other hadn't. Now:
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.game import targeting
@@ -167,7 +169,7 @@ def test_ravenous_chupacabra_is_modeled_and_scoped():
     result = parse_oracle(card)
     assert result.modeled, result.unclaimed
     [ability] = [a for a in result.specs if a.ability_kind == "triggered"]
-    assert ability.effects[0].params["target_kind"] == "creature_you_dont_control"
+    assert kind_names(ability.effects[0].params)["target_kind"] == "creature_you_dont_control"
 
 
 # -- "If <cond>, <A>, then <B>." — one gate over the whole sentence -----------
@@ -799,7 +801,7 @@ def test_devour_intellect_instead_override_shares_one_opponent_target():
     [ability] = result.specs
     [spec] = ability.effects
     assert spec.type == "if_else"
-    kinds = {e["params"]["target_kind"] for branch in ("then", "else") for e in spec.params[branch]}
+    kinds = {kind_names(e["params"])["target_kind"] for branch in ("then", "else") for e in spec.params[branch]}
     assert kinds == {"opponent"}
 
 

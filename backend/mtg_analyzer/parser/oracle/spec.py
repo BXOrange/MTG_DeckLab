@@ -1857,6 +1857,11 @@ class AbilitySpec:
             if retired in params:
                 raise SpecValidationError(f"{retired!r} is retired: use {replacement}")
         if _effect_type is not None:
+            # ENG-72 M3b: a spec carries a requirement as a frame, whatever spelling the author wrote.
+            from .target_frames import frame_slots  # function-scoped, as below: target_frames imports this module
+
+            frame_slots(params)
+        if _effect_type is not None:
             # ENG-71 (section 9 rule 2): a key outside the type's frame, or a value outside the key's domain, is a
             # key nothing reads. Fail closed here and in the coverage gate (`gate.spec_subtype_violations`).
             if frame_check.ENFORCE:

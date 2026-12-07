@@ -3,6 +3,7 @@ source scope, "no +1/+1 counters" and condition-gated "can't be prevented" (RULE
 
 Parse tests pin specs and refusals; execution tests resolve the real cards against the real engine.
 """
+from mtg_analyzer.parser.oracle.target_frames import kind_names
 import pytest
 
 from mtg_analyzer.models.cards.card import Card
@@ -71,7 +72,7 @@ def _fund(eng, player="p1"):
 def test_clause_spec(text, effect):
     result = _parse(text)
     assert result.modeled, result.unclaimed
-    assert _effects(result)[0] == effect
+    assert kind_names(_effects(result)[0]) == effect
 
 
 @pytest.mark.parametrize("text", [

@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.game import targeting
@@ -45,7 +47,7 @@ def test_kind_is_a_narrowing_of_any_permanent():
 def test_verbs_take_the_kind(oracle, effect_type):
     result, effects = _specs(oracle, types="Sorcery")
     assert result.modeled, oracle
-    assert [(e.type, e.params["target_kind"]) for e in effects] == [(effect_type, "noncreature_permanent")]
+    assert [(e.type, kind_names(e.params)["target_kind"]) for e in effects] == [(effect_type, "noncreature_permanent")]
 
 
 def test_legal_targets_are_every_noncreature_permanent_lands_included():
@@ -244,13 +246,13 @@ def test_plural_other_and_you_control_slots_compose_on_counters():
         "When this creature enters, put a +1/+1 counter on each of up to 2 other target creatures you control."
     )
     assert result.modeled
-    assert effect.params["target_kind"] == "other_creature_you_control"
+    assert kind_names(effect.params)["target_kind"] == "other_creature_you_control"
     assert effect.params["target_count"] == 2 and effect.params["optional"] is True
 
 
 def test_plural_scope_without_other_keeps_the_source_eligible():
     _, [effect] = _specs("Put a +1/+1 counter on each of up to 2 target creatures you control.", types="Sorcery")
-    assert effect.params["target_kind"] == "creature_you_control"
+    assert kind_names(effect.params)["target_kind"] == "creature_you_control"
 
 
 def test_other_on_a_pool_that_includes_the_source_is_refused():

@@ -21,6 +21,8 @@ Two engine defects fell out of routing a real card through the node — see
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.game.binding.core import build_effects
@@ -163,7 +165,7 @@ class TestRealCards:
         assert result.modeled, result.unclaimed
         optionals = [e for spec in result.specs for e in spec.effects
                      if e.type == "optional"]
-        assert optionals and optionals[0].params["effects"] == [
+        assert optionals and kind_names(optionals[0].params["effects"]) == [
             {"type": "tap", "params": {"target_kind": "creature", "untap": False}}
         ]
 

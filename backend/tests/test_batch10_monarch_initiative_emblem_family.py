@@ -38,6 +38,8 @@ mtg_analyzer/parser/oracle/catalogue/handlers.py.
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game.binding.core import attach_to_object, bind_from_catalogue
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.cards.card import Card
@@ -107,7 +109,7 @@ def test_target_player_becomes_the_monarch_is_modeled():
     result = parse_oracle(card)
     assert result.unclaimed == []
     spell = next(s for s in result.specs if s.ability_kind == "spell_effect")
-    assert spell.effects[0].params == {"target_kind": "player"}
+    assert kind_names(spell.effects[0].params) == {"target_kind": "player"}
 
 
 def test_you_take_the_initiative_is_modeled():
@@ -126,7 +128,7 @@ def test_target_player_takes_the_initiative_is_modeled():
     result = parse_oracle(card)
     assert result.unclaimed == []
     spell = next(s for s in result.specs if s.ability_kind == "spell_effect")
-    assert spell.effects[0].params == {"target_kind": "player"}
+    assert kind_names(spell.effects[0].params) == {"target_kind": "player"}
 
 
 def test_emblem_with_static_anthem_is_modeled():
@@ -164,7 +166,7 @@ def test_target_player_gets_an_emblem_is_modeled():
     result = parse_oracle(card)
     assert result.unclaimed == []
     spell = next(s for s in result.specs if s.ability_kind == "spell_effect")
-    assert spell.effects[0].params["target_kind"] == "player"
+    assert kind_names(spell.effects[0].params)["target_kind"] == "player"
 
 
 def test_emblem_with_self_subject_stays_unclaimed():

@@ -29,6 +29,7 @@ from .catalogue.counter_vocabulary import COUNTER_KINDS
 from .catalogue.counters import KEYWORD_COUNTER_KINDS
 from .catalogue.keywords import ALIAS_SLUGS, KEYWORDS, keyword_slug
 from .subtype_forms import VOCABULARY as SUBTYPE_VOCABULARY, protection_quality_ok
+from .target_slots import KIND_SLOT_KEYS
 
 #: RULE 205.2a: every card type.
 CARD_TYPES: frozenset[str] = frozenset({
@@ -393,6 +394,8 @@ def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
             if COUNTER_AMOUNT_MARKER in item:
                 found.extend(_counter_kind_violations(item.get("kind")))
             for key, value in item.items():
+                if key in KIND_SLOT_KEYS and isinstance(value, dict):
+                    continue  # a target frame: judged by `target_frames` alone, its scope / zone words are frame vocabulary
                 if key in COUNTER_KIND_PARENT_KEYS:
                     for entry in _entries(value):
                         if isinstance(entry, dict):

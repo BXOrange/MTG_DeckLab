@@ -436,6 +436,12 @@ class TargetSpec:
     #: by the opponent who chose it, which only the chosen opponent's own offer can express.
     chooser_controls: bool = False
 
+    def __post_init__(self) -> None:
+        # ENG-72 M3b: a spec states a requirement as a frame mapping; ``kind`` stays the kind string that names the same
+        # frame (until M4 moves the readers of ``kind`` onto frames), so a raw spec param may be passed straight in.
+        if isinstance(self.kind, dict):
+            object.__setattr__(self, "kind", tf.slot_kind(self.kind))
+
     @property
     def effective_count(self) -> int:
         """The largest number of targets this spec could ever resolve to —

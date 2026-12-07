@@ -1,6 +1,8 @@
 """PAR-216 closing batch: state-filtered combat shields, redirects to the source's controller, "other than" sources."""
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.models.game.game_object import Zone
@@ -42,7 +44,7 @@ def test_card_spec(name):
     result = _modeled(name)
     assert result.modeled
     effect, expected = CARDS[name]
-    found = [p for t, p in _effects(result) if t == effect]
+    found = [kind_names(p) for t, p in _effects(result) if t == effect]
     assert found and all(item in found[0].items() for item in expected.items())
 
 

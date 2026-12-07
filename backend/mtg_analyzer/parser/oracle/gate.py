@@ -61,6 +61,7 @@ from .catalogue.effect_rows.shared import DEFENDING_PLAYER_COMBAT_EVENTS, EVENT_
 from .catalogue.static_handlers import commander_eligibility_line, deck_any_number_line
 from .normalize import normalize
 from .residue import UnclaimedSpan, minimal_unclaimed_span
+from .target_frames import frame_node
 from .segmenter.overrides_and_amounts import CAST_PAYMENT_SELECTORS
 from .segmenter import (
     FLASHBACK_DISCOUNT_LINE_RE,
@@ -89,7 +90,7 @@ _ATTACH_KEYWORDS = frozenset({"equip", "fortify", "reconfigure"})
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1175"
+PARSER_VERSION = "1176"
 
 
 def parser_source_hash() -> str:
@@ -2889,6 +2890,9 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
             _unclaim_keyword_line(kw_spec)
 
     _restore_printed_token_names(effect_specs, raw)
+    # ENG-72 M3b: the parser composes with kind names; the finished spec carries each requirement as a frame.
+    frame_node([[s.effects, s.modes, s.trigger, s.cost, s.target, s.additional_cost, s.keyword]
+                for s in (*keyword_specs, *effect_specs)])
     return ParseResult(
         specs=list(keyword_specs) + effect_specs,
         coverage=MODELED if all_claimed else UNMODELED,

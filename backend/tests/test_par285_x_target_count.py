@@ -8,6 +8,8 @@ cards' text."""
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.config import DB_PATH
@@ -340,7 +342,7 @@ def test_real_cards_carry_the_filters_the_table_covers(name, kind, filt):
 
     def walk(node):
         if isinstance(node, dict):
-            if node.get("creature_filter") and (kind in (node.get("kinds") or []) or node.get("target_kind") == kind):
+            if node.get("creature_filter") and (kind in (node.get("kinds") or []) or kind_names(node).get("target_kind") == kind):
                 found.append(node["creature_filter"])
             for value in node.values():
                 walk(value)

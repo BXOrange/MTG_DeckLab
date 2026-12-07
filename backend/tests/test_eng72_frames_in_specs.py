@@ -103,3 +103,54 @@ class TestTheBinderReadsTheFrame:
             from_frame = EffectRegistry.create(SLOT_EFFECT, {"target_kind": tf.frame_for(kind).to_dict()}).target_spec
             assert (targeting.legal_targets(board.state, target_boards.CONTROLLER, from_frame)
                     == targeting.legal_targets(board.state, target_boards.CONTROLLER, from_string)), kind
+
+
+# --- M3b: the finished spec carries frames ---------------------------------------------------------------------------------
+
+
+def _murder():
+    from mtg_analyzer.models.cards.card import Card
+
+    return Card(id="m3b", name="Doom Blade Test", type_line="Instant", is_instant=True,
+                oracle_text="Destroy target nonblack creature.")
+
+
+class TestTheSpecBoundaryCarriesFrames:
+    def test_a_parsed_spell_carries_its_target_as_a_frame(self) -> None:
+        from mtg_analyzer.parser.oracle.gate import MODELED, parse_oracle
+
+        result = parse_oracle(_murder())
+        assert result.coverage == MODELED
+        slot = result.specs[0].effects[0].params["target_kind"]
+        assert isinstance(slot, dict) and tf.Frame.from_dict(slot) == tf.frame_for(tf.slot_kind(slot))
+
+    def test_a_referent_word_and_none_stay_as_written(self) -> None:
+        params = {"target_kind": "trigger_subject", "what_kind": None, "to_kind": "creature"}
+        tf.frame_slots(params)
+        assert params["target_kind"] == "trigger_subject" and params["what_kind"] is None
+        assert isinstance(params["to_kind"], dict)
+
+    def test_the_rewrite_is_idempotent_and_never_shares_a_mapping(self) -> None:
+        first = {"target_kind": "creature"}
+        second = {"target_kind": "creature"}
+        tf.frame_slots(first)
+        tf.frame_slots(second)
+        before = json.dumps(first)
+        tf.frame_slots(first)
+        assert json.dumps(first) == before and first["target_kind"] is not second["target_kind"]
+        first["target_kind"]["pools"][0]["scope"] = "you"
+        assert second["target_kind"] != first["target_kind"]
+
+    def test_validation_rewrites_a_hand_written_kind_name_in_place(self) -> None:
+        spec = _spec({"target_kind": "creature_you_control"}).validate()
+        assert spec.effects[0].params["target_kind"] == tf.frame_for("creature_you_control").to_dict()
+
+    def test_a_nested_body_is_reached(self) -> None:
+        node = [{"type": SLOT_EFFECT, "params": {"then_specs": [{"type": SLOT_EFFECT, "params": {"target_kind": "creature"}}]}}]
+        tf.frame_node(node)
+        assert isinstance(node[0]["params"]["then_specs"][0]["params"]["target_kind"], dict)
+
+    def test_a_validated_spec_with_a_frame_still_binds_to_the_same_requirement(self) -> None:
+        spec = _spec({"target_kind": "graveyard_creature"}).validate()
+        built = EffectRegistry.create(SLOT_EFFECT, spec.effects[0].params)
+        assert built.target_spec.kind == "graveyard_creature"

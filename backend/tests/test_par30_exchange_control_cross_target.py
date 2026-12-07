@@ -13,6 +13,8 @@ simplification the pre-existing different-controllers no-op already is).
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game.effects.core import ExchangeControlEffect, GameContext
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.cards.card import Card
@@ -159,4 +161,4 @@ def test_real_exchange_control_residue_cards_modeled():
         r = parse_oracle(db.get_card(name))
         assert r.coverage != UNMODELED, (name, r.unclaimed)
         ec = next(e for s in r.specs for e in s.effects if e.type == "exchange_control")
-        assert ec.params == params, (name, ec.params)
+        assert kind_names(ec.params) == params, (name, ec.params)

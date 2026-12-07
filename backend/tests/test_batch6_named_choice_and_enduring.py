@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.game import graveyard_cast
@@ -183,7 +185,7 @@ def test_erebos_graveyard_exile_is_sized_by_twice_x():
     result = parse_oracle(_spell("Erebos's Intervention", EREBOS))
     assert result.modeled, result.unclaimed
     exile = result.specs[0].modes["options"][1][0]
-    assert exile.params["target_kind"] == "any_graveyard_card"
+    assert kind_names(exile.params)["target_kind"] == "any_graveyard_card"
     assert exile.params["count_selector"] == "source_twice_x_paid" and exile.params["optional"] is True
     # a numeric count below 2 is the single-card row's business, not this one
     assert not parse_oracle(_spell("One", "Exile 1 target cards from graveyards.")).modeled

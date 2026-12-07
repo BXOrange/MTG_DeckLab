@@ -26,6 +26,8 @@ This closes that connector:
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game.binding.core import bind_from_catalogue, build_effects
 from mtg_analyzer.game.effects.core import GameContext, _apply_effects_partitioned
 from mtg_analyzer.game.game_engine import GameEngine
@@ -81,7 +83,7 @@ def test_you_may_exile_untargeted_form_parses_as_optional():
     # "You may" optionality is represented here (either on the exile spec or
     # as segment-level optionality); either way the exile picks a graveyard
     # creature the copy reads back.
-    assert effects[0].params.get("target_kind", "").endswith("graveyard_creature")
+    assert kind_names(effects[0].params).get("target_kind", "").endswith("graveyard_creature")
     assert effects[1].params.get("referent") == "previous"
 
 

@@ -11,6 +11,8 @@ Reference: parser/oracle/catalogue/handlers.py (`_HAND_PICK_RE`), game/effects/d
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.game.effects.core import GameContext, RevealHandChooseDiscardEffect
@@ -69,7 +71,7 @@ def test_parse(text, params):
     effect = _spec(text)
     if text.startswith("Look"):
         params = {**params, "reveal": False}
-    assert effect.type == "reveal_hand_choose_discard" and effect.params == params
+    assert effect.type == "reveal_hand_choose_discard" and kind_names(effect.params) == params
 
 
 def test_an_unlisted_tail_stays_unclaimed():

@@ -50,6 +50,8 @@ game/effects/choices_actions.py, effects/registry.py; game/targeting.py.
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 from mtg_analyzer.game import continuous
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.game.targeting import TargetSpec, legal_targets
@@ -257,6 +259,6 @@ def test_assassinate_is_correctly_modeled():
     destroy_specs = [
         e for a in result.specs for e in (a.effects or []) if e.type == "destroy"
     ]
-    assert destroy_specs == [
+    assert [EffectSpec(e.type, kind_names(e.params)) for e in destroy_specs] == [
         EffectSpec("destroy", {"target_kind": "creature", "creature_filter": {"tapped": True}}),
     ]

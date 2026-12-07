@@ -10,6 +10,8 @@ keep the mana-value bound the plain `creature` branch applied.
 
 from __future__ import annotations
 
+from mtg_analyzer.parser.oracle.target_frames import kind_names
+
 import pytest
 
 from mtg_analyzer.config import DB_PATH
@@ -99,7 +101,7 @@ def test_real_cards_keep_the_planeswalker_half(name, effect, kind):
     result = parse_oracle(_named(name))
     assert result.modeled
     [spec] = [e for s in result.specs for e in s.effects if e.type == effect]
-    assert spec.params["target_kind"] == kind
+    assert kind_names(spec.params)["target_kind"] == kind
 
 
 # ---------------------------------------------------------------------------

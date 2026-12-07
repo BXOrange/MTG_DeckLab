@@ -3,6 +3,7 @@
 
 Parse tests pin the specs and the refusals; execution tests resolve the real cards against the real engine.
 """
+from mtg_analyzer.parser.oracle.target_frames import kind_names
 import pytest
 
 from mtg_analyzer.models.cards.card import Card
@@ -57,7 +58,7 @@ def _run_to_end_step(eng):
 def test_redirect_clause_spec(text, params):
     result = _parse(text)
     assert result.modeled, result.unclaimed
-    assert _effects(result)[0] == ("redirect_damage_shield", params)
+    assert kind_names(_effects(result)[0]) == ("redirect_damage_shield", params)
 
 
 @pytest.mark.parametrize("text", [
