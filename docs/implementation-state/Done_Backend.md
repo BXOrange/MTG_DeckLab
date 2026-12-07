@@ -6388,6 +6388,45 @@ The look count also accepts an `effect_amounts` operand measured at resolution.
   `tests/test_eng71_frames.py` (factories read only declared keys; full-cache: specs inside frames, nothing
   emitted-but-unread, generator sync), `tests/test_eng71_m3_reads.py`, `tests/test_eng71_m4.py`.
 
+### Structured target frames replace kind strings (ENG-72, S0b part 3, PARSER_VERSION 1176)
+
+- **What:** a target requirement is a frame, not a name. `parser/oracle/target_frames.py` (pure data, no `game/`
+  imports) declares `Frame` = ordered union of `Pool`s (object class, zone, controller/owner scope, attachment,
+  exclusions) whose `Term`s conjoin types, subtypes, supertypes, states, counters and colour classes from the
+  ENG-70 vocabularies; unknown fields fail closed. `KIND_FRAMES` maps every named kind to its frame (129 hand-named
+  plus the generated graveyard family; 1,574 → 1,543 kinds after the 31 second spellings with identical frames
+  merged, e.g. `creature_including_self` into `creature`). `game/targeting.py` decides legality from the frame
+  alone (`TargetSpec.frame`; `TARGET_FRAMES`, its predicate tables and every kind-name branch are gone, 3,529 →
+  about 2,600 lines), and the other decision readers (casting, binding, stack, fight sides, graveyard matches,
+  attachments) use frame predicates (`Frame.objects`, `zones`, `scopes`, `names_creatures`, …). Parser specs carry
+  frames: the parser composes with kind names internally and `gate` rewrites every kind slot
+  (`target_slots.KIND_SLOT_KEYS`, 18 keys) into its frame; `validate()` does the same for hand-authored specs, so
+  authored files keep readable names (9,393 parsed and 723 authored cards carry frames). A kind slot accepts a
+  frame, a named kind, or one of eight referent words (`target_slots.REFERENTS`: `attached_permanent`, `source`,
+  `previous_target`, `trigger_subject`, `created`, …) that its effect class is declared to read; anything else
+  fails closed. The placement words of `destination`, `rest_destination`, `hit_destination` and `chosen_fate`
+  decompose into the closed `parser/oracle/placements.py` table (zone, position, order, modifiers, verb, timing)
+  and are validated against it; they stay strings because about 60 engine readers compare them.
+- **Decision:** kind names stay as the authoring and parser vocabulary for named frames (`KIND_FRAMES`,
+  `frame_for`), and `TargetSpec.kind` stays as the derived display name in offers, `legal_actions` and the session
+  view, so no wire, bot or persisted format changed. No decision reads a name.
+- **Evidence:** a golden board (`tests/support/target_boards.py`, 4 seats, about 47 permanents, graveyards, exile,
+  stack, combat event; `scripts/record_target_golden.py`) recorded before M2 gives identical legal-target sets for
+  every kind over 58,331 scenarios after each milestone; four planted mutations were each caught. Zero-loss at every
+  parser change (26,485 MODELED before and after).
+- **Behaviour changes:** graveyard `nonland_permanent` reads `is_land`, which exposed BUG-96 ("Lander"); legendary
+  frames read the layered supertype; `exclude_source` applies to every pool; `creature_blocking_source` without a
+  source offers nothing instead of raising; a requirement spanning battlefield and graveyard no longer fails a
+  battlefield target at resolution; `targets_own_creature` is structural (the name `noncreature_artifact_you_control`
+  no longer counts as "your creature"). False claims fixed: Fractal Harness never doubled its counters (an unread
+  referent), Tamiyo, Upriser Crowned tapped through an unread referent.
+- **Model counts:** 782 distinct param keys, 808 effect types, 1,081 handler rows, unchanged; no new target kind.
+- **Files:** `parser/oracle/target_frames.py`, `target_slots.py`, `placements.py`, `gate.py`, `spec.py`,
+  `vocabulary.py`; `game/targeting.py`, `game/effects/` readers, `game/binding/core.py`, the casting mixins;
+  `scripts/target_kind_inventory.py`, `scripts/record_target_golden.py`. Tests: `test_eng72_target_frames.py`
+  (golden), `test_eng72_frames_in_specs.py`, `test_eng72_m3c.py`, `test_eng72_m4.py`. Routed: `kind_if_flag`
+  and `attach_kind` to ENG-73, per-type placement subsets to ENG-74.
+
 ### The atom inventory (ENG-34, `14_` S0)
 
 - **What:** `game/isa.py` — a CR-derived instruction set (**106** operations:

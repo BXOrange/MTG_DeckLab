@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from .core import GameEffect, _apply_effects_partitioned
 from .. import continuations
+from ...parser.oracle import target_frames as tf
 from ..targeting import SPELL_FILTER_EXTRA_KEYS, stack_source_matches
 from ._runtime import install, register
 
@@ -159,7 +160,9 @@ class CounterSpellEffect(GameEffect):
         if target_from_trigger_event is None and not self.counter_source:
             # "counter target spell **you don't control**" (Counterflux, PAR-128): the
             # controller-scoped ``spell_you_dont_control`` pool.
-            kind = target_kind if target_kind in ("spell", "spell_you_control", "spell_you_dont_control", "spell_or_ability") else "spell"
+            # Only a spell requirement (or a spell-or-ability one) is meaningful for a counterspell; anything else is "spell".
+            frame = tf.frame_or_none(target_kind)
+            kind = target_kind if frame is not None and "spell" in frame.objects and frame.objects <= {"spell", "ability"} else "spell"
             self.target_spec = TargetSpec(
                 kind=kind, spell_filter=spell_filter or None, count=self.count, optional=bool(optional),
             )
@@ -225,7 +228,7 @@ class CounterSpellEffect(GameEffect):
             stack_obj = getattr(context.engine._stack_item_for(target), "obj", None)
             if stack_obj is None or not continuous._has_color(stack_obj, [self.resolve_if_color]):
                 return
-        if self.target_spec is not None and self.target_spec.kind == "spell_you_control":
+        if self.target_spec is not None and self.target_spec.frame.only_scoped("spell", "you"):
             # RULE 608.2b: the newly admitted own-spell scope must still
             # hold when control of the original changes in response.
             item = context.engine._stack_item_for(target)
@@ -290,7 +293,7 @@ class CounterAbilityEffect(GameEffect):
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         target = (targets[0] if targets else None) or self.target
-        if self.target_spec.kind == "activated_ability":
+        if self.target_spec.frame.names_activated_abilities():
             # RULE 608.2b / 602.1: narrow the resolving stack item as well as its offer.
             item = context.engine._stack_item_for(target)
             if item is None or item.kind != "ability" or item.category != "activated_ability":
@@ -332,7 +335,7 @@ class CopyTargetAbilityEffect(GameEffect):
         item = next((i for i in context.state.stack if i.stack_id == stack_id), None)
         controller_id = getattr(_controller_of(self.source, context), "id", None)
         if (item is None or item.kind != "ability" or controller_id is None
-                or self.target_spec.kind == "ability_you_control" and item.controller_id != controller_id):
+                or self.target_spec.frame.only_scoped("ability", "you") and item.controller_id != controller_id):
             return  # RULE 608.2b: the ability left the stack, or isn't one you control
         if not stack_source_matches(item.source, self.target_spec.stack_source_filter):
             return  # RULE 608.2b / 113.7a: the target no longer has the required source
@@ -485,7 +488,7 @@ class CopySpellEffect(GameEffect):
                         else ("ability", getattr(item, "stack_id", None)))
             if item is None or identity not in legal_ids:
                 continue
-            if self.target_spec.kind == "spell_or_ability" and item is not None and item.kind == "ability":
+            if {"spell", "ability"} <= self.target_spec.frame.objects and item is not None and item.kind == "ability":
                 for _ in range(n):
                     context.copy_ability(item, controller_id, choose_new_targets=self.choose_new_targets, defer_choice=True)
             else:

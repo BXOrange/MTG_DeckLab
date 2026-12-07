@@ -5,7 +5,7 @@ from .core import GameEffect, entry_counter_amounts
 from .. import continuations
 from ._runtime import install, register
 from ...models.cards.card_query import PERMANENT_CARD_TYPES, is_permanent_card
-from ..targeting import graveyard_card_matches, legal_targets
+from ..targeting import graveyard_card_matches, graveyard_requirement_frame, legal_targets
 
 install(globals())
 
@@ -1137,7 +1137,7 @@ class ReturnFromGraveyardEffect(GameEffect):
         import copy
 
         state = context.state
-        kind = self._kind or "graveyard_creature"
+        kind = graveyard_requirement_frame(self._kind or "graveyard_creature")
         action = "return_from_graveyard_tapped" if self.tapped else "return_from_graveyard"
         controller = _controller_of(self.source, context)
         if self.pick_mode == "each_opponent_from_yours" and controller is not None:
@@ -1181,7 +1181,7 @@ class ReturnFromGraveyardEffect(GameEffect):
         player = _controller_of(self.source, context)
         if player is None:
             return
-        kind = self._kind or "graveyard_creature"
+        kind = graveyard_requirement_frame(self._kind or "graveyard_creature")
         pool = [o for o in player.graveyard if graveyard_card_matches(kind, o)]
         drawn: list[Any] = []
         for _ in range(self.at_random or 0):
@@ -1320,7 +1320,7 @@ class ReturnFromGraveyardEffect(GameEffect):
                 players = [ctrl] if ctrl is not None else []
             else:
                 players = list(context.state.living_players())
-            kind = self._kind or "graveyard_creature"
+            kind = graveyard_requirement_frame(self._kind or "graveyard_creature")
             from .. import combat, continuous  # function-scoped: continuous imports the effects package
 
             with context.state.simultaneous():

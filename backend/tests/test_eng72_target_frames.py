@@ -132,9 +132,11 @@ class TestDispatchIsStructural:
         original = tf.KIND_FRAMES["land_you_control"]
         try:
             tf.KIND_FRAMES["land_you_control"] = tf.KIND_FRAMES["planeswalker_you_dont_control"]
+            tf.frame_for.cache_clear()  # `frame_for` is memoised
             after = {o["name"] for o in targeting.legal_targets(board.state, target_boards.CONTROLLER, spec)}
         finally:
             tf.KIND_FRAMES["land_you_control"] = original
+            tf.frame_for.cache_clear()
         assert after == {"Opp Walker", "Third Walker"}
 
 
@@ -148,30 +150,52 @@ class TestQualifierBounds:
         assert targeting.unhonoured_qualifiers(targeting.TargetSpec(kind="creature", color="R")) == ()
 
 
+def _current_kind(recorded: str) -> str:
+    """The kind that names a recorded kind's frame today: ENG-72 M4 merged the 31 second spellings the golden was recorded
+    with (``creature_including_self`` and the generated graveyard unions a named class also spells)."""
+    if recorded == "creature_including_self":
+        return "creature"
+    for prefix in tf.GRAVEYARD_SCOPE_PREFIXES:
+        stem = prefix + "_" + tf.UNION_KIND_PREFIX
+        if recorded.startswith(stem):
+            return f"{prefix}_{tf.union_class_key(recorded[len(stem):].split('_'))}"
+    return recorded
+
+
+@pytest.fixture(scope="module")
+def recorded_results(golden) -> dict:
+    """``{(current kind, variant, context, attach): offered list}``; a merged spelling must have recorded what its
+    surviving spelling did."""
+    out: dict = {}
+    for (kind, variant, context, attach), list_id in zip(target_boards.scenarios(golden["kinds"]), golden["matrix"]):
+        key = (_current_kind(kind), variant, context, attach)
+        assert out.setdefault(key, golden["lists"][list_id]) == golden["lists"][list_id], key
+    return out
+
+
 @pytest.mark.timeout(SNAPSHOT_TIMEOUT_SECONDS)
 class TestLegalTargetsAreUnchanged:
     """The equality test: every kind, on the sample board, against the pre-ENG-72 results."""
 
     def test_the_golden_covers_exactly_the_kinds_the_golden_was_recorded_for(self, golden) -> None:
         # Two kinds were reachable before but missing from the old `ALLOWED_TARGET_KINDS`; they are decided by frames now.
-        assert set(golden["kinds"]) | {"equipment_attached_to_source", "player_or_planeswalker_or_creature_subtype"} \
-            == set(tf.every_kind())
+        assert {_current_kind(kind) for kind in golden["kinds"]} | {
+            "equipment_attached_to_source", "player_or_planeswalker_or_creature_subtype"} == set(tf.every_kind())
 
-    def test_every_kind_offers_something_somewhere_on_the_board(self, golden) -> None:
+    def test_every_kind_offers_something_somewhere_on_the_board(self, recorded_results) -> None:
         """Guards the board against going vacuous: a kind that never offers anything proves nothing."""
-        offers = {kind: False for kind in golden["kinds"]}
-        for (kind, *_), list_id in zip(target_boards.scenarios(golden["kinds"]), golden["matrix"]):
-            if golden["lists"][list_id]:
-                offers[kind] = True
+        offers: dict[str, bool] = {}
+        for (kind, *_), offered in recorded_results.items():
+            offers[kind] = offers.get(kind, False) or bool(offered)
         assert [kind for kind, offered in offers.items() if not offered] == []
 
-    def test_offered_targets_are_unchanged_for_every_kind(self, golden) -> None:
-        kinds = golden["kinds"]
+    def test_offered_targets_are_unchanged_for_every_kind(self, golden, recorded_results) -> None:
+        kinds = {_current_kind(kind) for kind in golden["kinds"]}
         now = target_boards.snapshot(kinds)
-        assert len(now["matrix"]) == len(golden["matrix"])
+        assert len(now["matrix"]) == len(recorded_results)
         differing = []
-        for scenario, old_id, new_id in zip(target_boards.scenarios(kinds), golden["matrix"], now["matrix"]):
-            old, new = golden["lists"][old_id], now["lists"][new_id]
+        for scenario, new_id in zip(target_boards.scenarios(kinds), now["matrix"]):
+            old, new = recorded_results[scenario], now["lists"][new_id]
             if old != new:
                 differing.append((scenario, old, new))
         assert not differing, f"{len(differing)} scenario(s) changed; first: " + "; ".join(

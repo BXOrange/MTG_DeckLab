@@ -76,24 +76,6 @@ PAR-335 are closed; the §9 rules stay.
 
 ## ENG — Game engine
 
-- **ENG-72 · Structured target frames replace `TargetSpec.kind` strings (S0b, part 3).** v1164 has 1,572
-  allowed kinds:
-  - 125 hand-named type × scope combinations (`artifact_creature_or_land_you_control`);
-  - 1,447 generated graveyard unions whose structure lives only in the name
-    (`opponent_graveyard_types_battle_enchantment_land`);
-  - `TARGET_FRAMES` decomposes 101 of the 125, 34 `kind ==` branches remain in `targeting.py`, and
-    `creature_filter` is a second, overlapping qualifier channel.
-
-  Make the frame (object class / card types, zone, controller or owner scope, qualifiers from the
-  ENG-70/71 filter vocabulary) the spec-level representation. `legal_targets` dispatches on structure only,
-  and the parser's `TARGET` grammar emits frames. The placement enumerations `destination`, `rest_destination`, `hit_destination` and
-  `chosen_fate` (zones mixed with verbs, left open by ENG-70) become frame values.
-  The per-slot target kinds of multi-target types left by ENG-71 (`source_target_kind`/`dest_target_kind`,
-  `fighter_kind`/`other_kind`, `first_target_kind`, `recipient_target_kind`, `dealer_kind`, `mover_kind`,
-  `what_kind`/`to_kind`, `attach_target_kind`, `copy_target_kind`, `protected_target_kind`, …) become
-  slot-qualified frames. Old kind strings stay readable through a compatibility map
-  until no spec emits them. Exit: no kind-string branches; the design's S0b exit criterion is met; legal-target
-  sets are unchanged on sample boards for every changed spec.
 - **ENG-73 · ISA growth gate and alias consolidation.** Registered effect types grew from 457 (2026-09) to
   807 (366 aliases, 72 one-card specials, 128 instructions on 116 declared ISA operations). Handler rows grew
   from 783 (2026-10-27) to 1,081. The design's "do not grow the enumerated row count" gate is not enforced.
@@ -106,9 +88,12 @@ PAR-335 are closed; the §9 rules stay.
     `player_hexproof` and `player_shroud` (BUG-92) into one type with a `keywords` param. Move card-named runtime
     modules (`blitzwing.py`, `megatron.py`, `optimus_prime.py`, `flamewar.py`, `dragon_brothers.py`, …)
     behind the catalogue. Retired type names stay accepted as aliases until no spec emits them.
-  - **Param spellings left by ENG-71:** fold `exclude_self` (sacrifice's "another") into the universal
+  - **Param spellings left by ENG-71 and ENG-72:** fold `exclude_self` (sacrifice's "another") into the universal
     `excludes_source` the binder stamps, and lower the repetition count `times` through the shared amount
-    lowering so it merges with the amount keys.
+    lowering so it merges with the amount keys. `kind_if_flag["kind"]` holds a target-kind name outside a kind
+    slot (`target_slots.KIND_SLOT_KEYS`), so specs carry it as a name, not a frame: make it a kind slot.
+    `attach_kind` (the equip / fortify / reconfigure cost kind, 31 cards) is still an open string: give it a
+    closed vocabulary.
   - **Exit:** type and row counts are reported and below the baseline; zero-loss diff.
 - **ENG-74 · Behaviour evidence for MODELED claims.** MODELED means "every clause claimed and the card binds"
   (BUG-12 invariant), not "does what is printed". Leyline of Sanctity (fixed in v1162) and the BUG-92 cards
@@ -123,6 +108,8 @@ PAR-335 are closed; the §9 rules stay.
     consumer-traced ones, for the generic `controller`/`owner`/`scope`/`players` filter- and trigger-dict
     contexts, and it is per key, not per (type, key) (`acting: controller` passes on `optional`, whose consumer
     reads only `chooser`). Trace those consumers and narrow per type where they differ.
+    The ENG-72 placement words (`parser/oracle/placements.py`) are likewise checked per key, not per type
+    (`dig_until` accepts `library_top` as a rest destination no code reads): narrow them per type too.
 - **ENG-69 · Replacement order choice during a life payment.** Paying life is losing life (RULE 119.4), so it passes the replaceable `LIFE_LOSS` pre-event (`lose_life`). With two applicable life-loss replacements (two Bloodletter of Aclazotz, an opponent paying Phyrexian mana on your turn) RULE 616.1 asks the affected player to order them, which a synchronous cost payment cannot resume; `LIFE_GAIN` has the same shape. Not reproduced yet: write the failing test first.
 
 

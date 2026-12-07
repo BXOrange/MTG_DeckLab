@@ -22,9 +22,9 @@ from tests.support import target_boards
 #: The two ``*_kind`` patient keys that look like slots but are not target requirements (an equip-cost kind and an attack
 #: defender's kind).
 NOT_REQUIREMENTS = {"attach_kind", "defender_kind"}
-#: The kinds that have a second spelling; the audit of v1175 found 31 (`creature_including_self`, the graveyard unions that
-#: a named class also spells).
-SYNONYM_COUNT = 31
+#: ENG-72 M4 merged the 31 second spellings the v1175 audit found (`creature_including_self`, the graveyard unions that a
+#: named class also spells); no frame has two kind names any more.
+SYNONYM_COUNT = 0
 #: An effect type whose only requirement is its ``target_kind``.
 SLOT_EFFECT = "destroy"
 
@@ -51,11 +51,14 @@ class TestEveryKindRoundTripsThroughItsFrame:
             back = tf.canonical_kind(tf.Frame.from_dict(json.loads(json.dumps(frame.to_dict()))))
             assert back is not None and tf.frame_for(back) == frame, kind
 
-    def test_the_synonyms_are_the_known_merges_and_have_equal_frames(self) -> None:
-        synonyms = tf.kind_synonyms()
-        assert len(synonyms) == SYNONYM_COUNT
-        for kind, canonical in synonyms.items():
-            assert tf.frame_for(kind) == tf.frame_for(canonical) and len(canonical) <= len(kind), kind
+    def test_no_frame_has_a_second_kind_name(self) -> None:
+        assert len(tf.kind_synonyms()) == SYNONYM_COUNT
+        assert len({tf.frame_for(kind).to_dict().__repr__() for kind in tf.every_kind()}) == len(tf.every_kind())
+
+    def test_a_union_of_types_a_named_class_spells_is_spelt_by_the_name(self) -> None:
+        assert tf.union_class_key(["land", "creature"]) == "creature_or_land"
+        assert tf.union_class_key(["creature", "enchantment"]) == "types_creature_enchantment"
+        assert "graveyard_types_creature_land" not in tf.every_kind() and "creature_including_self" not in tf.every_kind()
 
     def test_a_kind_that_is_not_a_synonym_is_its_own_canonical_spelling(self) -> None:
         for kind in tf.every_kind() - set(tf.kind_synonyms()):
@@ -154,3 +157,31 @@ class TestTheSpecBoundaryCarriesFrames:
         spec = _spec({"target_kind": "graveyard_creature"}).validate()
         built = EffectRegistry.create(SLOT_EFFECT, spec.effects[0].params)
         assert built.target_spec.kind == "graveyard_creature"
+
+
+class TestStructurePredicatesReplaceKindNameChecks:
+    """ENG-72 M4: readers ask the frame, never the kind name."""
+
+    def test_the_zones_of_a_requirement(self) -> None:
+        assert tf.frame_for("graveyard_creature").zones == {"graveyard"}
+        assert tf.frame_for("creature_or_any_graveyard_creature").zones == {"battlefield", "graveyard"}
+        assert tf.frame_for("player").zones == {None}
+
+    def test_stack_object_predicates(self) -> None:
+        assert tf.frame_for("spell_you_control").only_scoped("spell", "you")
+        assert not tf.frame_for("spell_you_dont_control").only_scoped("spell", "you")
+        assert {"spell", "ability"} <= tf.frame_for("spell_or_ability").objects
+        assert tf.frame_for("activated_ability").names_activated_abilities()
+        assert not tf.frame_for("ability_you_control").names_activated_abilities()
+
+    def test_names_creatures_is_structural_not_a_substring(self) -> None:
+        assert tf.frame_for("creature_you_control").names_creatures("you")
+        assert tf.frame_for("creature_or_vehicle_you_control").names_creatures("you")
+        assert not tf.frame_for("noncreature_artifact_you_control").names_creatures("you")  # the name contains "creature"
+        assert not tf.frame_for("creature").names_creatures("you")
+
+    def test_a_spec_hands_out_its_frame(self) -> None:
+        from mtg_analyzer.game.targeting import TargetSpec
+
+        assert TargetSpec(kind="land").frame == tf.frame_for("land")
+        assert TargetSpec(kind=tf.frame_for("land").to_dict()).frame == tf.frame_for("land")

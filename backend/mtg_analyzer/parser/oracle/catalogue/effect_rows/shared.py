@@ -31,7 +31,8 @@ from ..subgrammars import (
 )
 from ...normalize import SELF
 from ..named_groups import OF_ANY, OF_OPPONENTS, OF_YOU, battlefield_group
-from ...spec import EffectSpec, GRAVEYARD_UNION_CARD_TYPES, GROUP_SUBJECT_KEY_SENTINEL, UNION_KIND_PREFIX
+from ...spec import EffectSpec, GRAVEYARD_UNION_CARD_TYPES, GROUP_SUBJECT_KEY_SENTINEL
+from ...target_frames import union_class_key
 from ..clause_hooks import match_clause_once
 
 
@@ -988,7 +989,7 @@ def _union_type_key(type_word: Optional[str]) -> Optional[str]:
     words = sorted(set(re.findall(_UNION_TYPE_WORD, type_word.lower())))
     if len(words) < 2:
         return None
-    return UNION_KIND_PREFIX + "_".join(words)
+    return union_class_key(words)  # the named class when one exists (ENG-72 M4: no second spelling of a frame)
 
 
 #: PAR-167: the targeted graveyard casting window, one grammar over its independent axes -- origin graveyard

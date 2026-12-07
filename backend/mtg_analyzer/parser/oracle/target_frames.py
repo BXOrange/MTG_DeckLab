@@ -23,9 +23,10 @@ graveyard family (a scope x a card class, plus one generated union per set of ca
 from __future__ import annotations
 
 import copy
+import functools
 import itertools
 from dataclasses import dataclass, fields
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from .spec import GRAVEYARD_UNION_CARD_TYPES, UNION_KIND_PREFIX
 from .target_slots import KIND_SLOT_KEYS as _KIND_SLOT_KEYS, REFERENTS
@@ -174,6 +175,42 @@ class Frame:
 
     def honours(self) -> frozenset[str]:
         return frozenset(q for pool in self.pools for q in pool.honours)
+
+    # Structure predicates (ENG-72 M4): what a reader asks of a requirement instead of comparing its kind name.
+
+    @property
+    def objects(self) -> frozenset[str]:
+        """The object classes the requirement may name (`OBJECT_CLASSES`)."""
+        return frozenset(pool.object for pool in self.pools)
+
+    @property
+    def zones(self) -> frozenset[Optional[str]]:
+        """The zones the requirement may name an object in (``None``: a player)."""
+        return frozenset(pool.zone for pool in self.pools)
+
+    def only(self, obj: str) -> bool:
+        """Every pool is of object class ``obj`` ("player", "spell", ...)."""
+        return bool(self.pools) and self.objects == {obj}
+
+    def scopes(self, obj: str) -> frozenset[str]:
+        """The controller / owner scopes of the pools of class ``obj``."""
+        return frozenset(pool.scope for pool in self.pools if pool.object == obj)
+
+    def only_scoped(self, obj: str, scope: str) -> bool:
+        """Every pool is of class ``obj`` and of controller scope ``scope`` ("only spells you control")."""
+        return self.only(obj) and self.scopes(obj) == {scope}
+
+    def names_activated_abilities(self) -> bool:
+        """The requirement names an activated ability on the stack (RULE 602.1)."""
+        return any(pool.object == "ability" and pool.stack_category == "activated_ability" for pool in self.pools)
+
+    def names_creatures(self, scope: str) -> bool:
+        """Some battlefield pool of ``scope`` may name a creature (RULE 205.2a): one of its terms lists the creature
+        type, or it has no term and so names every permanent."""
+        return any(
+            pool.object == "permanent" and pool.scope == scope
+            and any("creature" in term.types or "creature" in term.all_types for term in pool.terms)
+            for pool in self.pools)
 
     def to_dict(self) -> dict[str, Any]:
         return {"pools": [_pool_dict(pool) for pool in self.pools]}
@@ -420,11 +457,27 @@ GRAVEYARD_SCOPE_PREFIXES: dict[str, str] = {
 GRAVEYARD_HONOURS: tuple[str, ...] = (Q_COLOR, Q_MANA_VALUE, Q_CREATURE_FILTER, Q_SUBTYPE, Q_EXCLUDE_LEGENDARY)
 
 
+def named_union_class(words: Iterable[str]) -> Optional[str]:
+    """The hand-named card class (``permanent``, ``creature_or_land``, ...) whose terms are exactly "a card of any of
+    ``words``" (RULE 205.2a), or ``None``.  A generated union with such a name would be a second spelling of the same
+    frame, so none is generated (the ENG-72 M4 synonym merge) and the parser spells the union by this name."""
+    terms = _any_of(*sorted(words))
+    return next((name for name, named in CARD_CLASSES.items() if named == terms), None)
+
+
+def union_class_key(words: Iterable[str]) -> str:
+    """The class suffix of a graveyard requirement naming a card-type union: the named class when one exists, else the
+    generated ``types_<a>_<b>`` union (words sorted, deduplicated)."""
+    ordered = sorted(set(words))
+    return named_union_class(ordered) or UNION_KIND_PREFIX + "_".join(ordered)
+
+
 def _union_classes() -> dict[str, tuple[Term, ...]]:
     out: dict[str, tuple[Term, ...]] = {}
     for size in range(GRAVEYARD_UNION_MIN_TYPES, len(GRAVEYARD_UNION_CARD_TYPES) + 1):
         for words in itertools.combinations(sorted(GRAVEYARD_UNION_CARD_TYPES), size):
-            out[UNION_KIND_PREFIX + "_".join(words)] = _any_of(*words)
+            if named_union_class(words) is None:
+                out[UNION_KIND_PREFIX + "_".join(words)] = _any_of(*words)
     return out
 
 
@@ -613,8 +666,6 @@ _HAND_NAMED: dict[str, Frame] = {
     # RULE 115.1: a plain "target creature" may be the ability's own source (RULE 702.165a Backup says so outright).
     "creature": Frame((Pool("permanent", "battlefield", BATTLEFIELD_CLASSES["creature"], honours=_ALL_BOUNDS,
                             emit_controller=True),)),
-    "creature_including_self": Frame((Pool("permanent", "battlefield", BATTLEFIELD_CLASSES["creature"],
-                                           honours=_ALL_BOUNDS, emit_controller=True),)),
     # An Aura / Equipment / Fortification / Reconfigure source restricts "permanent" to its own host list.
     "permanent": Frame((Pool("permanent", "battlefield", (), honours=_ALL_BOUNDS, emit_controller=True, attach_host=True),)),
     # RULE 115.4: any target is a creature, planeswalker, battle or player; a colour restriction drops the players.
@@ -663,6 +714,7 @@ _HAND_NAMED: dict[str, Frame] = {
 KIND_FRAMES: dict[str, Frame] = _HAND_NAMED
 
 
+@functools.lru_cache(maxsize=None)
 def frame_for(kind: str) -> Optional[Frame]:
     """The frame of a target-kind string (the compatibility map), or ``None`` for a kind no frame describes."""
     frame = KIND_FRAMES.get(kind)
@@ -724,6 +776,16 @@ def frame_of_value(value: Any) -> Frame:
             raise ValueError(f"no frame describes the target kind {value!r}")
         return frame
     return Frame.from_dict(value)
+
+
+def frame_or_none(value: Any) -> Optional[Frame]:
+    """`frame_of_value`, or ``None`` for a value that is no requirement (``None``, a referent word, an unknown name)."""
+    if value is None:
+        return None
+    try:
+        return frame_of_value(value)
+    except (ValueError, TypeError):
+        return None
 
 
 def slot_kind(value: Any) -> Any:

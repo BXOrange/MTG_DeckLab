@@ -1016,3 +1016,14 @@ cast uses ordinary timing without that payment whenever otherwise legal.
 
 - `ActivationCost.reveal_hand` publishes every current hand card during cost payment, without moving it; an empty hand can pay. The cost survives serialization and is distinct from a free activation. Sasaya’s seven-land check is a resolution condition, so later hand changes affect the flip while the paid reveal remains public.
 - Sasaya’s Essence filters own land mana taps and resolves as a triggered mana ability (RULE 605.1b). It counts other currently controlled lands with the same name, independent of how much mana the tap produced. Multiple produced types allow a separate choice per additional mana; state-owned iterations preserve remaining choices across clone/undo. Covered by `test_sasaya.py`.
+
+## Target requirements are frames (ENG-72)
+
+- A spec states a target requirement as a frame (`parser/oracle/target_frames.Frame`) under the kind-slot keys
+  (`target_slots.KIND_SLOT_KEYS`); `EffectRegistry.create` hands the effect class that mapping as is. A class that
+  needs a decision reads structure (`TargetSpec.frame`, `Frame.only` / `zones` / `names_*`, `is_player_requirement`),
+  never a kind name; a referent word (`trigger_subject`, `attached_permanent`, ...) stays a string, so compare it with
+  `==` (never `in` a set: a frame mapping is unhashable).
+- `TargetSpec.kind` remains the display / wire name of the frame (legal-action entries, `label()`), derived from the
+  frame; hand-written engine and catalogue code may still spell a requirement as a kind name, which
+  `target_frames.frame_for` resolves. No frame has two names.

@@ -1947,7 +1947,7 @@ EffectRegistry.register(
     lambda p: TargetPlayerCounterEachCreatureEffect(
         amount=int(p.get("amount", p.get("count", 1)) or 1),
         kind=str(p.get("kind", "+1/+1")),
-        target=p.get("target"), target_kind=str(p.get("target_kind", "player")),
+        target=p.get("target"), target_kind=p.get("target_kind", "player"),
     ),
 )
 EffectRegistry.register(
@@ -2024,7 +2024,7 @@ EffectRegistry.register(
     "give_control",
     lambda p: GiveControlEffect(
         recipient=str(p.get("recipient", "target_player")),
-        target_kind=str(p.get("target_kind", "permanent_you_control")),
+        target_kind=p.get("target_kind", "permanent_you_control"),
         creature_filter=p.get("creature_filter"),
     ),
 )
@@ -2940,7 +2940,7 @@ EffectRegistry.register(
     "control_player",
     lambda p: ControlPlayerEffect(
         scope=str(p.get("scope", "turn")),
-        target_kind=str(p.get("target_kind", "opponent")),
+        target_kind=p.get("target_kind", "opponent"),
         grant_extra_turn_after=bool(p.get("grant_extra_turn_after", False)),
     ),
 )

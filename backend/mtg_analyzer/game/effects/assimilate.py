@@ -7,6 +7,7 @@ from .core import GameContext, GameEffect, _controller_of
 from ...models.game.events import EventType, GameEvent
 from ...models.game.game_object import Zone
 from ..assimilate import assimilate, assimilated_with
+from ...parser.oracle import target_frames as tf
 from ..targeting import TargetSpec
 
 #: The only pool an untargeted "assimilate a creature card exiled with ~" reads (RULE 607.2a).
@@ -17,8 +18,10 @@ SCOPE_EACH_OPPONENT = "each_opponent"
 #: How the digging player takes cards off the top: revealed (Gift of Perfection) or exiled (The Borg Queen).
 DIG_REVEAL = "reveal"
 DIG_EXILE = "exile"
-#: A target kind that names a battlefield permanent, i.e. a steal (RULE 701.72a) rather than a card in another zone.
-_BATTLEFIELD_TARGET_KINDS = ("creature", "creature_you_dont_control", "permanent", "nonland_permanent")
+#: The requirements that name a battlefield permanent, i.e. a steal (RULE 701.72a) rather than a card in another zone
+#: (compared as frames, so a spelling of the same requirement counts).
+_BATTLEFIELD_TARGET_FRAMES = tuple(
+    tf.frame_for(kind) for kind in ("creature", "creature_you_dont_control", "permanent", "nonland_permanent"))
 
 
 class AssimilateEffect(GameEffect):
@@ -43,6 +46,7 @@ class AssimilateEffect(GameEffect):
     ) -> None:
         super().__init__(source)
         self.target_kind = target_kind
+        self.target_frame = tf.frame_or_none(target_kind)
         self.pool = pool
         self.exile_else_target = bool(exile_else_target)
         if self.exile_else_target:
@@ -52,7 +56,7 @@ class AssimilateEffect(GameEffect):
                 kind=target_kind, optional=optional, per_player=per_player, creature_filter=creature_filter)
 
     def target_polarity(self) -> Optional[str]:
-        if self.exile_else_target or self.target_kind in _BATTLEFIELD_TARGET_KINDS:
+        if self.exile_else_target or self.target_frame in _BATTLEFIELD_TARGET_FRAMES:
             return "harmful"
         return None
 

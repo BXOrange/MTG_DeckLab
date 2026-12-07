@@ -3367,6 +3367,11 @@ _IMPLICIT_FIGHT_SUBJECTS: frozenset = frozenset(
 )
 
 
+def _is_implicit_fight_subject(value: Any) -> bool:
+    """Whether a fight-side slot holds a referent word (or ``None``) rather than a target-frame mapping (ENG-72 M4)."""
+    return value is None or (isinstance(value, str) and value in _IMPLICIT_FIGHT_SUBJECTS)
+
+
 def _implicit_fight_subject(
     kind: Optional[str], effect: "GameEffect", context: GameContext
 ) -> Optional[Any]:
@@ -3607,10 +3612,10 @@ class FightEffect(GameEffect):
         #: granting permanent is the other fighter): no RULE 115 target, the object is pinned by id.
         self.other_instance_id = other_instance_id if isinstance(other_instance_id, int) else None
         specs: list[TargetSpec] = []
-        if fighter_kind not in _IMPLICIT_FIGHT_SUBJECTS:
+        if not _is_implicit_fight_subject(fighter_kind):
             specs.append(TargetSpec(kind=fighter_kind, optional=fighter_optional,
                                     creature_filter=fighter_filter, exclude_source=fighter_exclude_source))
-        if other_kind not in _IMPLICIT_FIGHT_SUBJECTS and self.other_instance_id is None:
+        if not _is_implicit_fight_subject(other_kind) and self.other_instance_id is None:
             # ``other_exact_mana_value``: "…target creature you don't control **with the same mana
             # value**" (Boxing Ring) — `TargetSpec.exact_mana_value`'s ``trigger_subject_mana_value``.
             specs.append(TargetSpec(
@@ -3627,13 +3632,13 @@ class FightEffect(GameEffect):
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         picks = list(targets or [])
         chosen = iter(picks)
-        if self.fighter_kind in _IMPLICIT_FIGHT_SUBJECTS:
+        if _is_implicit_fight_subject(self.fighter_kind):
             fighter = _implicit_fight_subject(self.fighter_kind, self, context)
         else:
             fighter = next(chosen, None)
         if self.other_instance_id is not None:
             other = context.state.find_object(self.other_instance_id)
-        elif self.other_kind in _IMPLICIT_FIGHT_SUBJECTS:
+        elif _is_implicit_fight_subject(self.other_kind):
             other = _implicit_fight_subject(self.other_kind, self, context)
         else:
             other = next(chosen, None)
@@ -3806,7 +3811,7 @@ class DamageEqualToPowerEffect(GameEffect):
         self.to_self = to_self
         self.selector = selector if selector in _DAMAGE_SELECTORS | _DEALER_RELATIVE_SELECTORS else None
         specs: list[TargetSpec] = []
-        need_dealer_target = self.dealer_group is None and dealer_kind not in _IMPLICIT_FIGHT_SUBJECTS and not (
+        need_dealer_target = self.dealer_group is None and not _is_implicit_fight_subject(dealer_kind) and not (
             to_self and self.selector is not None
         )
         if need_dealer_target:
@@ -3842,13 +3847,13 @@ class DamageEqualToPowerEffect(GameEffect):
                 if amount > 0:
                     context.deal_damage(creature, amount, creature)
             return
-        if self.dealer_kind in _IMPLICIT_FIGHT_SUBJECTS:
+        if _is_implicit_fight_subject(self.dealer_kind):
             dealer = _implicit_fight_subject(self.dealer_kind, self, context)
         else:
             dealer = next(chosen, None)
         if dealer is None:
             return
-        if self.dealer_kind not in _IMPLICIT_FIGHT_SUBJECTS:
+        if not _is_implicit_fight_subject(self.dealer_kind):
             # RULE 608.2b: a targeted dealer must remain a legal battlefield target;
             # only an implicit source (for example a dies trigger) can use last-known power.
             from ..targeting import legal_targets

@@ -2713,19 +2713,15 @@ class CastingResolutionMixin:
                                        or item.target_incarnations[i] in (None, target.zone_incarnation)
                                        for i in indices):
                     return False
-                if "graveyard" in spec.kind:
-                    return target.zone == Zone.GRAVEYARD and any(
-                        target in player.graveyard for player in self.state.players
-                    )
-                if spec.kind == "exiled_creature_card":
-                    return target.zone == Zone.EXILE and any(
-                        target in player.exile for player in self.state.players
-                    )
-                if spec.kind in {"spell", "spell_you_control", "spell_you_dont_control", "spell_or_ability"} or (
-                    "spell" in spec.kind and target.zone == Zone.STACK
-                ):
-                    return any(entry.obj is target for entry in self.state.stack) and meets(spec, target)
-                if not (target.zone == Zone.BATTLEFIELD and target in self.state.battlefield):
+                # ENG-72 M4: the zone the target is in must be one the requirement's frame names (RULE 608.2b).
+                zones = spec.frame.zones if spec.frame is not None else frozenset()
+                if target.zone == Zone.GRAVEYARD:
+                    return "graveyard" in zones and any(target in player.graveyard for player in self.state.players)
+                if target.zone == Zone.EXILE:
+                    return "exile" in zones and any(target in player.exile for player in self.state.players)
+                if target.zone == Zone.STACK:
+                    return "stack" in zones and any(entry.obj is target for entry in self.state.stack) and meets(spec, target)
+                if not (("battlefield" in zones and target.zone == Zone.BATTLEFIELD) and target in self.state.battlefield):
                     return False
                 # RULE 608.2b / 115.1c: every restriction in the requirement ("with flying", "tapped",
                 # "attacking", a power/toughness bound, controller, colour, ...) must still hold, and so must

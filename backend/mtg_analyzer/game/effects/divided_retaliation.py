@@ -12,7 +12,7 @@ class DividedRetaliationEffect(DealDamageEffect):
     announce_trigger_division = True
 
     def __init__(self):
-        super().__init__(amount=0, target_kind="creature_including_self", optional=True, divided=True)
+        super().__init__(amount=0, target_kind="creature", optional=True, divided=True)
         self.announced_total = None
 
     @property
@@ -22,7 +22,7 @@ class DividedRetaliationEffect(DealDamageEffect):
         count = self.announced_total
         if count is None:
             count = max(0, int(getattr(self.source, "power", 0) or 0))
-        return [TargetSpec(kind="creature_including_self", optional=True, count=count)]
+        return [TargetSpec(kind="creature", optional=True, count=count)]
 
     def announced_copy(self, state=None, event=None):
         frozen = copy.copy(self)

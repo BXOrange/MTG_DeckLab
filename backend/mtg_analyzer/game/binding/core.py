@@ -4067,7 +4067,7 @@ def bind_ability(
         cost.powerup_cost_reduction = True
     cost.ability_keyword = keyword_label
     cost.targets_own_creature = any(
-        "creature" in str(getattr(spec, "kind", "")) and str(spec.kind).endswith("_you_control")
+        spec.frame is not None and spec.frame.names_creatures("you")  # RULE 109.4: a creature its controller controls
         for effect in effects for spec in getattr(effect, "target_specs", ())
     )
     return ActivatedAbility(
@@ -5389,7 +5389,7 @@ def _kw_backup(obj: Any, spec: AbilitySpec, n: Any) -> list[TriggeredAbility]:
     ability snapshot, MEC-23-shaped) — so a Backup creature's *own* other
     abilities still work, they just aren't lent out.
 
-    ``target_kind="creature_including_self"`` because RULE 702.165a
+    ``target_kind="creature"`` because RULE 702.165a
     explicitly allows targeting the source itself (the common line: it
     entered alone).
     """
@@ -5400,7 +5400,7 @@ def _kw_backup(obj: Any, spec: AbilitySpec, n: Any) -> list[TriggeredAbility]:
         TriggeredAbility(
             trigger_event=EventType.ENTERS_BATTLEFIELD,
             effects=[AddCountersEffect(
-                amount=n, kind="+1/+1", target_kind="creature_including_self",
+                amount=n, kind="+1/+1", target_kind="creature",
             )],
             condition=_self_only_condition(getattr(obj, "instance_id", None)),
             source=obj,

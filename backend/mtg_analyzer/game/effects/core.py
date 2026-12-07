@@ -35,7 +35,7 @@ from ...models.game.events import EventType, GameEvent
 from ...models.game.game_object import Zone
 from ...models.mana.mana_cost import ManaCost
 from .. import effect_conditions
-from ..targeting import TargetSpec, all_requirements_satisfiable, requirements_with_targets
+from ..targeting import TargetSpec, all_requirements_satisfiable, is_player_requirement, requirements_with_targets
 from ...parser.oracle.catalogue.clause_primitives import EXCLUDES_SOURCE_PARAM
 
 if TYPE_CHECKING:  # avoid an import cycle with rules_engine at runtime
@@ -1965,7 +1965,7 @@ class SkipNextStepEffect(GameEffect):
         #: it is — a RULE 115 player target, ``"each_opponent"``, or ``"event_player"`` (the firing event's
         #: player). Absent, the controller's own.
         self.selector = selector if selector in ("each_opponent", "event_player") else None
-        if target_kind in ("player", "opponent"):
+        if target_kind is not None and is_player_requirement(target_kind):
             self.target_spec = TargetSpec(kind=target_kind)
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
@@ -2572,7 +2572,7 @@ class EffectRegistry:
             raise ValueError(f"unknown effect type: {effect_type!r}")
         from . import operands  # function-scoped: operands is a leaf module beside this one
 
-        effect = cls._factories[effect_type](operands.lower(effect_type, operands.lower_target_frames(params)))
+        effect = cls._factories[effect_type](operands.lower(effect_type, params))
         if (params or {}).get(EXCLUDES_SOURCE_PARAM):
             # BUG-57, RULE 109.5: the clause said "another"/"other" -- the requirement leaves the source out.
             from ..targeting import mark_source_exclusion  # function-scoped: targeting imports this module

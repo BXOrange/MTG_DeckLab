@@ -51,7 +51,7 @@ def _union_label(words: tuple[str, ...]) -> str:
 _GRAVEYARD_UNION_LABELS: dict[str, str] = {}
 for _size in range(tf.GRAVEYARD_UNION_MIN_TYPES, len(_GRAVEYARD_UNION_STEMS) + 1):
     for _words in itertools.combinations(sorted(_GRAVEYARD_UNION_STEMS), _size):
-        _GRAVEYARD_UNION_LABELS[tf.UNION_KIND_PREFIX + "_".join(_words)] = _union_label(_words)
+        _GRAVEYARD_UNION_LABELS.setdefault(tf.union_class_key(_words), _union_label(_words))
 
 
 #: RULE 702.5's "Enchant `<X>` or `<Y>`" compound quality (Swift
@@ -120,6 +120,7 @@ ALLOWED_TARGET_KINDS: frozenset[str] = tf.every_kind()
 
 #: German noun phrase per graveyard card class (`target_frames.CARD_CLASSES`) suffix, for `_graveyard_label`.
 _GRAVEYARD_TYPE_LABELS: dict[str, str] = {
+    **_GRAVEYARD_UNION_LABELS,  # the generated union labels; a hand label below wins for a named union
     "card": "Karte",
     "creature": "Kreaturenkarte",
     "land": "Landkarte",
@@ -154,7 +155,6 @@ _GRAVEYARD_TYPE_LABELS: dict[str, str] = {
     "noncreature_nonland": "Nichtkreatur-Nichtlandkarte",
     "noncreature_artifact": "Nichtkreatur-Artefaktkarte",
     "card_with_cycling": "Karte mit Cycling",
-    **_GRAVEYARD_UNION_LABELS,
 }
 #: German "whose graveyard" phrase per graveyard pool scope (`target_frames.GRAVEYARD_SCOPE_PREFIXES`).
 _GRAVEYARD_SCOPE_LABELS: dict[str, str] = {
@@ -441,6 +441,12 @@ class TargetSpec:
         # frame (until M4 moves the readers of ``kind`` onto frames), so a raw spec param may be passed straight in.
         if isinstance(self.kind, dict):
             object.__setattr__(self, "kind", tf.slot_kind(self.kind))
+
+    @property
+    def frame(self) -> Optional[tf.Frame]:
+        """The requirement's structure (ENG-72 M4): every decision reads this, never the ``kind`` name.  ``kind`` is the
+        display / wire name of the same frame (the compatibility map); ``None`` for a kind no frame describes."""
+        return tf.frame_for(self.kind)
 
     @property
     def effective_count(self) -> int:
@@ -1080,7 +1086,7 @@ def unhonoured_qualifiers(spec: TargetSpec) -> tuple[str, ...]:
 
     A bound is honoured when any pool of the frame honours it. Empty for a kind with no frame and for a spec whose every
     bound the frame applies. A non-empty result means an unbounded target is offered, so a parsed bound must never reach it."""
-    frame = tf.frame_for(spec.kind)
+    frame = spec.frame
     if frame is None:
         return ()
     honoured = frame.honours()
@@ -1658,10 +1664,18 @@ def _cast_time_flag(source: Optional[GameObject], flag: str) -> bool:
     return bool(getattr(source, flag, False))
 
 
-def graveyard_card_matches(kind: str, obj: GameObject) -> bool:
-    """Whether ``obj`` is a card of the type a graveyard-family ``kind`` names — the type half of the graveyard pool, for an
-    untargeted mass/pick (PAR-143)."""
-    frame = tf.graveyard_frame(kind)
+def graveyard_requirement_frame(requirement: Any) -> Optional[tf.Frame]:
+    """The frame of a graveyard requirement (a frame, its mapping, or a kind name), or ``None`` when it names no single
+    graveyard pool.  Resolve once per effect, then test each card with `graveyard_card_matches`."""
+    frame = tf.frame_or_none(requirement)
+    return frame if frame is not None and len(frame.pools) == 1 and frame.pools[0].zone == "graveyard" else None
+
+
+def graveyard_card_matches(requirement: Any, obj: GameObject) -> bool:
+    """Whether ``obj`` is a card of the type a graveyard requirement names — the type half of the graveyard pool, for an
+    untargeted mass/pick (PAR-143).  ``requirement`` is a graveyard `Frame` from `graveyard_requirement_frame` (or anything
+    it accepts)."""
+    frame = requirement if isinstance(requirement, tf.Frame) else graveyard_requirement_frame(requirement)
     return frame is not None and _pool_terms_match(frame.pools[0], obj, None, None)
 
 
@@ -1744,7 +1758,7 @@ def _announce_relative(spec: TargetSpec) -> bool:
     per-opponent round come from the firing event or the round being expanded, an antecedent target is
     another slot's pick, and a string-valued mana-value bound is a sentinel resolved from the trigger
     event, X or a count read when the spell or ability was put on the stack."""
-    frame = tf.frame_for(spec.kind)
+    frame = spec.frame
     if frame is not None and any(
             pool.object == "permanent" and pool.scope in (SCOPE_DEFENDING, SCOPE_THAT_PLAYER) for pool in frame.pools):
         return True
@@ -1815,7 +1829,6 @@ def _legal_targets_for(
     """
     if spec.kind_if_flag and _cast_time_flag(source, spec.kind_if_flag.get("flag", "")):
         spec = replace(spec, kind=spec.kind_if_flag["kind"], kind_if_flag=None)
-    kind = spec.kind
     if spec.unless_flag and _cast_time_flag(source, spec.unless_flag):
         # MEC-85: `spec.unless_flag` names a cast-time-conditional flag
         # (Teamwork's `teamwork_paid`) that already decided, before targets
@@ -1914,9 +1927,9 @@ def _legal_targets_for(
         # bound instead of a resolve-time amount).
         spec = replace(spec, exact_mana_value=int((trigger_event or {}).get("mana_value", 0) or 0))
 
-    # ENG-72: every kind is dispatched on its frame (`target_frames.frame_for`), never on its name; a string no frame
+    # ENG-72: every requirement is dispatched on its frame (`TargetSpec.frame`), never on its name; a kind no frame
     # describes offers nothing.
-    frame = tf.frame_for(kind)
+    frame = spec.frame
     if frame is None:
         return []
     return _legal_from_frame(state, controller_id, spec, frame, source, trigger_event)
@@ -2191,9 +2204,20 @@ def effects_target_specs(effects: Any, *, ability_source: bool = False) -> list[
     return _mark_prior_target_antecedents(specs)
 
 
-def _sole_permanent_scope(kind: str) -> Optional[str]:
-    """The controller scope of a kind whose frame is one battlefield pool; ``None`` for any other frame."""
-    frame = tf.frame_for(kind)
+#: The frames of a plain "target player" / "target opponent" requirement (RULE 115.1): the antecedent of a following
+#: "that player" requirement (`_mark_prior_target_antecedents`).  Compared structurally, not by name.
+_PLAYER_REQUIREMENT_FRAMES = (tf.frame_for("player"), tf.frame_for("opponent"))
+
+
+def is_player_requirement(requirement: Any) -> bool:
+    """Whether ``requirement`` (a kind name, a frame, or its mapping) is a plain "target player" / "target opponent"."""
+    frame = tf.frame_or_none(requirement)
+    return frame is not None and frame in _PLAYER_REQUIREMENT_FRAMES
+
+
+def _sole_permanent_scope(spec: TargetSpec) -> Optional[str]:
+    """The controller scope of a requirement whose frame is one battlefield pool; ``None`` for any other frame."""
+    frame = spec.frame
     if frame is None or len(frame.pools) != 1 or frame.pools[0].object != "permanent":
         return None
     return frame.pools[0].scope
@@ -2209,14 +2233,14 @@ def _mark_prior_target_antecedents(specs: list[TargetSpec]) -> list[TargetSpec]:
     """
     marked: list[TargetSpec] = []
     for index, spec in enumerate(specs):
-        scope = _sole_permanent_scope(spec.kind)
+        scope = _sole_permanent_scope(spec)
         previous = specs[index - 1] if index else None
-        previous_scope = _sole_permanent_scope(previous.kind) if previous else None
+        previous_scope = _sole_permanent_scope(previous) if previous else None
         has_antecedent = bool(
             scope == SCOPE_THAT_PLAYER
             and previous is not None
             and (
-                previous.kind in {"player", "opponent"}
+                previous.frame in _PLAYER_REQUIREMENT_FRAMES
                 or previous_scope in {SCOPE_NOT_YOU, SCOPE_NOT_YOU_STRICT}
             )
         )

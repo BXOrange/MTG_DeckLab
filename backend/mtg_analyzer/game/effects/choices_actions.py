@@ -5,6 +5,7 @@ from ...models.cards.card_query import PERMANENT_CARD_TYPES
 from .core import GameEffect, YOUR_CREATURES_GROUP
 from .. import continuations
 from ._runtime import install, register
+from ..targeting import is_player_requirement
 
 install(globals())
 
@@ -4110,7 +4111,7 @@ class TakeExtraTurnEffect(GameEffect):
     def __init__(self, count: Any = 1, source: Optional["GameObject"] = None,
                  target_kind: Optional[str] = None) -> None:
         super().__init__(source)
-        if target_kind in ("player", "opponent"):
+        if target_kind is not None and is_player_requirement(target_kind):
             self.target_spec = TargetSpec(kind=target_kind)
         # Not cast to ``int`` here (PAR-67, Sage of Hours): a `bind`
         # (RULE 608.2) node substitutes its sentinel only at `apply()` time,

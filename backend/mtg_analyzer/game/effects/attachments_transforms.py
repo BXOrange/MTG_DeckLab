@@ -994,7 +994,7 @@ class AttachEffect(GameEffect):
         #: RULE 608.2 pronoun, matching `target_kind="created"` above.
         self.mover = mover if mover in {"created", "created_all", "created_after_first", "target"} else None
         self._source_mode = target_kind == "source"
-        self._created_mode = target_kind in {"created", "first_created"}
+        self._created_mode = target_kind in ("created", "first_created")
         self._first_created_mode = target_kind == "first_created"
         if self._created_mode and self.mover == "target" and mover_kind is not None:
             self.target_spec = TargetSpec(kind=mover_kind, optional=mover_optional)

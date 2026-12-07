@@ -3057,7 +3057,8 @@ class CastingMixin:
                     or (additional is not None and additional.sacrifice_count)
                     or any(spec.same_graveyard or spec.any_number or spec.group_relation or spec.shared_creature_type
                            or spec.total_power_max is not None
-                           or spec.total_mana_value_max is not None or spec.kind == "activated_ability"
+                           or spec.total_mana_value_max is not None
+                           or (spec.frame is not None and spec.frame.names_activated_abilities())
                            # PAR-284 milestone 22 / RULE 601.2c: a structured announce-time count bounds the picks.
                            or isinstance(spec.count_selector, dict)
                            for spec in spell_target_specs(obj))):
