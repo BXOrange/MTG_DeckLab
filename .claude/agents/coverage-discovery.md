@@ -64,7 +64,14 @@ Return up to three ranked candidates plus artifact paths. For each include:
 - Kind (correctness bug, shared parser axis, missing primitive, singleton),
   representative cards and exact unclaimed clauses or bug reproduction.
 - Unique Commander-only SOLO names/count, ALSO-BLOCKED names with residual
-  blockers, and joint-fix names/count if applicable. Label unproven counts
+  blockers, and joint-fix names/count if applicable. Give each name's EDHREC
+  rank (raw store, read-only) and the bucket counts top 500 / 1,000 / 2,000 /
+  5,000 / rest / unranked. Rank candidates by popularity-weighted yield
+  ([14_PARSER_GRAMMAR_DESIGN.md §9 rule 7](../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)),
+  not by raw count.
+- Metamodel impact: the effect types, param keys or target kinds the direction
+  would add, the existing ones it would reuse instead (§9 rules 1–4), and
+  whether the `BACKLOG.md` priority directive allows the work now. Label unproven counts
   as upper bounds; omit fabricated estimates. Counts must be reproducible
   from saved names and the supplied pool membership.
 - Existing ticket/queue overlap, verified dependencies and runtime evidence;

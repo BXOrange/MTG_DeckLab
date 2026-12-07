@@ -45,6 +45,13 @@ state-file change.
 
 ## Selection (no user input needed)
 
+**The priority directive at the top of `BACKLOG.md` comes first.** While it
+exists, take tickets in its work order, and treat tickets it pauses as not
+eligible. If the current `workingOn.md` block belongs to a paused ticket,
+finish only its current milestone, keep the block, commit, and select from the
+directive's work order. The preference list below applies only within what the
+directive allows.
+
 Eligible: tickets with a verified, concrete scope that can be validated by
 tests or measurement, e.g. `PAR-*` with a sizing command named in the text,
 `MEC-*`/`ENG-*` with a stated rule, `BUG-*` with a reproduction.
@@ -56,11 +63,19 @@ Not eligible, skip and leave untouched:
 - Tickets with unverified blockers, ambiguous scope, or "decide whether".
 - Methodology pointers that are not closeable (e.g. `PAR-12`).
 
-Among eligible tickets prefer, in order: (1) a ticket already deferred twice
-(the anti-rollover rule in `CLAUDE.md`), (2) tickets that a just-landed
-primitive closes or narrows, (3) highest cards-unlocked per effort (use
-`parser_probe.py` / `engine_bench.py` sizing, not guesses), (4) small `BUG-*`
-fixes. Do not reprioritize by taste; when two are equal, take the lower ID.
+Among eligible tickets prefer, in order: (1) `BUG-*` tickets that report a
+wrong-but-MODELED claim, (2) a ticket already deferred twice (the anti-rollover
+rule in `CLAUDE.md`), (3) tickets that a just-landed primitive closes or
+narrows, (4) the highest **popularity-weighted** cards unlocked per effort, per
+[14_PARSER_GRAMMAR_DESIGN.md §9 rule 7](../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)
+(use `parser_probe.py` / `engine_bench.py` sizing joined with EDHREC rank, not
+raw counts or guesses), (5) other small `BUG-*` fixes. Do not reprioritize by
+taste; when two are equal, take the lower ID.
+
+When verifying a worker's result (step 4), also check the metamodel rules in
+§9: every new effect type, param key or target kind is justified and
+classified, and no categorical value lies outside its vocabulary. A change
+that violates them goes back to the worker; it is not closed.
 
 ## Stop conditions (stop the whole loop and report)
 

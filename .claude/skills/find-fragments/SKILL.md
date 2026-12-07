@@ -95,9 +95,23 @@ object-grammar ticket.
 ## 4. Plan
 
 Draft the plan with the user before filing. File tickets via `ticket-management`
-(terse BACKLOG entries, no narrative). Order by unlocked cards per effort.
+(terse BACKLOG entries, no narrative). Order by **popularity-weighted** whole-card
+unlocks per effort
+([§9 rule 7](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)),
+not by raw `nur` / `solo` counts. Until PAR-335 adds the weight to this script, join
+the scan's card names with `edhrec_rank` from the raw store (read-only) and report
+the buckets top 500 / 1,000 / 2,000 / 5,000 / rest / unranked for every candidate.
+The priority directive at the top of `BACKLOG.md` overrides any ranking while it exists.
 
 ## Rules
+
+- The `--axes` assignment (every open card in exactly one package) says where a
+  card belongs, not when it is worked. A package's `nur` count over the whole pool
+  is dominated by cards nobody plays: since v912 the median EDHREC rank of
+  unlocked cards was about 16,000.
+- A closed ticket's residue goes back to a family ticket. Only a verified
+  single-card shape (`singleton-sweeper`) enters `singletons.md`; a package
+  leftover does not.
 
 - A MODELED verdict is not runtime proof: execute newly unlocked cards
   (`engine_bench.py`); wrong-but-MODELED keeps turning up.

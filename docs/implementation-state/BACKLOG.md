@@ -13,8 +13,8 @@
 **Closing a ticket = deleting it here** and filing its narrative in the matching `Done_*.md`
 section — no `[x]`, "shipped" note or "moved to Done" pointer. A partly done ticket keeps only its
 terse open point (id, title, one clause) here; residue goes in its `workingOn.md` block. Ticket ids
-are stable; reuse a retired id only for the same subject. Sequencing:
-[10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked tickets and permanent non-goals live in
+are stable; reuse a retired id only for the same subject. Sequencing: the priority directive below, while it
+exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked tickets and permanent non-goals live in
 [DEFERRED.md](DEFERRED.md) (promote by moving the block back here).
 
 | Prefix | Category |
@@ -31,8 +31,107 @@ are stable; reuse a retired id only for the same subject. Sequencing:
 
 ---
 
+## Priority directive (2026-12-07, owner)
+
+**Correctness and the IR metamodel come before coverage.** The 2026-12-07 re-evaluation at PARSER_VERSION
+1164 found Commander staples covered (EDHREC top 500: 99.4 %, top 2,000: 93.6 %; all 62 saved decks fully
+covered), while parser work since v912 unlocked cards with a median EDHREC rank of about 16,000. Meanwhile
+stage S0b of the [atom/composition design](../concepts/14_PARSER_GRAMMAR_DESIGN.md) never landed for effect
+parameters: a spec is a `type` plus an untyped `params` bag (788 distinct keys, about 112 of them spelling
+"which player / which object"), and about 35 MODELED cards carry subtype values that do not exist and
+silently do nothing. This directive overrides cards-per-effort ranking for every selector, including the
+`ticket-grinder` and `ticket-discover-and-grind` agents.
+
+### Work order
+
+1. **BUG-92**, then **BUG-93** (wrong and lost claims).
+2. **ENG-70 → ENG-71 → ENG-72** (S0b: vocabularies, parameter frames, target frames), strictly in this order.
+3. **ENG-73** and **ENG-74** (growth gate and alias consolidation; behaviour evidence), after ENG-71, in either order.
+4. **PAR-335** (popularity-weighted planning, ledger and planning-document refresh). It touches tooling and
+   documents only and may run in parallel with 1–3.
+5. **PAR-336** (open EDHREC top-2,000 cards), after BUG-92 and PAR-335.
+
+### Pushed back
+
+- **PAR-301 – PAR-309 and PAR-327 – PAR-334** (family tickets and PAR-298's routed residue; the cards named in
+  PAR-327 – PAR-334 have median EDHREC ranks between about 12,000 and 21,000): paused and not eligible for
+  selection until ENG-71 is closed. Afterwards they are re-ranked with PAR-335's popularity weighting;
+  clusters containing EDHREC top-5,000 cards come first.
+- **PAR-330** was started before this directive: stop at its next green milestone, keep its `workingOn.md`
+  block as resumable state, and do not start further milestones until it is eligible again.
+- **`singletons.md` hand-authoring**: only cards in the EDHREC top 5,000 until PAR-335 has re-sorted the queue.
+- **ANA-5**: after PAR-335; its developer-side singleton sync must use the new admission and ranking rules.
+- Not affected: ENG-69, MEC-144, VIS, REL (independent tracks, normal order).
+
+### Rules while the directive is active
+
+The standing metamodel rules in
+[14_PARSER_GRAMMAR_DESIGN.md §9](../concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules) apply
+to all parser, engine and catalogue work. In addition, until ENG-71 is closed, parser changes may add neither
+an effect type nor a new param key: reuse existing ones or wait. The directive's own tickets (BUG-92, BUG-93,
+ENG-70 – ENG-74) are exempt only for what their scope names. Remove this directive once ENG-71, ENG-73 and
+PAR-335 are closed; the §9 rules stay.
+
+---
+
 ## ENG — Game engine
 
+- **ENG-70 · Closed value vocabularies for categorical spec params (S0b, part 1).** One parser-side module
+  (no `game/` imports) owns the closed vocabularies every categorical param draws from: subtypes per card type
+  (RULE 205.3), card types and supertypes (RULE 205.2, 205.4), colors (RULE 105), RULE 702 keyword slugs,
+  counter kinds, zones (RULE 400.1), player scopes and the `$chosen_*` sentinels. Inflected forms resolve
+  through the vocabulary (Mice → Mouse, Allies → Ally, Oxen → Ox), never by suffix stripping. Inventory the
+  categorical keys first (`subtype`, `subtypes`, `keywords`, `kind`, `colors`, `card_type`, …, including
+  nested `affects.filter` and `creature_filter`). `AbilitySpec.validate()` rejects a value outside its
+  vocabulary (fail-closed). BUG-92 builds the subtype half; this ticket generalizes it. Exit: a full-cache
+  invariant test over every MODELED spec; a zero-loss diff apart from withdrawn false claims, each listed.
+- **ENG-71 · Typed parameter frames per effect type (S0b, part 2).** `EffectSpec.params` is an untyped dict
+  (v1164: 788 distinct keys on 416 emitted types, 210 keys used by a single card, 573 by a single type);
+  `validate()` checks structure and 14 magnitude keys only, and a key the effect does not read is dropped
+  silently. Declare a frame for every registered effect type: its allowed keys, each mapped to an
+  `isa.ROLES` role (agent, patient, source/dest zone, amount, duration) or a declared modifier class (filter,
+  condition, selector, rider, presentation), each with a value domain (int range, bool, ENG-70 vocabulary,
+  nested spec, filter, amount spec). Generate the baseline from current usage, then merge synonyms onto
+  roles, largest group first: about 112 keys spell "which player / which object" (`target_kind`,
+  `selector`, `referent`, `player`, `subject`, `recipient`, `payer`, `chooser`, `acting`, `whose`, …).
+  `validate()` rejects unknown keys and domain violations. A test asserts that every factory reads only
+  declared keys and every declared key is read. Frames are pure data on the parser side. Exit: every type
+  framed; the distinct key count per PARSER_VERSION is reported and below the baseline; a zero-loss diff
+  apart from withdrawn false claims.
+- **ENG-72 · Structured target frames replace `TargetSpec.kind` strings (S0b, part 3).** v1164 has 1,572
+  allowed kinds:
+  - 125 hand-named type × scope combinations (`artifact_creature_or_land_you_control`);
+  - 1,447 generated graveyard unions whose structure lives only in the name
+    (`opponent_graveyard_types_battle_enchantment_land`);
+  - `TARGET_FRAMES` decomposes 101 of the 125, 34 `kind ==` branches remain in `targeting.py`, and
+    `creature_filter` is a second, overlapping qualifier channel.
+
+  Make the frame (object class / card types, zone, controller or owner scope, qualifiers from the
+  ENG-70/71 filter vocabulary) the spec-level representation. `legal_targets` dispatches on structure only,
+  and the parser's `TARGET` grammar emits frames. Old kind strings stay readable through a compatibility map
+  until no spec emits them. Exit: no kind-string branches; the design's S0b exit criterion is met; legal-target
+  sets are unchanged on sample boards for every changed spec.
+- **ENG-73 · ISA growth gate and alias consolidation.** Registered effect types grew from 457 (2026-09) to
+  807 (366 aliases, 72 one-card specials, 128 instructions on 116 declared ISA operations). Handler rows grew
+  from 783 (2026-10-27) to 1,081. The design's "do not grow the enumerated row count" gate is not enforced.
+  - **Gate:** a test fails when an effect type is registered without an `isa.py` classification as
+    instruction or alias with a frame (ENG-71), or when a one-card special is registered under
+    `game/effects/` instead of behind `game/card_catalogue/`. Every `PARSER_VERSION_HISTORY.md` entry records
+    the handler-row, effect-type and param-key counts.
+  - **Consolidation:** collapse aliases that only parameterize their instruction into params, largest first:
+    `create_continuous_effect` 84, `move_object` 51, `exile` 39, `copy_object` 26. Move card-named runtime
+    modules (`blitzwing.py`, `megatron.py`, `optimus_prime.py`, `flamewar.py`, `dragon_brothers.py`, …)
+    behind the catalogue. Retired type names stay accepted as aliases until no spec emits them.
+  - **Exit:** type and row counts are reported and below the baseline; zero-loss diff.
+- **ENG-74 · Behaviour evidence for MODELED claims.** MODELED means "every clause claimed and the card binds"
+  (BUG-12 invariant), not "does what is printed". Leyline of Sanctity (fixed in v1162) and the BUG-92 cards
+  bound and did nothing.
+  - Record an evidence level per card (`parsed`, `bound`, `executed`) in the coverage ledger and reports.
+  - Add a full-cache satisfiability check: every static, anthem or grant filter can match some object under
+    the ENG-70 vocabularies, and every target frame has a possible legal target class.
+  - Add an opt-in `engine_bench`-based smoke tier: board each MODELED card, then cast, activate or trigger it
+    in a standard scenario, and flag exceptions and no-op resolutions for triage.
+  - `coverage_report.py` and the Engine-Status tab show `executed` separately from `bound`.
 - **ENG-69 · Replacement order choice during a life payment.** Paying life is losing life (RULE 119.4), so it passes the replaceable `LIFE_LOSS` pre-event (`lose_life`). With two applicable life-loss replacements (two Bloodletter of Aclazotz, an opponent paying Phyrexian mana on your turn) RULE 616.1 asks the affected player to order them, which a synchronous cost payment cannot resume; `LIFE_GAIN` has the same shape. Not reproduced yet: write the failing test first.
 
 
@@ -53,7 +152,39 @@ closed ticket and after pool updates, and move newly open cards into a ticket at
 below are `sentences / touched / only` from that scan; the quoted package name is the key in the
 assignment table. Groups under 3 cards after two passes go to `singletons.md`. Done means zero
 open cards except `NEVER_SUPPORTED` and the parked packages named in `DEFERRED.md` (the scan lists them as `GEPARKT …`). A family ticket files its own MEC ticket when a grep and
-`engine_bench.py` confirm a missing primitive.
+`engine_bench.py` confirm a missing primitive. The rule assigns every open card to a package; it does not
+order the work. Order follows the priority directive above, and PAR-335 rewrites this rule.
+
+- **PAR-335 · Popularity-weighted planning and current planning documents.** The ranking tools weight every
+  card of the 35k pool equally (`find_fragments.py --axes` `only` counts, `parser_probe.py rank`,
+  `commander_tail_report.py`), so work drifts to cards nobody plays: unlocks since v912 have a median EDHREC
+  rank of about 16,000, while 128 cards of the EDHREC top 2,000 are open (v1164).
+  - **Tooling:** read `edhrec_rank` from `RawCardStore` (offline, no fetch). Add a popularity weight and a
+    rank-bucket report (top 500 / 1,000 / 2,000 / 5,000 / rest / unranked) to `find_fragments.py --axes`,
+    `parser_probe.py rank` and `blocked`, `coverage_report.py` and `commander_tail_report.py`. Rank packages
+    by weighted whole-card unlock per effort.
+  - **Rules:** rewrite the completeness rule above. Every open card stays assigned to a package, but priority
+    follows the weighted rank, and a family ticket closes once its EDHREC top-5,000 cards are done and the rest
+    is routed. `singletons.md` holds verified single-card shapes only, sorted by rank; package residue of a
+    closed ticket goes back to a family ticket, not into the queue. Fix the queue's stale header.
+  - **Refresh:** re-measure the coverage ledger (still at v1122). Update the stale counts in this section
+    (v912), `10_COMPLETION_ROADMAP.md` (2026-09-15, v393), `PARSER_LONG_TAIL.md` "Where coverage stands"
+    (current state only; history goes to `Done_Backend.md`), and the `EffectSpec` table in the authoring
+    guide's §5 (it lists about 20 of 807 types).
+  - Parking low-ranked cards in `DEFERRED.md` is an owner decision outside this ticket.
+- **PAR-336 · Open cards in the EDHREC top 2,000.** 128 cards at v1164 (3 in the top 500, 19 more in the
+  top 1,000), e.g.:
+  - Akroma's Will (protection from each color);
+  - Urza's Incubator, Goblin Anarchomancer, Oketra's Monument, Jhoira's Familiar, Nightscape Familiar
+    (cost reductions filtered by type, color or chosen type);
+  - Silent Arbiter, Crawlspace (attack and block count limits);
+  - Strionic Resonator (copy target triggered ability);
+  - Torment of Hailfire, Imp's Mischief, Ghalta, Stampede Tyrant, Mirror Entity, Painful Quandary,
+    Siren Stormtamer.
+
+  Sizing: the v1164 full-pool scan joined with `edhrec_rank` (PAR-335's bucket report once it exists). Cluster
+  with `parser_probe.py blocked`, build shared axes first, hand-author verified singletons, and re-measure the
+  bucket after each milestone. No new effect types or param keys before ENG-71 is closed.
 
 Single-axis packages (one missing building block; the rest of the sentence already claims):
 
@@ -123,6 +254,38 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
+- **BUG-92 · MODELED cards with impossible subtype values do nothing.** A full-pool audit at v1164 checked
+  every subtype-valued param of every MODELED spec against the CR subtype vocabulary
+  (`catalogue/subtype_vocabulary.SUBTYPES`, `models/cards/creature_types.CREATURE_SUBTYPES`). About 35 cards
+  name a subtype that does not exist, so the static binds and matches no object. Classes:
+  - Soulbond "both creatures have/get …" read as subtype `Both`: Silverblade Paladin, Lightning Mauler,
+    Nearheath Pilgrim, Elgaud Shieldmate, Hanweir Lancer, Nightshade Peddler, Pathbreaker Wurm, Spectral
+    Gateguards, Diregraf Escort, Geist Trappers and one more.
+  - "You have shroud" read as subtype `You`: Solitary Confinement, Ivory Mask, True Believer. The v1162
+    `player_hexproof` fix covered hexproof only.
+  - Suffix-stripped plurals: `Mice` (Mabel, Heir to Cragflame); `Allie` (Sokka, Tenacious Tactician; Sokka's
+    Charge; Allied Teamwork); `Pegasu` (Archon of Sun's Grace, EDHREC 1,269); `Oxen` (Ox Drover); `Armie`
+    (Great Goblin, Foul-Hearted); `Detectif` (Private Eye); `Heroe`.
+  - A batch word or card type in the subtype slot: `Outlaw` (At Knifepoint, Hellspur Posse Boss; the
+    Assassin / Mercenary / Pirate / Rogue / Warlock batch); `Artifact` (Loxodon Mender, Metallurgeon, Pteron
+    Ghost); `Battle` (Invasion Specialist); `Eldrazi spawn` as one subtype (Broodwarden).
+  - Pronouns and adjectives: `It` (Family's Favor), `Those` (Open into Wonder), `Blocking` (Crescendo of
+    War), `nontoken` (Uneasy Partings).
+  - Check, do not assume: `Gorilla` (Gorilla Tactics), `Naga` (Hish of the Snake Cult), `Playtest` (Lord of
+    Atlanta), `Windmill`, `Scrap` (The Crafter), `Stained` / `Glass` (Sagrada Familiar).
+
+  Fix each class in the shared grammar: a pair subject for soulbond, player-subject grants, singularization
+  through the vocabulary, batch-word expansion, structural type words. Add a full-cache invariant test that
+  every subtype value of a MODELED spec is in the vocabulary, plus a fail-closed check in `validate()` for the
+  subtype keys (ENG-70 generalizes it), and execute one real card per class. Reproduce: walk the MODELED specs
+  of `parse_oracle` over the card cache and check `subtype` / `subtypes` / `creature_type(s)` values.
+- **BUG-93 · Clauses with emitted specs still reported unclaimed.** For Excalibur, Sword of Eden (EDHREC
+  935), Bloodthorn Flail, Counterflux, Hand of Vecna and Timeline Culler, the parser emits the line's specs
+  (Excalibur: `anthem` +10/+0 and `grant_keyword` vigilance on the attached permanent), yet the gate keeps
+  the line in `unclaimed` in raw, un-normalized case, so the cards stay UNMODELED. The cause is not yet
+  located. Each card has an unusual neighbouring line (`equip legendary creature {2}`, overload, warp).
+  Fix the cause and check the full pool for further unclaimed lines whose text is not normalized. Reproduce
+  with `parser_probe.py card "Excalibur, Sword of Eden"`.
 
 ## REL — Release & deployment
 

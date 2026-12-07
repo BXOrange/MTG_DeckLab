@@ -7,6 +7,11 @@ the work actually is.
 
 Last re-evaluated against the code: **2026-09-15**.
 
+> **Stale, superseded for ordering (2026-12-07).** The priority directive at the
+> top of [`BACKLOG.md`](BACKLOG.md) sets the current work order: correctness and
+> the IR metamodel (S0b) before coverage, and coverage by popularity. The figures
+> below (45 %, v393) are historical; the refresh of this file is part of PAR-335.
+
 ## Live sources this reconciles
 
 - Granular open items: [`BACKLOG.md`](BACKLOG.md) (backend + frontend, as

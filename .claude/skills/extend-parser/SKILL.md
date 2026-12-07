@@ -20,6 +20,25 @@ cd backend && source venv/bin/activate     # or use venv/bin/python directly
 PROBE=../.claude/skills/extend-parser/scripts/parser_probe.py
 ```
 
+## Binding rules before anything else
+
+- **The metamodel rules in
+  [14_PARSER_GRAMMAR_DESIGN.md §9](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)
+  are binding.** In short: no new effect type without an `isa.py` classification and
+  a reason; no new param key without searching the existing synonyms; categorical
+  values (subtypes, types, colors, keywords, counter kinds) come from the CR
+  vocabularies, never from a captured word or suffix stripping; card-specific
+  behaviour goes to `game/card_catalogue/`.
+- **Read the priority directive at the top of
+  [BACKLOG.md](../../../docs/implementation-state/BACKLOG.md) first.** It decides which
+  tickets are eligible and may forbid new effect types or param keys for the time
+  being. It overrides the cards-per-effort ranking below.
+- **Rank by popularity, not raw card count (§9 rule 7).** Until PAR-335 adds the
+  weight to the probe, join candidate card names with `edhrec_rank` from the raw
+  store (`inspect-db` skill, `raw-cards`) and prefer clusters with EDHREC top-5,000
+  cards. A template that unlocks 20 unranked cards is worth less than one that
+  unlocks three staples.
+
 ## The loop
 
 ### 1. Pick the target, then check what it's really worth
@@ -110,8 +129,15 @@ this table gets hard to reason about.
 
 Patterns, whitelists and the anti-over-match rules: **[reference/handler-recipe.md](reference/handler-recipe.md)**.
 Read it before editing — it lists the shared sub-grammar macros to reuse, the
-three registries a new effect type must be added to, and which file each kind
+registrations a new effect type needs (including its ISA classification), and which file each kind
 of clause belongs in (`effect_rows/<family>.py` vs `static_handlers.py` + `static_rows/` vs `segmenter/`).
+
+Before you emit a param, check the existing key inventory for one with the same meaning
+(grep the emitting rows and the effect's factory): about 112 keys already spell "which
+player / which object", and every new synonym makes ENG-71's consolidation harder. A captured word
+that lands in a categorical param must be checked against its vocabulary
+(`catalogue/subtype_vocabulary.SUBTYPES`, `models/cards/creature_types.CREATURE_SUBTYPES`,
+the keyword table, …). If the check fails, return `None` (fail closed), never pass the word through.
 
 ### 4. Prove it, including what you didn't intend
 
@@ -131,7 +157,10 @@ the failure mode plain pytest will not catch, because those cards had no tests.
 
 Also spot-check that the newly-covered cards are covered *correctly*: coverage
 counts claims, not correctness. Take three names off the `+` list and run
-`python $PROBE card "<name>"` to read the emitted specs.
+`python $PROBE card "<name>"` to read the emitted specs. Check every categorical
+value in them against its vocabulary: a filter on subtype `Both`, `You` or `Mice`
+binds, counts as covered and does nothing (BUG-92). Once BUG-92's invariant test exists,
+the full-cache tier checks this for the whole pool.
 
 ### 5. Tests — parse **and** execute
 
@@ -160,10 +189,15 @@ python -m pytest -q                       # whole suite, fast, keep it green
       handlers after already measuring, bump *again* (or delete that version's
       rows). Hand-authoring alone needs no bump. Add the version's changelog
       entry to `parser/oracle/PARSER_VERSION_HISTORY.md`, not to `gate.py`.
+- [ ] **Record the model, not only coverage** (§9 rules 5 and 8): the history
+      entry states handler rows (`tests/parser/oracle/handler_row_order.txt`),
+      registered effect types (`python scripts/isa_report.py --registry`) and
+      distinct param keys before and after, with a one-line reason for any
+      growth.
 - [ ] **Authoritative measurement**: `python scripts/coverage_report.py --top 40`
       (ledger-backed — the probe is not a substitute for this).
-- [ ] **Sync the number in four places**, they drift:
-      `CLAUDE.md` ("Implementation state"), `docs/implementation-state/PARSER_LONG_TAIL.md`
+- [ ] **Sync the number in three places**, they drift:
+      `docs/implementation-state/PARSER_LONG_TAIL.md`
       ("Where coverage stands"), and both
       `frontend/src/js/locales/content/status.de.js`/`status.en.js`
       (`'Gesamtabdeckung Oracle-Parser (…)'`/`'Total oracle-parser coverage (…)'`
@@ -193,5 +227,9 @@ from a family that already exists.
 - Never half-model. If a builder can't safely represent the clause, return
   `None`; the card stays `UNMODELED`, which is correct and recoverable.
   Guessing produces a card that resolves to nothing.
+- A word captured by a regex is not a value. Subject words ("both creatures",
+  "you have …", "it", "those") are grammar slots, plurals resolve through the
+  vocabulary, and batch words ("outlaws") expand to their subtypes. Anything
+  that is not in the vocabulary fails closed (§9 rule 3).
 - The probe is read-only and must stay that way: it never writes the coverage
   ledger. `scripts/coverage_report.py` owns that.

@@ -15,7 +15,11 @@ You implement exactly one ticket handed to you by the orchestrator.
 3. Size before building, add a regression test for every behavior change, and
    run `python backend/scripts/run_tests.py -q` (plus `--full-cache` for
    parser/engine changes). Obey the repo conventions: `RULE <n>` comments, no
-   magic numbers, no code derived from card text.
+   magic numbers, no code derived from card text. Obey the binding metamodel
+   rules in `docs/concepts/14_PARSER_GRAMMAR_DESIGN.md` §9 and the priority
+   directive at the top of `BACKLOG.md`. Report every new effect type, param
+   key or target kind you added, with its reason and ISA classification, and
+   report any categorical value you could not verify against its vocabulary.
 4. Update only your own `workingOn.md` block at each milestone.
 5. Do not commit, push, close the ticket, edit `BACKLOG.md`/`Done_*.md`, or
    touch other tickets' blocks; the orchestrator does that.

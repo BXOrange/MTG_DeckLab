@@ -160,14 +160,25 @@ mechanics/engine rule evidence, or a reproducible bug. Exclude unrelated
 PLR/VIS/DB/ANA work, UI/product decisions, secrets/services, unverified blockers,
 DEFERRED/non-goals, and uncloseable methodology pointers such as PAR-12.
 
+**The priority directive at the top of `BACKLOG.md` comes first.** While it
+exists, its work order and paused list bound both existing-ticket selection
+and discovery: do not promote new coverage work that the directive defers,
+and do not adopt or resume a paused ticket beyond its current milestone.
+
 Prefer in order:
 
 1. Confirmed incorrect behavior or misleading coverage claims.
 2. Verified prerequisites/critical-path dependencies, including work enabled
-   by a just-delivered primitive.
+   by a just-delivered primitive and the metamodel tickets the directive names.
 3. Greatest measured contribution to project goals: unique whole supported
-   Commander cards completed per estimated effort,
+   Commander cards completed per estimated effort, **weighted by popularity**
+   (EDHREC rank from the raw store, per
+   [14_PARSER_GRAMMAR_DESIGN.md §9 rule 7](../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)),
    counting jointly required fixes together, not raw clause/template hits.
+
+Independent verification (step 4) includes the §9 metamodel rules: every new
+effect type, param key or target kind is justified and classified, and every
+categorical value lies in its vocabulary. A violation keeps the ticket open.
 
 Within a comparable priority tier, apply the twice-deferred anti-rollover
 rule, prefer reusable fixes over singletons, then lower effort/risk and lower

@@ -203,13 +203,25 @@ Rules specific to this pattern (each paid for by a real near-miss):
   `grep -r '_.*_TAIL_RE\|_.*_SENTENCE_RE' segmenter/` finds every instance of
   this pattern at once.
 
-## A new effect *type* needs three registrations
+## A new effect *type* needs four registrations — and a reason
 
 `game/effects.py` is now the package `game/effects/` — a `GameEffect`
 hierarchy plus ~15 focused modules by effect family (`core.py` has the
 hierarchy + `EffectRegistry`; `registry.py` has the concrete registrations
 and `_SELECTOR_KEYS`; `composition.py` has `seq`/`if_else`/`for_each`/`bind`).
 
+**First prove you need one** ([§9 rule 1](../../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)):
+the type count went from 457 to 807 in three months, 366 of them aliases.
+A param on an existing instruction or a composition node is the default. A
+behaviour that only one card has belongs in that card's `game/card_catalogue/`
+module, composed from existing types, and never in a card-named module under
+`game/effects/`. Check the priority directive at the top of `BACKLOG.md`: while
+it is active, it may forbid new types and param keys outright.
+
+0. `game/isa.py` — classify the type as an instruction or as an alias of a
+   named instruction (`tests/test_isa_inventory.py` fails otherwise), and put
+   the reason it is not a param or a composition in the comment next to the
+   registration.
 1. `game/effects/registry.py` — a `GameEffect` subclass **and**
    `EffectRegistry.register("your_type", lambda p: ...)`. The registry is the
    security boundary: an unregistered type binds to nothing, silently.
@@ -232,6 +244,22 @@ exist and are all general.
 
 The single most expensive recurring mistake. Rules that have each been paid
 for at least once:
+
+- **A captured word is not a categorical value.** A
+  `(?P<subtype>\w+?)s? (?:creatures )?you control` style capture turned "both
+  creatures" (soulbond), "you have shroud", "mice", "allies", "outlaws" and
+  "blocking creatures" into the subtypes `Both`, `You`, `Mice`, `Allie`,
+  `Outlaw` and `Blocking`. The cards bound, counted as MODELED and did nothing
+  (BUG-92). Check every subtype, type, color, keyword and counter kind against
+  its vocabulary, and resolve plurals through the vocabulary instead of
+  stripping suffixes. Pronoun and player subjects need their own slot, and if
+  the check fails, return `None`.
+- **Reuse a param key, don't coin one.** Before writing
+  `{"recipient_player": …}` grep for the existing spellings of the same role
+  (`player`, `selector`, `referent`, `target_kind`, `subject`, `payer`,
+  `chooser`, `acting`, …). The effect must actually read the key: one it
+  ignores is dropped silently at bind time, and the card does less than it
+  says.
 
 - **Check every alternative in a subject alternation is actually read out.**
   `_lose_life` and `_discard` both matched "target player …" but never threaded

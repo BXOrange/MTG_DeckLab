@@ -55,6 +55,22 @@ touches another state document.
    verify its remaining scope and make its next disposition explicit,
    following the relevant domain skill for any sanctioned stopgap.
 
+## Priority directive and metamodel rules
+
+- A **priority directive** at the top of `BACKLOG.md` is an explicit owner
+  reprioritization. While it exists, its work order and its paused list
+  override every other ranking: paused tickets are neither started nor
+  resumed past their next green milestone. Only the owner edits or extends
+  it. Remove it when its stated exit condition holds, and record the removal
+  in the closing ticket's `Done_*.md` entry.
+- When closing a parser, engine or catalogue ticket, its `Done_*.md` entry
+  names every new effect type, param key and target kind with its reason, and
+  the model counts against the baseline in
+  [14_PARSER_GRAMMAR_DESIGN.md §9](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules).
+- Route a closed family ticket's residue to an open family ticket and order it
+  by popularity (§9 rule 7). Only `singleton-sweeper`-verified single-card
+  shapes go to `singletons.md`.
+
 ## Guardrails
 
 - Treat current code and tests as authoritative; do not mark work done based

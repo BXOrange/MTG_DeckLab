@@ -28,7 +28,14 @@ cd backend && source venv/bin/activate
 AUTHOR=../.claude/skills/hand-author-card/scripts/author_card.py
 ```
 
-## 0. Should this even be hand-authored?
+## 0. Should this even be hand-authored — and now?
+
+**Which cards come first** is set by the priority directive at the top of
+`docs/implementation-state/BACKLOG.md` and by
+[§9 rule 7](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules):
+popular cards (EDHREC rank from the raw store, `inspect-db` skill) before the
+long tail. While the directive is active, only EDHREC top-5,000 singletons are
+authored.
 
 Per the guide's §1: only when `parse_oracle` can't fully claim the card, the
 ability is a **replacement effect** (no parser grammar yet at all), it needs
@@ -190,6 +197,14 @@ python -m pytest -q
   already exist in `EffectRegistry`/`ReplacementRegistry` — the catalogue is
   trusted *content*, never trusted *code*. A new type is a `game/effects/`
   change (guide §15), not something a catalogue entry can freehand.
+- **The metamodel rules apply to authored cards too**
+  ([§9](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)).
+  Compose existing types and params first. A card-named effect module under
+  `game/effects/` (the `blitzwing.py` / `megatron.py` pattern) is not allowed for
+  new work. A genuinely new type needs an `isa.py` classification as an
+  instruction or alias and a reason why a param or a composition node cannot
+  express it. Subtypes, types, colors, keywords and counter kinds in an authored
+  spec must be real vocabulary values, so write `"Mouse"`, never `"Mice"`.
 - **A registered card gets the parser turned off entirely for it** — once
   you register a name, `specs_for` never falls back to `parse_oracle` for
   it, so the hand-authored entry must cover *every* ability the card has,

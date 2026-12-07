@@ -609,6 +609,13 @@ Follow the pattern in `backend/tests/game/catalogue/test_catalogue.py` and
 
 ## 15. Extending the whitelist itself
 
+**Binding first:** the metamodel rules in
+[14_PARSER_GRAMMAR_DESIGN.md §9](../concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)
+govern every new type, param key, target kind and categorical value. A new
+type needs an `isa.py` classification and a reason why a param or a
+composition node cannot express it. Card-specific behaviour stays in the
+card's catalogue module.
+
 Everything above assumes the `EffectSpec`/replacement type you need already
 exists. If it doesn't (Fog-style "prevent all combat damage this turn", a
 layer 1 copy effect, a layer 3 text-changing effect), that

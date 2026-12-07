@@ -107,6 +107,17 @@ Reading the trace is the debugging method. The failure modes in order:
   adding to `_SELECTOR_KEYS` in `game/effects/registry.py` — otherwise it is
   silently dropped at bind time and the effect quietly does less than the
   card says.
+- **…and it needs a reason to exist**
+  ([14_PARSER_GRAMMAR_DESIGN.md §9](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules),
+  binding). Classify the type in `game/isa.py` as an instruction or as an
+  alias of a named instruction, and state why neither a param on that
+  instruction nor a composition node can express it. Behaviour that belongs
+  to one card goes into its `game/card_catalogue/` module, never a card-named
+  module under `game/effects/`. Prefer an existing param key with the same
+  role over a new one: `isa.ROLES` names the roles, and about 112 existing keys
+  already spell agent and patient. Categorical values come from the CR
+  vocabularies. The priority directive at the top of `BACKLOG.md` may forbid
+  new types and keys while S0b (ENG-70 – ENG-72) is open.
 - **A new `pending_choice` kind needs `GameEngine.resolve_choice` to dispatch
   it.** That if/elif chain ends in a bare `else: resolve_search_choice(...)`,
   so a kind you forget does *not* raise — it is answered as a library search,
@@ -171,6 +182,10 @@ Details and worked patterns: **[reference/adding-a-mechanic.md](reference/adding
 
 - [ ] Handle ticket state, partial progress, closure and cross-ticket impact
       through the **`ticket-management`** skill.
+- [ ] Re-run `python scripts/isa_report.py --registry` and compare it with the
+      baseline in §9 of the design doc. Every new effect type, param key or
+      target kind is named, with its reason, in the ticket's `Done_Backend.md`
+      entry (§9 rules 1, 2, 8).
 - [ ] `frontend/src/js/implementationStatusView.js` — the user-facing
       Engine-Status tab. Keep it in sync when coverage changes.
 - [ ] `CLAUDE.md`'s "Implementation state" if the change alters the

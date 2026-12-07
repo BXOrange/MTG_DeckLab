@@ -35,6 +35,7 @@ Oracle text → behaviour: `parser/oracle/` (`normalize` → `segmenter` → `ca
 
 ## Invariants
 
+- **IR metamodel**: new effect types, param keys, target kinds and categorical values follow the binding rules in [14_PARSER_GRAMMAR_DESIGN.md §9](docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules) (ISA classification, declared frames, closed CR vocabularies, popularity-ordered work); a priority directive at the top of `BACKLOG.md` overrides ticket ranking while it exists.
 - **Security boundary**: nothing derived from card text becomes code. Effects are a whitelisted `type` plus clamped params (`spec.py`); only the binder turns specs into behaviour; `parser/oracle/` has no `game/` imports.
 - **Import boundary**: `models/` must not import `game/` at module load (use function-scoped imports).
 - **Derived characteristics** (`power`, `toughness`, `is_creature`, `granted_keywords`) come from `continuous.recompute` (RULE 613); call `engine.recompute_continuous_effects()` if you read them outside SBA passes or the session view.
