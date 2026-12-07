@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from . import ojer_kaslem_deepest_growth_temple_of_cultivation_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 
 def _ojer_kaslem_deepest_growth() -> list[AbilitySpec]:

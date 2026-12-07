@@ -629,30 +629,8 @@ EffectRegistry.register("cast_exiled_with_source", lambda p: CastExiledWithSourc
 
 
 
-class CopyExiledCreatureAsArtifactEffect(GameEffect):
-    def __init__(self, records=None, source=None):
-        super().__init__(source)
-        records = list(records or [])
-        self.target_spec = TargetSpec(kind="exiled_creature_card", optional=True,
-            object_ids=tuple(record["id"] for record in records),
-            zone_incarnations={record["id"]: record["incarnation"] for record in records})
-
-    def apply(self, context, targets=None):
-        from ..targeting import legal_targets
-
-        controller = _controller_of(self.source, context)
-        if controller is None:
-            return
-        legal = {option["instance_id"] for option in legal_targets(
-            context.state, controller.id, self.target_spec, source=self.source)}
-        for obj in targets or []:
-            if obj is not None and obj.instance_id in legal:
-                copy = obj.card.as_copy(only_types=["Artifact"])
-                context.created_objects.extend(context.create_token(controller.id, copy, 1) or [])
 
 
-EffectRegistry.register("copy_exiled_creature_as_artifact",
-                        lambda params: CopyExiledCreatureAsArtifactEffect(params.get("records")))
 
 
 

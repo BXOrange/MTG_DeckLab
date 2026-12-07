@@ -81,25 +81,6 @@ class PlayHideawayCardEffect(GameEffect):
         context.offer_play_during_resolution(context.state.player_by_id(controller_id), cards, repeat=True)
 
 
-class LivingDeathEffect(GameEffect):
-    """RULE 608.2c/e: exile graveyards, sacrifice boards, return only that exile batch."""
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        returning = [obj for p in context.state.living_players()
-                     for obj in list(p.graveyard) if obj.is_creature]
-        with context.state.simultaneous():
-            for obj in returning:
-                context.exile(obj)
-        returning = [obj for obj in returning if obj.zone == Zone.EXILE]
-        victims = [obj for obj in context.state.battlefield
-                   if obj.is_creature and not obj.cant_be_sacrificed_this_turn]
-        with context.state.simultaneous():
-            for obj in victims:
-                context.engine.put_into_graveyard(obj)
-        with context.state.simultaneous():
-            for obj in returning:
-                if obj.zone == Zone.EXILE:
-                    ReturnFromGraveyardEffect(source=self.source)._apply_one(context, obj)
 
 
 class ReturnRememberedGraveyardCardsEffect(GameEffect):
@@ -571,53 +552,6 @@ class ReturnToLibraryEffect(GameEffect):
         self._place_all(context, self._source_if_in_play() + chosen)
 
 
-class ReturnToLibraryThenDigSharedTypeEffect(GameEffect):
-    """"Put target permanent you own on the bottom of your library. Reveal
-    cards from the top of your library until you reveal a card that shares
-    a card type with that permanent. Put that card onto the battlefield and
-    the rest on the bottom of your library in a random order." (Reality
-    Scramble) — the type-matching predicate is read live off the
-    just-bottomed permanent's own printed type words (RULE 205's main types
-    only; ``GameObject.type_words`` also carries a supertype like
-    "legendary" and the always-added "permanent", neither of which counts
-    as a "card type" a `card_query` type match should require), so one
-    effect covers whatever gets targeted rather than a fixed criteria.
-    """
-
-    _MAIN_TYPES = (
-        "land", "creature", "artifact", "enchantment",
-        "planeswalker", "instant", "sorcery", "battle", "kindred",
-    )
-
-    def __init__(
-        self,
-        target: Any = None,
-        source: Optional["GameObject"] = None,
-        target_kind: str = "permanent_you_control",
-    ) -> None:
-        super().__init__(source)
-        self.target = target
-        self.target_spec = TargetSpec(kind=target_kind)
-
-    def target_polarity(self) -> Optional[str]:
-        return "beneficial"
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        target = (targets[0] if targets else None) or self.target
-        if target is None:
-            return
-        player = _controller_of(self.source, context)
-        if player is None:
-            return
-        shared_types = [t for t in self._MAIN_TYPES if t in target.type_words]
-        context.return_to_library(target, "bottom")
-        if not shared_types:
-            return
-        context.engine.dig_until(
-            player, {"type": shared_types},
-            hit_destination="battlefield", rest_destination="library_bottom_random",
-            reveal=True,  # RULE 701.20a: "reveal cards ... until you reveal" (Reality Scramble)
-        )
 
 
 class ShuffleSelfIntoLibraryEffect(GameEffect):
@@ -1519,33 +1453,6 @@ class CastTargetElementalFromGraveyardFreeEffect(GameEffect):
         context.engine.grant_free_cast_window_from_exile(target, caster=player)
 
 
-class KindredSummonsEffect(GameEffect):
-    """Resolve Kindred Summons after its creature-type choice (MEC-72).
-
-    Counts creatures controller controls of the chosen type, then reveals
-    until that many creature cards of the chosen type are revealed, putting
-    them onto the battlefield and shuffling the rest into the library.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        from .. import continuous
-        player = _controller_of(self.source, context)
-        if player is None or self.source is None:
-            return
-        chosen = str(getattr(self.source, "chosen_type", "") or "").lower()
-        if not chosen:
-            return
-        x = sum(
-            1 for o in context.state.battlefield
-            if o.controller_id == player.id and o.is_creature and continuous.has_subtype(o, chosen)
-        )
-        context.engine.reveal_until_creature_type(
-            player,
-            creature_types=[chosen],
-            count=x,
-            hit_destination="battlefield",
-            rest_destination="library_shuffled",
-        )
 
 
 class RevealUntilMatchingEffect(GameEffect):
@@ -1966,130 +1873,10 @@ class ReturnTriggerSubjectToHandEffect(GameEffect):
 
 
 
-class ExpressiveIterationExileStepEffect(GameEffect):
-    """``then_specs`` tail of `ExpressiveIterationEffect`: of the two cards
-    left on top of the library, pick one to exile with a this-turn play
-    window; the last goes to the bottom."""
-
-    def _player(self, context: GameContext) -> Any:
-        pid = getattr(context.state, "_expressive_iteration_player", None)
-        if pid is not None:
-            try:
-                return context.state.player_by_id(pid)
-            except (KeyError, ValueError):
-                pass
-        return _controller_of(self.source, context) or context.active_player
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        player = self._player(context)
-        ids = list(getattr(context.state, "_expressive_iteration_ids", None) or [])
-        remaining = [
-            o for o in (context.state.find_object(i) for i in ids)
-            if o is not None and o.zone == Zone.LIBRARY
-        ]
-        if player is None or not remaining:
-            return
-        if len(remaining) == 1:
-            ExpressiveIterationFinishEffect(source=self.source)._mark_playable(
-                context, player, remaining[0]
-            )
-            context.state._expressive_iteration_ids = []
-            return
-        context.engine._request_choose_objects(
-            player, remaining, "exile", count=1, optional=False,
-            prompt="Expressive Iteration: eine Karte verbannen (diesen Zug spielbar)",
-            source=self.source,
-            then_specs=[{"type": "expressive_iteration_finish", "params": {}}],
-        )
 
 
-class ExpressiveIterationFinishEffect(GameEffect):
-    """``then_specs`` tail of the exile pick: the ``"exile"`` action already
-    moved the chosen card to exile and left it on ``context.previous_targets``
-    — grant it a this-turn play window; the last library card to the bottom.
-    """
-
-    def _mark_playable(self, context: GameContext, player: Any, obj: "GameObject") -> None:
-        if obj is None:
-            return
-        if obj.zone == Zone.LIBRARY:  # single-remaining shortcut path
-            if obj in player.library:
-                player.library.remove(obj)
-            obj.zone = Zone.EXILE
-            player.exile.append(obj)
-            context.state.fire_event(GameEvent(
-                EventType.EXILE, player_id=player.id, object=obj.name, from_zone="library",
-            ))
-        context.engine._grant_temp_play_permission(
-            obj, player, "Expressive Iteration", True, None
-        )
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        pid = getattr(context.state, "_expressive_iteration_player", None)
-        try:
-            player = context.state.player_by_id(pid) if pid is not None else None
-        except (KeyError, ValueError):
-            player = None
-        player = player or context.active_player
-        ids = list(getattr(context.state, "_expressive_iteration_ids", None) or [])
-        context.state._expressive_iteration_ids = []
-        prev = list(context.previous_targets or [])
-        exiled = prev[0] if prev else None
-        if exiled is not None:
-            self._mark_playable(context, player, exiled)
-        for o in (context.state.find_object(i) for i in ids):
-            if o is not None and o is not exiled and o.zone == Zone.LIBRARY:
-                if o in player.library:
-                    player.library.remove(o)
-                o.zone = Zone.LIBRARY
-                player.library.insert(0, o)  # bottom
 
 
-class PlarggAndNassariEffect(GameEffect):
-    """"At the beginning of your upkeep, each player exiles cards from the
-    top of their library until they exile a nonland card. An opponent
-    chooses a nonland card exiled this way. You may cast up to two spells
-    from among the other cards exiled this way without paying their mana
-    costs." (Plargg and Nassari, PAR-60.)
-
-    Documented simplification: "an opponent chooses a nonland card exiled
-    this way" is auto-resolved — the highest-mana-value nonland exiled is
-    the one denied; up to two of the remaining nonland cards (highest mana
-    value first) get a this-turn free-cast window.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        cid = getattr(self.source, "controller_id", None)
-        name = self.source.name if self.source is not None else "Plargg and Nassari"
-        nonlands: list[GameObject] = []
-        for player in list(context.state.players):
-            while player.library:
-                top = player.library.pop()
-                top.zone = Zone.EXILE
-                player.exile.append(top)
-                context.state.fire_event(GameEvent(
-                    EventType.EXILE, player_id=player.id, object=top.name,
-                    from_zone="library",
-                ))
-                if not top.card.is_land:
-                    nonlands.append(top)
-                    break
-        if not nonlands:
-            return
-        nonlands.sort(
-            key=lambda o: int(getattr(o, "mana_value", 0) or 0), reverse=True,
-        )
-        denied = nonlands[0]
-        castable = [o for o in nonlands[1:] if not o.card.is_land][:2]
-        try:
-            caster = context.state.player_by_id(cid) if cid is not None else None
-        except (KeyError, ValueError):
-            caster = None
-        for o in castable:
-            holder = caster or context.state.player_by_id(o.owner_id)
-            context.engine._grant_temp_play_permission(o, holder, name, True, None)
-            context.state.free_cast_instance_ids.add(o.instance_id)
-        _ = denied  # stays exiled with no permission
 
 
 
@@ -2136,9 +1923,6 @@ class DanceWithCalamityEffect(GameEffect):
 
 
 
-def _is_permanent_card_obj(obj: Any) -> bool:
-    card = getattr(obj, "card", None)
-    return card is not None and is_permanent_card(card)  # RULE 110.4
 
 
 # ===========================================================================
@@ -2150,143 +1934,12 @@ def _is_permanent_card_obj(obj: Any) -> bool:
 # ===========================================================================
 
 
-class Base0CombatDamageFractalEffect(GameEffect):
-    """Primo, the Unbounded's second ability — "Whenever one or more
-    creatures you control with base power 0 deal combat damage to a player,
-    create a 0/0 green and blue Fractal creature token. Put a number of
-    +1/+1 counters on it equal to the damage dealt."
-
-    The base-power-0 filter is the trigger's per-contributor ``base_power``
-    filter (PAR-131). This effect reads `EventType.CREATURES_DEALT_COMBAT_
-    DAMAGE_TO_PLAYER`'s ``base_power_0_amount`` (stamped by
-    `combat_mixin._apply_combat_damage`) for the counter count — the combat
-    damage those base-power-0 creatures dealt to that player this step.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        from ...services.token_database import synthesize_token_card
-
-        cid = getattr(self.source, "controller_id", None)
-        if cid is None:
-            return
-        event = context.trigger_event or {}
-        n = int(event.get("base_power_0_amount") or event.get("amount") or 0)
-        card = synthesize_token_card(
-            "Fractal", power=0, toughness=0, colors=["G", "U"], subtypes=["Fractal"],
-        )
-        made = context.create_token(cid, card, 1)
-        for tok in made or []:
-            if n > 0:
-                context.add_counters(tok, n, "+1/+1", source=self.source)
-        context.recompute()
 
 
-class DoubleCastXEffect(GameEffect):
-    """Unbound Flourishing's first ability — "Whenever you cast a permanent
-    spell with a mana cost that contains {X}, double the value of X."
-
-    Finds the just-cast spell's `StackItem` (via the SPELL_CAST event's
-    ``instance_id``) and doubles its announced X (RULE 107.3-adjacent) so
-    the spell's own resolution — X entering counters, an X/X body, X tokens
-    — sees 2X.
-
-    Documented simplification: the trigger fires for every {X} spell you
-    cast; this effect no-ops unless the spell is a *permanent* spell (the
-    clause's own scope), and doubles the value on the stack item already
-    announced rather than as a RULE 614 cast-announcement replacement —
-    the same board state for every permanent spell in scope.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        event = context.trigger_event or {}
-        iid = event.get("instance_id")
-        if iid is None:
-            return
-        for item in list(context.state.stack):
-            obj = getattr(item, "obj", None)
-            if obj is None or obj.instance_id != iid:
-                continue
-            if not _is_permanent_card_obj(obj):
-                return
-            if getattr(item, "x", 0):
-                item.x = int(item.x) * 2
-            if getattr(obj, "x_paid", 0):
-                obj.x_paid = int(obj.x_paid) * 2
-            return
 
 
-class MirrorwingCopyEffect(GameEffect):
-    """Mirrorwing Dragon — "Whenever a player casts an instant or sorcery
-    spell that targets only this creature, that player copies that spell for
-    each other creature they control that the spell could target. Each copy
-    targets a different one of those creatures."
-
-    Reuses `RulesEngine.copy_spell` once per creature with a per-copy
-    ``new_targets`` list — the "each copy targets a different one" clause
-    that `CopySpellEffect`'s shared-``new_targets`` path can't express on
-    its own.
-
-    Documented simplification: "that the spell could target" is read as
-    "every other creature that player controls" — the per-copy legality
-    re-check against the copied spell's own `TargetSpec` is skipped, which
-    is exact for the common "target creature"/"any target" burn and pump
-    Mirrorwing is built around.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        if self.source is None:
-            return
-        event = context.trigger_event or {}
-        iid = event.get("instance_id")
-        item = None
-        for entry in list(context.state.stack):
-            if getattr(entry, "obj", None) is not None and entry.obj.instance_id == iid:
-                item = entry
-                break
-        if item is None:
-            return
-        # "targets only this creature": every target of the spell is this
-        # permanent, and there is at least one.
-        tgts = list(getattr(item, "targets", []) or [])
-
-        def _tid(t: Any) -> Any:
-            return t.get("instance_id") if isinstance(t, dict) else getattr(t, "instance_id", None)
-
-        if not tgts or any(_tid(t) != self.source.instance_id for t in tgts):
-            return
-        caster_id = event.get("player_id") or getattr(item, "controller_id", None)
-        if caster_id is None:
-            return
-        others = [
-            o for o in context.state.permanents_controlled_by(caster_id)
-            if o.is_creature and o.instance_id != self.source.instance_id
-        ]
-        for creature in others:
-            context.engine.copy_spell(item, caster_id, 1, [creature])
 
 
-class NilsEndStepCountersEffect(GameEffect):
-    """Nils, Discipline Enforcer's first ability — "At the beginning of your
-    end step, for each player, put a +1/+1 counter on up to one target
-    creature that player controls."
-
-    Documented simplification: "up to one target creature that player
-    controls" is auto-resolved per player rather than an interactive pick —
-    Nils's controller would spread counters to grow their own board and to
-    load opponents' best attackers with the (clause-2) attack tax, so the
-    pick is that player's highest-power creature.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        for player in list(context.state.players):
-            creatures = [
-                o for o in context.state.permanents_controlled_by(player.id) if o.is_creature
-            ]
-            if not creatures:
-                continue
-            pick = max(creatures, key=lambda o: int(o.power or 0))
-            context.add_counters(pick, 1, "+1/+1", source=self.source)
-        context.recompute()
 
 
 
@@ -2459,3 +2112,8 @@ from .exile_sequences import BlinkEffect
 
 
 register(globals())
+
+
+def _is_permanent_card_obj(obj: Any) -> bool:
+    card = getattr(obj, "card", None)
+    return card is not None and is_permanent_card(card)  # RULE 110.4

@@ -27,6 +27,13 @@ across two sibling packages:
   their card modules explicitly, so a `_runtime` file is only loaded by the
   card that imports it; `EffectRegistry.is_registered` loads `card_registry`
   once for standalone callers.
+  A runtime shared by several cards (or a card family) goes in
+  `_shared/<name>_runtime.py` and each card imports it with
+  `from .._shared import <name>_runtime  # noqa: F401`. A follow-up effect type
+  that only one card's runtime emits lives in that same runtime file. Types the
+  parser or the engine emit, or that generic classes build, stay under
+  `game/effects/` and are listed with a reason in `SPECIALS_WITHOUT_CARD`
+  (`test_eng73_growth_gate.py`).
 
 Claude Code users: this guide is the field reference the
 **`hand-author-card`** skill leans on for the mechanical steps (finding the

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from . import mechtitan_core_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 #: "four other artifact creatures and/or Vehicles" — the printed count.
 _OTHERS_EXILED = 4

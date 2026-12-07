@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from mtg_analyzer.game.card_registry import _REGISTRY, is_registered, specs_for
 from mtg_analyzer.game.binding.core import bind_ability, bind_from_catalogue
-from mtg_analyzer.game.effects.core import _is_prime
+from mtg_analyzer.game.card_catalogue.z.zimone_all_questioning_runtime import _is_prime
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.cards.card import Card
 from mtg_analyzer.models.game.game_object import GameObject, Zone

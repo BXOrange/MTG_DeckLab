@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from typing import Any, Optional
-from ...effects.core import EffectRegistry, GameContext, GameEffect, _controller_of
 from ....models.game.game_state import GameState
 from ....models.game.player import Player
+from ...effects.core import EffectRegistry, GameContext, GameEffect, _controller_of
 from ...targeting import TargetSpec
 from ...control import exchange_control
 

@@ -1,4 +1,4 @@
-"""Runtime effects for the `cultural_exchange` effect type(s), owned by the card catalogue (ENG-73 M4b)."""
+"""Runtime effects for the `cultural_exchange, cultural_exchange_round2` effect type(s), owned by the card catalogue (ENG-73 M4b)."""
 
 from __future__ import annotations
 
@@ -69,4 +69,49 @@ EffectRegistry.register(
     # CulturalExchangeEffect.
     "cultural_exchange",
     lambda p: CulturalExchangeEffect(),
+)
+
+
+class CulturalExchangeRound2Effect(GameEffect):
+    """`CulturalExchangeEffect`'s own second interactive round — see its
+    docstring. Threaded through as a plain `EffectSpec` payload (``from_
+    player_id``/``to_player_id``, both resolved player ids from the first
+    round's own two RULE 115 targets, not card text) rather than a second
+    `GameContext.previous_targets`-style referent, since the first round's
+    ``_request_choose_objects`` needs a concrete `EffectSpec` to hand its own
+    ``then_specs``/``else_specs`` — the "run round 2 regardless of round 1's
+    outcome" combination `CulturalExchangeEffect.apply` sets both to.
+    """
+
+    def __init__(
+        self, source: Optional["GameObject"] = None,
+        from_player_id: Optional[str] = None, to_player_id: Optional[str] = None,
+    ) -> None:
+        super().__init__(source)
+        self.from_player_id = from_player_id
+        self.to_player_id = to_player_id
+
+    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        from_player = context.state.player_by_id(self.from_player_id) if self.from_player_id else None
+        caster = _controller_of(self.source, context)
+        if from_player is None or self.to_player_id is None or caster is None:
+            return
+        candidates = [
+            o for o in context.state.permanents()
+            if o.controller_id == from_player.id and o.is_creature
+        ]
+        if not candidates:
+            return
+        context.engine._request_choose_objects(
+            caster, candidates, "gain_control_for", count=len(candidates), optional=True,
+            source=self.source, control_recipient_id=self.to_player_id,
+            prompt="Kreatur an den anderen Spieler abgeben?",
+        )
+
+
+EffectRegistry.register(
+    "cultural_exchange_round2",
+    lambda p: CulturalExchangeRound2Effect(
+        from_player_id=p.get("from_player_id"), to_player_id=p.get("to_player_id"),
+    ),
 )

@@ -1,4 +1,4 @@
-"""Runtime effects for the `brudiclad_combat` effect type(s), owned by the card catalogue (ENG-73 M4b)."""
+"""Runtime effects for the `brudiclad_combat, brudiclad_become_copies` effect type(s), owned by the card catalogue (ENG-73 M4b)."""
 
 from __future__ import annotations
 
@@ -53,4 +53,29 @@ EffectRegistry.register(
     # that token." (Brudiclad, Telchor Engineer, PAR-60)
     "brudiclad_combat",
     lambda p: BrudicladCombatEffect(),
+)
+
+
+class BrudicladBecomeCopiesEffect(GameEffect):
+    """``then_specs`` tail of `BrudicladCombatEffect`: every other token this
+    ability's controller controls becomes a copy of ``source.chosen_
+    permanent_id``."""
+
+    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        if self.source is None:
+            return
+        iid = getattr(self.source, "chosen_permanent_id", None)
+        self.source.chosen_permanent_id = None
+        chosen = context.state.find_object(iid) if iid is not None else None
+        if chosen is None:
+            return
+        cid = getattr(self.source, "controller_id", None)
+        for o in list(context.state.permanents_controlled_by(cid)):
+            if getattr(o, "is_token", False) and o is not chosen:
+                context.become_copy(o, chosen)
+        context.recompute()
+
+
+EffectRegistry.register(
+    "brudiclad_become_copies", lambda p: BrudicladBecomeCopiesEffect(),
 )

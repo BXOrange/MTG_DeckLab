@@ -1321,34 +1321,6 @@ class ExileAllGraveyardsEffect(GameEffect):
                     context.state.track_exiled_with(self.source, obj, context.resolving_source_incarnation)
 
 
-class ExileGraveyardCardCounterIfPermanentEffect(GameEffect):
-    """"{W}: Exile target card from a graveyard. If it was a permanent
-    card, put a +1/+1 counter on this permanent." (Lion Sash) — a single
-    atomic effect since the counter is conditional on *what* was exiled,
-    not a separately-modeled clause."""
-
-    def __init__(
-        self,
-        target: Any = None,
-        source: Optional["GameObject"] = None,
-        target_kind: str = "any_graveyard_card",
-    ) -> None:
-        super().__init__(source)
-        self.target = target
-        self.target_spec = TargetSpec(kind=target_kind)
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        target = (targets[0] if targets else None) or self.target
-        if target is None:
-            return
-        card = target.card
-        is_permanent = bool(
-            card.is_creature or card.is_artifact or card.is_enchantment
-            or card.is_land or getattr(card, "is_planeswalker", False)
-        )
-        context.exile(target)
-        if is_permanent and self.source is not None:
-            context.add_counters(self.source, 1, "+1/+1", source=self.source)
 
 
 class ExileTargetGraveyardEffect(GameEffect):
@@ -2085,39 +2057,6 @@ class ContestedLandControlEffect(GameEffect):
         )
 
 
-class OwnerDrawOthersLosePerDyingCounterEffect(GameEffect):
-    """"When ~ dies, if it had one or more -1/-1 counters on it, its owner
-    draws that many cards and each other player loses that much life."
-    (Oft-Nabbed Goat.)
-
-    ``N`` is the ``-1/-1`` count on the firing DIES event's RULE 400.7
-    snapshot (the object is already gone). "Its owner" is ~'s owner, not its
-    controller — Oft-Nabbed Goat's own ability hands control to an opponent,
-    so at death the two usually differ; "each other player" is everyone
-    except that owner.
-    """
-
-    def __init__(self, counter_kind: str = "-1/-1", source: Optional["GameObject"] = None) -> None:
-        super().__init__(source)
-        self.counter_kind = counter_kind
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        if self.source is None:
-            return
-        event = context.trigger_event or {}
-        n = int((event.get("counters") or {}).get(self.counter_kind, 0) or 0)
-        if n <= 0:
-            return
-        owner = next(
-            (p for p in context.state.players if p.id == getattr(self.source, "owner_id", None)),
-            None,
-        )
-        if owner is None:
-            return
-        context.draw(owner, n)
-        for player in context.state.players:
-            if player.id != owner.id:
-                context.lose_life(player, n)
 
 
 class GainControlAttachedEffect(GameEffect):
@@ -2291,56 +2230,6 @@ class ExileTopPlayThenBurnEffect(GameEffect):
 
 
 
-class MemoryVampireCombatEffect(GameEffect):
-    """Memory Vampire (PAR-30): "Whenever this creature deals combat damage
-    to a player, any number of target players each mill that many cards.
-    Then you may collect evidence 9. When you do, you may cast target
-    nonland card from defending player's graveyard without paying its mana
-    cost."
-
-    "That many" / "defending player" are read off the firing `DAMAGE`
-    event (``amount`` / ``target_id``).
-
-    **Documented simplifications:**
-    * "any number of target players" → every opponent mills ``amount``
-      cards (the aggressive intent; a self-mill line isn't auto-taken).
-    * "you may collect evidence 9. When you do, you may cast …" → the
-      collect and the follow-up cast are auto-taken when able, and the
-      RULE 115 "target nonland card" is the highest-mana-value nonland card
-      in the damaged player's graveyard — the same "auto-pick the strongest
-      line, no chooser in this MVP" idiom `collect_evidence` itself uses.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        src = self.source
-        if src is None:
-            return
-        controller = _controller_of(src, context)
-        event = context.trigger_event or {}
-        amount = int(event.get("amount") or 0)
-        victim = None
-        vid = event.get("target_id")
-        if vid is not None:
-            try:
-                victim = context.state.player_by_id(vid)
-            except (KeyError, ValueError):
-                victim = None
-        if controller is None or victim is None or amount <= 0:
-            return
-        for player in context.state.living_players():
-            if player.id != controller.id:
-                context.engine.mill(player, amount)
-        if not context.engine.collect_evidence_possible(controller, 9):
-            return
-        context.engine.collect_evidence(controller, 9)
-        candidates = [
-            c for c in list(victim.graveyard)
-            if not getattr(c.card, "is_land", False)
-        ]
-        if not candidates:
-            return
-        pick = max(candidates, key=lambda c: c.mana_value or 0)
-        context.engine.cast_without_paying(controller, pick)
 
 
 class ReturnLinkedExileEffect(GameEffect):
@@ -3031,46 +2920,6 @@ class EachOpponentCounterOwnCreatureEffect(GameEffect):
                 context.add_counters(creatures[0], self.amount, self.kind, source=self.source)
 
 
-class DamageThenInvestigateIfExcessEffect(GameEffect):
-    """"~ deals twice X damage to target creature. If excess damage was
-    dealt to that creature this way, investigate." (Torch the Witness) —
-    RULE 120.9's "excess damage" (more than needed to be lethal): the
-    dealt amount compared against the target's toughness net of damage
-    already marked, read *before* this damage lands — a single atomic
-    effect since the check needs that pre-damage snapshot, not the
-    post-damage `GameObject.damage_marked` total (which could already
-    include unrelated damage from earlier this turn).
-    """
-
-    def __init__(
-        self, target: Any = None, source: Optional["GameObject"] = None, target_kind: str = "creature",
-    ) -> None:
-        super().__init__(source)
-        self.target = target
-        self.target_spec = TargetSpec(kind=target_kind)
-
-    def target_polarity(self) -> Optional[str]:
-        return "harmful"
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        target = (targets[0] if targets else None) or self.target
-        if target is None:
-            return
-        x_paid = getattr(self.source, "x_paid", 0) or 0
-        amount = x_paid * 2
-        if self._excess_dealt(context, target, amount) > 0:
-            player = _controller_of(self.source, context)
-            if player is not None:
-                from ...services.token_database import default_token_database
-
-                clue = default_token_database().get_token("Clue")
-                if clue is not None:
-                    context.create_token(player.id, clue, 1)
-
-    def _excess_dealt(self, context: GameContext, target: Any, amount: int) -> int:
-        before = context.excess_damage_this_way
-        context.deal_damage(target, amount, self.source)
-        return context.excess_damage_this_way - before
 
 
 
@@ -3719,22 +3568,6 @@ class BecomeCopyOfImprintedUntilEndOfTurnEffect(GameEffect):
         context.become_copy_until_end_of_turn(source, imprinted, self.add_types or None, self.add_subtypes or None)
 
 
-class TransferExiledWithToCreatedEffect(GameEffect):
-    """Hand the cards this source exiled (`GameObject.exiled_with_ids`, RULE 607.2a) to the token(s) the earlier clause of this
-    resolution created, so *their* "return all cards exiled with ~" leaves-the-battlefield ability finds them (Mechtitan Core's
-    Mechtitan: "return all cards exiled with this Vehicle except this card")."""
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        source = self.source
-        if source is None:
-            return
-        incarnation = context.resolving_source_incarnation
-        if incarnation is None:
-            incarnation = source.zone_incarnation
-        visits = list(context.state.linked_exile_visits.get((source.instance_id, incarnation), []))
-        for token in list(getattr(context, "created_objects", None) or []):
-            context.state.linked_exile_visits[(token.instance_id, token.zone_incarnation)] = list(visits)
-            token.exiled_with_ids = [instance_id for instance_id, _ in visits]
 
 
 

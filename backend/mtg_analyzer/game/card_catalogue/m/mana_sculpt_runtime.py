@@ -1,14 +1,15 @@
-"""A counterspell's paid-mana quantity survives its target's zone change."""
+"""Runtime effects for the `counter_then_delayed_spent_mana` effect type(s), owned by the card catalogue (ENG-73 M4b)."""
+
 from __future__ import annotations
 
-from .core import EffectRegistry
-from .stack import CounterSpellEffect
+from ...effects.stack import CounterSpellEffect
+from ...effects.core import EffectRegistry
 
 
 class CounterThenDelayedSpentManaEffect(CounterSpellEffect):
     def apply(self, context, targets=None):
-        from .choices_actions import CreateDelayedTriggerEffect
-        from ..effect_conditions import condition_holds
+        from ...effects.choices_actions import CreateDelayedTriggerEffect
+        from ...effect_conditions import condition_holds
 
         if not targets:
             return

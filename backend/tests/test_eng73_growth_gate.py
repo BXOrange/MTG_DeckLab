@@ -44,56 +44,26 @@ EFFECTS_PACKAGE = "mtg_analyzer.game.effects"
 #: Classes the design keeps. FUSION is retired (ENG-37) and no new fusion may appear.
 KEPT_CLASSES = frozenset(isa.Classification) - {isa.Classification.FUSION}
 
-#: One-card specials still registered under `game/effects/`, pinned until ENG-73 M4 moves each behind the
-#: catalogue. The set may only shrink: a new violator fails, and a name removed from the code must be removed here.
-SPECIALS_UNDER_EFFECTS: frozenset[str] = frozenset({
-    "action_stamp",
-    "base0_combat_damage_fractal",
-    "become_aura",
-    "brudiclad_become_copies",
-    "connived_event",
-    "copy_exiled_creature_as_artifact",
-    "counter_then_delayed_spent_mana",
-    "crewed_event",
-    "cultural_exchange_round2",
-    "damage_then_investigate_if_excess",
-    "dies_return_as_enchantment",
-    "double_cast_x",
-    "draw_lose_life_counter_removed_delta",
-    "draw_mill_if_discarded",
-    "each_player_counter_then_protection",
-    "exile_cast_spell_into_imprint_pool",
-    "exile_graveyard_card_counter_if_permanent",
-    "exile_self_and_grantor_until_attack",
-    "exile_self_collect_evidence_return",
-    "expressive_iteration_exile_step",
-    "expressive_iteration_finish",
-    "expropriate_gain_control",
-    "kindred_summons",
-    "living_death",
-    "memory_vampire_combat",
-    "mirrorwing_copy",
-    "mutual_reveal_compare_mana_value",
-    "nils_end_step_counters",
-    "ojer_kaslem_land_pick",
-    "oversimplify",
-    "owner_draw_others_lose_per_dying_counter",
-    "plargg_and_nassari",
-    "random_graveyard_exile_copy_loop",
-    "redoubled_stormsinger_copies",
-    "return_to_library_then_dig_shared_type",
-    "reveal_top_then_creature_and_or_land_battlefield",
-    "snort",
-    "surge_to_victory",
-    "time_counters",
-    "tragic_arrogance",
-    "trained_event",
-    "transfer_exiled_with_to_created",
-    "triple_exchange",
-    "zimone_all_questioning_end_step",
-})
+#: Specials that stay registered under `game/effects/` after ENG-73 M4b, each with the reason it has no card module to
+#: live behind. The set may only shrink: a new violator fails, and a name removed from the code must be removed here.
+#: Several look like generic shapes rather than one-card specials (misclassified in `isa.py`; ENG-73 residue).
+SPECIALS_WITHOUT_CARD: dict[str, str] = {
+    "action_stamp": "parser-emitted (parser/oracle/spec.py)",
+    "become_aura": "parser-emitted generic shape (effect_rows/becomes.py); one card (Necromancy) also authors it",
+    "connived_event": "engine event hook created by the connive action; no card",
+    "crewed_event": "engine event hook beside connived/trained; one card (Kotori) names it",
+    "dies_return_as_enchantment": "parser-emitted generic shape (effect_rows/costs_mana_limits.py); one card authors it",
+    "draw_lose_life_counter_removed_delta": "follow-up spec built inside a generic counters_tokens class; no card",
+    "draw_mill_if_discarded": "follow-up spec built inside a generic damage_draw class; no card",
+    "exile_self_collect_evidence_return": "parser-emitted (segmenter/effect_body.py)",
+    "expropriate_gain_control": "referenced by rules/voting_mixin.py",
+    "random_graveyard_exile_copy_loop": "parser-emitted (effect_rows/damage_copy.py)",
+    "time_counters": "parser-emitted generic (effect_rows/destroy_exile_counter.py) and engine/legal_actions_mixin.py",
+    "trained_event": "engine event hook created by the train action; no card",
+}
+SPECIALS_UNDER_EFFECTS: frozenset[str] = frozenset(SPECIALS_WITHOUT_CARD)
 #: The pinned size, so a silent edit of the set above is visible in review.
-SPECIALS_UNDER_EFFECTS_COUNT = 44
+SPECIALS_UNDER_EFFECTS_COUNT = 12
 
 
 def _scripts_model_counts():

@@ -44,7 +44,6 @@ from . import exile_creature_token_copy  # noqa: F401
 from . import court_copy  # noqa: F401
 from . import singleton_batch2_registry  # noqa: F401  (registers the Batch 2 singleton effect types)
 from . import singleton_batch2_h_registry  # noqa: F401  (registers the Batch 2 worker-H singleton effect types)
-from . import counter_delayed_mana  # noqa: F401
 from . import copy_paid_exile  # noqa: F401
 from . import copy_exiled_x_times  # noqa: F401
 from . import divided_retaliation  # noqa: F401
@@ -162,8 +161,6 @@ EffectRegistry.register("damage_life_floor_static", lambda p: StaticAbility("dam
 
 EffectRegistry.register("measure_physical_property", lambda p: MeasurePhysicalPropertyEffect())
 
-EffectRegistry.register("living_death", lambda p: LivingDeathEffect())
-EffectRegistry.register("exile_self_and_grantor_until_attack", lambda p: ExileSelfAndGrantorUntilAttackEffect())
 EffectRegistry.register("play_hideaway_card", lambda p: PlayHideawayCardEffect(p.get("condition")))
 EffectRegistry.register("sacrifice_to_return_targets", lambda p: SacrificeToReturnTargetsEffect())
 EffectRegistry.register("return_remembered_graveyard_cards", lambda p: ReturnRememberedGraveyardCardsEffect(
@@ -265,12 +262,6 @@ EffectRegistry.register(
     lambda p: DrawEachPlayerWithCreaturePowerEffect(min_power=int(p.get("min_power", 4))),
 )
 EffectRegistry.register(
-    # "…if a land entered this turn and you control a prime number of lands,
-    # create Primo, the Indivisible …" (Zimone, All-Questioning, PAR-60)
-    "zimone_all_questioning_end_step",
-    lambda p: ZimoneAllQuestioningEndStepEffect(),
-)
-EffectRegistry.register(
     # "draw a card for each Aura you controlled that was attached to it"
     # (Hateful Eidolon, PAR-60) — off the DIES event's snapshot.
     "draw_per_attached_aura_controller",
@@ -286,10 +277,6 @@ EffectRegistry.register(
 EffectRegistry.register(
     "cast_target_elemental_from_graveyard_free",
     lambda p: CastTargetElementalFromGraveyardFreeEffect(),
-)
-EffectRegistry.register(
-    "kindred_summons",
-    lambda p: KindredSummonsEffect(),
 )
 EffectRegistry.register(
     # "Reveal cards from the top of your library until you reveal X land
@@ -367,42 +354,6 @@ EffectRegistry.register(
     # this turn." (Dance with Calamity, PAR-60)
     "dance_with_calamity",
     lambda p: DanceWithCalamityEffect(),
-)
-EffectRegistry.register(
-    # "…each player exiles from the top until a nonland. An opponent denies
-    # one; cast up to two of the rest free." (Plargg and Nassari, PAR-60)
-    "plargg_and_nassari",
-    lambda p: PlarggAndNassariEffect(),
-)
-EffectRegistry.register(
-    # Primo, the Unbounded's second ability — base-power-0 creatures deal
-    # combat damage -> sized Fractal token. (PAR-60 round 4)
-    "base0_combat_damage_fractal",
-    lambda p: Base0CombatDamageFractalEffect(),
-)
-EffectRegistry.register(
-    # Unbound Flourishing's first ability — double a permanent spell's
-    # announced X on the stack. (PAR-60 round 4)
-    "double_cast_x",
-    lambda p: DoubleCastXEffect(),
-)
-EffectRegistry.register(
-    # Mirrorwing Dragon — copy a spell that targets only this creature once
-    # per other creature you control, each copy retargeted. (PAR-60 round 4)
-    "mirrorwing_copy",
-    lambda p: MirrorwingCopyEffect(),
-)
-EffectRegistry.register(
-    # Nils, Discipline Enforcer — "for each player, put a +1/+1 counter on
-    # up to one target creature that player controls." (PAR-60 round 4)
-    "nils_end_step_counters",
-    lambda p: NilsEndStepCountersEffect(),
-)
-EffectRegistry.register(
-    "expressive_iteration_exile_step", lambda p: ExpressiveIterationExileStepEffect(),
-)
-EffectRegistry.register(
-    "expressive_iteration_finish", lambda p: ExpressiveIterationFinishEffect(),
 )
 EffectRegistry.register(
     "inspect_top_choose",
@@ -909,21 +860,10 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    # PAR-30 (RULE 701.10i residue, Mirror Mirror) — see TripleExchangeEffect.
-    "triple_exchange",
-    lambda p: TripleExchangeEffect(),
-)
-EffectRegistry.register(
     # "Exchange target opponent's life total with ~'s toughness." (Tree of
     # Perdition) — hand-authored singleton, see the effect's docstring.
     "exchange_life_total_with_toughness",
     lambda p: ExchangeLifeTotalWithToughnessEffect(player_scope=str(p.get("player", "opponent"))),
-)
-EffectRegistry.register(
-    "cultural_exchange_round2",
-    lambda p: CulturalExchangeRound2Effect(
-        from_player_id=p.get("from_player_id"), to_player_id=p.get("to_player_id"),
-    ),
 )
 EffectRegistry.register(
     "lose_life",
@@ -1066,23 +1006,6 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    # "Whenever ~ deals combat damage to a player, reveal that many cards
-    # from the top of your library. You may put a creature card and/or a
-    # land card from among them onto the battlefield. Put the rest on the
-    # bottom in a random order." (Ojer Kaslem, Deepest Growth)
-    "reveal_top_then_creature_and_or_land_battlefield",
-    lambda p: RevealTopThenCreatureAndOrLandBattlefieldEffect(
-        amount=p.get("amount", 0),
-    ),
-)
-EffectRegistry.register(
-    # `RevealTopThenCreatureAndOrLandBattlefieldEffect`'s own land-half
-    # continuation — never placed in a card's own `AbilitySpec`, only in
-    # that effect's own `then_specs`/`else_specs`.
-    "ojer_kaslem_land_pick",
-    lambda p: OjerKaslemLandPickEffect(),
-)
-EffectRegistry.register(
     # "When ~ dies, if it was a creature, return it to the battlefield
     # under its owner's control. It's an enchantment." (Enduring Vitality)
     "dies_return_as_enchantment",
@@ -1117,16 +1040,6 @@ EffectRegistry.register(
         any_color=bool(p.get("any_color", False)),
         during_resolution=bool(p.get("during_resolution", False)),
     ),
-)
-EffectRegistry.register(
-    # "You and target opponent each reveal the top card of your library.
-    # You each lose life equal to the mana value of the card revealed by
-    # the other player. You each put the card you revealed into your
-    # hand." (MEC-43 round 4F, Keen Duelist) — the genuinely new
-    # simultaneous two-player sibling of `reveal_top_then_take_and_lose_
-    # life` just above.
-    "mutual_reveal_compare_mana_value",
-    lambda p: MutualRevealCompareManaValueEffect(target_kind=p.get("target_kind", "opponent")),
 )
 EffectRegistry.register(
     # "End the turn." (Day's Undoing/Time Stop-shaped reminder text)
@@ -1449,12 +1362,6 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    "exile_graveyard_card_counter_if_permanent",  # Lion Sash
-    lambda p: ExileGraveyardCardCounterIfPermanentEffect(
-        target=p.get("target"), target_kind=p.get("target_kind", "any_graveyard_card")
-    ),
-)
-EffectRegistry.register(
     "exile_target_graveyard",  # Bojuka Bog/Tormod's Crypt; Crypt Incursion (card_type)
     lambda p: ExileTargetGraveyardEffect(
         target=p.get("target"), target_kind=p.get("target_kind", "player"),
@@ -1526,12 +1433,6 @@ EffectRegistry.register(
     lambda p: MayBeholdThenUntapLinkedEffect(quality=p.get("quality", "Elf")),
 )
 EffectRegistry.register(
-    # Memory Vampire (PAR-30): dynamic multi-target mill + collect evidence
-    # 9 + free-cast a nonland card from the defending player's graveyard.
-    "memory_vampire_combat",
-    lambda p: MemoryVampireCombatEffect(),
-)
-EffectRegistry.register(
     "return_all_exiled_with",
     lambda p: ReturnAllExiledWithEffect(counter_if_creature=p.get("counter_if_creature"), tapped=bool(p.get("tapped", False)),
                                       sacrifice_source=bool(p.get("sacrifice_source", False)),
@@ -1539,7 +1440,6 @@ EffectRegistry.register(
                                       card_types=p.get("card_types"), destination=p.get("destination", "battlefield"),
                                       own_only=bool(p.get("own_only", False))),
 )
-EffectRegistry.register("transfer_exiled_with_to_created", lambda p: TransferExiledWithToCreatedEffect())  # Mechtitan Core
 EffectRegistry.register(
     "exile_any_number_you_control",
     lambda p: ExileAnyNumberYouControlEffect(other_only=bool(p.get("other_only", True))),
@@ -1621,12 +1521,6 @@ EffectRegistry.register(
     lambda p: TriggerDoublerEffect(
         cause=p.get("cause"), subject=p.get("subject"), active_if=p.get("active_if"),
         attached=p.get("affects") == "attached_permanent", tap_cost=p.get("tap_cost"),
-    ),
-)
-EffectRegistry.register(
-    "damage_then_investigate_if_excess",  # Torch the Witness
-    lambda p: DamageThenInvestigateIfExcessEffect(
-        target=p.get("target"), target_kind=p.get("target_kind", "creature"),
     ),
 )
 EffectRegistry.register(
@@ -1851,15 +1745,6 @@ EffectRegistry.register(
     lambda p: ShuffleSelfIntoLibraryEffect(subject=p.get("subject", "self")),
 )
 EffectRegistry.register(
-    # "Put target permanent you own on the bottom of your library. Reveal
-    # cards from the top of your library until you reveal a card that
-    # shares a card type with that permanent…" (Reality Scramble)
-    "return_to_library_then_dig_shared_type",
-    lambda p: ReturnToLibraryThenDigSharedTypeEffect(
-        target=p.get("target"), target_kind=p.get("target_kind", "permanent_you_control"),
-    ),
-)
-EffectRegistry.register(
     # "An opponent gains control of ~." (Wishclaw Talisman) / "Gain control
     # of ~." on an opponent-only ability (Oft-Nabbed Goat — recipient="activator")
     "gain_control_by_source",
@@ -1880,15 +1765,6 @@ EffectRegistry.register(
     # untaps it." (Turf War)
     "take_contested_land",
     lambda p: ContestedLandControlEffect(),
-)
-EffectRegistry.register(
-    # "When ~ dies, if it had one or more -1/-1 counters on it, its owner
-    # draws that many cards and each other player loses that much life."
-    # (Oft-Nabbed Goat) — hand-authored singleton, see the effect's docstring.
-    "owner_draw_others_lose_per_dying_counter",
-    lambda p: OwnerDrawOthersLosePerDyingCounterEffect(
-        counter_kind=str(p.get("counter_kind", "-1/-1")),
-    ),
 )
 EffectRegistry.register(
     # "[You / that player] gain(s) control of enchanted creature."
@@ -2307,36 +2183,6 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    # "For each player, you choose … an artifact, a creature, an enchantment,
-    # and a planeswalker. Then each player sacrifices all other nonland
-    # permanents they control." (Tragic Arrogance, PAR-60)
-    "tragic_arrogance",
-    lambda p: TragicArroganceEffect(),
-)
-EffectRegistry.register(
-    # "Exile all creatures. Each player creates a 0/0 Fractal … +1/+1
-    # counters = total power of their exiled creatures." (Oversimplify)
-    "oversimplify",
-    lambda p: OversimplifyEffect(),
-)
-EffectRegistry.register(
-    # "…for each creature token you control that entered this turn, create a
-    # tapped and attacking token that's a copy of that token." (Redoubled
-    # Stormsinger, PAR-60)
-    "redoubled_stormsinger_copies",
-    lambda p: RedoubledStormsingerCopiesEffect(),
-)
-EffectRegistry.register(
-    # "Exile target instant or sorcery card from your graveyard. Creatures
-    # you control get +X/+0 …" (Surge to Victory, PAR-60 — copy-on-damage
-    # rider dropped)
-    "surge_to_victory",
-    lambda p: SurgeToVictoryEffect(),
-)
-EffectRegistry.register(
-    "brudiclad_become_copies", lambda p: BrudicladBecomeCopiesEffect(),
-)
-EffectRegistry.register(
     # "Sacrifice it at the beginning of the next end step." (Kiki-Jiki,
     # Mirror Breaker-shaped) — the ``objects`` list is never real
     # card-text data (an empty default here), only ever populated by
@@ -2593,14 +2439,6 @@ EffectRegistry.register(
     # onto the battlefield."
     "put_equal_or_lesser_mv_from_hand",
     lambda p: PutEqualOrLesserManaValueFromHandEffect(),
-)
-EffectRegistry.register(
-    # Knowledge Pool: "Whenever a player casts a spell from their hand,
-    # that player exiles it. If the player does, they may cast a spell
-    # from among other cards exiled with this artifact without paying its
-    # mana cost." — see `ExileCastSpellIntoImprintPoolEffect`.
-    "exile_cast_spell_into_imprint_pool",
-    lambda p: ExileCastSpellIntoImprintPoolEffect(),
 )
 EffectRegistry.register(
     # "As many times as you choose, you may pay 1 life…" (Lim-Dûl's Vault)
@@ -4910,15 +4748,6 @@ EffectRegistry.register(
     # consulted by `continuous.dungeon_room_trigger_doubler_bonus`.
     "dungeon_room_trigger_doubler",
     lambda p: StaticAbility("dungeon_room_trigger_doubler", affects="all", params={}),
-)
-EffectRegistry.register(
-    # MEC-62: "Each player may put two +1/+1 counters on a creature they
-    # control. For each opponent who does, you gain protection from that
-    # player until your next turn." (Noble Heritage, PAR-32) — see
-    # `EachPlayerMayCounterThenProtectionEffect`'s own docstring for the
-    # MVP "every player accepts" simplification.
-    "each_player_counter_then_protection",
-    lambda p: EachPlayerMayCounterThenProtectionEffect(),
 )
 EffectRegistry.register(
     "type_change",  # "Lands you control are 0/0 creatures" (layer 4)

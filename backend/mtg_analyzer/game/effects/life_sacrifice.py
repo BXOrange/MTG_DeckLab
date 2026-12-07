@@ -1,7 +1,6 @@
 """Destruction, life, prevention, sacrifice, and player-resource effects."""
 from __future__ import annotations
 
-from ..control import gain_control
 
 from .core import GameEffect, EffectRegistry, GROUP_REFERENCES
 from ._runtime import install, register
@@ -11,17 +10,6 @@ from ...models.cards.type_line import type_line_has_type
 install(globals())
 
 
-class SnortEffect(GameEffect):
-    """Choose in APNAP order, then discard/draw, then deal the printed damage."""
-    def apply(self, context, targets=None):
-        controller = _controller_of(self.source, context)
-        if controller is None:
-            return
-        _continue_snort(context.engine, {
-            "players": [player.id for player in context.state.living_players_apnap()],
-            "accepted": [], "controller_id": controller.id,
-            "source_id": getattr(self.source, "instance_id", None),
-        })
 
 
 def _continue_snort(rules, frame):
@@ -60,7 +48,6 @@ def _resume_snort(rules, choice, answer):
     _continue_snort(rules, frame)
 
 
-EffectRegistry.register("snort", lambda params: SnortEffect())
 
 class DestroyEffect(GameEffect):
     """Destroy a target permanent — or, with ``count`` > 1, every one of a
@@ -1790,97 +1777,10 @@ class ExchangeLifeTotalWithToughnessEffect(GameEffect):
         context.recompute()
 
 
-class TripleExchangeEffect(GameEffect):
-    """"Exchange life totals with that player, exchange control of all
-    permanents you and that player control, and exchange cards in your
-    hands, cards in your libraries, and cards in your graveyards." (Mirror
-    Mirror, delayed to "the beginning of the next end step" — see
-    `CreateDelayedTriggerEffect`'s ``capture="target_player"``, which
-    stamps ``player`` here with the player chosen when the ability first
-    resolved, since the delayed firing itself carries no target of its own).
-
-    RULE 701.10's three swaps, all at once. Not modeled as three separate
-    registered effects composed in the delayed trigger's own ``effects``
-    list: `ExchangeControlEffect`'s battlefield swap only ever handles ONE
-    RULE 115-targeted pair, never "every permanent both players control" —
-    an untargeted mass form this card is the only one to want — so the
-    whole thing is one bespoke effect instead of three ordinary ones.
-
-    Hand/library/graveyard are all owner-scoped zones (RULE 400.3 — each
-    player has their own), so "exchanging" their contents genuinely swaps
-    **ownership** of every card in them (RULE 701.10h), unlike the
-    battlefield swap (control only, ownership never moves for a permanent
-    exchange). Exile/command/the stack are untouched — not part of the
-    printed effect.
-    """
-
-    def __init__(self, source: Optional["GameObject"] = None, player: Optional["Player"] = None) -> None:
-        super().__init__(source)
-        self.player = player
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        you = _controller_of(self.source, context)
-        them = self.player
-        if you is None or them is None or you is them:
-            return
-        you.life, them.life = them.life, you.life
-        for obj in context.state.permanents():
-            if obj.controller_id == you.id:
-                gain_control(context.state, obj, them.id)
-                obj.summoning_sick = True
-            elif obj.controller_id == them.id:
-                gain_control(context.state, obj, you.id)
-                obj.summoning_sick = True
-        context.recompute()
-        for zone in (Zone.HAND, Zone.LIBRARY, Zone.GRAVEYARD):
-            you_cards = list(you.zones.get(zone, []))
-            them_cards = list(them.zones.get(zone, []))
-            for obj in you_cards:
-                obj.owner_id = them.id
-                obj.controller_id = them.id
-            for obj in them_cards:
-                obj.owner_id = you.id
-                obj.controller_id = you.id
-            you.zones[zone], them.zones[zone] = them_cards, you_cards
 
 
 
 
-class CulturalExchangeRound2Effect(GameEffect):
-    """`CulturalExchangeEffect`'s own second interactive round — see its
-    docstring. Threaded through as a plain `EffectSpec` payload (``from_
-    player_id``/``to_player_id``, both resolved player ids from the first
-    round's own two RULE 115 targets, not card text) rather than a second
-    `GameContext.previous_targets`-style referent, since the first round's
-    ``_request_choose_objects`` needs a concrete `EffectSpec` to hand its own
-    ``then_specs``/``else_specs`` — the "run round 2 regardless of round 1's
-    outcome" combination `CulturalExchangeEffect.apply` sets both to.
-    """
-
-    def __init__(
-        self, source: Optional["GameObject"] = None,
-        from_player_id: Optional[str] = None, to_player_id: Optional[str] = None,
-    ) -> None:
-        super().__init__(source)
-        self.from_player_id = from_player_id
-        self.to_player_id = to_player_id
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        from_player = context.state.player_by_id(self.from_player_id) if self.from_player_id else None
-        caster = _controller_of(self.source, context)
-        if from_player is None or self.to_player_id is None or caster is None:
-            return
-        candidates = [
-            o for o in context.state.permanents()
-            if o.controller_id == from_player.id and o.is_creature
-        ]
-        if not candidates:
-            return
-        context.engine._request_choose_objects(
-            caster, candidates, "gain_control_for", count=len(candidates), optional=True,
-            source=self.source, control_recipient_id=self.to_player_id,
-            prompt="Kreatur an den anderen Spieler abgeben?",
-        )
 
 
 
@@ -2671,160 +2571,14 @@ class SacrificeUnlessAttackedEffect(GameEffect):
 
 
 
-class BrudicladBecomeCopiesEffect(GameEffect):
-    """``then_specs`` tail of `BrudicladCombatEffect`: every other token this
-    ability's controller controls becomes a copy of ``source.chosen_
-    permanent_id``."""
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        if self.source is None:
-            return
-        iid = getattr(self.source, "chosen_permanent_id", None)
-        self.source.chosen_permanent_id = None
-        chosen = context.state.find_object(iid) if iid is not None else None
-        if chosen is None:
-            return
-        cid = getattr(self.source, "controller_id", None)
-        for o in list(context.state.permanents_controlled_by(cid)):
-            if getattr(o, "is_token", False) and o is not chosen:
-                context.become_copy(o, chosen)
-        context.recompute()
 
 
-class SurgeToVictoryEffect(GameEffect):
-    """"Exile target instant or sorcery card from your graveyard. Creatures
-    you control get +X/+0 until end of turn, where X is that card's mana
-    value. Whenever a creature you control deals combat damage to a player
-    this turn, copy the exiled card. You may cast the copy without paying
-    its mana cost." (Surge to Victory, PAR-60.)
-
-    Documented simplification: the "copy the exiled card on combat damage"
-    rider is dropped (no per-firing "copy a remembered exiled card" delayed
-    trigger primitive) — the anthem (+X/+0 for the alpha strike) is the
-    card's dominant effect and is kept.
-    """
-
-    def __init__(self, source: Optional["GameObject"] = None) -> None:
-        super().__init__(source)
-        self.target_spec = TargetSpec(kind="graveyard_instant_or_sorcery")
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        card_obj = targets[0] if targets else None
-        if card_obj is None:
-            return
-        mv = int(getattr(card_obj, "mana_value", 0) or 0)
-        context.exile(card_obj)
-        if mv > 0:
-            context.engine._apply_effect_specs(
-                [{"type": "pump", "params": {
-                    "power": mv, "toughness": 0,
-                    "selector": {"zone": "battlefield", "of": "you", "filter": {"card_type": "creature"}},
-                }}],
-                self.source,
-            )
 
 
-class RedoubledStormsingerCopiesEffect(GameEffect):
-    """"Whenever this creature attacks, for each creature token you control
-    that entered this turn, create a tapped and attacking token that's a
-    copy of that token." (Redoubled Stormsinger, PAR-60.)
-
-    Each copy is appended to `GameContext.created_objects` so a following
-    ``create_delayed_trigger`` with ``capture="created_objects"`` +
-    ``sacrifice_specific`` picks them up for the "sacrifice those tokens at
-    the beginning of the next end step" clause.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        cid = getattr(self.source, "controller_id", None)
-        if cid is None:
-            return
-        turn = context.state.internal_turn.number
-        originals = [
-            o for o in context.state.permanents_controlled_by(cid)
-            if o.is_creature and getattr(o, "is_token", False) and o is not self.source
-            and getattr(o, "turn_entered", None) == turn
-        ]
-        for tok in originals:
-            for copy in context.engine.copy_permanent(cid, tok, 1) or []:
-                context.set_tapped(copy, tapped=True)
-                context.engine.put_onto_battlefield_attacking(copy)
-                context.created_objects.append(copy)
-        context.recompute()
 
 
-class OversimplifyEffect(GameEffect):
-    """"Exile all creatures. Each player creates a 0/0 green and blue Fractal
-    creature token and puts a number of +1/+1 counters on it equal to the
-    total power of creatures they controlled that were exiled this way."
-    (Oversimplify, PAR-60.)
-
-    Per-player power totals are snapshotted before the exile (RULE 400.7),
-    then one Fractal token per player gets that many +1/+1 counters.
-    """
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        from ...services.token_database import synthesize_token_card
-
-        totals: dict[str, int] = {}
-        creatures = [o for o in list(context.state.battlefield) if o.is_creature]
-        for o in creatures:
-            pid = o.controller_id
-            if pid is not None:
-                totals[pid] = totals.get(pid, 0) + max(0, int(o.power or 0))
-        for o in creatures:
-            context.exile(o)
-        for player in list(context.state.players):
-            card = synthesize_token_card(
-                "Fractal", power=0, toughness=0, colors=["G", "U"], subtypes=["Fractal"],
-            )
-            made = context.create_token(player.id, card, 1)
-            n = totals.get(player.id, 0)
-            for tok in made or []:
-                if n > 0:
-                    context.add_counters(tok, n, "+1/+1", source=self.source)
-        context.recompute()
 
 
-class TragicArroganceEffect(GameEffect):
-    """"For each player, you choose from among the permanents that player
-    controls an artifact, a creature, an enchantment, and a planeswalker.
-    Then each player sacrifices all other nonland permanents they control."
-    (Tragic Arrogance, PAR-60.)
-
-    Documented simplification: the caster's per-(player, type) choice is
-    auto-resolved rather than interactive — keep the **highest** mana value
-    of each type among the caster's own permanents, and the **lowest** of
-    each type among every opponent's (the strategic intent: keep your best,
-    leave them their worst). Every other nonland permanent is sacrificed.
-    """
-
-    _TYPE_WORDS = ("artifact", "creature", "enchantment", "planeswalker")
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        caster_id = getattr(self.source, "controller_id", None)
-        for player in list(context.state.players):
-            perms = [
-                o for o in context.state.permanents_controlled_by(player.id)
-                if not o.is_land
-            ]
-            keep: set[int] = set()
-            want_high = player.id == caster_id
-            for word in self._TYPE_WORDS:
-                of_type = [
-                    o for o in perms
-                    if word in o.type_words or o.has_subtype(word)
-                ]
-                if not of_type:
-                    continue
-                pick = (max if want_high else min)(
-                    of_type,
-                    key=lambda o: int(getattr(o, "mana_value", 0) or 0),
-                )
-                keep.add(pick.instance_id)
-            for o in perms:
-                if o.instance_id not in keep:
-                    context.put_into_graveyard(o)
 
 
 #: `SacrificeUnlessPayEffect`'s cost sentinel for "an amount of {E} equal to its mana value" (Satya, Aetherflux Genius).

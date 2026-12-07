@@ -1758,61 +1758,6 @@ class PlayerShieldEffect(GameEffect):
         return None  # a marker consulted by the engine, never applied itself
 
 
-class EachPlayerMayCounterThenProtectionEffect(GameEffect):
-    """"Each player may put two +1/+1 counters on a creature they control.
-    For each opponent who does, you gain protection from that player until
-    your next turn." (Noble Heritage, MEC-62)
-
-    MVP simplification: this engine has no genuine per-player-in-sequence
-    "may" chooser yet (each of several players independently offered a real
-    optional decision, in turn, before the next clause reads the results) —
-    every living player who controls at least one creature is assumed to
-    accept, the same "auto-chosen, no chooser in MVP" call this codebase
-    already makes for an untargeted optional decision elsewhere
-    (`_discard_instead_of_non_first_draw_replacement`'s own docstring, for
-    Chains of Mephistopheles), and a reasonable one here specifically since
-    accepting is pure upside for every player who's offered it. The
-    counters land on that player's own commander if they control one, else
-    the first creature on the battlefield in board order — deterministic,
-    not a real choice.
-
-    "For each opponent who does" then reads back which opponents actually
-    received counters (only players who controlled a creature at all) and
-    grants this effect's own controller one `PlayerShieldEffect` per such
-    opponent (RULE 611.2b "until your next turn", swept in `GameEngine.
-    begin_turn`) — see that class's own docstring for the damage-only scope
-    "protection from a player" covers here.
-    """
-
-    def __init__(self, source: Optional["GameObject"] = None) -> None:
-        super().__init__(source)
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        controller = _controller_of(self.source, context)
-        if controller is None:
-            return
-        state = context.state
-        accepted: list["Player"] = []
-        for player in state.living_players():
-            creatures = [
-                o for o in state.battlefield
-                if o.controller_id == player.id and o.is_creature
-            ]
-            if not creatures:
-                continue
-            chosen = next((o for o in creatures if o.is_commander), creatures[0])
-            chosen.add_counters("+1/+1", 2)
-            accepted.append(player)
-        if accepted:
-            context.recompute()
-        for player in accepted:
-            if player.id == controller.id:
-                continue
-            controller.player_effects.append(PlayerShieldEffect(
-                life_locked=False, protection_from_everything=False,
-                protected_from_player_id=player.id,
-                until_next_turn_of=controller.id, source=self.source,
-            ))
 
 
 class ReturnSharedTypePermanentEffect(GameEffect):
@@ -2691,74 +2636,6 @@ class PutEqualOrLesserManaValueFromHandEffect(GameEffect):
         )
 
 
-class ExileCastSpellIntoImprintPoolEffect(GameEffect):
-    """RULE 603.3d reflexive trigger body: "Whenever a player casts a spell
-    from their hand, that player exiles it. If the player does, they may
-    cast a spell from among other cards exiled with this artifact without
-    paying its mana cost." (Knowledge Pool, MEC-43 round 4G).
-
-    The trigger condition/reflexive-target shape is identical to
-    Possibility Storm's own "whenever a player casts a spell from their
-    hand, that player exiles it" (`EventType.SPELL_CAST`, ``filter={
-    "from_hand": True}``, ``reflexive=True`` — no ``condition`` at all,
-    since "**a player**" is deliberately unscoped, matching every player at
-    the table, not just this artifact's controller). It diverges from
-    `ScrambleSpellEffect` right where Possibility Storm digs a *fresh*
-    replacement from the caster's own library: Knowledge Pool's
-    replacement pool is instead the *shared*, ever-growing set of cards
-    already exiled with this permanent (`GameObject.exiled_with_ids`,
-    MEC-21) — seeded by the ETB imprint (`ExileTopOfLibraryEffect`'s own
-    ``track_exiled_with``) and grown by this effect's own exile, never dug
-    fresh from anyone's library.
-
-    "They may cast a spell from **among** other cards exiled with this
-    artifact" is a genuine choice among 0+ candidates (every pool member
-    except the one just added by this same resolution) —
-    `RulesEngine._request_choose_objects`'s ``"grant_free_cast"`` action
-    (MEC-20's Expertise-cycle primitive: arms the *one* chosen card's
-    free-cast window rather than casting it immediately, so the caster
-    still gets full RULE 115 targeting through the ordinary `legal_actions`
-    cast option). That action already works for an exiled card exactly as
-    well as a hand one — `GameEngine.can_cast`'s castable-zone check has an
-    ``obj.zone == Zone.EXILE and self._has_temp_play_permission(...)``
-    branch for exactly this (Rebound/Beseech the Mirror) — so arming only
-    the chosen candidate (not every pool member at once) is what keeps this
-    "cast **a** spell", singular, rather than silently granting a free cast
-    of the *whole* remaining pool every time a spell is cast.
-    """
-
-    def __init__(self, source: Optional["GameObject"] = None) -> None:
-        super().__init__(source)
-        self.target_spec = TargetSpec(kind="spell")
-
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        if self.source is None:
-            return
-        target = targets[0] if targets else None
-        item = context.engine._stack_item_for(target)
-        if item is None or item.obj is None:
-            return
-        spell = item.obj
-        try:
-            caster = context.state.player_by_id(item.controller_id)
-        except (KeyError, ValueError):
-            return
-        context.engine.move_spell_off_stack(item, "exile")
-        # RULE 603.3d "that player exiles **it**" — join the shared pool
-        # this permanent tracks (MEC-21), the same accounting the ETB
-        # imprint already used, so a later cast sees every card ever
-        # exiled this way, not just the newest one.
-        context.state.track_exiled_with(self.source, spell, context.resolving_source_incarnation)
-        from ..linked_exile import linked_cards
-        candidates = [obj for obj in linked_cards(context.state, self.source, context.resolving_source_incarnation)
-                      if obj.instance_id != spell.instance_id]
-        if not candidates:
-            return
-        context.engine._request_choose_objects(
-            caster, candidates, "grant_free_cast", count=1, optional=True,
-            prompt=f"{self.source.name}: Karte ohne Bezahlen ihrer Manakosten wirken?",
-            source=self.source,
-        )
 
 
 # ---------------------------------------------------------------------------

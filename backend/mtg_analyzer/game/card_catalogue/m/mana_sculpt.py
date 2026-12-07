@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from . import mana_sculpt_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 
 def _mana_sculpt() -> list[AbilitySpec]:

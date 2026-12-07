@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
 from ...card_registry.core import register
+from . import snort_runtime  # noqa: F401  (registers this card's runtime effect types)
 
 #: "draw 5 cards" and "5 damage".
 _SNORT_AMOUNT = 5
