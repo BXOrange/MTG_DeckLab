@@ -640,7 +640,7 @@ def _control_part(part: str) -> Optional[dict[str, Any]]:
     """One element of a "you control A, B, or C" list as a condition: the shared vocabulary, else a card name."""
     condition = activation_condition_dict(f"you control a {part}")
     if condition is not None and not (
-        condition.get("kind") == "control_legendary_subtype" and condition.get("subtype") in _RESTRICTION_CARD_TYPES
+        condition.get("kind") == "control_legendary_subtype" and set(condition.get("types", ())) & _RESTRICTION_CARD_TYPES
     ):
         return condition  # (a "legendary enchantment" is not the creature-only `control_legendary_subtype`)
     return None
@@ -653,7 +653,7 @@ def mana_condition_dict(text: str) -> Optional[dict[str, Any]]:
     stripped = text.strip().rstrip(".").strip()
     plain = activation_condition_dict(stripped)
     if plain is not None and not (
-        plain.get("kind") == "control_legendary_subtype" and plain.get("subtype") in _RESTRICTION_CARD_TYPES
+        plain.get("kind") == "control_legendary_subtype" and set(plain.get("types", ())) & _RESTRICTION_CARD_TYPES
     ):
         return plain
     if _OR_IF_SPLIT_RE.search(stripped):

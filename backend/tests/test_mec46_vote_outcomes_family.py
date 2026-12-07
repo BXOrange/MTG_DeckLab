@@ -155,7 +155,7 @@ def test_galadriel_intervening_if_becomes_trigger_active_if():
     assert r.modeled, r.unclaimed
     trig = r.specs[0].trigger
     assert trig["active_if"] == {
-        "kind": "another_subtype_entered_this_turn", "subtype": "elf",
+        "kind": "another_subtype_entered_this_turn", "types": ["elf"],
     }
     # dominion branch: ring-tempts bare body + "your Ring-bearer" counter
     vote = r.specs[0].effects[0]
@@ -325,7 +325,7 @@ def test_another_subtype_entered_this_turn_condition():
     eng = _engine()
     gal = _put(eng, "Galadriel", "Legendary Creature — Elf Noble", is_creature=True,
                power=4, toughness=5)
-    cond = {"kind": "another_subtype_entered_this_turn", "subtype": "elf"}
+    cond = {"kind": "another_subtype_entered_this_turn", "types": ["elf"]}
     assert not condition_holds(cond, eng.state, gal, "p1")   # only Galadriel herself
 
     elf = _put(eng, "Llanowar Elves", "Creature — Elf Druid", is_creature=True,

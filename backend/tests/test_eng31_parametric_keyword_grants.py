@@ -116,7 +116,7 @@ def test_fire_nation_cadets_modeled():
     assert res.modeled, res.unclaimed
     grant = [s for s in res.effect_specs if s.ability_kind == "static"][0].effects[0]
     assert grant.params["parametric_keywords"] == [{"name": "firebending", "n": 2}]
-    assert grant.params["active_if"] == {"kind": "subtype_in_graveyard", "subtype": "lesson"}
+    assert grant.params["active_if"] == {"kind": "subtype_in_graveyard", "types": ["lesson"]}
 
 
 # --- execute ---------------------------------------------------------------------

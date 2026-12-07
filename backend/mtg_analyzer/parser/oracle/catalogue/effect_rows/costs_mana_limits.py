@@ -2417,7 +2417,7 @@ _ACTIVATION_CONDITION_RES: list[tuple[re.Pattern[str], Callable[[re.Match[str]],
      lambda m: {"kind": "any", "conditions": [
          {"kind": "control_count",
           "selector": {"zone": "battlefield", "of": "you", "filter": {"subtype": "desert"}}, "min": 1},
-         {"kind": "subtype_in_graveyard", "subtype": "desert"},
+         {"kind": "subtype_in_graveyard", "types": ["desert"]},
      ]}),
 ]
 

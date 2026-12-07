@@ -286,7 +286,7 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         # the same `graveyard_has_type` `EffectSpec.condition` uses) and an
         # optional ``min`` (default 1). The always-active-player "you" read,
         # like every other resource row here.
-        "subtype_in_graveyard",
+        "subtype_in_graveyard",  # + ``types`` (ENG-70: type-line words, formerly ``subtype``)
         # MEC-46: "if another `<subtype>` entered the battlefield under your
         # control this turn" (Galadriel, Elven-Queen's RULE 603.4
         # intervening-if). + ``subtype`` — a live scan of the controller's
@@ -295,7 +295,7 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         # turn_entered == state.internal_turn.number`, the same read
         # `condition_query.entered_this_turn` makes). No per-turn tracker
         # needed — the per-object entry flag already exists.
-        "another_subtype_entered_this_turn",  # + ``subtype``
+        "another_subtype_entered_this_turn",  # + ``types``
         "drawn_cards_at_least",  # + ``amount``; optional ``scope`` (you/opponents)
         "mana_color_spent_to_cast_at_least",  # + ``color`` + ``amount`` (Adamant)
         "treasure_mana_spent_to_cast",  # actual source-tagged mana payment
@@ -587,6 +587,12 @@ def _attached_to_source(state: "GameState", source: Any) -> list[Any]:
     if instance_id is None:
         return []
     return [o for o in state.permanents() if getattr(o, "attached_to", None) == instance_id]
+
+
+def _type_words(condition: dict[str, Any]) -> list[str]:
+    """ENG-70: the lower-case type-line words (RULE 205.1: a card type or a subtype) a condition's ``types`` names."""
+    words = condition.get("types") or []
+    return [str(word).lower() for word in ([words] if isinstance(words, str) else words) if word]
 
 
 def _counter_count(source: Any, kind: Optional[str]) -> int:
@@ -1319,11 +1325,12 @@ def condition_holds(
         # the like) — a live board read, like `control_count` above.
         # RULE 205.2 / 205.3: the noun is either a subtype ("legendary Assassin") or a card type ("legendary
         # creature" -- Errand-Rider of Gondor), and a legendary Equipment is no creature.
-        subtype = str(condition.get("subtype", "")).lower()
-        return bool(subtype and controller_id is not None and any(
+        # ENG-70: ``types`` holds type-line words (a card type or a subtype), any one of which qualifies.
+        words = _type_words(condition)
+        return bool(words and controller_id is not None and any(
             o.controller_id == controller_id
             and o.is_legendary
-            and (subtype in o.type_words or o.has_subtype(subtype))
+            and any(word in o.type_words or o.has_subtype(word) for word in words)
             for o in state.battlefield
         ))
     if kind == "control_permanent_of_each_color":
@@ -1671,13 +1678,13 @@ def condition_holds(
         # line carries the named word (main type or subtype) — the same
         # convention `effects.ConditionalEffect`'s `graveyard_has_type`
         # branch uses, just as an `active_if` static gate.
-        word = str(condition.get("subtype", "")).lower()
-        if not word:
+        words = _type_words(condition)
+        if not words:
             return False
         minimum = int(condition.get("min", 1) or 1)
         hits = sum(
             1 for obj in getattr(player, "graveyard", [])
-            if word in obj.card.type_line.lower()
+            if any(word in obj.card.type_line.lower() for word in words)
         )
         return hits >= minimum
     if kind == "distinct_mana_values_in_graveyard_at_least":
@@ -1690,8 +1697,8 @@ def condition_holds(
     if kind == "another_subtype_entered_this_turn":
         # MEC-46 (Galadriel): a permanent other than the source, controlled
         # by "you", carrying the named type word, that entered this turn.
-        word = str(condition.get("subtype", "")).lower()
-        if not word:
+        words = _type_words(condition)
+        if not words:
             return False
         src_id = getattr(source, "instance_id", None)
         turn = getattr(state.internal_turn, "number", None)
@@ -1702,7 +1709,7 @@ def condition_holds(
                 continue
             if getattr(obj, "turn_entered", None) != turn:
                 continue
-            if word in obj.type_words or obj.has_subtype(word):
+            if any(word in obj.type_words or obj.has_subtype(word) for word in words):
                 return True
         return False
     if kind == "card_types_in_graveyard_at_least":
@@ -2085,9 +2092,9 @@ def describe(condition: Optional[dict[str, Any]]) -> str:
     if kind == "card_types_in_graveyard_at_least":
         return f"Delirium (≥{condition.get('amount', 0)} Kartentypen im Friedhof)"
     if kind == "subtype_in_graveyard":
-        return f"solange ≥{condition.get('min', 1)} {condition.get('subtype', '')}-Karte im Friedhof"
+        return f"solange ≥{condition.get('min', 1)} {'/'.join(_type_words(condition))}-Karte im Friedhof"
     if kind == "another_subtype_entered_this_turn":
-        return f"falls diesen Zug ein weiterer {condition.get('subtype', '')} ins Spiel kam"
+        return f"falls diesen Zug ein weiterer {'/'.join(_type_words(condition))} ins Spiel kam"
     if kind == "permanent_left_battlefield_this_turn":
         return "Revolt (ein bleibende Karte hat diesen Zug unter deiner Kontrolle das Schlachtfeld verlassen)"
     if kind == "creature_left_battlefield_this_turn":

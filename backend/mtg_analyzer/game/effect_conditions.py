@@ -1091,7 +1091,7 @@ _FROM_LEGACY: dict[str, Callable[[Any], Optional[dict[str, Any]]]] = {
         "selector": "instant_sorcery_or_adventure_cards_in_your_graveyard",
         "min": int(v),
     },
-    "graveyard_has_type": lambda v: {"kind": "subtype_in_graveyard", "subtype": str(v).lower()},
+    "graveyard_has_type": lambda v: {"kind": "subtype_in_graveyard", "types": [str(v).lower()]},
     "controls_none_of_type": lambda v: {
         "kind": "not",
         "condition": {"kind": "controls_subtype", "subtype": str(v).lower(), "min": 1},

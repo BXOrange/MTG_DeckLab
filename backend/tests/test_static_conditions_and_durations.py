@@ -160,7 +160,7 @@ def test_subtype_in_graveyard_condition():
     # PAR-30: "as long as there's a `<subtype>` card in your graveyard."
     eng = _engine()
     obj = _put(eng.state, _creature("Bear"))
-    cond = {"kind": "subtype_in_graveyard", "subtype": "lesson"}
+    cond = {"kind": "subtype_in_graveyard", "types": ["lesson"]}
     assert not static_conditions.condition_holds(cond, eng.state, obj, "p1")
 
     _put_in_graveyard(eng.state, Card(id="L1", name="Environmental Sciences",
@@ -178,20 +178,20 @@ def test_subtype_in_graveyard_honours_min_and_fails_closed():
     obj = _put(eng.state, _creature("Bear"))
     _put_in_graveyard(eng.state, Card(id="L1", name="A", type_line="Sorcery — Lesson", is_sorcery=True))
     assert static_conditions.condition_holds(
-        {"kind": "subtype_in_graveyard", "subtype": "lesson", "min": 1}, eng.state, obj, "p1")
+        {"kind": "subtype_in_graveyard", "types": ["lesson"], "min": 1}, eng.state, obj, "p1")
     assert not static_conditions.condition_holds(
-        {"kind": "subtype_in_graveyard", "subtype": "lesson", "min": 2}, eng.state, obj, "p1")
+        {"kind": "subtype_in_graveyard", "types": ["lesson"], "min": 2}, eng.state, obj, "p1")
     # empty subtype → False, never a crash
     assert not static_conditions.condition_holds(
-        {"kind": "subtype_in_graveyard", "subtype": ""}, eng.state, obj, "p1")
+        {"kind": "subtype_in_graveyard", "types": [""]}, eng.state, obj, "p1")
 
 
 def test_subtype_in_graveyard_parser_row():
     from mtg_analyzer.parser.oracle.catalogue.static_handlers import static_condition
     assert static_condition("there's a lesson card in your graveyard") == {
-        "kind": "subtype_in_graveyard", "subtype": "lesson"}
+        "kind": "subtype_in_graveyard", "types": ["lesson"]}
     assert static_condition("there is a land card in your graveyard") == {
-        "kind": "subtype_in_graveyard", "subtype": "land"}
+        "kind": "subtype_in_graveyard", "types": ["land"]}
 
 
 def test_first_time_flyer_anthem_tracks_the_graveyard_live():
@@ -221,7 +221,7 @@ def test_graveyard_has_subtype_intervening_if_on_a_trigger():
     specs = parse_effect_body(
         "if there's a lesson card in your graveyard, you gain 2 life"
     )
-    assert specs and specs[0].condition == {"kind": "subtype_in_graveyard", "subtype": "lesson"}
+    assert specs and specs[0].condition == {"kind": "subtype_in_graveyard", "types": ["lesson"]}
 
     card = _creature(
         "Walltop Sentries",

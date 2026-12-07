@@ -53,7 +53,7 @@ def test_desert_compound_condition():
     ) == {"kind": "any", "conditions": [
         {"kind": "control_count",
          "selector": {"zone": "battlefield", "of": "you", "filter": {"subtype": "desert"}}, "min": 1},
-        {"kind": "subtype_in_graveyard", "subtype": "desert"},
+        {"kind": "subtype_in_graveyard", "types": ["desert"]},
     ]}
 
 

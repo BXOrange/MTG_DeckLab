@@ -616,7 +616,7 @@ def line_phase_trigger(ctx: LineContext) -> Optional[Segment]:
         elif entered_if is not None:
             phase_active_if = {
                 "kind": "another_subtype_entered_this_turn",
-                "subtype": entered_if.group("sub").lower(),
+                "types": [entered_if.group("sub").lower()],
             }
             body = entered_if.group("rest").strip()
         elif gy_if is not None:

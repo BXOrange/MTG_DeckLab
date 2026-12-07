@@ -19,7 +19,10 @@ from .catalogue.subtype_vocabulary import SUBTYPES
 
 #: Every subtype, lower case (RULE 205.3). `SUBTYPES` already holds nearly all of `CREATURE_SUBTYPES`; the union keeps
 #: the two vocabularies from drifting apart.
-VOCABULARY: frozenset[str] = frozenset(SUBTYPES) | frozenset(CREATURE_SUBTYPES)
+#: Subtypes a hand-authored card names that neither the CR lists nor any cached card prints: "Penguin" (the Un-set card
+#: Curse of the Fire Penguin, authored though absent from the card cache). Same standing as `vocabulary.UNSET_SUPERTYPES`.
+UNSET_SUBTYPES: frozenset[str] = frozenset({"penguin"})
+VOCABULARY: frozenset[str] = frozenset(SUBTYPES) | frozenset(CREATURE_SUBTYPES) | UNSET_SUBTYPES
 
 #: RULE 205.3m collective terms: one word standing for several creature types. "Outlaw" is not itself a subtype
 #: (no creature has it), so it expands to its members wherever a subtype is wanted; naming it as a subtype would
@@ -108,6 +111,11 @@ def subtype_set(word: str) -> Optional[tuple[str, ...]]:
 SUBTYPE_PARAM_KEYS: frozenset[str] = frozenset({
     "subtype", "subtypes", "creature_type", "creature_types",
     "subtype_any", "without_subtype", "add_subtypes", "source_has_subtype",
+    # ENG-70: the remaining keys the inventory found carrying only subtype words (a generic-named key such as
+    # `qualifier`, `other_than` or a free phrase such as `reveal_from_hand` is left out: it is not subtype-only).
+    "set_creature_types", "set_subtypes", "set_land_types", "subtypes_any", "spell_subtype", "spell_subtype_any",
+    "excluded_subtypes", "controls_none_of_type", "behold", "behold_exile", "cycling_type",
+    "previous_target_has_subtype", "only_token", "from_token",
 })
 
 
@@ -115,15 +123,11 @@ SUBTYPE_PARAM_KEYS: frozenset[str] = frozenset({
 #: `game.continuous.ALL_CREATURE_TYPES` (the parser may not import `game/`). It is no subtype, it stands for all of them.
 ALL_CREATURE_TYPES_MARKER = "changeling"
 
-#: RULE 205.2a card types. Two live-board conditions read their ``subtype`` word against the object's type words as well
-#: as its subtypes ("a legendary creature" in `control_legendary_subtype`, "a land card in your graveyard" in
-#: `subtype_in_graveyard`, "another creature entered" in `another_subtype_entered_this_turn`; `game.static_conditions`), so a card type is a sound value of that key on those kinds only.
+#: RULE 205.2a card types: never a subtype value (a token's ``subtypes`` naming one is a defect). ENG-70: the conditions that
+#: read a type-line word (a card type or a subtype) carry it under ``types``, not ``subtype``, so no kind is tolerated.
 _CARD_TYPE_WORDS: frozenset[str] = frozenset({
     "artifact", "battle", "creature", "enchantment", "instant", "kindred", "land", "planeswalker", "sorcery",
 })
-_TYPE_WORD_CONDITION_KINDS: frozenset[str] = frozenset(
-    {"control_legendary_subtype", "subtype_in_graveyard", "another_subtype_entered_this_turn"}
-)
 
 
 #: Effect types whose ``subtypes`` DEFINE the subtypes of an object the card creates ("a 4/4 Windmill artifact creature
@@ -141,8 +145,6 @@ def subtype_value_ok(value: Any, key: str = "subtype", kind: Optional[str] = Non
         return True
     lowered = value.strip().lower()
     if key == "add_subtypes" and lowered == ALL_CREATURE_TYPES_MARKER:
-        return True
-    if kind in _TYPE_WORD_CONDITION_KINDS and lowered in _CARD_TYPE_WORDS:
         return True
     if defining and key == "subtypes":
         return lowered.isalpha() and lowered not in _CARD_TYPE_WORDS

@@ -578,7 +578,7 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     (re.compile(r"(?:its|this spell'?s) surge cost was paid", re.I),
      lambda m: {"kind": "flag", "flag": "surge_cost_paid"}),
     (re.compile(r"you control a legendary (?P<subtype>[a-z]+)", re.I),
-     lambda m: {"kind": "control_legendary_subtype", "subtype": m.group("subtype").lower()}),
+     lambda m: {"kind": "control_legendary_subtype", "types": [m.group("subtype").lower()]}),
     # PAR-98: reused by conditional activation-cost reductions as well as
     # ordinary "as long as" clauses.
     (re.compile(r"you control a legendary creature", re.I),
@@ -957,7 +957,7 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     # Avatar: TLA "Lesson" cards). Bounded to a single subtype word so it
     # can't swallow a longer "N or more <x> cards" phrasing (handled above).
     (re.compile(r"there(?:'s| is| are) an? (?P<sub>[a-z][a-z-]+) card in your graveyard", re.I),
-     lambda m: {"kind": "subtype_in_graveyard", "subtype": m.group("sub").lower()}),
+     lambda m: {"kind": "subtype_in_graveyard", "types": [m.group("sub").lower()]}),
     # -- The controller's own resources.
     # PAR-208 (Pulse of the Fields, Survival Cache): comparisons of life totals with some one opponent (RULE 119.1).
     (re.compile(r"an opponent has more life than you", re.I),

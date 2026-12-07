@@ -153,7 +153,7 @@ CONDITION_PREFIXES: tuple[ConditionPrefix, ...] = (
     # standing version of this clause.
     ConditionPrefix(
         GRAVEYARD_HAS_SUBTYPE_CONDITION_RE,
-        lambda m: {"kind": "subtype_in_graveyard", "subtype": m.group("sub").lower()},
+        lambda m: {"kind": "subtype_in_graveyard", "types": [m.group("sub").lower()]},
     ),
     # The pre-daybound Innistrad werewolf day/night check — one quantity,
     # two bounds, where the flat vocabulary spelled two unrelated keys.

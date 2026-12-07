@@ -54,7 +54,8 @@ def test_validate_accepts_vocabulary_values_placeholders_and_the_changeling_mark
         EffectSpec("type_change", {"add_subtypes": ["Changeling"]}),
     ])
     assert spec.validate() is spec
-    assert impossible_subtype_values({"kind": "control_legendary_subtype", "subtype": "creature"}) == []
+    # ENG-70: the card-type words of the type-word conditions sit under ``types`` now, so no kind is tolerated.
+    assert impossible_subtype_values({"kind": "control_legendary_subtype", "subtype": "creature"}) == [("subtype", "creature")]
     assert impossible_subtype_values({"kind": "other", "subtype": "creature"}) == [("subtype", "creature")]
 
 
