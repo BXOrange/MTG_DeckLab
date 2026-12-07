@@ -848,8 +848,7 @@ def test_rivals_duel_cast_action_carries_group_relation_and_per_option_creature_
     assert req["group_relation"] == "no_shared_creature_type"
     by_id = {o["instance_id"]: o for o in req["options"]}
     assert {"elf", "warrior"} <= set(by_id[elf.instance_id]["creature_types"])
-    assert by_id[elf.instance_id]["toughness"] == 2
-    assert len(by_id[shifter.instance_id]["creature_types"]) > 2 and "elf" in by_id[shifter.instance_id]["creature_types"]
+    assert by_id[shifter.instance_id]["all_creature_types"] is True  # a changeling is a flag, not the vocabulary
 
 
 def test_vats_cast_action_carries_group_relation_and_per_option_toughness():
@@ -860,4 +859,205 @@ def test_vats_cast_action_carries_group_relation_and_per_option_toughness():
     assert req["group_relation"] == "equal_toughness"
     by_id = {o["instance_id"]: o for o in req["options"]}
     assert by_id[a.instance_id]["toughness"] == 3 and by_id[c.instance_id]["toughness"] == 2
-    assert "creature_types" in by_id[a.instance_id]
+    assert "creature_types" not in by_id[a.instance_id]  # equal toughness reads only toughness (small wire)
+
+
+def test_vats_cast_draft_fits_the_ui_draft_cap_on_a_seven_creature_board_with_a_changeling():
+    """The persisted cast draft repeats every option per requirement; a changeling must not list every creature type."""
+    import json
+    from mtg_analyzer.services.game_session import GameSession  # noqa: F401  (cap lives in set_ui_draft)
+
+    eng = game()
+    for i in range(6):
+        filler(eng, f"Bear{i}", type_line="Creature — Bear", power=2, toughness=2 + i % 3)
+    filler(eng, "Shifter", type_line="Creature — Shapeshifter", power=2, toughness=2, keywords=["Changeling"])
+    eng.recompute_continuous_effects()
+    req = _cast_action_requirements(eng, card(eng, "V.A.T.S.", zone=Zone.HAND))[0]
+    assert len(req["options"]) == 7
+    draft = {"kind": "cast", "castTargeting": {"requirements": [req], "targets": []}}
+    assert len(json.dumps(draft)) < 20_000
+
+
+def test_rivals_duel_changeling_option_is_a_flag_not_the_full_type_list():
+    eng = game()
+    _creature(eng, "ElfA", "Elf Warrior")
+    shifter = filler(eng, "Shifter", type_line="Creature — Shapeshifter", power=2, toughness=2, keywords=["Changeling"],
+                     player="p2")
+    eng.recompute_continuous_effects()
+    req = _cast_action_requirements(eng, card(eng, "Rivals' Duel", zone=Zone.HAND))[0]
+    opt = next(o for o in req["options"] if o["instance_id"] == shifter.instance_id)
+    assert opt["all_creature_types"] is True and opt["creature_types"] == []
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Milestone 6 (v1164): the Keeper cycle -- "choose target opponent who <compares> as you activate this ability".
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def _keeper(eng, name):
+    keeper = card(eng, name)
+    keeper.summoning_sick = False
+    eng.state.player_by_id("p1").mana_pool.add_many(RICH)
+    return keeper
+
+
+def test_keeper_of_the_flame_needs_an_opponent_with_more_life_and_hits_that_player():
+    eng = game()
+    keeper = _keeper(eng, "Keeper of the Flame")
+    p1, p2 = eng.state.player_by_id("p1"), eng.state.player_by_id("p2")
+    p1.life = p2.life = 20
+    with pytest.raises(ValueError):  # RULE 601.2c: equal life is not "more life than you do"
+        activate(eng, keeper, targets=[p2])
+    p2.life = 21
+    activate(eng, keeper, targets=[p2])
+    assert p2.life == 19 and keeper.tapped
+
+
+def test_keeper_of_the_light_gains_life_only_against_an_opponent_with_more_life():
+    eng = game()
+    keeper = _keeper(eng, "Keeper of the Light")
+    p1, p2 = eng.state.player_by_id("p1"), eng.state.player_by_id("p2")
+    p1.life, p2.life = 20, 19
+    with pytest.raises(ValueError):
+        activate(eng, keeper, targets=[p2])
+    p2.life = 25
+    activate(eng, keeper, targets=[p2])
+    assert p1.life == 23
+
+
+def test_keeper_of_the_mind_needs_two_more_cards_in_hand():
+    eng = game()
+    keeper = _keeper(eng, "Keeper of the Mind")
+    p1, p2 = eng.state.player_by_id("p1"), eng.state.player_by_id("p2")
+    stack_library(eng, "p1", filler(eng, "Top", type_line="Land", zone=Zone.LIBRARY))
+    base = len(p1.hand)
+    for i in range(base + 1):
+        card(eng, "Island", player="p2", zone=Zone.HAND)  # exactly one more than you: not enough
+    with pytest.raises(ValueError):
+        activate(eng, keeper, targets=[p2])
+    card(eng, "Island", player="p2", zone=Zone.HAND)
+    activate(eng, keeper, targets=[p2])
+    assert len(p1.hand) == base + 1
+
+
+def test_keeper_of_the_beasts_makes_a_beast_when_an_opponent_controls_more_creatures():
+    eng = game()
+    keeper = _keeper(eng, "Keeper of the Beasts")
+    p2 = eng.state.player_by_id("p2")
+    with pytest.raises(ValueError):
+        activate(eng, keeper, targets=[p2])
+    filler(eng, "Theirs", player="p2", power=1, toughness=1)
+    filler(eng, "Theirs2", player="p2", power=1, toughness=1)
+    activate(eng, keeper, targets=[p2])
+    assert len([o for o in eng.state.battlefield if o.is_token and o.controller_id == "p1"]) == 1
+
+
+def test_keeper_of_the_dead_destroys_a_nonblack_creature_of_an_opponent_with_two_fewer_creature_cards():
+    eng = game()
+    keeper = _keeper(eng, "Keeper of the Dead")
+    p2 = eng.state.player_by_id("p2")
+    victim = filler(eng, "Victim", player="p2", power=2, toughness=2)
+    for i in range(2):
+        filler(eng, f"Dead{i}", player="p1", power=1, toughness=1, zone=Zone.GRAVEYARD)
+    activate(eng, keeper, targets=[p2, victim])
+    assert victim.zone == Zone.GRAVEYARD
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Milestone 6 (v1164): "becomes the color / creature type of your choice" on the attached, grouped and compound forms.
+# ---------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", [
+    "Wild Mongrel", "Dream Coat", "Mistform Mask", "Sway of Illusion", "Proteus Machine", "Trickery Charm",
+    "Keeper of the Beasts", "Keeper of the Dead", "Keeper of the Flame", "Keeper of the Light", "Keeper of the Mind",
+    "Ursine Champion", "Memory Leak", "Never Happened", "Ignite Disorder",
+])
+def test_milestone_6_cards_are_modeled(name):
+    assert parse_oracle(get_cached_card(name)).modeled
+
+
+def _color_pick(choice):
+    return next(str(o["id"]) for o in choice["options"] if "green" in str(o.get("label")).lower() or str(o["id"]) in ("G", "g", "green"))
+
+
+def test_wild_mongrel_gets_the_pump_and_the_chosen_color_for_the_turn():
+    eng = game()
+    mongrel = card(eng, "Wild Mongrel")
+    card(eng, "Island", zone=Zone.HAND)
+    activate(eng, mongrel)
+    assert eng.state.pending_choice is not None
+    answer(eng, _color_pick)
+    eng.resolve_until_stable()
+    eng.recompute_continuous_effects()
+    assert (mongrel.power, mongrel.toughness) == (3, 3) and list(mongrel.colors) == ["G"]
+
+
+def test_dream_coat_recolors_the_enchanted_creature_permanently_and_only_that_one():
+    eng = game()
+    victim = filler(eng, "Victim", power=2, toughness=2)
+    other = filler(eng, "Other", power=2, toughness=2)
+    coat = card(eng, "Dream Coat")
+    coat.attached_to = victim.instance_id
+    activate(eng, coat)
+    answer(eng, _color_pick)
+    eng.resolve_until_stable()
+    eng.recompute_continuous_effects()
+    assert "G" in victim.colors and "G" not in other.colors
+
+
+def test_sway_of_illusion_recolors_each_chosen_creature():
+    eng = game()
+    a = filler(eng, "A", power=2, toughness=2)
+    b = filler(eng, "B", power=2, toughness=2, player="p2")
+    cast(eng, card(eng, "Sway of Illusion", zone=Zone.HAND), targets=[a, b])
+    answer(eng, _color_pick)
+    eng.resolve_until_stable()
+    eng.recompute_continuous_effects()
+    assert list(a.colors) == ["G"] and list(b.colors) == ["G"]
+
+
+def test_mistform_mask_gives_the_enchanted_creature_the_chosen_creature_type():
+    eng = game()
+    victim = _creature(eng, "Victim", "Elf Warrior")
+    mask = card(eng, "Mistform Mask")
+    mask.attached_to = victim.instance_id
+    eng.state.player_by_id("p1").mana_pool.add_many(RICH)
+    activate(eng, mask)
+    answer(eng, lambda choice: "Wurm")
+    eng.resolve_until_stable()
+    eng.recompute_continuous_effects()
+    from mtg_analyzer.game.continuous import creature_types_of
+    assert creature_types_of(victim) == {"wurm"}
+
+
+def test_memory_leak_exiles_the_chosen_nonland_card_from_the_graveyard_or_the_hand():
+    eng = game()
+    p2 = eng.state.player_by_id("p2")
+    in_hand = card(eng, "Lightning Bolt", player="p2", zone=Zone.HAND)
+    land_in_gy = card(eng, "Island", player="p2", zone=Zone.GRAVEYARD)
+    spell_in_gy = card(eng, "Divination", player="p2", zone=Zone.GRAVEYARD)
+    cast(eng, card(eng, "Memory Leak", zone=Zone.HAND), targets=[p2])
+    choice = eng.state.pending_choice
+    offered = {str(o["id"]) for o in choice["options"]}
+    assert str(in_hand.instance_id) in offered and str(spell_in_gy.instance_id) in offered
+    assert str(land_in_gy.instance_id) not in offered  # the nonland bound covers the graveyard too
+    answer(eng, lambda c: str(spell_in_gy.instance_id))
+    eng.resolve_until_stable()
+    assert spell_in_gy.zone == Zone.EXILE and in_hand.zone == Zone.HAND and land_in_gy.zone == Zone.GRAVEYARD
+
+
+def test_ignite_disorder_only_offers_white_or_blue_creatures_and_splits_three_damage():
+    from mtg_analyzer.game import targeting
+
+    eng = game()
+    white = filler(eng, "WhiteOne", power=1, toughness=3, mana_cost_string="{W}")
+    blue = filler(eng, "BlueOne", power=1, toughness=3, mana_cost_string="{U}", player="p2")
+    red = filler(eng, "RedOne", power=1, toughness=3, mana_cost_string="{R}", player="p2")
+    spell = card(eng, "Ignite Disorder", zone=Zone.HAND)
+    (spec,) = targeting.spell_target_specs(spell)
+    offered = {o["name"] for o in targeting.legal_targets(eng.state, "p1", spec, source=spell)}
+    assert offered == {"WhiteOne", "BlueOne"}  # RULE 601.2c: the red creature is not a legal pick
+    assert spec.count == 1 and spec.count_max == 3
+    cast(eng, spell, targets=[white, blue], damage_divisions={"0": [1, 2]})
+    assert (white.damage_marked, blue.damage_marked, red.damage_marked) == (1, 2, 0)

@@ -821,6 +821,11 @@ class TargetSpec:
     #: `shared_type_targets.GROUP_RELATIONS` ("share no creature types" -- Rivals' Duel; "equal toughness" -- V.A.T.S.).
     #: Enforced like `shared_creature_type`, through `target_group_within_budget`.
     group_relation: Optional[str] = None
+    #: RULE 601.2c / 115: "target opponent who has more life than you do as you activate this ability" (the Keeper
+    #: cycle) -- ``{"measure": <PLAYER_MEASURES key>, "relation": "more" | "fewer", "margin": N}``. It narrows the
+    #: opponents offered when the target is announced and is *not* re-judged as the ability resolves
+    #: (`_announce_relative`): "as you activate" fixes the comparison to that moment.
+    player_relation: Optional[dict[str, Any]] = None
     total_power_max: Optional[int] = None
     total_mana_value_max: Optional[int] = None
     #: RULE 601.2c: "target creature cards that each have a different mana value" (Agadeem's Awakening) -- no two picks
@@ -2180,6 +2185,28 @@ def legal_targets(
     return [option for option in found if option.get("instance_id") != firing]
 
 
+#: The quantities a `TargetSpec.player_relation` compares between an opponent and the ability's controller.
+PLAYER_MEASURES: dict[str, Callable[[GameState, Any], int]] = {
+    "life": lambda state, player: int(player.life),
+    "creatures": lambda state, player: sum(
+        1 for o in state.permanents() if o.is_creature and o.controller_id == player.id),
+    "creature_cards_in_graveyard": lambda state, player: sum(1 for c in player.graveyard if c.is_creature),
+    "cards_in_hand": lambda state, player: len(player.hand),
+}
+
+
+def player_relation_holds(state: GameState, controller_id: str, player: Any, relation: dict[str, Any]) -> bool:
+    """RULE 601.2c: whether ``player`` has ``margin`` or more ("more") / fewer ("fewer") of the measured quantity than
+    the ability's controller. An unknown measure or relation fails closed."""
+    measure = PLAYER_MEASURES.get(str(relation.get("measure")))
+    if measure is None or relation.get("relation") not in ("more", "fewer"):
+        return False
+    me = state.player_by_id(controller_id)
+    difference = measure(state, player) - measure(state, me)
+    margin = int(relation.get("margin", 1))
+    return difference >= margin if relation["relation"] == "more" else -difference >= margin
+
+
 def _announce_relative(spec: TargetSpec) -> bool:
     """Whether ``spec`` is measured against something that existed only while the target was announced.
 
@@ -2192,7 +2219,7 @@ def _announce_relative(spec: TargetSpec) -> bool:
     if frame is not None and frame.scope in (SCOPE_DEFENDING, SCOPE_THAT_PLAYER):
         return True
     return bool(
-        spec.per_player or spec.prior_target_antecedent or spec.excluding_trigger_subject
+        spec.per_player or spec.prior_target_antecedent or spec.excluding_trigger_subject or spec.player_relation
         or isinstance(spec.max_mana_value, str) or isinstance(spec.exact_mana_value, str)
         or isinstance(spec.min_mana_value, str)
     )
@@ -2730,6 +2757,7 @@ def _legal_targets_for(
             for p in state.living_players()
             if p.id != controller_id
             and (not spec.active_player_only or p is state.active_player)
+            and (spec.player_relation is None or player_relation_holds(state, controller_id, p, spec.player_relation))
         ]
     if kind == "exiled_creature_card":
         return [{"instance_id": obj.instance_id, "name": obj.name}
@@ -2964,7 +2992,7 @@ def add_target_budget_metadata(state, spec, entry):
         entry['group_relation'] = spec.group_relation
         from .shared_type_targets import relation_option_fields
         for option in entry['options']:
-            option.update(relation_option_fields(state.find_object(option.get('instance_id'))))
+            option.update(relation_option_fields(state.find_object(option.get('instance_id')), spec.group_relation))
     if spec.distinct_mana_values:
         entry['distinct_mana_values'] = True
         for option in entry['options']:

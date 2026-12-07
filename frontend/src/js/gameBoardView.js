@@ -691,7 +691,19 @@ export function createGameBoardView(opts = {}) {
 
   function persistCastTargetingDraft() {
     if (!sessionId) return;
-    postUiDraft(castTargeting ? { kind: 'cast', castTargeting } : null);
+    postUiDraft(castTargeting ? { kind: 'cast', castTargeting: slimCastDraft(castTargeting) } : null);
+  }
+
+  // A plain target form repeats every candidate in every requirement (an any-number spell: N slots x N options), which
+  // overran the server's draft cap on a wide board. The options are re-read from the fresh legal action on restore.
+  function hasPlainTargetForm(ct) {
+    return !(ct.isOpponentExileChoice || ct.isTapChoice || ct.isSacrificeChoice || ct.isDiscardChoice || ct.isGraveyardExileChoice
+      || ct.isSacrificeCountChoice || ct.isReturnChoice || ct.isBlightChoice || ct.isRevealChoice || ct.isExileChoice);
+  }
+
+  function slimCastDraft(ct) {
+    if (!hasPlainTargetForm(ct) || !Array.isArray(ct.requirements)) return ct;
+    return { ...ct, requirements: ct.requirements.map(({ options, ...rest }) => ({ ...rest, optionsFromAction: true })) };
   }
 
   // BUG-38: multiplayer supplies its own seat-checked draft route.
@@ -735,6 +747,11 @@ export function createGameBoardView(opts = {}) {
           ct.requirements = ct.requirements.map((req) => ({
             ...req, options: action.opponent_exile_cost.options,
           }));
+        }
+        if (hasPlainTargetForm(ct) && Array.isArray(ct.requirements)
+            && expanded.requirements.length === ct.requirements.length) {
+          ct.requirements = ct.requirements.map((req, i) => (req.optionsFromAction
+            ? { ...req, options: expanded.requirements[i].options, optionsFromAction: undefined } : req));
         }
         const sameShape = ct.isOpponentExileChoice || ct.isTapChoice || ct.isSacrificeChoice || ct.isDiscardChoice || ct.isGraveyardExileChoice || ct.isSacrificeCountChoice || ct.isReturnChoice || ct.isBlightChoice
           ? Array.isArray(ct.requirements)

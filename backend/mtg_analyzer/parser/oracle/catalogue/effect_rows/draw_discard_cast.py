@@ -1318,7 +1318,7 @@ _HAND_DISRUPTION_RE = compile_clause(
     r"(?:(?P<target>target opponent|target player) reveals their hand"
     r"|look at (?P<look>target opponent|target player)'s hand)"
     r"(?:\. |, | and )you (?P<may>may )?(?P<selection>choose|exile) (?P<filter>an? [a-z ,]*?card) "
-    r"from it(?: with mana value (?P<mv>\d+) or (?P<cmp>less|greater))?"
+    r"from (?:it|(?P<gyhand>that player's graveyard or hand))(?: with mana value (?P<mv>\d+) or (?P<cmp>less|greater))?"
     r"(?P<graveyard> or a card from their graveyard)?"
     r"(?:(?:\. |, then | and )(?P<action>that player discards that card|exile (?:that card|it)"
     rf"|if you do, that player exiles that card, then draws {COUNT} cards?))?"
@@ -1345,6 +1345,11 @@ def _hand_disruption_discard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         params["min_mana_value" if m.group("cmp") == "greater" else "max_mana_value"] = int(m.group("mv"))
     if m.group("graveyard"):
         params["include_graveyard"] = True
+    if m.group("gyhand"):
+        # RULE 701.20: Memory Leak's one filter ("a nonland card from that player's graveyard or hand") binds both zones.
+        if m.group("graveyard") or not (m.group("action") or "").startswith("exile"):
+            return None
+        params.update(include_graveyard=True, graveyard_filtered=True)
     action = m.group("action") or ""
     selection = m.group("selection")
     compensation = action.startswith("if you do")
@@ -1818,6 +1823,25 @@ _CHOOSE_TARGET_PLAYERS_RE = compile_clause(
 )
 
 
+#: RULE 601.2c: "Choose target opponent who has more life than you do as you activate this ability." (the Keeper cycle):
+#: the comparison narrows the opponents offered when the ability is activated (`TargetSpec.player_relation`), the next
+#: sentence reads the choice as "that player" (or ignores it, as Keeper of the Beasts' token does).
+_RELATION_MEASURES = {
+    "life": "life", "creatures": "creatures", "creature cards in their graveyard": "creature_cards_in_graveyard",
+    "cards in hand": "cards_in_hand",
+}
+_CHOOSE_OPPONENT_RELATION_RE = compile_clause(
+    r"choose target opponent who (?:has|controls) (?:at least (?P<margin>\d+) )?(?P<cmp>more|fewer) "
+    rf"(?P<what>{'|'.join(re.escape(w) for w in _RELATION_MEASURES)}) than you do as you activate this ability"
+)
+
+
+def _choose_opponent_relation(m: re.Match[str]) -> list[EffectSpec]:
+    return [EffectSpec("choose_targets", {"kinds": ["opponent"], "player_relation": {
+        "measure": _RELATION_MEASURES[m.group("what")], "relation": m.group("cmp"),
+        "margin": int(m.group("margin") or 1)}})]
+
+
 def _choose_target_players(m: re.Match[str]) -> list[EffectSpec]:
     if m.group("any"):
         return [EffectSpec("choose_targets", {
@@ -2196,6 +2220,7 @@ ROWS: list[EffectHandler] = [
         "tokens_per_target_player_creature", _TOKENS_PER_TARGET_PLAYER_CREATURE_RE,
         _tokens_per_target_player_creature,
     ),
+    EffectHandler("choose_opponent_relation", _CHOOSE_OPPONENT_RELATION_RE, _choose_opponent_relation),
     EffectHandler("choose_target_players", _CHOOSE_TARGET_PLAYERS_RE, _choose_target_players),
     EffectHandler(
         "any_opponents_sacrifice_lose", _ANY_OPPONENTS_SACRIFICE_LOSE_RE, _any_opponents_sacrifice_lose,

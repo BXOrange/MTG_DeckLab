@@ -752,10 +752,14 @@ class GrantUntilEffect(GameEffect):
         lock_group: bool = False,
         group_controller: Optional[str] = None,
         creature_filter: Optional[dict[str, Any]] = None,
+        attached_subject: bool = False,
         source: Optional["GameObject"] = None,
     ) -> None:
         super().__init__(source)
         self.static = dict(static or {})
+        #: RULE 303.4 / 301.5: "enchanted creature becomes ..." -- the permanent this Aura or Equipment is attached to
+        #: as the effect resolves; no RULE 115 target (Dream Coat, Mistform Mask).
+        self.attached_subject = attached_subject
         #: RULE 611.2c: a resolving spell/ability's continuous effect that modifies
         #: characteristics or grants abilities affects only the objects that were in the
         #: group *when it resolved* — "creatures you control gain "…" until end of turn"
@@ -787,7 +791,7 @@ class GrantUntilEffect(GameEffect):
             TargetSpec(
                 kind=target_kind, optional=optional, count=count, count_max=count_max, creature_filter=creature_filter, spell_filter=spell_filter,
             )
-            if target_kind is not None and not previous_subject and not self_subject
+            if target_kind is not None and not previous_subject and not self_subject and not attached_subject
             else None
         )
 
@@ -821,6 +825,11 @@ class GrantUntilEffect(GameEffect):
             if selected is None:
                 return
             chosen_ids = self._locked_group_ids(context, selected.id, payloads)
+            if not chosen_ids:
+                return
+        elif self.attached_subject:
+            host = context.state.find_object(getattr(self.source, "attached_to", None))
+            chosen_ids = [host.instance_id] if host is not None else []
             if not chosen_ids:
                 return
         elif self.target_spec is not None or self.previous_subject or self.self_subject:

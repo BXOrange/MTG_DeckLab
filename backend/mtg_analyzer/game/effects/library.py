@@ -4101,6 +4101,7 @@ class ChooseTargetsEffect(GameEffect):
         creature_filter: Optional[dict] = None,
         count_selector: Optional[str] = None,
         count_max: Optional[int] = None,
+        player_relation: Optional[dict] = None,
     ) -> None:
         super().__init__(source)
         kinds = kinds or []
@@ -4115,7 +4116,8 @@ class ChooseTargetsEffect(GameEffect):
                 count_max=count_max,
             )]
         else:
-            specs = [TargetSpec(kind=kind, optional=optional, per_player=per_player, creature_filter=creature_filter) for kind in kinds]
+            specs = [TargetSpec(kind=kind, optional=optional, per_player=per_player, creature_filter=creature_filter,
+                                player_relation=player_relation) for kind in kinds]
         if specs:
             self.target_spec = specs[0]
             self.extra_target_specs = tuple(specs[1:])

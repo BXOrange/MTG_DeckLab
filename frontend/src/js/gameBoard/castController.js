@@ -318,6 +318,10 @@ export function createCastController(ctx) {
         if (!prior) return false;
         if (req.group_relation === 'equal_toughness') return option.toughness === prior.toughness;
         if (req.group_relation === 'no_shared_creature_type') {
+          // A changeling arrives as `all_creature_types` (the whole vocabulary is not repeated on the wire).
+          if (option.all_creature_types || prior.all_creature_types) {
+            return !(option.all_creature_types ? (prior.all_creature_types || (prior.creature_types || []).length) : (option.creature_types || []).length);
+          }
           return !(option.creature_types || []).some((kind) => (prior.creature_types || []).includes(kind));
         }
         return false;

@@ -114,6 +114,7 @@ lose_life_and_gain_life_devotion
 damage_each_creature_to_controller
 draw_that_many
 tokens_per_target_player_creature
+choose_opponent_relation
 choose_target_players
 any_opponents_sacrifice_lose
 wheel
@@ -1070,6 +1071,7 @@ transform_all_objects
 redirect_all_damage_from_target
 redirect_next_time_to_source_controller
 redirect_next_n_chosen_source
+gets_and_becomes
 becomes_and_group_grant
 becomes_reveal_measured_pt
 becomes_measured_pt

@@ -13,6 +13,7 @@ from ..characteristic_phrase import parse_object_phrase
 from ..referent_condition import PRONOUN_NOUN_ALT
 from ..static_handlers import granted_ability_line, type_addition_params
 from ..subgrammars import (
+    COLOR_LETTERS,
     COLOR_WORD_ALT,
     count_or_x_of,
     COUNT_X,
@@ -998,7 +999,13 @@ _DIVIDED_DAMAGE_TARGETS = {
         "target_kind": "creature", "creature_filter": {"attacking_or_blocking": True, "without_keyword": "flying"}},
     "target creatures with flying": {"target_kind": "creature", "creature_filter": {"keyword": "flying"}},
 }
-_DIVIDED_DAMAGE_TARGET_ALT = "|".join(re.escape(t) for t in _DIVIDED_DAMAGE_TARGETS)
+# RULE 105.1: "target white and/or blue creatures" (Ignite Disorder) -- the colour pair is the pool's ``color_any`` filter.
+for _first, _first_letter in COLOR_LETTERS.items():
+    for _second, _second_letter in COLOR_LETTERS.items():
+        if _first != _second:
+            _DIVIDED_DAMAGE_TARGETS[f"target {_first} and/or {_second} creatures"] = {
+                "target_kind": "creature", "creature_filter": {"color_any": [_first_letter, _second_letter]}}
+_DIVIDED_DAMAGE_TARGET_ALT = "|".join(re.escape(t) for t in sorted(_DIVIDED_DAMAGE_TARGETS, key=len, reverse=True))
 _DIVIDED_DAMAGE_RE = compile_clause(
     rf"{SELF_SUBJECT_PREFIX}"
     rf"deals? {COUNT_X} damage divided as you choose among any number of "

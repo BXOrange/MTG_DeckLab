@@ -649,6 +649,7 @@ EffectRegistry.register(
         max_mana_value=p.get("max_mana_value"),
         min_mana_value=p.get("min_mana_value"),
         include_graveyard=bool(p.get("include_graveyard", False)),
+        graveyard_filtered=bool(p.get("graveyard_filtered", False)),
         reveal=bool(p.get("reveal", True)),
         track_exiled_with=bool(p.get("track_exiled_with", False)),
         optional=bool(p.get("optional", False)),
@@ -2405,6 +2406,7 @@ EffectRegistry.register(
         creature_filter=p.get("creature_filter"),
         count_selector=p.get("count_selector"),
         count_max=p.get("count_max"),
+        player_relation=p.get("player_relation"),
     ),
 )
 EffectRegistry.register(
@@ -6473,6 +6475,7 @@ EffectRegistry.register(
         lock_group=bool(p.get("lock_group", False)),
         group_controller=p.get("group_controller"),
         creature_filter=p.get("creature_filter"),
+        attached_subject=bool(p.get("attached_subject", False)),
     ),
 )
 EffectRegistry.register(

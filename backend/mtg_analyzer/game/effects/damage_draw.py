@@ -2227,6 +2227,7 @@ class RevealHandChooseDiscardEffect(GameEffect):
         max_mana_value: Optional[int] = None,
         min_mana_value: Optional[int] = None,
         include_graveyard: bool = False,
+        graveyard_filtered: bool = False,
         reveal: bool = True,
         track_exiled_with: bool = False,
         optional: bool = False,
@@ -2267,6 +2268,9 @@ class RevealHandChooseDiscardEffect(GameEffect):
         self.max_mana_value = max_mana_value
         self.min_mana_value = min_mana_value
         self.include_graveyard = include_graveyard
+        #: "a nonland card from that player's graveyard or hand" (Memory Leak): one filter over both zones, unlike
+        #: Agonizing Remorse's independently worded graveyard alternative.
+        self.graveyard_filtered = graveyard_filtered
         self.reveal = reveal
         self.track_exiled_with = track_exiled_with
         #: "You **may** choose a creature or battle card from it. … If you
@@ -2319,7 +2323,7 @@ class RevealHandChooseDiscardEffect(GameEffect):
                 context.state.reveal_card(obj, revealed_player.id)
         candidates = [obj for obj in revealed_player.hand if self._matches(obj)]
         if self.include_graveyard:
-            candidates.extend(revealed_player.graveyard)
+            candidates.extend(o for o in revealed_player.graveyard if not self.graveyard_filtered or self._matches(o))
         count = max(0, int(self.count)) if not isinstance(self.count, str) else 0
         if count == 0:
             if shuffles:

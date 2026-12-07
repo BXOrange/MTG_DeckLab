@@ -89,7 +89,7 @@ _FIXED_PROTECTION = re.compile(r"protection from (white|blue|black|red|green|col
 _EQUIP_GRANT = re.compile(r"equip (?P<cost>(?:\{(?:\d+|[wubrgcs])\})+)")
 _BODY = (
     rf"(?:(?P<colors>colorless|{_ALL_COLORS}|{_COLOR_LIST})"
-    r"|the (?P<choice>color or colors|color|basic land type) of your choice"
+    r"|the (?P<choice>color or colors|color|basic land type|creature type) of your choice"
     r"|(?P<art>an? )?(?P<legendary>legendary )?(?:(?P<lp>\d+|x)/(?P<lt>\d+|x) )?(?P<words>[a-z' -]+?)"
     rf"(?: with (?:(?P<pt_kw>{_KEYWORDS}) and )?(?:base )?power and toughness "
     r"(?:(?P<bp>\d+|x)/(?P<bt>\d+|x)|(?P<each>each equal to its mana value)"
@@ -116,7 +116,8 @@ _GROUPS: dict[str, dict[str, Any]] = {
     "artifacts you control": {"affects": battlefield_group(OF_YOU, "artifact")},
 }
 _SUBJECT = (
-    rf"(?:(?P<may>you may have )?(?:{TARGET}|(?P<extra>{_EXTRA_TARGET_ALT})|(?P<own>~))|(?P<group>{'|'.join(_GROUPS)})|(?P<multi>1 or more target creatures))"
+    rf"(?:(?P<may>you may have )?(?:{TARGET}|(?P<extra>{_EXTRA_TARGET_ALT})|(?P<own>~))|(?P<group>{'|'.join(_GROUPS)})|(?P<multi>(?:1 or more|any number of) target creatures)"
+    r"|(?P<attached>enchanted creature))"
 )
 _BECOMES_RE = compile_clause(
     rf"(?:(?P<lead>{_DURATION}), )?(?:{_SUBJECT}|(?P<pronoun>it)) (?P<verb>becomes?) {_BODY}(?: (?P<dur>{_DURATION}))?"
@@ -301,7 +302,11 @@ def _land_type_words(words: str) -> Optional[list[str]]:
 def _subject(m: re.Match[str]) -> Optional[tuple[Optional[str], dict]]:
     """``(kind, grant_until subject params)`` of the operand, or ``None`` when it is not addressable."""
     if m.group("multi"):
-        return "creature", {"target_kind": "creature", "count": 1, "count_max": ANY_NUMBER_TARGET_CAP}
+        # "any number of" may be zero (RULE 601.2c): the pick is declinable, the cap is the shared any-number bound.
+        return "creature", {"target_kind": "creature", "count": 1, "count_max": ANY_NUMBER_TARGET_CAP,
+                            **({"optional": True} if m.group("multi").startswith("any number") else {})}
+    if m.group("attached"):
+        return None, {"target_kind": None, "attached_subject": True}
     if m.group("group"):
         return None, {"target_kind": None, "lock_group": True}  # RULE 611.2c: only what is on the battlefield now
     if m.group("own"):
@@ -329,6 +334,11 @@ def _choice(m: re.Match[str], kind: Optional[str]) -> Optional[tuple[str, dict]]
     """``(choose_for_source kind, static)`` of "the colour / basic land type of your choice", else ``None``."""
     if any(m.group(key) for key in ("loses", "kw", "wkw", "ckw", "addition", "ability", "wability", "losekw", "name", "name_before")):
         return None
+    if m.group("choice") == "creature type":
+        if not target_kind_allowed(kind, ("creature",)) and kind is not None:
+            return None
+        # RULE 205.3m: the chosen creature type replaces the creature types (the artifact / land types stay).
+        return "creature_type", {"type": "type_change", "params": {"set_subtypes_from_source": True, "affects": "self"}}
     if m.group("choice") in ("color", "color or colors"):
         if m.group("choice") == "color or colors":
             return "colors", {"type": "color_change", "params": {"colors": [CHOSEN_COLORS_SENTINEL], "set": True, "affects": "self"}}
@@ -343,6 +353,8 @@ def _choice(m: re.Match[str], kind: Optional[str]) -> Optional[tuple[str, dict]]
 def _becomes(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
     if m.group("lead") and m.group("dur"):
         return None
+    if m.group("choice") == "creature type" and m.group("own") and not m.group("pronoun"):
+        return None  # "~ becomes the creature type of your choice until end of turn" is `choose_creature_type_until_eot`'s
     # Number agreement: "you may have ~ become" and a plural group take "become", every other subject "becomes".
     plural = bool(m.group("may") or m.group("group") or m.group("multi"))
     if plural != (m.group("verb") == "become") or (m.group("may") and not m.group("own")):
@@ -357,7 +369,7 @@ def _becomes(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSp
             for key in _KEYWORD_GROUPS
             for phrase in (_SPELL_COLOR_PROTECTION, _OPPONENT_PROTECTION)
         )
-        if not (m.group("spell_mv") or m.group("source_pt") or dynamic_protection):
+        if not (m.group("spell_mv") or m.group("source_pt") or dynamic_protection or m.group("choice") == "creature type"):
             return None  # Existing pronoun clauses use the shared object phrase.
         if reading.previous_subject:
             found = None, {
@@ -547,7 +559,23 @@ def _becomes_and_group_grant(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [*head, *tail]
 
 
+#: RULE 608.2c: "~ gets +N/+M and becomes <body> until end of turn" (Wild Mongrel): the pump and the characteristic
+#: change are two one-shot effects on the same source, read as the two clauses they are -- the duration closes both.
+_GETS_AND_BECOMES_RE = compile_clause(
+    rf"~ gets (?P<pt>[+-]\d+/[+-]\d+) and becomes (?P<rest>.+) until end of turn"
+)
+
+
+def _gets_and_becomes(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    pump = match_clause(f"~ gets {m.group('pt')} until end of turn")
+    becomes = match_clause(f"~ becomes {m.group('rest')} until end of turn")
+    if not pump or not becomes or len(pump) != 1 or pump[0].type != "pump":
+        return None
+    return [*pump, *becomes]
+
+
 ROWS: list[EffectHandler] = [
+    EffectHandler("gets_and_becomes", _GETS_AND_BECOMES_RE, _gets_and_becomes),
     EffectHandler("becomes_and_group_grant", _BECOMES_AND_GROUP_GRANT_RE, _becomes_and_group_grant),
     EffectHandler("becomes_reveal_measured_pt", _REVEAL_MEASURED_RE, _reveal_measured),
     EffectHandler("becomes_measured_pt", _MEASURED_RE, _measured_pt, reading_aware=True),

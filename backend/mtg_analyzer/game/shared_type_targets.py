@@ -58,11 +58,31 @@ def targets_satisfy_relation(relation: str, targets: Iterable[Any]) -> bool:
     return False
 
 
-def relation_option_fields(obj: Any) -> dict[str, Any]:
+#: Wire flag on an option that has every creature type (changeling, RULE 702.73a); the full list would bloat the
+#: wire and the persisted cast draft (`set_ui_draft` caps it) by a few hundred names per such creature.
+ALL_CREATURE_TYPES_FLAG = "all_creature_types"
+#: `continuous.creature_types_of` matches a multi-word type ("time lord") only when its parts are separate type-line
+#: words, so "has every creature type" is tested on the single-word vocabulary.
+_SINGLE_WORD_CREATURE_TYPES = frozenset(kind for kind in CREATURE_SUBTYPES if " " not in kind)
+
+
+def relation_option_fields(obj: Any, relation: str | None = None) -> dict[str, Any]:
     """The per-option data the cast form needs to enforce a `GROUP_RELATIONS` relation while picking (the server
-    re-validates every announcement and the resolution): derived toughness and the creature types."""
+    re-validates every announcement and the resolution): only what ``relation`` reads, so the requirement stays small
+    (derived toughness for equal toughness; the creature types for "share no creature types", with a changeling
+    sent as `all_creature_types` instead of the whole vocabulary)."""
     if obj is None:
         return {}
     from .continuous import creature_types_of  # function-scoped: continuous reaches back into effects
 
-    return {"toughness": int(obj.toughness or 0), "creature_types": sorted(creature_types_of(obj))}
+    fields: dict[str, Any] = {}
+    if relation in (None, RELATION_EQUAL_TOUGHNESS):
+        fields["toughness"] = int(obj.toughness or 0)
+    if relation in (None, RELATION_NO_SHARED_CREATURE_TYPE):
+        kinds = creature_types_of(obj)
+        if _SINGLE_WORD_CREATURE_TYPES <= kinds:  # only a changeling / "every creature type" has them all
+            fields[ALL_CREATURE_TYPES_FLAG] = True
+            fields["creature_types"] = []
+        else:
+            fields["creature_types"] = sorted(kinds)
+    return fields
