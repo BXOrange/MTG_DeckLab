@@ -982,6 +982,11 @@ class AbilitySpec:
         nodes = [self.effects, self.modes, self.trigger, self.cost, self.target, self.additional_cost, self.keyword]
         # ENG-71: a key outside its type's frame, or a value outside the key's domain, fails the same two places.
         frames = [(f"{kind}.{key}", reason) for kind, key, reason in frame_check.frame_violations(nodes)]
+        if frame_check.ENFORCE:
+            # ENG-72 M3c: a kind slot is a frame, a named kind or a referent word some effect class reads; nothing else.
+            from .target_frames import slot_violations  # function-scoped: target_frames sits above spec in the import graph
+
+            frames += slot_violations(nodes)
         return self.subtype_violations() + vocabulary_violations(nodes) + frames
 
     def _validate_modes(self) -> None:
@@ -1871,7 +1876,7 @@ class AbilitySpec:
                 # ENG-72 M3: a kind slot that holds a mapping must hold a closed, named target frame.
                 from .target_frames import slot_problems  # sits above spec in the import graph (it reads the union vocabulary from here)
 
-                slots = slot_problems(params)
+                slots = slot_problems(params, _effect_type)
                 if slots:
                     raise SpecValidationError(f"target frame outside the closed vocabularies in {_effect_type!r}: {slots[:3]!r}")
         if _effect_type == 'complete_turn_life_loss':

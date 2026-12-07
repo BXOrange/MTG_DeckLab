@@ -68,7 +68,7 @@ class TestTheSpecAcceptsAFrameOnlyIfItIsClosedAndNamed:
 
     def test_a_kind_string_and_a_referent_word_still_validate(self) -> None:
         _spec({"target_kind": "creature_you_control"}).validate()
-        _spec({"target_kind": "trigger_subject"}).validate()
+        _spec({"target_kind": "attached_permanent"}).validate()  # a referent word `destroy` reads (ENG-72 M3c)
 
     @pytest.mark.parametrize("bad", [
         {"pools": [{"object": "dragon", "zone": "battlefield"}]},

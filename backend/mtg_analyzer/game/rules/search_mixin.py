@@ -4026,6 +4026,10 @@ class SearchMixin:
             # PAR-144 (Genesis Hydra): "shuffle the rest into your library" — the
             # unpicked cards stay in the library, which is then shuffled (RULE 701.20).
             self.shuffle_library(player)
+        elif destination == "library_unchanged":
+            # RULE 401.2: looking at the top cards and taking one does not reorder the rest (Soulcipher Board): they stay
+            # exactly where they are, so there is nothing to move. Named here so the word has a reader of its own.
+            pass
 
     def inspect_top_n_choose(
         self,

@@ -22,7 +22,9 @@ def _tamiyo_upriser_crowned() -> list[AbilitySpec]:
         AbilitySpec(
             "triggered",
             [EffectSpec("for_each", {"over": {"batch_members": True}, "effects": [
-                {"type": "tap", "params": {"target_kind": "previous_target"}},
+                # `for_each` hands each batch member to the body as the passed-in target ("tap it"): a creature requirement
+                # is the slot it fills (nothing is announced; the iteration chose the object)
+                {"type": "tap", "params": {"target_kind": "creature"}},
                 {"type": "add_counters", "params": {"kind": "stun", "count": 1, "previous_subject": True}},
             ]})],
             trigger={

@@ -35,8 +35,7 @@ def _fractal_harness() -> list[AbilitySpec]:
         ),
         AbilitySpec(
             "triggered",
-            [EffectSpec("double_counters_on_target", {"target_kind": "attached_permanent",
-                                                      "kind": "+1/+1"})],
+            [EffectSpec("double_counters_on_target", {"mode": "attached", "kind": "+1/+1"})],
             trigger={"event": EventType.ATTACKS, "condition": {"subject": "attached_permanent"}},
         ),
     ]

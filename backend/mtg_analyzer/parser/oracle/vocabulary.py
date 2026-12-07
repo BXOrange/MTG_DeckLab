@@ -12,10 +12,10 @@ Values resolve through a vocabulary or fail closed; a value is never repaired by
 morphology here is a grammar *form* the registry names (a ``non`` prefix on a type word, an ``_or_`` join of
 vocabulary words, the ``<type>walk`` landwalk family) whose every part is looked up.
 
-Not categorical (open by design, so not registered): token names, card names, free text, costs, amounts, selectors,
-engine-reference words (``recipient``, ``payer``, ...), and the placement/action enumerations (``destination``,
-``chosen_fate``, ...) that mix zones with verbs. The inventory is in ``docs/implementation-state/workingOn.md``
-(ENG-70) while the ticket is open and in ``Done_Backend.md`` after.
+Not categorical (open by design, so not registered): token names, card names, free text, costs, amounts, selectors and
+engine-reference words (``recipient``, ``payer``, ...).  The placement enumerations (``destination``, ``chosen_fate``, ...)
+that mix zones with verbs were left open here and closed by ENG-72 M3c (`placements`, registered below).  The inventory is
+in ``Done_Backend.md`` (ENG-70).
 
 Pure data and string functions: no ``game/`` imports (the parser may not have any); the engine imports from here.
 """
@@ -28,6 +28,7 @@ from typing import Any, Callable, Iterable
 from .catalogue.counter_vocabulary import COUNTER_KINDS
 from .catalogue.counters import KEYWORD_COUNTER_KINDS
 from .catalogue.keywords import ALIAS_SLUGS, KEYWORDS, keyword_slug
+from .placements import PLACEMENT_KEY_WORDS, PLACEMENT_KEYS
 from .subtype_forms import VOCABULARY as SUBTYPE_VOCABULARY, protection_quality_ok
 from .target_slots import KIND_SLOT_KEYS
 
@@ -355,7 +356,13 @@ PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
 }
 PLAYER_SCOPE_KEYS: frozenset[str] = frozenset(PLAYER_SCOPE_SUBSETS)
 
+def _placement_check(words: frozenset[str]) -> Callable[[Any], bool]:
+    """The check of one placement key (ENG-72 M3c): a word of that key's own set in `placements.PLACEMENT_KEY_WORDS`."""
+    return lambda value: isinstance(value, str) and value in words
+
+
 KEY_CHECKS: dict[str, Callable[[Any], bool]] = {
+    **{key: _placement_check(PLACEMENT_KEY_WORDS[key]) for key in PLACEMENT_KEYS},
     **{key: counter_kind_ok for key in COUNTER_KEYS},
     **{key: _scope_check(words) for key, words in PLAYER_SCOPE_SUBSETS.items()},
     **{key: card_type_ok for key in CARD_TYPE_KEYS},

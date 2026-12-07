@@ -28,7 +28,7 @@ from dataclasses import dataclass, fields
 from typing import Any, Optional
 
 from .spec import GRAVEYARD_UNION_CARD_TYPES, UNION_KIND_PREFIX
-from .target_slots import KIND_SLOT_KEYS as _KIND_SLOT_KEYS
+from .target_slots import KIND_SLOT_KEYS as _KIND_SLOT_KEYS, REFERENTS
 from .vocabulary import CARD_TYPES, SUBTYPE_VOCABULARY, SUPERTYPES, ZONES
 
 # --- closed vocabularies -------------------------------------------------------------------------------------------------
@@ -740,20 +740,62 @@ def slot_kind(value: Any) -> Any:
     return kind
 
 
-def slot_problems(params: Any) -> list[tuple[str, str]]:
-    """``(key, reason)`` for every kind-slot value in one effect node's ``params`` that is a mapping but not a closed,
-    named frame (the fail-closed check `frame_check` applies to every effect node)."""
+def slot_problems(params: Any, effect_type: Optional[str] = None) -> list[tuple[str, str]]:
+    """``(key, reason)`` for every kind-slot value in one effect node's ``params`` that is not exactly one of: a closed,
+    named frame mapping, a named kind string (until M4), or a referent word (`target_slots.REFERENTS`) whose effect class
+    reads it under this slot.  ``None`` is an unset slot.  The fail-closed check `slot_violations` applies to every
+    effect node (and so `AbilitySpec.validate` and the coverage gate).
+
+    ``effect_type`` is the node's type; with it a referent word must be one that type's class reads under that key (a
+    word nothing reads is a false claim), without it any word of the vocabulary passes."""
     if not isinstance(params, dict):
         return []
     found: list[tuple[str, str]] = []
     for key in KIND_SLOT_KEYS & params.keys():
         value = params[key]
-        if value is None or isinstance(value, str):
+        if value is None:
+            continue
+        if isinstance(value, str):
+            if frame_for(value) is not None:
+                continue
+            referent = REFERENTS.get(value)
+            if referent is None:
+                found.append((key, f"{value!r} is neither a target kind, a frame nor a referent word"))
+            elif effect_type is not None and f"{effect_type}:{key}" not in referent.readers:
+                found.append((key, f"no {effect_type!r} effect reads the referent word {value!r} under {key!r}"))
+            continue
+        if not isinstance(value, dict):
+            found.append((key, f"a {type(value).__name__} is neither a target kind, a frame nor a referent word"))
             continue
         try:
             slot_kind(value)
-        except (ValueError, TypeError) as error:
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
             found.append((key, str(error)))
+    return found
+
+
+def slot_violations(node: Any) -> list[tuple[str, str]]:
+    """``("<type>.<key>", reason)`` for every kind slot under ``node`` that `slot_problems` rejects (shape-based, as
+    `frame_check.frame_violations`: an `EffectSpec`, or the ``{"type", "params"}`` dict form, at any nesting)."""
+    found: list[tuple[str, str]] = []
+
+    def walk(item: Any) -> None:
+        if isinstance(item, dict):
+            kind, params = item.get("type"), item.get("params")
+            if isinstance(kind, str) and isinstance(params, dict):
+                found.extend((f"{kind}.{key}", reason) for key, reason in slot_problems(params, kind))
+            for value in item.values():
+                walk(value)
+        elif isinstance(item, (list, tuple)):
+            for value in item:
+                walk(value)
+        elif hasattr(item, "params") and hasattr(item, "type") and isinstance(item.type, str):
+            if isinstance(item.params, dict):
+                found.extend((f"{item.type}.{key}", reason) for key, reason in slot_problems(item.params, item.type))
+            walk(item.params)
+            walk(getattr(item, "condition", None))
+
+    walk(node)
     return found
 
 

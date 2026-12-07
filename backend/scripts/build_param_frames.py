@@ -376,10 +376,12 @@ def classify(key: str) -> str:
 def vocabulary_class_of(key: str) -> str | None:
     from mtg_analyzer.parser.oracle import vocabulary as V
     from mtg_analyzer.parser.oracle.subtype_forms import SUBTYPE_PARAM_KEYS
+    from mtg_analyzer.parser.oracle.target_slots import KIND_SLOT_KEYS
 
     for name, keys in (("counter", V.COUNTER_KEYS), ("player_scope", V.PLAYER_SCOPE_KEYS), ("card_type", V.CARD_TYPE_KEYS),
                        ("type_line", V.TYPE_LINE_KEYS), ("color", V.COLOR_KEYS), ("keyword", V.KEYWORD_KEYS),
-                       ("zone", V.ZONE_KEYS), ("subtype", SUBTYPE_PARAM_KEYS)):
+                       ("zone", V.ZONE_KEYS), ("subtype", SUBTYPE_PARAM_KEYS), ("placement", V.PLACEMENT_KEYS),
+                       ("target_slot", KIND_SLOT_KEYS)):
         if key in keys:
             return name
     return None
