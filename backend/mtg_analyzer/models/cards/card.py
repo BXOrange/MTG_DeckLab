@@ -9,6 +9,7 @@ import re
 from typing import Any, Optional
 
 from ..mana.mana_cost import ManaCost
+from .type_line import type_line_has_type
 
 #: Colors that may legally appear in a card's color identity.
 VALID_COLORS: frozenset[str] = frozenset({"W", "U", "B", "R", "G"})
@@ -442,7 +443,7 @@ class Card:
             is_creature=back_is_creature,
             is_instant="instant" in btl.lower(),
             is_sorcery="sorcery" in btl.lower(),
-            is_land="land" in btl.lower(),
+            is_land=type_line_has_type(btl, "land"),  # RULE 205.2a: not "Lander"
             power=self.back_power if back_is_creature else None,
             toughness=self.back_toughness if back_is_creature else None,
             vehicle_power=self.back_power if not back_is_creature and any(
@@ -497,7 +498,7 @@ class Card:
             is_creature=back_is_creature,
             is_instant="instant" in btl.lower(),
             is_sorcery="sorcery" in btl.lower(),
-            is_land="land" in btl.lower(),
+            is_land=type_line_has_type(btl, "land"),  # RULE 205.2a: not "Lander"
             power=self.back_power if back_is_creature else None,
             toughness=self.back_toughness if back_is_creature else None,
             vehicle_power=self.back_power if not back_is_creature and any(
@@ -956,7 +957,9 @@ class Card:
             is_creature=data.get("is_creature", False),
             is_instant=data.get("is_instant", False),
             is_sorcery=data.get("is_sorcery", False),
-            is_land=data.get("is_land", False),
+            # RULE 205.2a (BUG-96): derive from the type line; a stale cached flag ("Lander" matched "land") is not trusted.
+            is_land=(type_line_has_type(data["type_line"], "land") if data.get("type_line")
+                     else data.get("is_land", False)),
             power=data.get("power"),
             toughness=data.get("toughness"),
             loyalty=data.get("loyalty"),

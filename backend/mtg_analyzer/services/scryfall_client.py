@@ -15,6 +15,7 @@ import httpx2 as httpx
 
 from mtg_analyzer.config import SCRYFALL_MIN_REQUEST_INTERVAL_SECONDS, USER_AGENT
 from mtg_analyzer.models.cards.card import VALID_COLORS, Card
+from mtg_analyzer.models.cards.type_line import type_line_has_type
 from mtg_analyzer.parser.oracle.normalize import strip_reminder_text
 
 _BASE_URL = "https://api.scryfall.com"
@@ -254,7 +255,7 @@ def card_from_scryfall_data(data: dict[str, Any]) -> Card:
         is_creature=is_creature,
         is_instant="Instant" in type_line,
         is_sorcery="Sorcery" in type_line,
-        is_land="Land" in type_line,
+        is_land=type_line_has_type(type_line, "land"),  # RULE 205.2a: not "Lander"
         power=power if is_creature else None,
         toughness=toughness if is_creature else None,
         vehicle_power=vehicle_power,

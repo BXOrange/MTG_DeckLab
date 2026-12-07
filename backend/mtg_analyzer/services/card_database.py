@@ -39,6 +39,9 @@ _ALIAS_BACKFILL_PREDECESSOR = "d1976720b6c6830d3c0df5fb56d06260b6a6f2bf01fc38609
 # The browse endpoint adds read helpers without changing the stored format.
 _BROWSE_CACHE_PREDECESSOR = "2182c04c2cf37d07c28d62a388e9fb6675007fc6560fd9f17359fe62d336d05a"
 
+# BUG-96: blob format unchanged; `is_land` is re-derived from the type line in `Card.from_dict`.
+_IS_LAND_DERIVE_PREDECESSOR = "b354dd8f1ea4eebdf5f1f7cf8edf6b18bc50f048c7a1e105bfa8bb7f2e4af894"
+
 # PRAGMA user_version tracks structural/data migrations independently of source hashes.
 _ALIAS_BACKFILL_VERSION = 1
 
@@ -178,7 +181,7 @@ class CardDatabase:
     def _clear_on_schema_change(
         self, conn: sqlite3.Connection, old: Optional[str], new: str
     ) -> None:
-        if old in {_ALIAS_BACKFILL_PREDECESSOR, _BROWSE_CACHE_PREDECESSOR}:
+        if old in {_ALIAS_BACKFILL_PREDECESSOR, _BROWSE_CACHE_PREDECESSOR, _IS_LAND_DERIVE_PREDECESSOR}:
             self.schema_migrated = True
             return
         if old in {_SUPPORT_METADATA_PREDECESSOR,

@@ -6,6 +6,7 @@ from ..control import exchange_control, gain_control
 from .core import GameEffect, EffectRegistry, GROUP_REFERENCES
 from ._runtime import install, register
 from .. import continuations
+from ...models.cards.type_line import type_line_has_type
 
 install(globals())
 
@@ -1630,7 +1631,7 @@ class CurrencyConverterCashOutEffect(GameEffect):
         if self.source is not None and obj.instance_id in self.source.exiled_with_ids:
             self.source.exiled_with_ids.remove(obj.instance_id)
         controller_id = getattr(self.source, "controller_id", None) or owner.id
-        if "land" in (obj.card.type_line or "").lower():
+        if type_line_has_type(obj.card.type_line, "land"):  # RULE 205.2a: not the "Lander" subtype
             card = synthesize_token_card("Treasure")
         else:
             card = synthesize_token_card(

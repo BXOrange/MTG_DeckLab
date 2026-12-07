@@ -5293,6 +5293,23 @@ characteristics.
 - **What:** Threaded the existing `transformed` flag (RULE 400.7 + 712.8) through `ReturnSelfFromGraveyardEffect` for Ojer Axonil's death trigger.
 - **Files:** `game/effects/core.py`.
 
+### "Land" is a card-type word, not a substring (BUG-96)
+
+- **What:** `is_land` was a substring test (`"Land" in type_line` on import, `"land" in btl.lower()` for back faces),
+  so the "Lander" subtype made Lander Rizzi ("Legendary Artifact Creature — Lander Rogue") and the Lander token
+  lands (RULE 205.2a). The leaf module `models/cards/type_line.py` (`type_line_type_words`, `type_line_has_type`:
+  the words before each face's em dash) now decides it on import (`scryfall_client.py`), for back faces
+  (`card.py`), in `card_query`'s `not_basic` check and `card_type_words` (which delegates to it), and in Currency
+  Converter's cash-out (`CurrencyConverterCashOutEffect`: a Lander gives a Rogue, a land a Treasure).
+  `Card.from_dict` re-derives the flag from the stored type line, so stale cached blobs are corrected on load
+  without touching the cache. Found by ENG-72 M2: its graveyard `nonland_permanent` frame now offers Lander Rizzi.
+- **Cache:** editing `card.py` changes the card cache's schema hash, which clears every cached card unless the old
+  hash is a known compatible predecessor. The blob format is unchanged, so the pre-fix hash is registered
+  (`_IS_LAND_DERIVE_PREDECESSOR` in `services/card_database.py`) and existing caches keep their rows.
+- **Tests:** `test_bug96_is_land.py` (22: Lander Rizzi, Lander token, Dryad Arbor, basic land, Land Creature token,
+  MDFC back faces, stale blobs both ways, the cash-out effect, the graveyard frame, the schema upgrade keeping
+  the cache).
+
 ## Keyword Catalogue
 
 ### Mobilize (RULE 702.181)

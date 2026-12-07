@@ -92,6 +92,7 @@ from typing import Any, Union
 from .card import Card
 from .card_colors import printed_colors
 from .creature_types import CREATURE_SUBTYPES
+from .type_line import type_line_has_type, type_line_type_words
 
 _ALL_CREATURE_TYPES_TEXT = ' '.join(sorted(CREATURE_SUBTYPES))
 
@@ -181,7 +182,7 @@ def matches(card: Card, criteria: Criteria) -> bool:
     if crit.get("basic") and "basic" not in type_line:
         return False
     # "a card name other than a basic land card name" (PAR-203): the negation of ``basic`` for the name a player may pick.
-    if crit.get("not_basic") and "basic" in type_line and "land" in type_line:
+    if crit.get("not_basic") and "basic" in type_line and type_line_has_type(type_line, "land"):
         return False
     # "a nonlegendary card" (Unmarked Grave, MEC-43) — the negation of the
     # already-recognized "legendary" type-line word, its own key rather
@@ -297,10 +298,7 @@ PERMANENT_CARD_TYPES: frozenset[str] = frozenset(
 def card_type_words(card: Card) -> frozenset[str]:
     """The lowercase *card-type* words of ``card``'s printed type line (RULE 205.2a): every word before
     the em dash of each face, so supertypes ride along but a subtype ("Equipment", "Forest") never does."""
-    words: set[str] = set()
-    for face in (card.type_line or "").lower().split("//"):
-        words.update(face.partition("\u2014")[0].split())
-    return frozenset(words)
+    return type_line_type_words(card.type_line)
 
 
 def is_permanent_card(card: Card) -> bool:
