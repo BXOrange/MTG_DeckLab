@@ -35,6 +35,12 @@ this order):
      body and repairable modifier axes. Rarity alone does not imply bespoke
      behavior or justify hand-authoring.
 
+Popularity (PAR-335): cluster rows carry `weight` (sum of `popularity.rank_weight`
+of their cards) and `rank_buckets` (top 500 / 1,000 / 2,000 / 5,000 / rest /
+unranked), clusters are ordered by weight and each cluster's cards by EDHREC
+rank (offline, raw store); the payload has a top-level `rank_buckets` per bucket
+A-F. Without ranks (tests) shapes and order are the old ones.
+
 READ-ONLY. Never writes `coverage.db` — that is `coverage_report.py`'s job.
 
 Usage (from backend/, venv active):
@@ -53,6 +59,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts import popularity  # noqa: E402  (backend/scripts; PAR-335 EDHREC rank weights)
 from mtg_analyzer.game.card_registry import card_coverage, is_registered  # noqa: E402
 from mtg_analyzer.parser.oracle import (  # noqa: E402
     NEVER_SUPPORTED,
@@ -227,8 +234,15 @@ def classify(real_templates: list[str], real_raw: list[str], is_a: bool,
 # --- aggregation / driver ----------------------------------------------------
 
 
-def build_report(cards, min_cluster: int = 5) -> dict:
-    """Pure report over supplied Commander-legal cards; never touches a ledger."""
+def build_report(cards, min_cluster: int = 5, ranks: dict[str, int] | None = None) -> dict:
+    """Pure report over supplied Commander-legal cards; never touches a ledger.
+
+    `ranks` (card name -> EDHREC rank, `popularity.load_ranks()`; PAR-335) adds a
+    `weight` and `rank_buckets` to every cluster row, sorts clusters by weighted
+    whole-card unlock and each cluster's cards by rank. Without it every card is
+    unranked and the order is the old count/alphabetical one.
+    """
+    ranks = ranks or {}
     cards = list(cards)
     covered = 0
     never_supported = 0
@@ -290,9 +304,17 @@ def build_report(cards, min_cluster: int = 5) -> dict:
                 card_axes.add(axis)
             e_rows.append({"card": name, "template": detail, "axes": sorted(card_axes)})
 
+    def by_rank(names):
+        return sorted(names, key=lambda n: (ranks.get(n, float("inf")), n))
+
     def ranked(table, key):
-        return [{key: label, "cards": sorted(names)}
-                for label, names in sorted(table.items(), key=lambda kv: (-len(kv[1]), kv[0]))]
+        rows = [{key: label, "cards": by_rank(names)} for label, names in table.items()]
+        if not ranks:  # no popularity data: the old shape and order
+            return sorted(rows, key=lambda row: (-len(row["cards"]), row[key]))
+        for row in rows:
+            row["weight"] = popularity.weighted(row["cards"], ranks)
+            row["rank_buckets"] = dict(popularity.bucket_histogram(row["cards"], ranks))
+        return sorted(rows, key=lambda row: (-row["weight"], -len(row["cards"]), row[key]))
 
     def diagnostic_rows(table):
         return [{"axis": label, "clause_count": len(info["clauses"]),
@@ -311,8 +333,10 @@ def build_report(cards, min_cluster: int = 5) -> dict:
                     "B": ranked(clusters["B"], "template"),
                     "C": ranked(clusters["C"], "mechanic"),
                     "D": ranked(clusters["D"], "cluster"),
-                    "E": sorted(e_rows, key=lambda row: row["card"]),
-                    "F": sorted(bucket_names["F"])},
+                    "E": sorted(e_rows, key=lambda row: (ranks.get(row["card"], float("inf")), row["card"])),
+                    "F": by_rank(bucket_names["F"])},
+        "rank_buckets": {letter: dict(popularity.bucket_histogram(bucket_names[letter], ranks))
+                         for letter in "ABCDEF"},
         "excluded_reasons": ranked(excluded_reasons, "reason"),
         "E_axes": diagnostic_rows(axes),
         "E_modifier_axes": diagnostic_rows(modifiers),
@@ -336,11 +360,22 @@ def print_report(payload: dict, samples: int = 5, top_b: int = 60, min_cluster: 
         count = sum(len(row["cards"]) for row in rows) if letter in "BCD" else len(rows)
         print(f"  {letter}  {labels[letter]:<48s} {count:6d}")
 
+    print("\nEDHREC rank buckets per outer bucket (PAR-335; cards):")
+    header = "".join(f"{label:>11s}" for label in popularity.BUCKET_LABELS)
+    print(f"  {'':3s}{header}")
+    for letter in "ABCDEF":
+        counts = payload["rank_buckets"][letter]
+        print(f"  {letter:<3s}" + "".join(f"{counts[label]:>11d}" for label in popularity.BUCKET_LABELS))
+
     for letter, key in (("D", "cluster"), ("C", "mechanic"), ("B", "template")):
         print(f"\n─── Bucket {letter} — {labels[letter]} ───")
         rows = buckets[letter][:top_b] if letter == "B" else buckets[letter]
         for row in rows:
-            print(f"  N={len(row['cards']):<4d} {row[key]}")
+            extra = ""
+            if "rank_buckets" in row:  # present when ranks were supplied (PAR-335)
+                top5000 = sum(row["rank_buckets"][label] for _, label, _ in popularity.RANK_BUCKETS)
+                extra = f" w={row['weight']:<7.1f} top5000={top5000:<3d}"
+            print(f"  N={len(row['cards']):<4d}{extra} {row[key]}")
             print(f"           e.g. {', '.join(row['cards'][:samples])}")
 
     print("\n─── Bucket F — excluded worklist families ───")
@@ -374,7 +409,8 @@ def main() -> None:
         cards = cards[:args.limit]
     with RawCardStore() as raw_store:
         legal_names = cov_commander_legal_names(raw_store)
-    payload = build_report([card for card in cards if card.name in legal_names], args.min_cluster)
+    payload = build_report([card for card in cards if card.name in legal_names], args.min_cluster,
+                           popularity.load_ranks())
     print_report(payload, args.samples, args.top_b, args.min_cluster)
     if args.json:
         args.json.write_text(json.dumps(payload, indent=2), encoding="utf-8")

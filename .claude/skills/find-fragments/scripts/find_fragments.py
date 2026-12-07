@@ -17,6 +17,10 @@ Wrapper headers and modal bodies that already claim on their own are not
 fragments (same filter as commander_tail_report.analyse_card); cards left with
 only those are listed as "re-measure" and carry no fragment rows.
 
+With `--axes` the report also ranks the packages by EDHREC-weighted whole-card
+unlock per effort and prints rank buckets (PAR-335; weights in
+`backend/scripts/popularity.py`, ranks read offline from the raw store).
+
 READ-ONLY: reads the card cache and raw store, never writes coverage.db.
 
 Usage (from backend/, venv active):
@@ -82,6 +86,7 @@ from mtg_analyzer.services.coverage_db import commander_legal_names  # noqa: E40
 from mtg_analyzer.services.raw_card_store import RawCardStore  # noqa: E402
 
 import fragment_axes  # noqa: E402  (sibling module of this script)
+from scripts import popularity  # noqa: E402  (backend/scripts; PAR-335 EDHREC weights)
 
 #: A template must occur on at least this many cards to enter the greedy walk.
 MIN_SHARED_CARDS = 2
@@ -700,7 +705,11 @@ def main() -> None:
                           if (package := fragment_axes.parked_package(raw))}
         assignments = fragment_axes.assign(rows, CompositionProbe(_PROV), legal_names, parked)
         scope = "gesamter Cache" if args.all_cards else "Commander-legal"
-        table, report = fragment_axes.write_axes(assignments, remeasure, totals, args.out_dir, output_stem(day), scope)
+        ranks = popularity.load_ranks()  # PAR-335: offline EDHREC ranks from the raw store
+        table, report = fragment_axes.write_axes(assignments, remeasure, totals, args.out_dir, output_stem(day), scope,
+                                                 ranks)
+        names = {a["card"] for a in assignments} | set(remeasure)
+        print(f"Rang-Buckets (offene Karten): {popularity.format_histogram(names, ranks)}")
         print(f"assignment -> {table}\naxes -> {report}")
         # A regrouped JSONL carries no wrapper-only cards, so only a real scan can check the card total.
         open_cards = None if args.from_jsonl or args.limit is not None else totals["open"]

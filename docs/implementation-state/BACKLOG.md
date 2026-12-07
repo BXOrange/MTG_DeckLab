@@ -135,16 +135,33 @@ re-scan and verify subfamilies and remaining blockers with `parser_probe blocked
 before closure, diff full-pool specs for zero losses, execute newly claimed cards,
 run the backend suite including full-cache, and re-scan with `find-fragments`.
 
-**Completeness rule.** PAR-281–311 together cover the whole open card cache, not only
-Commander: the v912 full-cache scan (2026-11-16) has 8,875 open cards / 13,777 sentences, each
-assigned to exactly one package. `find_fragments.py --all-cards --axes` writes the
-card → sentence → package table and fails if any open card is unassigned; re-run it after every
-closed ticket and after pool updates, and move newly open cards into a ticket at once. Counts
-below are `sentences / touched / only` from that scan; the quoted package name is the key in the
-assignment table. Groups under 3 cards after two passes go to `singletons.md`. Done means zero
-open cards except `NEVER_SUPPORTED` and the parked packages named in `DEFERRED.md` (the scan lists them as `GEPARKT …`). A family ticket files its own MEC ticket when a grep and
-`engine_bench.py` confirm a missing primitive. The rule assigns every open card to a package; it does not
-order the work. Order follows the priority directive above, and PAR-335 rewrites this rule.
+**Completeness rule.** The PAR family tickets together cover the whole open card cache, not only
+Commander. `find_fragments.py --all-cards --axes` writes the card → sentence → package table and fails if
+any open card is unassigned; re-run it after every closed ticket and after pool updates, and move newly open
+cards into a package at once. Current counts (open cards, sentences, per package) are those of the latest
+`offene-fragmente-*-vollpool-achsen.md` report, not numbers in this file. The rule has four parts:
+
+1. **Assignment.** Every open card stays assigned to exactly one package (the quoted package name is the key
+   in the assignment table). This is bookkeeping: it does not order the work. Packages parked in
+   `DEFERRED.md` are listed by the scan as `GEPARKT …`; `NEVER_SUPPORTED` cards are not open.
+2. **Priority follows the weighted rank.** Within the priority directive's order, a package is ranked by the
+   popularity-weighted whole-card unlock per effort that the `--axes` report prints (`Score`; weights and
+   buckets in `backend/scripts/popularity.py`: EDHREC top 500 / 1,000 / 2,000 / 5,000 / rest / unranked).
+   A package that unlocks three top-1,000 staples comes before one that unlocks twenty unranked cards.
+   Raw `touched` / `only` counts are upper bounds, not the ranking.
+3. **Closing a family ticket.** A family ticket closes once its EDHREC top-5,000 cards are done (MODELED,
+   AUTHORED, or parked with a reason) and the rest is routed: cards ranked below 5,000 or unranked stay
+   assigned to their package for a later family ticket or `DEFERRED.md`; they do not hold the ticket open.
+   Before closing, the bucket report of the re-scan shows zero open cards of the ticket's package in the
+   top 5,000.
+4. **Residue.** A group under 3 cards after two passes is checked once with `parser_probe.py blocked`; only a
+   card that comes back solo with no sibling shape enters `singletons.md` (verified single-card shapes only,
+   sorted by rank). Package residue of a closed ticket goes back to a family ticket and its package in the
+   assignment table, never into the queue. A family ticket files its own MEC ticket when a grep and
+   `engine_bench.py` confirm a missing primitive.
+
+Done means zero open cards in the EDHREC top 5,000 except `NEVER_SUPPORTED` and parked packages; below
+that, every open card is still assigned and counted.
 
 - **PAR-335 · Popularity-weighted planning and current planning documents.** The ranking tools weight every
   card of the 35k pool equally (`find_fragments.py --axes` `only` counts, `parser_probe.py rank`,
@@ -271,6 +288,7 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
   carries the wrong flag forward: derive it from the type-line words (the type part before the dash) on import
   and on load, fix the effect check, and test Lander Rizzi, a Lander token, a Land Creature and a back-face land.
   Found by ENG-72 M2 (its graveyard `nonland_permanent` frame reads `is_land`).
+
 ## REL — Release & deployment
 
 - **REL-1 · Hash-pinned dependency lock.** `requirements.txt` has only `>=` bounds;

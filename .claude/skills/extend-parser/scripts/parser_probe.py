@@ -10,10 +10,13 @@ docs to; this is the throwaway inner-loop tool you run twenty times while
 writing one handler, and it must never write to the coverage DB.
 
 Subcommands
-  rank      the live processing list (templates ranked by cards blocked)
+  rank      the live processing list (templates ranked by cards blocked);
+            `--weighted` ranks by EDHREC-weighted SOLO unlock instead (PAR-335)
   blocked   which real cards a template blocks — split into cards this is the
             ONLY blocker for (a handler would actually unlock them) vs cards
-            that stay UNMODELED anyway because other clauses are unclaimed too
+            that stay UNMODELED anyway because other clauses are unclaimed too;
+            prints EDHREC rank buckets (top 500 / 1,000 / 2,000 / 5,000 / rest /
+            unranked) for each side and lists the most popular cards first
   clause    run one clause through normalize + the handler table; say where it
             falls over
   card      full per-line parse trace for one cached card
@@ -61,6 +64,7 @@ def _find_backend() -> Path:
 
 
 sys.path.insert(0, str(_find_backend()))
+sys.path.insert(0, str(_find_backend() / "scripts"))  # popularity.py (PAR-335)
 
 from mtg_analyzer.game.card_registry import card_coverage, is_registered  # noqa: E402
 from mtg_analyzer.parser.oracle import (  # noqa: E402
@@ -76,6 +80,7 @@ from mtg_analyzer.parser.oracle.normalize import normalize  # noqa: E402
 from mtg_analyzer.parser.oracle.segmenter import segment_line  # noqa: E402
 from mtg_analyzer.parser.oracle.spec import ParserProvenance  # noqa: E402
 from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH  # noqa: E402
+from scripts import popularity  # noqa: E402  (backend/scripts; offline EDHREC ranks and weights)
 
 
 # --- shared -----------------------------------------------------------------
@@ -137,6 +142,9 @@ def cmd_rank(args):
     print(f"unresolved accounting: {catalogue.accounting()}")
     print(f"gap catalogue: {len(catalogue.requirements)} cards / {len(catalogue.occurrences)} unresolved occurrences / "
           f"{sum(o.opaque for o in catalogue.occurrences)} opaque")
+    ranks = popularity.load_ranks()
+    open_names = [name for name, covered, unclaimed in rows if not covered and unclaimed]
+    print(f"open cards by EDHREC rank: {popularity.format_histogram(open_names, ranks)}")
     if args.joint:
         ranked, truncated = catalogue.ranking(max_size=args.max_package)
         print("\njoint hypothetical repairs (unique cards; includes complete prerequisite packages):")
@@ -158,6 +166,16 @@ def cmd_rank(args):
             if pattern is None or pattern.search(template):
                 groups.setdefault(template, set()).add(occurrence.card)
     ranked = sorted(groups.items(), key=lambda row: (-len(row[1]), row[0]))
+    if getattr(args, "weighted", False):
+        # PAR-335: weighted whole-card unlock (SOLO cards only) per template.
+        def solo_cards(template):
+            return catalogue.unlocked({template}) if args.by == "span" and not template.startswith('opaque:') else ()
+        scored = [(popularity.weighted(solo_cards(t), ranks), t, names) for t, names in ranked]
+        scored.sort(key=lambda row: (-row[0], row[1]))
+        print(f"\ntop {args.top} unclaimed {args.by} templates (weighted SOLO unlock / SOLO cards / unique cards):")
+        for weight, template, names in scored[:args.top]:
+            print(f"  {weight:8.1f} / {len(solo_cards(template)):5d} / {len(names):5d}  {template}")
+        return
     print(f"\ntop {args.top} unclaimed {args.by} templates (unique cards / SOLO → capability):")
     for template, names in ranked[:args.top]:
         solo = len(catalogue.unlocked({template})) if args.by == "span" and not template.startswith('opaque:') else 0
@@ -193,9 +211,16 @@ def cmd_blocked(args):
         rest = [c for c in unclaimed if not pattern.search(c)]
         (solo if not rest else also).append((name, hits, rest))
 
+    ranks = popularity.load_ranks()
+    by_rank = lambda row: (ranks.get(row[0], float("inf")), row[0])  # noqa: E731  popular first
+    solo.sort(key=by_rank)
+    also.sort(key=by_rank)
+
     print(f"\n/{args.pattern}/ appears in an unclaimed clause of {len(solo) + len(also)} cards")
     print(f"  SOLO BLOCKER on {len(solo)} — a handler for this makes these MODELED")
-    print(f"  also blocked on {len(also)} — these need more than this handler\n")
+    print(f"  also blocked on {len(also)} — these need more than this handler")
+    print(f"  EDHREC buckets SOLO: {popularity.format_histogram([r[0] for r in solo], ranks)}")
+    print(f"  EDHREC buckets also: {popularity.format_histogram([r[0] for r in also], ranks)}\n")
 
     print(f"--- SOLO ({len(solo)}), showing {min(len(solo), args.show)} ---")
     for name, hits, _rest in solo[: args.show]:
@@ -529,6 +554,8 @@ def main() -> None:
     p.add_argument("--by", choices=("span", "line"), default="span",
                    help="group by the minimal blocking sentence (default) or by the whole unclaimed line")
     p.add_argument("--joint", action="store_true", help="rank prerequisite-aware repair packages")
+    p.add_argument("--weighted", action="store_true",
+                   help="rank templates by EDHREC-weighted SOLO unlock (popularity.py) instead of card count")
     p.add_argument("--max-package", type=int, default=4, help="connected-union exploration bound; complete card packages are always retained")
     p.set_defaults(func=cmd_rank)
 

@@ -16,6 +16,11 @@ handlers.
 
 Usage (from backend/, venv active):
   python scripts/coverage_report.py [--top N] [--limit N] [--json OUT] [--no-db]
+
+Popularity (PAR-335): the report also prints how the covered and the open cards
+fall into EDHREC rank buckets (top 500 / 1,000 / 2,000 / 5,000 / rest /
+unranked; ranks read offline from the raw store, weights in `popularity.py`)
+and adds a `rank_buckets` object to the `--json` output.
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts import popularity  # noqa: E402  (backend/scripts; EDHREC rank buckets and weights)
 from mtg_analyzer.game.card_registry import card_coverage, is_authored_card  # noqa: E402
 from mtg_analyzer.parser.oracle import NEVER_SUPPORTED, abstract_clause, parse_oracle  # noqa: E402
 from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH  # noqa: E402
@@ -35,8 +41,11 @@ from mtg_analyzer.services import coverage_db as cov  # noqa: E402
 from mtg_analyzer.services.raw_card_store import RawCardStore  # noqa: E402
 
 
-def measure(cards, cov_db, use_ledger=True):
-    """Return (total, covered, never_supported, template_counter). Reuses ledger rows when fresh."""
+def measure(cards, cov_db, use_ledger=True, status=None):
+    """Return (total, covered, never_supported, template_counter). Reuses ledger rows when fresh.
+
+    `status`, when a dict, is filled with card name -> "covered" / "open" /
+    "never_supported" for the popularity bucket report (PAR-335)."""
     total = covered = never_supported = 0
     template_cards: Counter[str] = Counter()
     reused = parsed = 0
@@ -70,9 +79,15 @@ def measure(cards, cov_db, use_ledger=True):
 
         if coverage == cov.NEVER_SUPPORTED:
             never_supported += 1
+            if status is not None:
+                status[getattr(card, "name", "") or ""] = "never_supported"
         elif is_covered:
             covered += 1
+            if status is not None:
+                status[getattr(card, "name", "") or ""] = "covered"
         else:
+            if status is not None:
+                status[getattr(card, "name", "") or ""] = "open"
             # count each template once per card (dedup) — cards, not clauses
             for template in {abstract_clause(c) for c in unclaimed if c.strip()}:
                 template_cards[template] += 1
@@ -106,7 +121,12 @@ def main() -> None:
         cards = [card for card in cards if getattr(card, "name", None) in legal_names]
 
     cov_db = None if args.no_db else cov.CoverageDatabase(args.coverage_db)
-    total, covered, never_supported, template_cards, reused, parsed = measure(cards, cov_db)
+    status: dict[str, str] = {}
+    total, covered, never_supported, template_cards, reused, parsed = measure(cards, cov_db, status=status)
+    ranks = popularity.load_ranks()
+    rank_buckets = {kind: dict(popularity.bucket_histogram(
+        [name for name, state in status.items() if state == kind], ranks))
+        for kind in ("covered", "open", "never_supported")}
 
     ranked = sorted(template_cards.items(), key=lambda kv: (-kv[1], kv[0]))
     handled = cov_db.handled_templates() if cov_db else {}
@@ -123,6 +143,12 @@ def main() -> None:
           f"(reused {reused} from ledger, parsed {parsed}, "
           f"{never_supported} permanently unsupported)")
     print(f"PARSER_VERSION={cov.PARSER_VERSION}  card_db={args.card_db}")
+    print("\nEDHREC rank buckets (cards; covered share per bucket):")
+    print(f"  {'bucket':<10s}{'covered':>9s}{'open':>9s}{'never':>9s}{'covered %':>11s}")
+    for label in popularity.BUCKET_LABELS:
+        done, todo, never = (rank_buckets[k][label] for k in ("covered", "open", "never_supported"))
+        share = done / (done + todo) if done + todo else 1.0
+        print(f"  {label:<10s}{done:>9d}{todo:>9d}{never:>9d}{share:>11.1%}")
     print(f"\nTop {args.top} backlog templates (cards blocked → template):")
     for template, n in ranked[: args.top]:
         mark = " [handled?]" if template in handled else ""
@@ -131,7 +157,7 @@ def main() -> None:
     if args.json:
         args.json.write_text(json.dumps({
             "total": total, "covered": covered, "never_supported": never_supported,
-            "fraction": fraction, "reused": reused, "parsed": parsed,
+            "fraction": fraction, "reused": reused, "parsed": parsed, "rank_buckets": rank_buckets,
             "backlog": [{"template": t, "cards": n} for t, n in ranked],
         }, indent=2), encoding="utf-8")
         print(f"\nWrote JSON report to {args.json}")

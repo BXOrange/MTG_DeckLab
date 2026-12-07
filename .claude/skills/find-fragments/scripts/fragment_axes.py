@@ -26,6 +26,8 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from mtg_analyzer.parser.oracle import abstract_clause
+from scripts import popularity  # backend/scripts/popularity.py (PAR-335): EDHREC rank weights, offline
 from mtg_analyzer.parser.composition_diagnostics import (
     _ACTIVATED_SPLIT,
     _MODIFIER_AXES,
@@ -295,8 +297,40 @@ def check_complete(assignments: list[dict], remeasure: list[str], open_cards: in
     return problems
 
 
+def package_table(assignments: list[dict], remeasure: list[str], ranks: dict[str, int]) -> list[dict]:
+    """Packages ranked by weighted whole-card unlock per effort (PAR-335).
+
+    `only` = cards whose every open sentence is in the package (the unlock
+    upper bound); `weight` = sum of their popularity weights
+    (`popularity.rank_weight`); `effort` = distinct sentence templates the
+    package needs a handler for (at least 1); `score` = weight / effort.
+    """
+    card_tickets: dict[str, set[str]] = defaultdict(set)
+    templates: dict[str, set[str]] = defaultdict(set)
+    for a in assignments:
+        for ticket in [a["ticket"], *a["also"]]:
+            card_tickets[a["card"]].add(ticket)
+        templates[a["ticket"]].add(abstract_clause(a["clause"] or ""))
+    for name in remeasure:
+        card_tickets[name].add(TICKET_REMEASURE)
+    only_cards: dict[str, list[str]] = defaultdict(list)
+    for name, tickets in card_tickets.items():
+        if len(tickets) == 1:
+            only_cards[next(iter(tickets))].append(name)
+    rows = []
+    for ticket in set().union(*card_tickets.values()):
+        names = only_cards.get(ticket, [])
+        effort = max(len(templates.get(ticket, ())), 1)
+        rows.append({"ticket": ticket, "only": len(names), "effort": effort,
+                     "weight": popularity.weighted(names, ranks),
+                     "score": popularity.package_score(names, ranks, effort),
+                     "histogram": popularity.bucket_histogram(names, ranks)})
+    rows.sort(key=lambda r: (-r["score"], -r["only"], r["ticket"]))
+    return rows
+
+
 def write_axes(assignments: list[dict], remeasure: list[str], totals: dict, out_dir: Path, stem: str,
-               scope: str) -> tuple[Path, Path]:
+               scope: str, ranks: dict[str, int] | None = None) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     jsonl = out_dir / f"{stem}-zuordnung.jsonl"
     with jsonl.open("w", encoding="utf-8") as fh:
@@ -330,6 +364,21 @@ def write_axes(assignments: list[dict], remeasure: list[str], totals: dict, out_
     for ticket in sorted(touched, key=lambda t: (-only[t], t)):
         lines.append(f"| {ticket} | {sentences[ticket]} | {len(touched[ticket])} | {only[ticket]} |")
 
+    if ranks is not None:
+        labels = popularity.BUCKET_LABELS
+        card_names = set(card_tickets)
+        lines += ["", "## Beliebtheit (EDHREC-Rang, PAR-335)", "",
+                  "Gewicht je Karte nach Rang-Bucket (`backend/scripts/popularity.py`): "
+                  + ", ".join(f"{label} = {w:g}" for (_, label, w) in popularity.RANK_BUCKETS)
+                  + f", {popularity.REST_LABEL} = {popularity.REST_WEIGHT:g}, "
+                  f"{popularity.UNRANKED_LABEL} = {popularity.UNRANKED_WEIGHT:g}. "
+                  "`Aufwand` = distinkte Satz-Templates des Pakets; `Score` = Gewicht der `nur`-Karten / Aufwand.", "",
+                  f"Alle offenen Karten: {popularity.format_histogram(card_names, ranks)}", "",
+                  "| Paket | Score | Gewicht | Aufwand | nur | " + " | ".join(labels) + " |",
+                  "| --- | ---: | ---: | ---: | ---: | " + " | ".join("---:" for _ in labels) + " |"]
+        for row in package_table(assignments, remeasure, ranks):
+            lines.append(f"| {row['ticket']} | {row['score']:.1f} | {row['weight']:.1f} | {row['effort']} | "
+                         f"{row['only']} | " + " | ".join(str(row["histogram"][label]) for label in labels) + " |")
     by_class = Counter(a["axis_class"] for a in assignments)
     lines += ["", "## Klassen (Sätze)", ""] + [f"- {n} — {cls}" for cls, n in by_class.most_common()]
 

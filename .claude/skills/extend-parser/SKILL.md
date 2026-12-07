@@ -33,10 +33,12 @@ PROBE=../.claude/skills/extend-parser/scripts/parser_probe.py
   [BACKLOG.md](../../../docs/implementation-state/BACKLOG.md) first.** It decides which
   tickets are eligible and may forbid new effect types or param keys for the time
   being. It overrides the cards-per-effort ranking below.
-- **Rank by popularity, not raw card count (§9 rule 7).** Until PAR-335 adds the
-  weight to the probe, join candidate card names with `edhrec_rank` from the raw
-  store (`inspect-db` skill, `raw-cards`) and prefer clusters with EDHREC top-5,000
-  cards. A template that unlocks 20 unranked cards is worth less than one that
+- **Rank by popularity, not raw card count (§9 rule 7).** The probe reads
+  `edhrec_rank` offline from the raw store: `rank` prints the rank-bucket histogram of
+  the open cards and, with `--weighted`, ranks templates by weighted SOLO unlock;
+  `blocked` prints the buckets of its SOLO and also-blocked cards and lists the most
+  popular cards first. Weights: `backend/scripts/popularity.py`. Prefer clusters with
+  EDHREC top-5,000 cards. A template that unlocks 20 unranked cards is worth less than one that
   unlocks three staples.
 
 ## The loop
@@ -48,6 +50,7 @@ python $PROBE rank --top 40                  # live processing list
 python $PROBE rank --grep 'monstrous'        # ranked, filtered to a family
 python $PROBE rank --by line                 # group by whole unclaimed line (default: --by span)
 python $PROBE rank --joint --top 40          # conjunctive repair packages, unique-card gains
+python $PROBE rank --weighted --top 40       # same templates ranked by EDHREC-weighted SOLO unlock
 ```
 
 `rank --by span` builds a full-pool occurrence graph, retaining card, face,
@@ -75,7 +78,8 @@ python $PROBE blocked '<regex over unclaimed clauses>'
 
 It splits the matching cards into **SOLO** (this is their only unclaimed
 clause → the handler makes them `MODELED`) and **ALSO BLOCKED** (they stay
-`UNMODELED` regardless), prints the other clauses holding the second group
+`UNMODELED` regardless; EDHREC bucket counts for both groups, most popular
+cards first), prints the other clauses holding the second group
 back, and ranks that residue. Typical result: a template ranked at 27 cards is
 a solo blocker on 5. Two lessons fall out of one command — the ranking is an
 upper bound, and the residue ranking usually names the *next* handler, so
@@ -195,6 +199,7 @@ python -m pytest -q                       # whole suite, fast, keep it green
       distinct param keys before and after, with a one-line reason for any
       growth.
 - [ ] **Authoritative measurement**: `python scripts/coverage_report.py --top 40`
+  (also prints covered/open per EDHREC rank bucket)
       (ledger-backed — the probe is not a substitute for this).
 - [ ] **Sync the number in three places**, they drift:
       `docs/implementation-state/PARSER_LONG_TAIL.md`

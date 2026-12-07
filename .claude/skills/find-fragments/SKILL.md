@@ -65,6 +65,10 @@ slots (action, object, scope, duration, quantity, condition, reference, zone)
 and ranks slot *combinations* by open share against a 6000-card modelled
 baseline: `offene-fragmente-<date>-v<N>-slots.md`. It needs the card cache.
 
+`--axes` also prints a one-line rank-bucket histogram of all open cards and, in
+`…-achsen.md`, a "Beliebtheit" table that ranks the packages by weighted whole-card
+unlock per effort (PAR-335); the older `Pakete` table and its columns are unchanged.
+
 `--axes` (module `fragment_axes.py`) assigns every open sentence to exactly one
 work package and writes `…-achsen.md` plus `…-zuordnung.jsonl`. Classes: `BIND`
 (claims with its predecessor), `HEAD` (only the trigger/cost head is missing),
@@ -98,9 +102,12 @@ Draft the plan with the user before filing. File tickets via `ticket-management`
 (terse BACKLOG entries, no narrative). Order by **popularity-weighted** whole-card
 unlocks per effort
 ([§9 rule 7](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)),
-not by raw `nur` / `solo` counts. Until PAR-335 adds the weight to this script, join
-the scan's card names with `edhrec_rank` from the raw store (read-only) and report
-the buckets top 500 / 1,000 / 2,000 / 5,000 / rest / unranked for every candidate.
+not by raw `nur` / `solo` counts. `--axes` prints this ranking itself (see the
+"Beliebtheit" section of `…-achsen.md`): per package the `Score` = weight of the `nur`
+cards / `Aufwand` (distinct sentence templates), plus the bucket counts top 500 / 1,000 /
+2,000 / 5,000 / rest / unranked. Ranks come offline from the raw store; the weight
+formula (32 / 16 / 8 / 4 / 1 for the ranked buckets, 0.5 unranked) and its reason live
+in `backend/scripts/popularity.py`. Unranked cards never crash a report and weigh least.
 The priority directive at the top of `BACKLOG.md` overrides any ranking while it exists.
 
 ## Rules
