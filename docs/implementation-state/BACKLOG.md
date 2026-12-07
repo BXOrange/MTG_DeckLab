@@ -76,19 +76,6 @@ PAR-335 are closed; the §9 rules stay.
 
 ## ENG — Game engine
 
-- **ENG-70 · Closed value vocabularies for categorical spec params (S0b, part 1).** One parser-side module
-  (no `game/` imports) owns the closed vocabularies every categorical param draws from: subtypes per card type
-  (RULE 205.3), card types and supertypes (RULE 205.2, 205.4), colors (RULE 105), RULE 702 keyword slugs,
-  counter kinds, zones (RULE 400.1), player scopes and the `$chosen_*` sentinels. Inflected forms resolve
-  through the vocabulary (Mice → Mouse, Allies → Ally, Oxen → Ox), never by suffix stripping. Inventory the
-  categorical keys first (`subtype`, `subtypes`, `keywords`, `kind`, `colors`, `card_type`, …, including
-  nested `affects.filter` and `creature_filter`). `AbilitySpec.validate()` rejects a value outside its
-  vocabulary (fail-closed). BUG-92 built the subtype half (`parser/oracle/subtype_forms.py`,
-  `AbilitySpec.subtype_violations`, protection qualities included); this ticket generalizes it. Rename the
-  `subtype` key of the condition kinds `control_legendary_subtype`, `subtype_in_graveyard` and
-  `another_subtype_entered_this_turn`, which carry card-type words and are tolerated by kind in
-  `subtype_forms.subtype_value_ok`. Exit: a full-cache invariant test over every MODELED spec; a zero-loss diff
-  apart from withdrawn false claims, each listed.
 - **ENG-71 · Typed parameter frames per effect type (S0b, part 2).** `EffectSpec.params` is an untyped dict
   (v1164: 788 distinct keys on 416 emitted types, 210 keys used by a single card, 573 by a single type);
   `validate()` checks structure and 14 magnitude keys only, and a key the effect does not read is dropped
@@ -99,7 +86,10 @@ PAR-335 are closed; the §9 rules stay.
   roles, largest group first: about 112 keys spell "which player / which object" (`target_kind`,
   `selector`, `referent`, `player`, `subject`, `recipient`, `payer`, `chooser`, `acting`, `whose`, …).
   `validate()` rejects unknown keys and domain violations. A test asserts that every factory reads only
-  declared keys and every declared key is read. Frames are pure data on the parser side. Exit: every type
+  declared keys and every declared key is read. ENG-70 residue: per-key subsets of the 61-word
+  `vocabulary.PLAYER_SCOPES` union, and a counter-valued `kind` under the ambiguous parents `filter`,
+  `power_count`, `toughness_count`, `selector`, `terms`, `options` and `amount_from_count_selector`, which
+  ENG-70 leaves unchecked. Frames are pure data on the parser side. Exit: every type
   framed; the distinct key count per PARSER_VERSION is reported and below the baseline; a zero-loss diff
   apart from withdrawn false claims.
 - **ENG-72 · Structured target frames replace `TargetSpec.kind` strings (S0b, part 3).** v1164 has 1,572
@@ -112,7 +102,8 @@ PAR-335 are closed; the §9 rules stay.
 
   Make the frame (object class / card types, zone, controller or owner scope, qualifiers from the
   ENG-70/71 filter vocabulary) the spec-level representation. `legal_targets` dispatches on structure only,
-  and the parser's `TARGET` grammar emits frames. Old kind strings stay readable through a compatibility map
+  and the parser's `TARGET` grammar emits frames. The placement enumerations `destination`, `rest_destination`, `hit_destination` and
+  `chosen_fate` (zones mixed with verbs, left open by ENG-70) become frame values. Old kind strings stay readable through a compatibility map
   until no spec emits them. Exit: no kind-string branches; the design's S0b exit criterion is met; legal-target
   sets are unchanged on sample boards for every changed spec.
 - **ENG-73 · ISA growth gate and alias consolidation.** Registered effect types grew from 457 (2026-09) to
@@ -201,6 +192,12 @@ order the work. Order follows the priority directive above, and PAR-335 rewrites
   (enemy-colored multicolored). Un-set qualities (Frazzled Editor, Knight of the Kitchen Sink, Louvaq, the
   Aberrant, Proper Laboratory Attire) only if they fall out of a shared predicate. Qualities are values of the
   existing `protections` key; no new key.
+- **PAR-338 · Base P/T and a keyword until end of turn in one trigger.** "~ has base power and toughness N/M
+  until end of turn and gains <keyword> until end of turn" files the keyword with its duration glued on
+  (`pump{keywords: ["first strike until end of turn"]}`), which ENG-70 (v1170) rejects. Battlegate,
+  Nightsky, Shorecrasher and Woodlurker Mimic (EDHREC 26,645–31,043) were withdrawn. Find the claiming row
+  and split the duration off the keyword list with existing keys; Riverfall Mimic is the working sibling to
+  compare against.
 
 Single-axis packages (one missing building block; the rest of the sentence already claims):
 

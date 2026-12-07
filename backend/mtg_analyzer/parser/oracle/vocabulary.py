@@ -2,7 +2,8 @@
 
 BUG-92 built the subtype half (`subtype_forms`); this module generalizes it. One registry maps a categorical param
 **key** to the vocabulary its values must resolve through: card types and supertypes (RULE 205.2, 205.4), colors
-(RULE 105), RULE 702 keyword slugs, zones (RULE 400.1) and the ``$chosen_*`` sentinels. `vocabulary_violations`
+(RULE 105), RULE 702 keyword slugs, zones (RULE 400.1), counter kinds (RULE 122.1; pool-generated), player scopes
+and the ``$chosen_*`` sentinels. `vocabulary_violations`
 walks a spec's params and returns every ``(key, value)`` outside its vocabulary; `AbilitySpec.validate` raises on
 one and the coverage gate leaves the clause unclaimed, so a card is never MODELED through a filter value nothing
 can judge (a captured grammar word, a duration glued onto a keyword, a misspelt type).
@@ -21,8 +22,11 @@ Pure data and string functions: no ``game/`` imports (the parser may not have an
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable, Iterable
 
+from .catalogue.counter_vocabulary import COUNTER_KINDS
+from .catalogue.counters import KEYWORD_COUNTER_KINDS
 from .catalogue.keywords import ALIAS_SLUGS, KEYWORDS, keyword_slug
 from .subtype_forms import VOCABULARY as SUBTYPE_VOCABULARY, protection_quality_ok
 
@@ -84,6 +88,53 @@ EXTRA_KEYWORD_NAMES: frozenset[str] = frozenset({"augment", "unlock"})
 #: RULE 702.14a: landwalk is "<type>walk"; the qualifier words besides a land subtype (a supertype or card type).
 LANDWALK_SUFFIX = "walk"
 LANDWALK_QUALIFIERS: frozenset[str] = frozenset({"nonbasic", "artifact", "legendary", "snow", "basic"})
+#: RULE 122.1: a power/toughness counter is written "+N/+N" (any signed pair; the pool prints +1/+2, -2/-1, ...).
+_PT_COUNTER_RE = re.compile(r"[+-]\d+/[+-]\d+")
+#: "Any kind of counter" as the engine reads it: ``"*"`` (`effect_amounts.ANY_COUNTER_KIND`, `costs.REMOVE_COUNTERS_ANY_KIND`)
+#: and ``"all"`` (the `continuous` counter-replacement scan, "if one or more counters of any kind would be put").
+ANY_COUNTER_KIND_MARKERS: frozenset[str] = frozenset({"*", "all"})
+#: RULE 717.2b: a Class level is a designation stored beside the counters (`game.counter_kinds.COUNTER_DESIGNATIONS`);
+#: `level_counter` names it for "level up" style amounts.
+COUNTER_DESIGNATION_NAMES: frozenset[str] = frozenset({"class_level"})
+#: Bookkeeping counters a hand-authored card keeps on itself that no card prints as a counter (so the pool-derived
+#: list cannot hold them): Frodo, Sauron's Bane's three-stage ability gate (its module documents it as a stage marker).
+ENGINE_BOOKKEEPING_COUNTERS: frozenset[str] = frozenset({"frodo_stage"})
+
+#: Player-scope words (ENG-70, decision c): the one closed union every player/scope-valued param key draws from. Each
+#: key accepts its own subset of these (ENG-71 frames carry the per-key domains); `tests/test_eng70_vocabulary.py`
+#: pins every word to a literal the engine's resolvers read. The union also holds the few non-player words the
+#: shared ``scope`` / ``relation`` keys carry (a spell class, "combat", "more"/"fewer"), since those keys are one
+#: spelling in the specs.
+PLAYER_SCOPES: frozenset[str] = frozenset({
+    # RULE 102: you / your opponents / each player, spelt every way the resolvers read them.
+    "you", "not_you", "opponent", "opponents", "any_opponents", "each_opponent", "each_other_player", "each_player",
+    "players", "player", "target", "target_player", "target_opponent", "target_controller", "any", "all", "self",
+    "controller", "owner", "chooser", "subject", "you_control", "starting_with_you", "active_player",
+    # Event / iteration references.
+    "event_player", "defending", "defending_player", "player_or_planeswalker", "facing", "source_controller",
+    "previous_controller", "previous_target_controller", "iteration_item_controller", "trigger_subject_controller",
+    "enchanted", "host", "chosen", "chosen_player", "attached_permanent", "event_controller",
+    "attacked_by_source_this_turn",
+    # Non-player words of the shared `scope` / `relation` keys.
+    "activation", "keyword_cost", "combat", "turn", "token", "creature", "permanent", "source", "creature_spells",
+    "creature_spells_you_control", "subtype_spells", "subtype_spells_you_control", "instant_sorcery_spells_you_control", "more", "fewer",
+    "all_spells", "artifacts_and_creatures_you_control", "color_spells_you_control",
+    "creature_or_enchantment_spells_you_control", "noncreature_spells_you_control",
+})
+
+#: Effect types whose ``kind`` param names a counter kind.  ``kind`` also names a condition kind or an amount kind in
+#: other nodes, so it is checked by parent path only (the inventory showed 0 non-counter values under these).
+COUNTER_KIND_EFFECT_TYPES: frozenset[str] = frozenset({
+    "add_counters", "add_counters_up_to_capped", "add_player_counters", "remove_counters", "double_counters",
+    "double_counters_on_target", "enters_with_counters_count", "extra_etb_counter", "move_counters",
+    "move_group_counters", "counter_recipients_action", "damage_to_counters", "destroy_remove_counters",
+    "lose_all_player_counters", "transfer_event_counters",
+})
+#: Param keys whose dict (or list of dicts) entries carry a counter ``kind``.
+COUNTER_KIND_PARENT_KEYS: frozenset[str] = frozenset({
+    "extra_counters", "kind_options", "counter_choices_on_return", "typed_entry_counters", "event_counter_gate",
+    "source_counter_reaches",
+})
 _NON_PREFIX = "non"
 _OR_JOIN = "_or_"
 _AND_JOIN = "_and_"
@@ -136,6 +187,25 @@ def zone_ok(value: Any) -> bool:
     return isinstance(value, str) and value.strip().lower() in ZONES
 
 
+def counter_kind_ok(value: Any) -> bool:
+    """RULE 122.1: a counter kind is a pool/CR word, a signed P/T pair, a keyword counter (RULE 122.1b), an any-kind
+    marker or a Class designation; never repaired (no plural stripping, no case folding beyond lower-casing)."""
+    if isinstance(value, (bool, int, float)):  # a flag or a count riding the same key (``mana_per_source_counter: 1``)
+        return True
+    if not isinstance(value, str):
+        return False
+    lowered = value.strip().lower()
+    return (
+        lowered in COUNTER_KINDS or lowered in KEYWORD_COUNTER_KINDS or lowered in ANY_COUNTER_KIND_MARKERS
+        or lowered in COUNTER_DESIGNATION_NAMES or lowered in ENGINE_BOOKKEEPING_COUNTERS or _PT_COUNTER_RE.fullmatch(lowered) is not None
+    )
+
+
+def player_scope_ok(value: Any) -> bool:
+    """A scope word from the union; a bare bool is the key used as a flag (``players: True``), not a scope value."""
+    return isinstance(value, bool) or (isinstance(value, str) and value in PLAYER_SCOPES)
+
+
 def keyword_slug_ok(value: Any) -> bool:
     """RULE 702: a keyword name in any spelling the specs carry ("first_strike", "First Strike", "first-strike") is a
     catalogue slug or alias, an engine flag, a ``<type>walk`` landwalk, a "protection from <quality>" the engine can
@@ -185,7 +255,23 @@ ZONE_KEYS: frozenset[str] = frozenset({
     "grant_zone", "previous_zone",
 })
 
+#: Keys whose string values are counter kinds in every context (inventory: 0 values outside the vocabulary).
+COUNTER_KEYS: frozenset[str] = frozenset({
+    "counter", "counter_kind", "has_counter_kind", "without_counter_kind", "level_counter", "max_mana_value_counter",
+    "enters_with_counter", "requires_counter", "amount_per_counter", "counter_for_phased", "counter_on_regeneration",
+    "remove_counter_kind_for_x", "mana_per_source_counter", "counter_placed_by_you_this_turn",
+    "per_recipient_controller_counter",
+})
+#: Player-scope keys (union vocabulary; per-key subsets are ENG-71).
+PLAYER_SCOPE_KEYS: frozenset[str] = frozenset({
+    "controller", "scope", "owner", "players", "player_selector", "chooser", "payer", "acting", "player_role",
+    "caster_relation", "recipient_relation", "whose", "owners", "per_player", "defender_scope", "group_player",
+    "selector_player", "pool_player_selector", "separator", "divider", "creators", "digger", "relation", "holder", "as",
+})
+
 KEY_CHECKS: dict[str, Callable[[Any], bool]] = {
+    **{key: counter_kind_ok for key in COUNTER_KEYS},
+    **{key: player_scope_ok for key in PLAYER_SCOPE_KEYS},
     **{key: card_type_ok for key in CARD_TYPE_KEYS},
     **{key: type_line_word_ok for key in TYPE_LINE_KEYS - CARD_TYPE_KEYS},
     **{key: color_ok for key in COLOR_KEYS},
@@ -198,6 +284,10 @@ def _entries(value: Any) -> Iterable[Any]:
     return value if isinstance(value, (list, tuple, set, frozenset)) else [value]
 
 
+def _counter_kind_violations(kind: Any) -> list[tuple[str, Any]]:
+    return [("kind", entry) for entry in _entries(kind) if isinstance(entry, str) and not counter_kind_ok(entry)]
+
+
 def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
     """Every ``(key, value)`` under ``node`` whose key is registered in `KEY_CHECKS` and whose value is outside its
     vocabulary, plus every ``$chosen_*`` string that is no registered sentinel."""
@@ -206,6 +296,12 @@ def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
     def walk(item: Any) -> None:
         if isinstance(item, dict):
             for key, value in item.items():
+                if key in COUNTER_KIND_PARENT_KEYS:
+                    for entry in _entries(value):
+                        if isinstance(entry, dict):
+                            found.extend(_counter_kind_violations(entry.get("kind")))
+                elif key == "type" and isinstance(value, str) and value in COUNTER_KIND_EFFECT_TYPES and isinstance(item.get("params"), dict):
+                    found.extend(_counter_kind_violations(item["params"].get("kind")))
                 check = KEY_CHECKS.get(key) if isinstance(key, str) else None
                 if check is None:
                     walk(value)
@@ -224,6 +320,8 @@ def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
             if item.startswith(CHOSEN_PREFIX) and item not in CHOSEN_SENTINELS:
                 found.append((CHOSEN_PREFIX, item))
         elif hasattr(item, "params") and hasattr(item, "type"):
+            if isinstance(item.type, str) and item.type in COUNTER_KIND_EFFECT_TYPES:
+                found.extend(_counter_kind_violations(item.params.get("kind")))
             walk(item.params)
             walk(getattr(item, "condition", None))
 

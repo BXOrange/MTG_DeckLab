@@ -118,3 +118,89 @@ def test_every_modeled_spec_uses_vocabulary_values(full_cache_parse):
         if nodes_bad:
             offenders[printed.name] = nodes_bad[:3]
     assert not offenders, offenders
+
+
+# --- milestone 3b: counter kinds and player scopes -----------------------------------------------------------------------
+
+@pytest.mark.parametrize("key,value", [
+    ("counter", "charge"), ("counter", "+1/+1"), ("counter", "*"), ("counter_kind", "all"), ("counter_kind", "loyalty"),
+    ("counter", "first strike"), ("counter", "-2/-1"), ("has_counter_kind", "lore"), ("level_counter", "class_level"),
+    ("without_counter_kind", "stun"), ("counter", "Flying"),
+])
+def test_counter_kind_values_pass(key, value):
+    assert vocab.vocabulary_violations({key: value}) == []
+
+
+@pytest.mark.parametrize("key,value", [
+    ("counter", "that"), ("counter", "each"), ("counter_kind", "target"), ("counter", "+1/+1s"), ("counter", "chargee"),
+    ("has_counter_kind", "counters"),
+])
+def test_counter_kind_values_outside_the_vocabulary_are_violations(key, value):
+    assert vocab.vocabulary_violations({key: value}) == [(key, value)]
+
+
+def test_kind_is_a_counter_kind_only_under_a_counter_parent():
+    from mtg_analyzer.parser.oracle.spec import EffectSpec
+
+    assert vocab.vocabulary_violations(EffectSpec("add_counters", {"kind": "charge", "amount": 1})) == []
+    assert vocab.vocabulary_violations(EffectSpec("add_counters", {"kind": "that"})) == [("kind", "that")]
+    assert vocab.vocabulary_violations({"type": "remove_counters", "params": {"kind": "each"}}) == [("kind", "each")]
+    # A condition or amount `kind` is not a counter and is not judged here.
+    assert vocab.vocabulary_violations({"kind": "control_count"}) == []
+    assert vocab.vocabulary_violations(EffectSpec("pump", {"kind": "control_count"})) == []
+    assert vocab.vocabulary_violations({"extra_counters": [{"kind": "finality"}, {"kind": "zzz"}]}) == [("kind", "zzz")]
+    assert vocab.vocabulary_violations({"kind_options": [{"kind": "trample"}]}) == []
+
+
+def test_counter_vocabulary_is_regenerated_from_the_pool():
+    from mtg_analyzer.parser.oracle.catalogue.counter_vocabulary import COUNTER_KINDS
+
+    assert {"+1/+1", "-1/-1", "loyalty", "lore", "charge", "stun", "shield", "finality", "poison"} <= COUNTER_KINDS
+    assert not COUNTER_KINDS & {"that", "each", "target", "a", "as", "get", "control"}
+    assert all(kind == kind.lower() for kind in COUNTER_KINDS)
+
+
+def test_counter_kind_special_values_are_literals_the_engine_reads():
+    sources = "\n".join(path.read_text(encoding="utf-8") for path in GAME_DIR.rglob("*.py") if "card_catalogue" not in path.parts)
+    models = "\n".join(path.read_text(encoding="utf-8") for path in (GAME_DIR.parent / "models").rglob("*.py"))
+    assert 'ANY_COUNTER_KIND = "*"' in sources and 'REMOVE_COUNTERS_ANY_KIND = "*"' in sources
+    assert '(kind, "all")' in sources  # continuous.py: the counter-replacement scan
+    assert "COUNTER_DESIGNATIONS = frozenset({'class_level'})" in sources
+    assert "class_level" in models
+
+
+def test_every_player_scope_word_is_a_literal_the_engine_resolvers_read():
+    sources = [path.read_text(encoding="utf-8") for path in GAME_DIR.rglob("*.py") if "card_catalogue" not in path.parts]
+    dead = [
+        word for word in sorted(vocab.PLAYER_SCOPES)
+        if not any(f'"{word}"' in text or f"'{word}'" in text for text in sources)
+    ]
+    assert not dead, dead
+
+
+def test_player_scope_values_outside_the_union_are_violations():
+    assert vocab.vocabulary_violations({"scope": "each_opponent", "controller": "you", "players": ["opponents"]}) == []
+    assert vocab.vocabulary_violations({"controller": "they"}) == [("controller", "they")]
+    assert vocab.vocabulary_violations({"scope": "that player"})
+
+
+def test_a_flag_or_count_riding_a_scope_or_counter_key_is_not_a_value():
+    assert vocab.vocabulary_violations({"players": True, "owners": False, "mana_per_source_counter": 1}) == []
+
+
+@pytest.mark.full_cache
+def test_counter_vocabulary_module_is_in_sync_with_its_generator(full_cache_parse):
+    import importlib.util
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "build_counter_vocabulary.py"
+    spec = importlib.util.spec_from_file_location("build_counter_vocabulary", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    from mtg_analyzer.parser.oracle.catalogue.counter_vocabulary import COUNTER_KINDS
+
+    kinds = {
+        kind for card in full_cache_parse.cards
+        for kind in module._COUNTER_RE.findall(str(card.oracle_text or "").lower())
+        if kind not in module.GRAMMAR_STOPLIST and not module._VARIABLE_PT_RE.fullmatch(kind)
+    }
+    assert kinds <= COUNTER_KINDS, sorted(kinds - COUNTER_KINDS)

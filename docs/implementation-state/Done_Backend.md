@@ -6292,6 +6292,39 @@ The look count also accepts an `effect_amounts` operand measured at resolution.
   `game/targeting.py`, `services/token_database.py`. Tests: `tests/test_bug92_subtype_values.py` (one executed
   card per class; the full-cache invariant `test_every_modeled_spec_names_only_real_subtypes`).
 
+### Closed value vocabularies for categorical params (ENG-70, S0b part 1, PARSER_VERSION 1170–1172)
+
+- **What:** every categorical spec param now draws from a closed vocabulary (§9 rule 3), generalizing BUG-92's
+  subtype check. An inventory walked every MODELED spec over the full cache (395 string-valued keys) and classified
+  each key. `parser/oracle/vocabulary.py` (no `game/` imports) owns the registry `KEY_CHECKS` (97 keys): card
+  types (RULE 205.2a), supertypes (205.4a, plus the Un-set `host`), colors (105.1–105.2), RULE 702 keyword slugs
+  (catalogue slugs and aliases, landwalk, parameterised keywords, protection qualities, and the engine flags
+  `ENGINE_FLAG_SLUGS` pinned by a test to literals in `game/`), zones (400.1), the `$chosen_*` sentinels (legal
+  only under a key of their own family), counter kinds (RULE 122.1: a pool-generated `catalogue/counter_vocabulary.py`
+  from `scripts/build_counter_vocabulary.py` with its grammar stoplist, signed P/T pairs, keyword counters, the
+  any-kind markers; the polymorphic `kind` is judged only under a counter parent) and player scopes (one closed
+  61-word union `PLAYER_SCOPES` over 25 keys, pinned to engine literals). `AbilitySpec.vocabulary_violations()`
+  feeds `validate()` (raises) and the gate (the clause stays unclaimed). The condition kinds
+  `control_legendary_subtype`, `subtype_in_graveyard` and `another_subtype_entered_this_turn` read type-line words
+  from the existing `types` list instead of a card-type-valued `subtype` (no persisted spec carries params, so no
+  alias), and `SUBTYPE_PARAM_KEYS` gained 14 keys. Hand-authored fixes surfaced by the check: Dragon's Prey
+  (`subtype` instead of `card_type`), Curse of the Fire Penguin (Un-set subtype `penguin` accepted like `host`).
+- **Why:** a filter value nothing can judge binds and does nothing. Values resolve through a vocabulary or fail
+  closed; the only morphology is a named grammar form (a `non` prefix, an `_or_` join, `<type>walk`) whose every
+  part is looked up. Open-by-design keys (names, free text, costs, amounts, selectors, engine-reference role words)
+  are listed as not categorical in the module docstring; placement enumerations (`destination`, `chosen_fate`)
+  mix zones with verbs and go to ENG-72's frames; per-key player-scope subsets are value domains for ENG-71.
+- **Withdrawn false claims (4):** Battlegate, Nightsky, Shorecrasher and Woodlurker Mimic ("gains first strike until
+  end of turn" was filed as the keyword `first strike until end of turn`), routed to PAR-338. Coverage 27,719 →
+  27,715 / 35,444, Commander-legal 27,161 → 27,157 / 32,595; zero-loss otherwise (full-pool diff per milestone).
+- **Model counts (v1169 → v1172):** 808 effect types, 1,081 handler rows and 788 distinct param keys, all unchanged
+  (one key renamed onto the existing `types`).
+- **Files:** `parser/oracle/vocabulary.py`, `parser/oracle/catalogue/counter_vocabulary.py` (generated),
+  `scripts/build_counter_vocabulary.py`, `parser/oracle/subtype_forms.py`, `parser/oracle/spec.py`,
+  `parser/oracle/gate.py`, `catalogue/keywords.py` (`ALIAS_SLUGS`), the condition rows and readers
+  (`game/static_conditions.py`, `game/effect_conditions.py`). Tests: `tests/test_eng70_vocabulary.py` (full-cache
+  `test_every_modeled_spec_uses_vocabulary_values`, generator sync).
+
 ### The atom inventory (ENG-34, `14_` S0)
 
 - **What:** `game/isa.py` — a CR-derived instruction set (**106** operations:
