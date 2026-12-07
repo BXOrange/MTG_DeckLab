@@ -1,6 +1,6 @@
 # Singleton queue
 
-**Re-sorted by EDHREC rank on 2026-12-07 (PAR-335, PARSER_VERSION 1175).** 644 verified rows (104 in the EDHREC top 5,000), 26 rows awaiting shape verification, 1020 package-residue rows awaiting routing. Rows are cards or card groups sharing one row; the rank is the best EDHREC rank among the cards of the row (`edhrec_rank` from the raw store; – = unranked). Counts are rows, not a distinct-card coverage count.
+**Re-sorted by EDHREC rank on 2026-12-07 (PAR-335, PARSER_VERSION 1175).** 644 verified rows (104 in the EDHREC top 5,000), 26 rows awaiting shape verification, 1,019 package-residue rows awaiting routing. Rows are cards or card groups sharing one row; the rank is the best EDHREC rank among the cards of the row (`edhrec_rank` from the raw store; – = unranked). Counts are rows, not a distinct-card coverage count.
 
 ## Admission rule
 
@@ -692,7 +692,7 @@ Commander Cube saved-deck audit of 2026-11-12: newly found gaps taken in as requ
 
 ## Package residue awaiting routing (not single-card shapes)
 
-Cards that were left open on exactly one or two packages when a family ticket closed (full-pool scans at the versions in *Source*). No clause template is shared by 3 or more of them, but that is a package statement, not the per-card `blocked` check above, so they are not queue entries. Do not hand-author from this list; each card is routed back to a family ticket by the next `find_fragments.py --all-cards --axes` assignment (PAR-335 refresh), after which the rows here are deleted.
+Cards that were left open on exactly one or two packages when a family ticket closed (full-pool scans at the versions in *Source*). No clause template is shared by 3 or more of them, but that is a package statement, not the per-card `blocked` check above, so they are not queue entries; do not hand-author from this list. Routing (PAR-335, scan of PARSER_VERSION 1175): 1,019 of the 1,020 rows (115 in the EDHREC top 5,000) lie in packages that no open family ticket names, because their tickets (PAR-293 – PAR-299) are closed: `P2 P/T und Keyword-Vergabe` 240, `P2 Ersatzeffekte` 177, `P2 Friedhof` 134, `P2 Schaden` 132, `P2 Spielsteine` 109, `P2 Zauber-Erlaubnis und Alternativkosten` 90, `P2 Zonenwechsel` 69, `P2 Charakteristik` 58, `P1-D Trigger-/Kostenköpfe` 44, `P2 Kopie` 13, and 6 others. They wait for an owner decision on new family tickets; the rows are deleted from here once their package has a ticket (the assignment report `offene-fragmente-*-vollpool-zuordnung.jsonl` lists every card with its package). The one row in an open package (Mjölnir, Hammer of Thor, `P2 Anlegen`) went to PAR-304.
 
 | Rank | Card | Open sentence(s) | Source |
 | ---: | --- | --- | --- |
@@ -774,7 +774,6 @@ Cards that were left open on exactly one or two packages when a family ticket cl
 | 3,811 | The Ten Rings | `at the beginning of your end step, if you have fewer than 10 cards in hand, draw cards equal to the difference.` | PAR-293 v1101 |
 | 3,825 | Court of Ardenvale | `if you're the monarch, return that permanent card to the battlefield instead.` | PAR-294 v1110 |
 | 3,855 | The Necrobloom | `land cards in your graveyard have dredge 2.` | PAR-295 v1118 |
-| 3,871 | Mjölnir, Hammer of Thor | `double all damage equipped creature would deal.` | PAR-294 v1110 |
 | 3,927 | Hunting Velociraptor | `dinosaur spells you cast have prowl {2}{r}.` | PAR-293 v1101 |
 | 4,074 | Dion, Bahamut's Dominant // Bahamut, Warden of Light | `during your turn, ~ and other knights you control have flying.` | PAR-293 v1101 |
 | 4,148 | Horizon Stone | `if you would lose unspent mana, that mana becomes colorless instead.` | PAR-294 v1110 |

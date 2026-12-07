@@ -210,7 +210,7 @@ reserved for parser provenance and must remain an exact source clause.
 ## 5. The `EffectSpec` whitelist
 
 `EffectSpec(type, params)` — `type` must be a name `EffectRegistry` knows
-(`game/effects/core.py`, bottom half). This is the full list today:
+(`game/effects/core.py`, bottom half). The table below is the common core, for authoring. The **complete** list (every registered type with its ISA class and allowed param keys) is generated: [EFFECT_TYPES.md](EFFECT_TYPES.md), rewritten by `python backend/scripts/effect_type_reference.py` (a test fails when it is stale).
 
 | `type` | Key `params` | Notes |
 |---|---|---|

@@ -132,7 +132,7 @@ def main() -> None:
     handled = cov_db.handled_templates() if cov_db else {}
     fraction = (covered / total) if total else 1.0
 
-    if cov_db:
+    if cov_db and total:  # an empty (wiped) card cache must not write a 0/0 snapshot
         cov_db.record_snapshot(
             total, covered, ranked[: args.top],
             scope="commander" if args.commander_legal_only else "cache",

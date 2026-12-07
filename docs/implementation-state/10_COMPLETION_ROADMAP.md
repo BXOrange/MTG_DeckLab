@@ -5,12 +5,13 @@ The single, dependency-ordered plan for finishing the implementation. It
 here is a ticket id in [`BACKLOG.md`](BACKLOG.md) — read that file for what
 the work actually is.
 
-Last re-evaluated against the code: **2026-09-15**.
+Last re-evaluated against the code: **2026-12-07** (PARSER_VERSION 1175, PAR-335).
 
-> **Stale, superseded for ordering (2026-12-07).** The priority directive at the
-> top of [`BACKLOG.md`](BACKLOG.md) sets the current work order: correctness and
-> the IR metamodel (S0b) before coverage, and coverage by popularity. The figures
-> below (45 %, v393) are historical; the refresh of this file is part of PAR-335.
+> **Ordering (2026-12-07).** The priority directive at the top of
+> [`BACKLOG.md`](BACKLOG.md) sets the current work order: correctness and the
+> IR metamodel (S0b) before coverage, and coverage by popularity (EDHREC rank
+> buckets, weights in `backend/scripts/popularity.py`). This file sequences the
+> long-lived tracks; it does not order tickets inside the parser program.
 
 ## Live sources this reconciles
 
@@ -28,7 +29,8 @@ Last re-evaluated against the code: **2026-09-15**.
 
 ## Where we are
 
-The **rules engine is built and green** (>8000 backend tests):
+The **rules engine is built and green** (29,889 backend tests passed, 14 skipped, in the
+`--full-cache` run at PARSER_VERSION 1175):
 the full turn/stack/priority/SBA loop, London mulligan, targeting, the whole
 mana model (including RULE 605.3a spend restrictions and triggered mana
 abilities), the RULE 613 layer system, the complete RULE 508/509 combat
@@ -50,9 +52,12 @@ seat-filling bots that act only through the client surface.
 yet fully become behaviour.** A spell or ability does something only if its
 card is hand-authored in `game/card_catalogue/` **or** the oracle-text
 parser recognizes every one of its clauses as `MODELED` (fail-closed —
-never half-resolved). That is **45.03% of the Oracle universe — 15,675 of
-34,811 cards, PARSER_VERSION 393** (Commander-legal: 15,056 / 31,830 = 47.3%).
-Re-measure with `scripts/coverage_report.py` before trusting the figure.
+never half-resolved). That is **78.2% of the Oracle universe: 27,714 of 35,444
+cards, PARSER_VERSION 1175** (Commander-legal: 27,156 / 32,595 = 83.3%), and by
+popularity **99.4%** of the EDHREC top 500, 96.4% of the top 1,000, 89.4% of the top
+2,000 and 83.3% of the top 5,000 (`scripts/coverage_report.py`; current state and
+open-card scan in [`PARSER_LONG_TAIL.md`](PARSER_LONG_TAIL.md)). Re-measure before
+trusting the figure.
 
 Everything else open is narrow, additive, and independent of that: two card
 types, a set of named mechanics with no primitive yet, engine rough edges,
@@ -112,19 +117,17 @@ two ways, in this order of preference:
 1. **Named parser gaps** — the open `PAR` tickets, each a concrete
    recognition shape blocking an identified cluster.
 2. **Mechanics with no engine primitive at all** — the `MEC` tickets.
-   [MEC-11] (the Enrage trigger condition, ~24 cards) is now both the
-   cheapest and the highest-yield, Fight (RULE 701.14), then
-   Monstrosity/Adapt/Goad (RULE 701.37/701.46/701.15) and then the general
-   RULE 613.6/611 condition-and-duration machinery having shipped.
+   Only a primitive verified absent (grep first) is a `MEC` ticket; the rest is parser work.
    Size a candidate against the real cache before trusting its ticket's
    own estimate — MEC-2's "~63 cards", MEC-3's "one blocked real card" and
    MEC-12(a)'s "one card" were all wrong, in both directions
    (`engine_bench.py cards '<mechanic>'`).
-3. **The indefinite tail** — [PAR-12], whose method, recurring lessons and
+3. **The indefinite tail** — the family tickets of the completeness rule in `BACKLOG.md`, whose method, recurring lessons and
    worked samples live in [`PARSER_LONG_TAIL.md`](PARSER_LONG_TAIL.md).
 
-Rank candidates with `processing_list.coverage_over_cards()` rather than by
-intuition, and bump `PARSER_VERSION` in the same session you add a handler.
+Rank candidates by popularity-weighted whole-card unlock per effort
+(`find_fragments.py --axes`, `parser_probe.py rank --weighted`) rather than by
+intuition or raw card counts, and bump `PARSER_VERSION` in the same session you add a handler.
 
 **Unblocks:** everything meant by "most decks are playable".
 
@@ -141,7 +144,7 @@ intuition, and bump `PARSER_VERSION` in the same session you add a handler.
 - **Open:** nothing structural — no card type is left to model, and the
   `TYP` category is retired. The residue moved to the sections it actually
   belongs to: card *text* on the new pools is parser work ([PAR-13] dungeon
-  rooms + plane/scheme bodies, an enumerable corner of [PAR-12]'s tail),
+  rooms + plane/scheme bodies, an enumerable corner of the parser tail),
   and *reaching* the RULE 9 variants at all is a lobby gap ([PLR-13] — the
   engine takes a `game_format`, no UI passes one). The RULE 809/810/811
   **team** variants are likewise a seats-and-turn-loop project, [PLR-14],
