@@ -579,6 +579,9 @@ _ALIASES: dict[str, str] = {
     "friends_forever": "partner",
 }
 
+#: The alias slugs themselves (public view of `_ALIASES`, for `vocabulary.keyword_slug_ok`).
+ALIAS_SLUGS: frozenset[str] = frozenset(_ALIASES)
+
 #: The alias slugs' own display spellings (lowercase, matching how they
 #: appear in real oracle text — ``"multikicker"`` -> ``"multikicker"``,
 #: ``"partner_with"`` -> ``"partner with"``), longest first. Consumed by
@@ -966,7 +969,7 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
         try:
             specs.append(spec.validate())
         except SpecValidationError:
-            if not spec.subtype_violations():
+            if not spec.vocabulary_violations():
                 raise
             # BUG-92: "protection from <a quality nothing judges>" is kept so the coverage gate can leave the line
             # unclaimed (`gate.spec_subtype_violations`) instead of crashing the parse.

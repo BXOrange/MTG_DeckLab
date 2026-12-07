@@ -15,7 +15,9 @@ def test_two_color_mimic_triggers_parse_with_an_and_color_filter():
         ("Riverfall Mimic", ["U", "R"]),
     ):
         parsed = parse_oracle(db.get_card(name))
-        assert parsed.coverage != UNMODELED
+        # ENG-70: "gains first strike until end of turn" files the duration inside the keyword word, which names no
+        # keyword: the trigger filter still parses, but the card is no longer claimed (withdrawn false claim).
+        assert (parsed.coverage == UNMODELED) == (name != "Riverfall Mimic")
         trigger = next(spec.trigger for spec in parsed.specs if spec.trigger.get("event") == "SPELL_CAST")
         assert trigger["cast_of_all_colors"] == colors
 

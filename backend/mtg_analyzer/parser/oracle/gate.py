@@ -89,7 +89,7 @@ _ATTACH_KEYWORDS = frozenset({"equip", "fortify", "reconfigure"})
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1169"
+PARSER_VERSION = "1170"
 
 
 def parser_source_hash() -> str:
@@ -1647,8 +1647,9 @@ def _referent_bounds_announceable_ok(spec: AbilitySpec) -> bool:
 
 
 def spec_subtype_violations(spec: AbilitySpec) -> list:
-    """BUG-92: the impossible subtype values of ``spec`` (see `AbilitySpec.subtype_violations`); empty when sound."""
-    return spec.subtype_violations()
+    """BUG-92 / ENG-70: the categorical values of ``spec`` outside their closed vocabularies (subtypes first, then
+    card types, colors, keywords, zones, sentinels; see `AbilitySpec.vocabulary_violations`); empty when sound."""
+    return spec.vocabulary_violations()
 
 
 def _sacrificed_mv_filter_ok(spec: AbilitySpec) -> bool:

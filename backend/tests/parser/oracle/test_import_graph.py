@@ -27,6 +27,8 @@ _ALLOWED_FUNCTION_SCOPED: dict[tuple[str, str], str] = {
     # BUG-92: `AbilitySpec.validate` checks subtype values against the generated vocabulary, which lives in the
     # `catalogue` package, whose `__init__` imports `keywords`, which imports `spec`.
     ("spec", "subtype_forms"): "validate() needs the subtype vocabulary that sits above spec in the import graph",
+    # ENG-70: the same shape for the closed vocabularies of the other categorical params (keywords come from `catalogue`).
+    ("spec", "vocabulary"): "validate() needs the closed value vocabularies that sit above spec in the import graph",
 }
 _ALLOWED_PRIVATE: dict[tuple[str, str, str], str] = {}
 

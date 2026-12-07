@@ -941,9 +941,9 @@ class AbilitySpec:
         if not isinstance(self.rebound, bool):
             raise SpecValidationError("'rebound' must be a bool")
 
-        violations = self.subtype_violations()
+        violations = self.vocabulary_violations()
         if violations:
-            raise SpecValidationError(f"subtype value outside the subtype vocabulary: {violations[:3]!r}")
+            raise SpecValidationError(f"categorical value outside its closed vocabulary: {violations[:3]!r}")
 
         if self.ability_kind == "triggered":
             if not self.trigger or "event" not in self.trigger:
@@ -968,6 +968,17 @@ class AbilitySpec:
         nodes = [self.effects, self.modes, self.trigger, self.cost, self.target, self.additional_cost, self.keyword]
         # A protection quality is a creature-type word too ("protection from Elves"), so it shares the check.
         return impossible_subtype_values(nodes) + impossible_protection_qualities(nodes, self.keyword)
+
+    def vocabulary_violations(self) -> list[tuple[str, Any]]:
+        """ENG-70 (§9 rule 3): `subtype_violations` plus every other categorical param (card types, colors, keywords,
+        zones, `$chosen_*` sentinels) whose value is outside its closed vocabulary (`vocabulary.KEY_CHECKS`).
+
+        The one fail-closed check `validate` raises on and the coverage gate (`gate.spec_subtype_violations`) leaves
+        the clause unclaimed for."""
+        from .vocabulary import vocabulary_violations  # function-scoped, as `subtype_violations`
+
+        nodes = [self.effects, self.modes, self.trigger, self.cost, self.target, self.additional_cost, self.keyword]
+        return self.subtype_violations() + vocabulary_violations(nodes)
 
     def _validate_modes(self) -> None:
         """Structural check for a modal ``modes`` block (RULE 700.2).

@@ -20,7 +20,7 @@ def _dragon_s_prey() -> list[AbilitySpec]:
             "static",
             [EffectSpec("cost_reduction", {
                 "affects": "self", "generic": 2, "increase": True,
-                "reduce_if_targets": {"card_type": "dragon"},
+                "reduce_if_targets": {"subtype": "dragon"},
             })],
         ),
         AbilitySpec("spell_effect", [EffectSpec("destroy", {"target_kind": "creature"})]),
