@@ -31,6 +31,8 @@ _ALLOWED_FUNCTION_SCOPED: dict[tuple[str, str], str] = {
     ("spec", "vocabulary"): "validate() needs the closed value vocabularies that sit above spec in the import graph",
     # ENG-72 M3: the same shape for a target frame in a kind slot (the frames import the union vocabulary from spec).
     ("spec", "target_frames"): "validate() checks target frames, which import the union vocabulary that lives in spec",
+    # ENG-74 M1: the satisfiability check reads the target frames and the vocabularies, all of which sit above spec.
+    ("spec", "satisfiability"): "validate() judges filters and frames, which sit above spec in the import graph",
 }
 _ALLOWED_PRIVATE: dict[tuple[str, str, str], str] = {}
 

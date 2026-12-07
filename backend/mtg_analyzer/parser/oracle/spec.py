@@ -973,7 +973,8 @@ class AbilitySpec:
     def vocabulary_violations(self) -> list[tuple[str, Any]]:
         """ENG-70 (§9 rule 3): `subtype_violations` plus every other categorical param (card types, colors, keywords,
         zones, `$chosen_*` sentinels) whose value is outside its closed vocabulary (`vocabulary.KEY_CHECKS`), plus
-        (ENG-71, §9 rule 2) every effect param outside its type's frame (`frame_check.frame_violations`).
+        (ENG-71, §9 rule 2) every effect param outside its type's frame (`frame_check.frame_violations`), plus
+        (ENG-74 M1, §9 rule 6) every filter or target frame no object can satisfy (`satisfiability.unsatisfiable`).
 
         The one fail-closed check `validate` raises on and the coverage gate (`gate.spec_subtype_violations`) leaves
         the clause unclaimed for."""
@@ -987,7 +988,11 @@ class AbilitySpec:
             from .target_frames import slot_violations  # function-scoped: target_frames sits above spec in the import graph
 
             frames += slot_violations(nodes)
-        return self.subtype_violations() + vocabulary_violations(nodes) + frames
+        # ENG-74 M1 (§9 rule 6): a filter or target frame whose words cannot hold of one object together matches nothing.
+        from .satisfiability import unsatisfiable  # function-scoped: it reads the vocabularies and `target_frames`
+
+        impossible = [("unsatisfiable", f"{found.where}: {found.reason}") for found in unsatisfiable(nodes)]
+        return self.subtype_violations() + vocabulary_violations(nodes) + frames + impossible
 
     def _validate_modes(self) -> None:
         """Structural check for a modal ``modes`` block (RULE 700.2).

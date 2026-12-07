@@ -23,7 +23,7 @@ Pure data and string functions: no ``game/`` imports (the parser may not have an
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Optional
 
 from .catalogue.counter_vocabulary import COUNTER_KINDS
 from .catalogue.counters import KEYWORD_COUNTER_KINDS
@@ -31,6 +31,7 @@ from .catalogue.keywords import ALIAS_SLUGS, KEYWORDS, keyword_slug
 from .placements import PLACEMENT_KEY_WORDS, PLACEMENT_KEYS
 from .subtype_forms import VOCABULARY as SUBTYPE_VOCABULARY, protection_quality_ok
 from .target_slots import KIND_SLOT_KEYS, NESTED_KIND_SLOTS
+from .type_key_words import TYPE_KEY_WORDS
 
 #: RULE 205.2a: every card type.
 CARD_TYPES: frozenset[str] = frozenset({
@@ -402,20 +403,34 @@ def _entry_kind_violations(effect_type: str, params: dict[str, Any]) -> list[tup
     ]
 
 
+def _pair_violation(context: Optional[str], key: str, entry: Any) -> bool:
+    """ENG-74 M1: whether ``entry`` is outside the words the ``(context, key)`` pair carries (`type_key_words`); a pair
+    with no row is judged by the key's own check alone."""
+    words = TYPE_KEY_WORDS.get((context, key)) if context is not None else None
+    if words is None or not isinstance(entry, str):
+        return False
+    return (keyword_slug(entry.strip().lower()) if key in KEYWORD_KEYS else entry) not in words
+
+
 def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
     """Every ``(key, value)`` under ``node`` whose key is registered in `KEY_CHECKS` and whose value is outside its
-    vocabulary, plus every ``$chosen_*`` string that is no registered sentinel."""
+    vocabulary, plus every ``$chosen_*`` string that is no registered sentinel, plus (ENG-74 M1) every value outside the
+    narrower words its ``(effect type or parent param, key)`` pair carries (`type_key_words.TYPE_KEY_WORDS`)."""
     found: list[tuple[str, Any]] = []
 
-    def walk(item: Any) -> None:
+    def walk(item: Any, context: Optional[str] = None) -> None:
         if isinstance(item, dict):
             if COUNTER_AMOUNT_MARKER in item:
                 found.extend(_counter_kind_violations(item.get("kind")))
+            node_type = item.get("type") if isinstance(item.get("params"), dict) else None
             for key, value in item.items():
                 if key in KIND_SLOT_KEYS and isinstance(value, dict):
                     continue  # a target frame: judged by `target_frames` alone, its scope / zone words are frame vocabulary
                 if key in NESTED_KIND_SLOTS and isinstance(value, dict):
                     value = {k: v for k, v in value.items() if k != NESTED_KIND_SLOTS[key]}  # the nested frame: judged by `target_frames` alone
+                # The context of the dict that `key` holds: an effect node's params belong to its type, any other nested dict
+                # to the param key it sits under.
+                child_context = node_type if key == "params" and isinstance(node_type, str) else f"@{key}"
                 if key in COUNTER_KIND_PARENT_KEYS:
                     for entry in _entries(value):
                         if isinstance(entry, dict):
@@ -428,18 +443,18 @@ def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
                     found.extend(_counter_kind_violations(item["params"].get("kind")))
                 check = KEY_CHECKS.get(key) if isinstance(key, str) else None
                 if check is None:
-                    walk(value)
+                    walk(value, child_context)
                     continue
                 for entry in _entries(value):
                     if entry is None:  # an unset optional param, not a value
                         continue
                     if isinstance(entry, (dict, list, tuple)) or hasattr(entry, "params"):
-                        walk(entry)
-                    elif not check(entry):
+                        walk(entry, child_context)
+                    elif not check(entry) or _pair_violation(context, key, entry):
                         found.append((key, entry))
         elif isinstance(item, (list, tuple)):
             for entry in item:
-                walk(entry)
+                walk(entry, context)
         elif isinstance(item, str):
             if item.startswith(CHOSEN_PREFIX) and item not in CHOSEN_SENTINELS:
                 found.append((CHOSEN_PREFIX, item))
@@ -448,8 +463,8 @@ def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
                 found.extend(_counter_kind_violations(item.params.get("kind")))
             if isinstance(item.type, str) and item.type in COUNTER_KIND_ENTRY_PARAMS:
                 found.extend(_entry_kind_violations(item.type, item.params))
-            walk(item.params)
-            walk(getattr(item, "condition", None))
+            walk(item.params, item.type if isinstance(item.type, str) else None)
+            walk(getattr(item, "condition", None), "@condition")
 
     walk(node)
     return found

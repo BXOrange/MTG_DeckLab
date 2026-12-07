@@ -537,7 +537,11 @@ build, check it by hand until that ticket lands; afterwards the ticket enforces 
 6. **Evidence.** MODELED is a claim. Newly claimed cards are executed
    (`engine_bench.py play` or a test on a real engine), and the vocabulary invariant
    stays green in the full-cache tier. A bound effect whose filter cannot match
-   anything is a bug, not coverage. ENG-74 adds evidence levels to the ledger.
+   anything is a bug, not coverage: `parser/oracle/satisfiability.py` judges every
+   filter dict and target frame (a word set no object can hold together fails closed through
+   `AbilitySpec.vocabulary_violations`), and `parser/oracle/type_key_words.py` narrows a key's
+   words to the ones the consumer of that effect type (or parent param) reads. ENG-74 adds
+   evidence levels to the ledger.
 7. **Priority.** Parser and authoring work is ordered by popularity-weighted
    whole-card unlocks (EDHREC rank from `RawCardStore`, offline; PAR-335 builds the
    tooling). Until PAR-335 sets the threshold, cards in the EDHREC top 5,000 come
