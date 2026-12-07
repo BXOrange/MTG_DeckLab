@@ -193,7 +193,7 @@ def _sacrifice_cant(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         return None
     params: dict = {**pool, "unable_effects": rider}
     if other:
-        params["exclude_source"] = True
+        params["exclude_self"] = True
     if controller:
         params["selector"] = "controller"
     else:
@@ -315,7 +315,7 @@ def _sacrifice_controller_pool(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         return None
     params: dict = {"selector": "controller", **pool}
     if count_word == "another" or m.group("other"):
-        params["exclude_source"] = True
+        params["exclude_self"] = True
     return [EffectSpec("sacrifice", params)]
 
 

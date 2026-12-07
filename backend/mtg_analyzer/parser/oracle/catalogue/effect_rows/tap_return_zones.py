@@ -287,7 +287,7 @@ def _tap_selector(m: re.Match[str]) -> list[EffectSpec]:
 #: "tap all creatures target opponent controls" / "tap all lands target player
 #: controls" (Tempest Caller, Gulf Squid, Mana Short — PAR-128): the mass group
 #: scoped to a chosen player. The selector is written `of: "you"` and
-#: `TapEffect.selector_player` evaluates it for that player.
+#: `TapEffect` (``group_player``) evaluates it for that player.
 _TAP_ALL_PLAYER_GROUP_RE = compile_clause(
     r"(?P<verb>tap|untap) all (?P<group>[a-z' -]+?) "
     r"(?P<who>target player|target opponent|defending player|that player) controls"
@@ -305,7 +305,7 @@ def _tap_all_player_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         return None
     return [EffectSpec("tap", {
         "selector": {**selector, "of": "you"},
-        "selector_player": _TAP_ALL_PLAYER_SCOPES[m.group("who")],
+        "group_player": _TAP_ALL_PLAYER_SCOPES[m.group("who")],
         "untap": m.group("verb").lower() == "untap",
     })]
 

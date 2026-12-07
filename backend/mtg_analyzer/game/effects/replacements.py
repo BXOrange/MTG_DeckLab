@@ -1243,13 +1243,13 @@ def _discard_to_battlefield_replacement(params: dict[str, Any]) -> ReplacementEf
     identical "an object's own printed ability intercepts its own discard"
     problem (RULE 702.35a).
 
-    ``counters`` (Dodecapod's own "with two +1/+1 counters") stamps that
+    ``count`` (Dodecapod's own "with two +1/+1 counters") stamps that
     many +1/+1 counters before the object is spliced onto the battlefield —
     present in the same event that puts it there, the convention
     `GameState.add_to_battlefield` already uses for a Saga/Class/Battle/
     planeswalker's own starting counters.
     """
-    counters = int(params.get("counters", 0) or 0)
+    counters = int(params.get("count", 0) or 0)  # ENG-71 M4: `count`, how many
     effect = ReplacementEffect(
         event_type=EventType.WOULD_DISCARD,
         replacement_fn=lambda e, c: e,

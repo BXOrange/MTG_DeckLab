@@ -16,7 +16,7 @@ def _edgar_master_machinist() -> list[AbilitySpec]:
         AbilitySpec(
             "static",
             [EffectSpec("graveyard_cast_permission", {
-                "spell_criteria": {"type": "Artifact"}, "once_per_turn": True, "enters_tapped": True,
+                "spell_criteria": {"type": "Artifact"}, "once_per_turn": True, "tapped": True,
                 "active_if": {"kind": "your_turn"},
             })],
         ),

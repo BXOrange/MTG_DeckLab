@@ -234,7 +234,7 @@ def enter_as_copy_specs(clause: str) -> Optional[list[EffectSpec]]:
             return None
         params["creature_filter"] = {"died_this_turn": True}
     if m.group("tapped"):
-        params["enter_tapped"] = True  # RULE 614.12: "enter tapped as a copy" (Callidus Assassin)
+        params["tapped"] = True  # RULE 614.12: "enter tapped as a copy" (Callidus Assassin)
     if m.group("tail"):
         extra = enter_as_copy_tail(m.group("tail"))
         if extra is None:

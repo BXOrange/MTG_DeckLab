@@ -1701,7 +1701,7 @@ _CARRIED_REFERENT_MARKERS: tuple[str, ...] = ("previous_target", "previous_subje
 
 
 #: The one shape a plain "Sacrifice a creature." parses to: the resolving player's own pick among their permanents.
-_PLAIN_SACRIFICE_KEYS = frozenset({"selector", "what", "count", "exclude_source"})
+_PLAIN_SACRIFICE_KEYS = frozenset({"selector", "what", "count", "exclude_self"})
 
 
 def _recorded_sacrifice_instruction(action: EffectSpec) -> EffectSpec:
@@ -1714,7 +1714,7 @@ def _recorded_sacrifice_instruction(action: EffectSpec) -> EffectSpec:
         return action
     return EffectSpec("choose_objects", {
         "action": "sacrifice", "what": params.get("what", "permanent"), "count": 1, "record_referent": True,
-        **({"exclude_self": True} if params.get("exclude_source") else {}),
+        **({"exclude_self": True} if params.get("exclude_self") else {}),
     })
 
 

@@ -76,22 +76,6 @@ PAR-335 are closed; the §9 rules stay.
 
 ## ENG — Game engine
 
-- **ENG-71 · Typed parameter frames per effect type (S0b, part 2).** `EffectSpec.params` is an untyped dict
-  (v1164: 788 distinct keys on 416 emitted types, 210 keys used by a single card, 573 by a single type);
-  `validate()` checks structure and 14 magnitude keys only, and a key the effect does not read is dropped
-  silently. Declare a frame for every registered effect type: its allowed keys, each mapped to an
-  `isa.ROLES` role (agent, patient, source/dest zone, amount, duration) or a declared modifier class (filter,
-  condition, selector, rider, presentation), each with a value domain (int range, bool, ENG-70 vocabulary,
-  nested spec, filter, amount spec). Generate the baseline from current usage, then merge synonyms onto
-  roles, largest group first: about 112 keys spell "which player / which object" (`target_kind`,
-  `selector`, `referent`, `player`, `subject`, `recipient`, `payer`, `chooser`, `acting`, `whose`, …).
-  `validate()` rejects unknown keys and domain violations. A test asserts that every factory reads only
-  declared keys and every declared key is read. ENG-70 residue: per-key subsets of the 61-word
-  `vocabulary.PLAYER_SCOPES` union, and a counter-valued `kind` under the ambiguous parents `filter`,
-  `power_count`, `toughness_count`, `selector`, `terms`, `options` and `amount_from_count_selector`, which
-  ENG-70 leaves unchecked. Frames are pure data on the parser side. Exit: every type
-  framed; the distinct key count per PARSER_VERSION is reported and below the baseline; a zero-loss diff
-  apart from withdrawn false claims.
 - **ENG-72 · Structured target frames replace `TargetSpec.kind` strings (S0b, part 3).** v1164 has 1,572
   allowed kinds:
   - 125 hand-named type × scope combinations (`artifact_creature_or_land_you_control`);
@@ -103,7 +87,11 @@ PAR-335 are closed; the §9 rules stay.
   Make the frame (object class / card types, zone, controller or owner scope, qualifiers from the
   ENG-70/71 filter vocabulary) the spec-level representation. `legal_targets` dispatches on structure only,
   and the parser's `TARGET` grammar emits frames. The placement enumerations `destination`, `rest_destination`, `hit_destination` and
-  `chosen_fate` (zones mixed with verbs, left open by ENG-70) become frame values. Old kind strings stay readable through a compatibility map
+  `chosen_fate` (zones mixed with verbs, left open by ENG-70) become frame values.
+  The per-slot target kinds of multi-target types left by ENG-71 (`source_target_kind`/`dest_target_kind`,
+  `fighter_kind`/`other_kind`, `first_target_kind`, `recipient_target_kind`, `dealer_kind`, `mover_kind`,
+  `what_kind`/`to_kind`, `attach_target_kind`, `copy_target_kind`, `protected_target_kind`, …) become
+  slot-qualified frames. Old kind strings stay readable through a compatibility map
   until no spec emits them. Exit: no kind-string branches; the design's S0b exit criterion is met; legal-target
   sets are unchanged on sample boards for every changed spec.
 - **ENG-73 · ISA growth gate and alias consolidation.** Registered effect types grew from 457 (2026-09) to
@@ -118,6 +106,9 @@ PAR-335 are closed; the §9 rules stay.
     `player_hexproof` and `player_shroud` (BUG-92) into one type with a `keywords` param. Move card-named runtime
     modules (`blitzwing.py`, `megatron.py`, `optimus_prime.py`, `flamewar.py`, `dragon_brothers.py`, …)
     behind the catalogue. Retired type names stay accepted as aliases until no spec emits them.
+  - **Param spellings left by ENG-71:** fold `exclude_self` (sacrifice's "another") into the universal
+    `excludes_source` the binder stamps, and lower the repetition count `times` through the shared amount
+    lowering so it merges with the amount keys.
   - **Exit:** type and row counts are reported and below the baseline; zero-loss diff.
 - **ENG-74 · Behaviour evidence for MODELED claims.** MODELED means "every clause claimed and the card binds"
   (BUG-12 invariant), not "does what is printed". Leyline of Sanctity (fixed in v1162) and the BUG-92 cards
@@ -128,6 +119,10 @@ PAR-335 are closed; the §9 rules stay.
   - Add an opt-in `engine_bench`-based smoke tier: board each MODELED card, then cast, activate or trigger it
     in a standard scenario, and flag exceptions and no-op resolutions for triage.
   - `coverage_report.py` and the Engine-Status tab show `executed` separately from `bound`.
+  - ENG-71 residue for the satisfiability check: `vocabulary.PLAYER_SCOPE_SUBSETS` holds the emitted words, not
+    consumer-traced ones, for the generic `controller`/`owner`/`scope`/`players` filter- and trigger-dict
+    contexts, and it is per key, not per (type, key) (`acting: controller` passes on `optional`, whose consumer
+    reads only `chooser`). Trace those consumers and narrow per type where they differ.
 - **ENG-69 · Replacement order choice during a life payment.** Paying life is losing life (RULE 119.4), so it passes the replaceable `LIFE_LOSS` pre-event (`lose_life`). With two applicable life-loss replacements (two Bloodletter of Aclazotz, an opponent paying Phyrexian mana on your turn) RULE 616.1 asks the affected player to order them, which a synchronous cost payment cannot resume; `LIFE_GAIN` has the same shape. Not reproduced yet: write the failing test first.
 
 

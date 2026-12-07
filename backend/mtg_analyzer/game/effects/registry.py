@@ -2442,7 +2442,7 @@ EffectRegistry.register(
         least=p.get("least"),
         pool_fraction=p.get("pool_fraction"),
         unable_effects=p.get("unable_effects"),
-        exclude_source=bool(p.get("exclude_source", False)),
+        exclude_source=bool(p.get("exclude_self", False)),  # ENG-71 M4: `exclude_self`, the one spelling of "another"
         shares_type_with=p.get("shares_type_with"),
     ),
 )
@@ -3315,7 +3315,7 @@ EffectRegistry.register(
         choose_tap_or_untap=bool(p.get("choose_tap_or_untap", False)),
         colors=p.get("colors"),
         target_operand=p.get("target_operand"),
-        selector_player=p.get("selector_player"),
+        selector_player=p.get("group_player"),  # ENG-71 M4: `group_player`, as every other group verb spells it
         remove_from_combat=bool(p.get("remove_from_combat", False)),
         untap_if_yours=bool(p.get("untap_if_yours", False)),
         per_player=p.get("per_player"),
@@ -3493,7 +3493,7 @@ EffectRegistry.register(
         creature_filter=p.get("creature_filter"),
         token_add_subtypes=p.get("token_add_subtypes"),
         token_set_colors=p.get("token_set_colors"),
-        enter_tapped=bool(p.get("enter_tapped", False)),
+        enter_tapped=bool(p.get("tapped", False)),  # ENG-71 M4: `tapped`, as every "enters tapped" spells it
         copy_counters=bool(p.get("copy_counters", False)),
     ),
 )
@@ -3848,7 +3848,7 @@ EffectRegistry.register(
         exile_graveyard_cards=int(p.get("exile_graveyard_cards", 0) or 0),
         instant_sorcery_only=bool(p.get("instant_sorcery_only", False)),  # Lier: standing flashback
         arrived_not_from_battlefield_this_turn=bool(p.get("arrived_not_from_battlefield_this_turn", False)),  # Banon
-        enters_tapped=bool(p.get("enters_tapped", False)),  # Edgar
+        enters_tapped=bool(p.get("tapped", False)),  # Edgar (ENG-71 M4: `tapped`)
         enters_with_counter=p.get("enters_with_counter"),  # Overflow Submatrix
         outside_game=bool(p.get("outside_game", False)),
         max_mana_value_counter=p.get("max_mana_value_counter"),  # Arcade Gannon
@@ -6674,7 +6674,7 @@ EffectRegistry.register("azula_exile", lambda p: AzulaExileEffect())
 
 EffectRegistry.register("sacrifice_with_riders", lambda p: SacrificeWithRidersEffect(
     count=p.get("count", 1), what=p.get("what", "creature"), success=p.get("success"), failure=p.get("failure"),
-    exclude_source=bool(p.get("exclude_source")), from_damage=bool(p.get("from_damage"))))
+    exclude_source=bool(p.get("exclude_self")), from_damage=bool(p.get("from_damage"))))
 EffectRegistry.register("infernal_denizen_offer", lambda p: InfernalDenizenOfferEffect(
     beneficiary=p.get("beneficiary"), object_ids=p.get("object_ids")))
 EffectRegistry.register("choice_of_damnations", lambda p: ChoiceOfDamnationsEffect(

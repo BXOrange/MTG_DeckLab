@@ -135,6 +135,17 @@ COUNTER_KIND_PARENT_KEYS: frozenset[str] = frozenset({
     "extra_counters", "kind_options", "counter_choices_on_return", "typed_entry_counters", "event_counter_gate",
     "source_counter_reaches",
 })
+#: ENG-71 M4 (ENG-70 residue): ``kind`` is ambiguous under the keys ``filter``, ``selector``, ``power_count``,
+#: ``toughness_count``, ``terms``, ``options`` and ``amount_from_count_selector`` (a condition kind, an amount kind, a
+#: filter kind elsewhere), so the context is read off the node instead of the parent key:
+#:  * a dict carrying ``counters_on`` ("the number of <kind> counters on <what>", `continuous._counters_on_source`) is a
+#:    counter amount, whatever key holds it (``selector``, ``power_count``, ``toughness_count``, ``terms``,
+#:    ``amount_from_count_selector``);
+#:  * the ``filter`` of a trigger whose ``event`` is a counter event names the counter kind that event is about;
+#:  * the ``options`` entries of a ``choose_enter_counter`` effect are counter choices.
+COUNTER_AMOUNT_MARKER = "counters_on"
+COUNTER_TRIGGER_EVENTS: frozenset[str] = frozenset({"COUNTER", "COUNTER_REMOVED", "COUNTERS_REMOVED", "COUNTERS_PLACED"})
+COUNTER_KIND_ENTRY_PARAMS: dict[str, tuple[str, ...]] = {"choose_enter_counter": ("options",)}
 _NON_PREFIX = "non"
 _OR_JOIN = "_or_"
 _AND_JOIN = "_and_"
@@ -206,6 +217,11 @@ def player_scope_ok(value: Any) -> bool:
     return isinstance(value, bool) or (isinstance(value, str) and value in PLAYER_SCOPES)
 
 
+def _scope_check(words: frozenset[str]) -> Callable[[Any], bool]:
+    """The check of one player-scope key: a bool flag, or a word from that key's own subset (`PLAYER_SCOPE_SUBSETS`)."""
+    return lambda value: isinstance(value, bool) or (isinstance(value, str) and value in words)
+
+
 def keyword_slug_ok(value: Any) -> bool:
     """RULE 702: a keyword name in any spelling the specs carry ("first_strike", "First Strike", "first-strike") is a
     catalogue slug or alias, an engine flag, a ``<type>walk`` landwalk, a "protection from <quality>" the engine can
@@ -262,16 +278,85 @@ COUNTER_KEYS: frozenset[str] = frozenset({
     "remove_counter_kind_for_x", "mana_per_source_counter", "counter_placed_by_you_this_turn",
     "per_recipient_controller_counter",
 })
-#: Player-scope keys (union vocabulary; per-key subsets are ENG-71).
-PLAYER_SCOPE_KEYS: frozenset[str] = frozenset({
-    "controller", "scope", "owner", "players", "player_selector", "chooser", "payer", "acting", "player_role",
-    "caster_relation", "recipient_relation", "whose", "owners", "per_player", "defender_scope", "group_player",
-    "selector_player", "pool_player_selector", "separator", "divider", "creators", "digger", "relation", "holder", "as",
-})
+#: Player-scope keys and the words each accepts (ENG-71 M4, ENG-70 residue): a subset of `PLAYER_SCOPES` per key, the words its
+#: consumers handle (read off the consumer code, listed per key) united with the words the MODELED pool and the hand-authored
+#: catalogue emit under it, so no card is narrowed out.  A word outside the key's subset fails closed (the clause stays
+#: unclaimed); `tests/test_eng70_vocabulary.py` pins every subset to `PLAYER_SCOPES` and every word to a key.
+PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
+    # acting: optional (`acting="chooser"`, composition.OptionalEffect) and trigger_subject_referent (`controller`/`event_player`/`active_player`)
+    "acting": frozenset({"active_player", "chooser", "controller", "event_player"}),
+    # as: `effect_operands.REFERENT_DERIVATIONS`
+    "as": frozenset({"controller", "host", "owner", "self"}),
+    "caster_relation": frozenset({"opponent", "you"}),
+    # chooser: return_from_graveyard, sacrifice, owner_puts_on_top_or_bottom, separate_piles, the search `opponent_split` (target) and a trigger `chooser`
+    "chooser": frozenset({
+        "chosen_player", "controller", "opponent", "owner", "target", "trigger_subject_controller", "you"
+    }),
+    "controller": frozenset({
+        "any", "enchanted", "not_you", "opponent", "opponents", "source_controller", "target", "you"
+    }),
+    # creators: `CreateTokenEffect._CREATORS` (the engine-only `trigger_attacking_player` is not a parser value)
+    "creators": frozenset({
+        "chosen_player", "each_opponent", "each_player", "iteration_item_controller",
+        "previous_target_controller", "target", "trigger_subject_controller", "you"
+    }),
+    # defender_scope: `continuous` attack-tax / attack-ban scans
+    "defender_scope": frozenset({"player", "player_or_planeswalker"}),
+    # digger: `DigUntilEffect.apply`
+    "digger": frozenset({
+        "controller", "each_opponent", "event_player", "facing", "iteration_item_controller",
+        "previous_target_controller"
+    }),
+    "divider": frozenset({"opponent", "you"}),
+    # group_player: `GROUP_SCOPE_PLAYERS`, `DealDamageEffect`'s `previous_controller` / `player_or_planeswalker` and
+    # `TapEffect`'s `chosen` (the former `selector_player`, merged in ENG-71 M4: same role, same words, same reading)
+    "group_player": frozenset({
+        "chosen", "defending", "event_player", "opponent", "player", "player_or_planeswalker", "previous_controller"
+    }),
+    "holder": frozenset({"subject", "you_control"}),
+    "owner": frozenset({"not_you", "you"}),
+    "owners": frozenset({"each_opponent", "each_player", "target_player", "you"}),
+    # payer: `PayCostThenEffect` and the keyword-cost reduction scan (`you` / `opponents` / `any`)
+    "payer": frozenset({
+        "any", "attached_permanent", "controller", "defending_player", "event_controller", "event_player",
+        "opponents", "previous_target_controller", "target", "target_controller",
+        "trigger_subject_controller", "you"
+    }),
+    # per_player: `targeting.PER_PLAYER_SCOPES`
+    "per_player": frozenset({"any_opponents", "opponents", "players"}),
+    "player_role": frozenset({"controller", "owner"}),
+    # player_selector: `ChooseObjectsEffect` / `ExileTopOfLibraryEffect` / `LandOrFreeCastEffect`
+    "player_selector": frozenset({
+        "active_player", "controller", "defending_player", "each_opponent", "each_player", "target"
+    }),
+    # players: `for_each` over, `return_from_graveyard`, `lose_game`, the count/selector `players`
+    "players": frozenset({
+        "attacked_by_source_this_turn", "defending_player", "each_opponent", "each_other_player",
+        "each_player", "opponents", "players", "you"
+    }),
+    # pool_player_selector: `ChooseObjectsEffect`
+    "pool_player_selector": frozenset({"all", "chooser", "defending_player"}),
+    "recipient_relation": frozenset({"opponent", "you"}),
+    "relation": frozenset({"fewer", "more", "opponent", "you"}),
+    # scope: the many per-type consumers; `grant_cant_be_countered` reads the spell scopes (`stack_interaction_mixin._is_cant_be_countered`)
+    "scope": frozenset({
+        "activation", "active_player", "all", "all_spells", "any", "artifacts_and_creatures_you_control",
+        "color_spells_you_control", "combat", "controller", "creature",
+        "creature_or_enchantment_spells_you_control", "creature_spells", "creature_spells_you_control",
+        "each_opponent", "each_player", "enchanted", "event_player", "instant_sorcery_spells_you_control",
+        "keyword_cost", "noncreature_spells_you_control", "not_you", "opponent", "opponents", "permanent",
+        "self", "source", "starting_with_you", "subtype_spells", "subtype_spells_you_control", "target",
+        "target_opponent", "token", "turn", "you"
+    }),
+    "separator": frozenset({"opponent", "owner", "you"}),
+    # whose: `_reveal_whose_player` and `RevealTopEffect` (`each_player`)
+    "whose": frozenset({"defending_player", "each_player", "target", "you"}),
+}
+PLAYER_SCOPE_KEYS: frozenset[str] = frozenset(PLAYER_SCOPE_SUBSETS)
 
 KEY_CHECKS: dict[str, Callable[[Any], bool]] = {
     **{key: counter_kind_ok for key in COUNTER_KEYS},
-    **{key: player_scope_ok for key in PLAYER_SCOPE_KEYS},
+    **{key: _scope_check(words) for key, words in PLAYER_SCOPE_SUBSETS.items()},
     **{key: card_type_ok for key in CARD_TYPE_KEYS},
     **{key: type_line_word_ok for key in TYPE_LINE_KEYS - CARD_TYPE_KEYS},
     **{key: color_ok for key in COLOR_KEYS},
@@ -288,6 +373,16 @@ def _counter_kind_violations(kind: Any) -> list[tuple[str, Any]]:
     return [("kind", entry) for entry in _entries(kind) if isinstance(entry, str) and not counter_kind_ok(entry)]
 
 
+def _entry_kind_violations(effect_type: str, params: dict[str, Any]) -> list[tuple[str, Any]]:
+    """The counter ``kind`` of every dict entry under the params `COUNTER_KIND_ENTRY_PARAMS` names for ``effect_type``."""
+    return [
+        violation
+        for param in COUNTER_KIND_ENTRY_PARAMS[effect_type]
+        for entry in _entries(params.get(param)) if isinstance(entry, dict)
+        for violation in _counter_kind_violations(entry.get("kind"))
+    ]
+
+
 def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
     """Every ``(key, value)`` under ``node`` whose key is registered in `KEY_CHECKS` and whose value is outside its
     vocabulary, plus every ``$chosen_*`` string that is no registered sentinel."""
@@ -295,11 +390,17 @@ def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
 
     def walk(item: Any) -> None:
         if isinstance(item, dict):
+            if COUNTER_AMOUNT_MARKER in item:
+                found.extend(_counter_kind_violations(item.get("kind")))
             for key, value in item.items():
                 if key in COUNTER_KIND_PARENT_KEYS:
                     for entry in _entries(value):
                         if isinstance(entry, dict):
                             found.extend(_counter_kind_violations(entry.get("kind")))
+                elif key == "filter" and isinstance(value, dict) and isinstance(item.get("event"), str) and item["event"] in COUNTER_TRIGGER_EVENTS:
+                    found.extend(_counter_kind_violations(value.get("kind")))
+                elif key == "type" and isinstance(value, str) and value in COUNTER_KIND_ENTRY_PARAMS and isinstance(item.get("params"), dict):
+                    found.extend(_entry_kind_violations(value, item["params"]))
                 elif key == "type" and isinstance(value, str) and value in COUNTER_KIND_EFFECT_TYPES and isinstance(item.get("params"), dict):
                     found.extend(_counter_kind_violations(item["params"].get("kind")))
                 check = KEY_CHECKS.get(key) if isinstance(key, str) else None
@@ -322,6 +423,8 @@ def vocabulary_violations(node: Any) -> list[tuple[str, Any]]:
         elif hasattr(item, "params") and hasattr(item, "type"):
             if isinstance(item.type, str) and item.type in COUNTER_KIND_EFFECT_TYPES:
                 found.extend(_counter_kind_violations(item.params.get("kind")))
+            if isinstance(item.type, str) and item.type in COUNTER_KIND_ENTRY_PARAMS:
+                found.extend(_entry_kind_violations(item.type, item.params))
             walk(item.params)
             walk(getattr(item, "condition", None))
 

@@ -182,3 +182,36 @@ def test_tataru_taru_asks_the_targeted_opponent_whether_to_draw():
     effects = core._REGISTRY["tataru taru"]()[0].effects
     assert effects[1].type == "for_each" and effects[1].params["target_kind"] == "opponent"
     assert effects[1].params["effects"][0]["type"] == "optional"
+
+
+def _tataru_etb():
+    """Cast Tataru Taru and answer the trigger's target prompt with the opponent; the optional draw is then asked."""
+    from mtg_analyzer.models.game.game_object import Zone
+    from tests.support.deck_batch import card, cast, game
+
+    engine = game()
+    cast(engine, card(engine, "Tataru Taru", zone=Zone.HAND))
+    engine.rules.resolve_choice("p2")
+    engine.resolve_until_stable()
+    return engine
+
+
+def _hands(engine):
+    return [len(engine.state.player_by_id(pid).hand) for pid in ("p1", "p2")]
+
+
+def test_tataru_taru_opponent_accepts_the_optional_draw():
+    engine = _tataru_etb()
+    choice = engine.state.pending_choice
+    assert choice["kind"] == "composite_optional" and choice["player_id"] == "p2"  # the opponent decides, not the caster
+    assert _hands(engine) == [1, 0]  # the caster's own draw is unconditional
+    engine.rules.resolve_choice("yes")
+    engine.resolve_until_stable()
+    assert _hands(engine) == [1, 1] and engine.state.pending_choice is None
+
+
+def test_tataru_taru_opponent_declines_the_optional_draw():
+    engine = _tataru_etb()
+    engine.rules.resolve_choice("decline")
+    engine.resolve_until_stable()
+    assert _hands(engine) == [1, 0] and engine.state.pending_choice is None

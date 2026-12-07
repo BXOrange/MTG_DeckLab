@@ -899,7 +899,7 @@ def test_tap_all_creatures_target_opponent_controls_taps_the_chosen_players_only
     mine, theirs, theirs2 = _bear(state, "mine", "p1"), _bear(state, "t1", "p2"), _bear(state, "t2", "p2")
     land = _bf(state, Card(id="ln2", name="Forest", type_line="Basic Land — Forest", is_land=True), "p2")
     specs = parse_effect_body("tap all creatures target opponent controls")
-    assert specs[0].params["selector_player"] == "opponent"
+    assert specs[0].params["group_player"] == "opponent"
     effects = build_effects(specs, src)
     assert [t.kind for e in effects for t in e.target_specs] == ["opponent"]
     _apply_effects_partitioned(effects, engine.rules.context, [state.player_by_id("p2")], None, source=src)
@@ -908,7 +908,7 @@ def test_tap_all_creatures_target_opponent_controls_taps_the_chosen_players_only
 
 def test_tap_all_lands_target_player_controls_is_modeled_and_a_player_target():
     [spec] = parse_effect_body("tap all lands target player controls")
-    assert spec.params["selector_player"] == "player"
+    assert spec.params["group_player"] == "player"
     assert spec.params["selector"]["filter"] == {"card_type": "land"}
     card = Card(id="gs", name="Gulf Squid", type_line="Creature — Squid", is_creature=True, power=3,
                 toughness=3, oracle_text="When this creature enters, tap all lands target player controls.")

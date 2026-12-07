@@ -22,7 +22,7 @@ def _card() -> list[AbilitySpec]:
         ),
         AbilitySpec(
             'triggered',
-            [EffectSpec('sacrifice_with_riders', {"what": 'creature', "exclude_source": True, "success": [{'type': 'lose_life', 'params': {'selector': 'each_opponent', 'amount': {'kind': 'count_selector', 'selector': 'sacrificed_cost_power'}}}], "failure": [{'type': 'tap', 'params': {'target_kind': 'source'}}, {'type': 'lose_life', 'params': {'amount': 7}}]})],
+            [EffectSpec('sacrifice_with_riders', {"what": 'creature', "exclude_self": True, "success": [{'type': 'lose_life', 'params': {'selector': 'each_opponent', 'amount': {'kind': 'count_selector', 'selector': 'sacrificed_cost_power'}}}], "failure": [{'type': 'tap', 'params': {'target_kind': 'source'}}, {'type': 'lose_life', 'params': {'amount': 7}}]})],
             trigger={"event": EventType.STEP_BEGIN, "filter": {'step': 'upkeep'}, "phase_relation": 'you'},
             raw_text='',
         ),

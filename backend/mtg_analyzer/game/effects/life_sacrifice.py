@@ -2539,7 +2539,7 @@ class SacrificeEffect(GameEffect):
                     # RULE 701.17a: a player can't sacrifice what they don't control -- the rider is "if they can't".
                     specs = [{"type": "sacrifice", "params": {
                         "count": count, "what": self.what, "target_kind": "player", "object_filter": self.object_filter,
-                        "exclude_source": self.exclude_source}}, *self.unable_effects]
+                        "exclude_self": self.exclude_source}}, *self.unable_effects]
                     context.engine._apply_effect_specs(
                         [{"type": "seq", "params": {"effects": specs}}], self.source, [player])
                     return

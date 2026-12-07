@@ -15,7 +15,7 @@ def _dodecapod() -> list[AbilitySpec]:
     replacement`).
     """
     return [
-        AbilitySpec("replacement", [EffectSpec("discard_to_battlefield", {"counters": 2})]),
+        AbilitySpec("replacement", [EffectSpec("discard_to_battlefield", {"count": 2})]),
     ]
 
 

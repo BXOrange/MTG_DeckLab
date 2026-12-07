@@ -6325,6 +6325,52 @@ The look count also accepts an `effect_amounts` operand measured at resolution.
   (`game/static_conditions.py`, `game/effect_conditions.py`). Tests: `tests/test_eng70_vocabulary.py` (full-cache
   `test_every_modeled_spec_uses_vocabulary_values`, generator sync).
 
+### Typed parameter frames per effect type (ENG-71, S0b part 2, PARSER_VERSION 1173–1175)
+
+- **What:** every registered effect type has a declared parameter frame, and a key outside it fails closed
+  (§9 rule 2). `scripts/build_param_frames.py` walks every parser-MODELED spec and every hand-authored catalogue
+  spec shape-based (composition-nested nodes count), runs each distinct `(type, params)` node through its real
+  factory with a recording mapping, and generates the pure-data `parser/oracle/frames.py` (`KEYS`: key →
+  role or modifier class, value types, vocabulary family; `FRAMES`: allowed keys for 859 types). Retained-params
+  types declare their reads in `CONSUMER_READS`; `operands.rule` lambdas and marker reads are scanned. The build
+  fails on an emitted-but-unread key, on a retained-params type without declared reads, and on a key missing from
+  the hand-maintained role table `scripts/param_key_roles.py` (each key one `isa.ROLES` role or a modifier class;
+  `rider` only for nested bodies, granted payloads, costs and optionality switches). `parser/oracle/frame_check.py`
+  hooks `AbilitySpec._clamp_params` (`validate()` raises) and `vocabulary_violations()` (the gate leaves the clause
+  unclaimed). `vocabulary.PLAYER_SCOPE_SUBSETS` gives each player-scope key the words its consumers handle (the
+  union stays `PLAYER_SCOPES`), and the counter-valued `kind` is checked by node context (`counters_on` dicts,
+  counter-event trigger filters, `choose_enter_counter.options`).
+- **Emitted but never read (28 pairs, M3):** wired where the card needed the read: Final Act removes every counter
+  kind, poison included, from each opponent; Vampire Socialite's and Dearly Departed's extra-counter statics honour
+  their conditions (the graveyard one could never apply); Class-level cost lines are gated on the level; Outmuscle's
+  pump names the first target group; "one or two target creatures can't block" reads its range. The rest stopped
+  being emitted, and 12 hand-authored cards had keys in the wrong place (Zimone, Hangarback Walker, Enduring
+  Vitality, Tataru Taru, Final Act, Conformer Shuriken, Tevesh Szat, Matzalantli, Silkguard, Bloatfly Swarm,
+  Archaeomancer's Map, Mr. Foxglove). Silkguard's remaining simplification became BUG-95.
+- **Synonyms merged onto existing keys (M4):** `tap.selector_player` → `group_player`; `enter_tapped` /
+  `enters_tapped` → `tapped`; `sacrifice` / `sacrifice_with_riders` `exclude_source` → `exclude_self`;
+  `discard_to_battlefield.counters` → `count` (19 specs changed, Korvold, Demonic Taskmaster, Dodecapod, Edgar,
+  Vesuva and others). Kept distinct after review: the which-player keys (`chooser`, `payer`, `digger`, `divider`,
+  `separator`, `owners`, `creators`, `acting`, `whose`, …) name different agent slots of one type (`separate_piles`
+  carries three at once); the referent flags (`previous_subject`, `trigger_subject`, `self_subject`, …) name
+  different referents; scalar/list pairs (`keyword`/`keywords`, `zone`/`zones`, …) have different shapes and
+  co-occur; `n`, `number` and `quantity` co-occur with `count` or carry sentinels; `per_opponent` multiplies a count
+  where `per_player` slices targets. Routed: per-slot target kinds (`source_target_kind`, `fighter_kind`, …) to
+  ENG-72; `exclude_self` vs the binder's `excludes_source` and the `times` repetition lowering to ENG-73; the
+  generic filter-dict player-scope subsets and per-type subsets to ENG-74.
+- **Withdrawn false claim (1):** Unlucky Witness ("until your next end step" carried a `duration` its impulse-draw
+  effect never read). Coverage 27,715 → 27,714 / 35,444, Commander-legal 27,157 → 27,156 / 32,595; zero-loss
+  otherwise (full-pool diff per milestone).
+- **Model counts (v1172 → v1175):** 808 effect types and 1,081 handler rows unchanged; distinct param keys in
+  parser-MODELED specs 788 → 782 (1,135 keys declared in frames). The 416 "emitted types" of the v1164 baseline is
+  not reproduced by the shape-based walk (342 parser-emitted, 507 with hand-authored specs); the 788 key count is.
+- **Files:** `scripts/build_param_frames.py` (`--check`, `--table`, `--synonyms`), `scripts/param_key_roles.py`,
+  `parser/oracle/frames.py` (generated), `parser/oracle/frame_check.py`, `parser/oracle/vocabulary.py`,
+  `parser/oracle/spec.py`, the wired readers (`game/effects/registry.py`, `life_sacrifice.py`,
+  `attachments_transforms.py`, `replacements.py`, `edict_riders.py`, `game/continuous.py`). Tests:
+  `tests/test_eng71_frames.py` (factories read only declared keys; full-cache: specs inside frames, nothing
+  emitted-but-unread, generator sync), `tests/test_eng71_m3_reads.py`, `tests/test_eng71_m4.py`.
+
 ### The atom inventory (ENG-34, `14_` S0)
 
 - **What:** `game/isa.py` — a CR-derived instruction set (**106** operations:

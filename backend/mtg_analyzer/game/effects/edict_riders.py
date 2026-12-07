@@ -36,7 +36,7 @@ class SacrificeWithRidersEffect(GameEffect):
         branch = self.success if len(pool) >= count else self.failure
         # RULE 608.2c: the rider waits behind any sacrifice selection.
         _seq(context, self.source, [_spec("sacrifice", count=count, what=self.what, selector="controller",
-                                         exclude_source=self.exclude_source), *branch])
+                                         exclude_self=self.exclude_source), *branch])
 
 
 class InfernalDenizenOfferEffect(GameEffect):

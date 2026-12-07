@@ -193,6 +193,37 @@ def test_player_scope_values_outside_the_union_are_violations():
     assert vocab.vocabulary_violations({"scope": "that player"})
 
 
+def test_every_player_scope_key_declares_a_subset_of_the_union_and_every_word_belongs_to_a_key():
+    """ENG-71 M4: each key accepts only the words its consumers handle; no word of the union is orphaned."""
+    assert set(vocab.PLAYER_SCOPE_KEYS) == set(vocab.PLAYER_SCOPE_SUBSETS)
+    assert all(words and words <= vocab.PLAYER_SCOPES for words in vocab.PLAYER_SCOPE_SUBSETS.values())
+    assert frozenset().union(*vocab.PLAYER_SCOPE_SUBSETS.values()) == vocab.PLAYER_SCOPES
+
+
+def test_a_scope_word_outside_the_keys_own_subset_is_a_violation():
+    # `each_player` is a valid scope word, but no consumer of `acting` / `digger` / `divider` reads it.
+    assert vocab.vocabulary_violations({"acting": "each_player"}) == [("acting", "each_player")]
+    assert vocab.vocabulary_violations({"divider": "each_opponent"}) == [("divider", "each_opponent")]
+    assert vocab.vocabulary_violations({"acting": "chooser", "digger": "each_opponent", "divider": "you"}) == []
+
+
+def test_counter_kind_is_checked_under_the_ambiguous_parents_where_the_context_names_a_counter():
+    """ENG-71 M4: ``kind`` under selector / power_count / toughness_count / terms / amount_from_count_selector is a
+    counter kind when the node says ``counters_on``; a trigger filter's when the event is a counter event; a
+    ``choose_enter_counter`` option's always."""
+    bad = "not_a_counter_word"
+    for parent in ("selector", "power_count", "toughness_count", "terms", "amount_from_count_selector"):
+        assert vocab.vocabulary_violations({parent: {"counters_on": "source", "kind": "charge"}}) == []
+        assert vocab.vocabulary_violations({parent: {"counters_on": "source", "kind": bad}}) == [("kind", bad)]
+    # without ``counters_on`` the same key is not a counter amount (a condition / amount kind), so it is left alone
+    assert vocab.vocabulary_violations({"selector": {"kind": bad}}) == []
+    assert vocab.vocabulary_violations({"event": "COUNTER", "filter": {"kind": bad}}) == [("kind", bad)]
+    assert vocab.vocabulary_violations({"event": "COUNTER", "filter": {"kind": "+1/+1", "by_you": True}}) == []
+    assert vocab.vocabulary_violations({"event": "STEP_BEGIN", "filter": {"kind": bad}}) == []
+    node = {"type": "choose_enter_counter", "params": {"options": [{"kind": "flying", "count": 1}, {"kind": bad, "count": 1}]}}
+    assert vocab.vocabulary_violations(node) == [("kind", bad)]
+
+
 def test_a_flag_or_count_riding_a_scope_or_counter_key_is_not_a_value():
     assert vocab.vocabulary_violations({"players": True, "owners": False, "mana_per_source_counter": 1}) == []
 

@@ -33,7 +33,7 @@ def _effects(name: str):
 def test_controller_row_carries_the_pool_and_the_source_exclusion():
     (spec,) = match_clause("sacrifice another creature or land")
     assert spec.type == "sacrifice"
-    assert spec.params["selector"] == "controller" and spec.params["exclude_source"] is True
+    assert spec.params["selector"] == "controller" and spec.params["exclude_self"] is True
     assert spec.params["object_filter"] == {"card_type_any": ["creature", "land"]}
     (plain,) = match_clause("sacrifice a creature")
     assert plain.params == {"selector": "controller", "what": "creature", "count": 1}

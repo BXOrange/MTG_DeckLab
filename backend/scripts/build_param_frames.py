@@ -38,6 +38,7 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # param_key_roles
 
 TARGET = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "frames.py"
 PACKAGE = BACKEND / "mtg_analyzer"
@@ -360,57 +361,16 @@ def lowering_param_reads() -> dict[str, set[str]]:
 
 # --- classification ------------------------------------------------------------------------------------------------------
 
-#: Exact-name roles.  The agent / patient synonym groups (section 9 rule 2: about 112 spellings) are the M4 merge
-#: targets; this table only labels each spelling with the role it already plays.
-AGENT_KEYS = frozenset({
-    "player", "chooser", "payer", "acting", "whose", "who", "each_player", "opponent", "owner", "controller", "caster",
-    "players", "player_selector", "player_role", "defender_scope", "group_player", "selector_player", "per_player",
-    "separator", "divider", "creators", "digger", "holder", "as", "scope", "owners", "relation", "caster_relation",
-    "recipient_relation", "target_chooser", "target_chooser_controls", "target_chooser_slots", "chooser_scope",
-})
-PATIENT_KEYS = frozenset({
-    "target_kind", "target", "targets", "referent", "subject", "recipient", "recipients", "object", "affects", "affected",
-    "attach_to", "to", "redirect_to", "target_kinds", "target_spec", "attached_to",
-})
-SOURCE_ZONE_KEYS = frozenset({"from_zone", "from_zone_not", "source_zone", "pool_zones", "pool_zone", "from_zones", "previous_zone"})
-DEST_ZONE_KEYS = frozenset({"to_zone", "to_zone_not", "destination", "dest", "destination_zone", "grant_zone", "to_zones"})
-AMOUNT_KEYS = frozenset({
-    "amount", "count", "power", "toughness", "x", "n", "times", "multiplier", "plus", "minus", "number", "limit", "max",
-    "min", "at_least", "cap_to", "half", "fixed_amount", "amount_multiplier", "count_max", "count_plus", "at_most",
-    "up_to", "per", "divide",
-})
-PRESENTATION_KEYS = frozenset({"description", "label", "text", "note", "prompt", "reveal", "message", "title", "flavor", "reminder"})
-DURATION_KEYS = frozenset({"duration", "until", "until_end_of_turn", "for_turns", "turns", "this_turn", "next_turn", "during_next_turn"})
+def classify(key: str) -> str:
+    """The role or modifier class of one param key, from the hand-maintained table `param_key_roles.ROLE_KEYS`.  There is
+    no default: a key nobody classified fails the build (ENG-71 M4), so a new key gets a real role or modifier class
+    (`rider` only for a genuine rider) when it is introduced."""
+    import param_key_roles
 
-
-def classify(key: str, vocab_class: str | None) -> str:
-    """The role or modifier class of one param key, by its spelling (a table of the existing synonym groups; M4 merges
-    the groups).  A key with no rule is a ``rider`` (a modifier that changes how the instruction applies)."""
-    if key in DURATION_KEYS or "duration" in key or key.startswith("until_"):
-        return "duration"
-    if key in SOURCE_ZONE_KEYS or (key.startswith("from_") and "zone" in key):
-        return "source_zone"
-    if key in DEST_ZONE_KEYS or (key.startswith("to_") and "zone" in key):
-        return "dest_zone"
-    if "selector" in key:
-        return "selector"
-    if key in PRESENTATION_KEYS or "description" in key or key.endswith("_label") or key.endswith("_prompt"):
-        return "presentation"
-    if "condition" in key or key in {"active_if", "only_if", "gate", "when", "while", "unless", "if"} or key.endswith(("_if", "_unless")) \
-            or key.startswith(("if_", "unless_", "while_", "only_if_")):
-        return "condition"
-    if key in AMOUNT_KEYS or key.startswith(("amount_", "count_", "times_")) or key.endswith(("_amount", "_count", "_multiplier", "_times")):
-        return "amount"
-    if key in AGENT_KEYS or key.endswith("_player") or key.startswith("player_"):
-        return "agent"
-    if key in PATIENT_KEYS or key.startswith("target_") or key.endswith("_target"):
-        return "patient"
-    if vocab_class is not None or key.endswith(("_only", "_filter", "_criteria", "_types", "_type", "_color", "_colors", "_keywords")) \
-            or key.startswith(("only_", "non", "without_", "with_", "filter", "criteria")) or "filter" in key or "criteria" in key:
-        return "filter"
-    if key in {"zone", "zones"}:
-        return "filter"
-    return "rider"
+    klass = param_key_roles.class_of(key)
+    if klass is None:
+        raise KeyError(key)
+    return klass
 
 
 def vocabulary_class_of(key: str) -> str | None:
@@ -534,11 +494,19 @@ def build(specs_cache: Path | None, specs=None):
         }
 
     all_keys = sorted({key for row in rows.values() for key in (*row["frame"], *row["unread"], *row["universal"])})
+    import param_key_roles
+
+    unclassified = [key for key in all_keys if param_key_roles.class_of(key) is None]
+    if unclassified:
+        raise SystemExit(f"keys with no class in scripts/param_key_roles.py (classify each by hand): {unclassified}")
+    stale = sorted(set(param_key_roles._CLASS_BY_KEY) - set(all_keys))
+    if stale:
+        raise SystemExit(f"scripts/param_key_roles.py classifies keys no frame carries (delete them): {stale}")
     key_table = {}
     for key in all_keys:
         vocab = vocabulary_class_of(key)
         domain = sorted(tokens.get(key, set()))
-        key_table[key] = (classify(key, vocab), tuple(domain), vocab)
+        key_table[key] = (classify(key), tuple(domain), vocab)
     return rows, key_table, {"parsed_cards": len(parsed), "authored_cards": len(authored), "emitted_nodes": len(samples),
                              "parser_keys": len({k for t in emit["parser"].values() for k in t}),
                              "authored_keys": len({k for t in emit["authored"].values() for k in t}),
@@ -616,16 +584,44 @@ def table(rows, key_table, stats) -> str:
     return "\n".join(out)
 
 
+def synonym_table(rows, key_table) -> str:
+    """The per-role synonym table (ENG-71 M4, section 9 rule 2): keys grouped by role (class) and value domain, largest
+    group first, each key with the effect types that frame it and the cards that emit it.  A group is a *candidate*
+    synonym set (same role, same value domain); whether its members mean the same thing is a reading of the consumers,
+    recorded in the ticket's block."""
+    types_of: dict[str, list[str]] = collections.defaultdict(list)
+    cards_of: dict[str, int] = collections.defaultdict(int)
+    for node_type, row in rows.items():
+        for key in row["frame"]:
+            types_of[key].append(node_type)
+        for key, count in row["cards"].items():
+            cards_of[key] += count
+    groups: dict[tuple, list[str]] = collections.defaultdict(list)
+    for key, (klass, domain, vocab) in key_table.items():
+        groups[(klass, domain, vocab)].append(key)
+    out = ["# ENG-71 synonym table: candidate groups per role and value domain, largest first", ""]
+    for (klass, domain, vocab), keys in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0][0], kv[0][1])):
+        out.append(f"## {klass} / {'|'.join(domain) or 'untyped'} / {vocab or '-'}: {len(keys)} keys")
+        for key in sorted(keys):
+            out.append(f"- `{key}` ({len(types_of[key])} types, {cards_of[key]} card-nodes): {', '.join(sorted(types_of[key])[:6])}"
+                       + (" ..." if len(types_of[key]) > 6 else ""))
+        out.append("")
+    return "\n".join(out)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="exit 1 if frames.py differs from a fresh build")
     parser.add_argument("--table", type=Path, help="also write the per-type inventory table here")
+    parser.add_argument("--synonyms", type=Path, help="also write the per-role synonym table (markdown) here")
     parser.add_argument("--specs-cache", type=Path, help="pickle of the harvested specs (dev: skips the 2.5 minute parse)")
     args = parser.parse_args()
     rows, key_table, stats = build(args.specs_cache)
     text = render(rows, key_table)
     if args.table:
         args.table.write_text(table(rows, key_table, stats), encoding="utf-8")
+    if args.synonyms:
+        args.synonyms.write_text(synonym_table(rows, key_table), encoding="utf-8")
     log(json.dumps(stats))
     unread = {t: r["unread"] for t, r in rows.items() if r["unread"]}
     log(f"types framed {len(rows)}; keys declared {len(key_table)}; emitted but unread {sum(map(len, unread.values()))}")

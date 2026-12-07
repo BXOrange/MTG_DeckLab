@@ -15,7 +15,7 @@ def _intellectual_offering() -> list[AbilitySpec]:
     — Peace Offering deck batch. Each "Choose an opponent." is `_request_choose_player` with
     ``opponents_only`` (a lone opponent is taken without a prompt, and the two clauses choose independently,
     as printed); the clauses after it read the pick back through the ``chosen_player`` referent — `draw`'s
-    player operand for their three cards, `tap`'s ``selector_player="chosen"`` for the mass untap of that
+    player operand for their three cards, `tap`'s ``group_player="chosen"`` for the mass untap of that
     player's nonland permanents.
     """
     return [
@@ -27,7 +27,7 @@ def _intellectual_offering() -> list[AbilitySpec]:
             EffectSpec("_request_choose_player", {"opponents_only": True, "then_effects": [
                 {"type": "tap", "params": {"selector": {"zone": "battlefield", "of": "you", "filter": {"without_card_type": "land"}}, "untap": True}},
                 {"type": "tap", "params": {
-                    "selector": {"zone": "battlefield", "of": "you", "filter": {"without_card_type": "land"}}, "untap": True, "selector_player": "chosen"}},
+                    "selector": {"zone": "battlefield", "of": "you", "filter": {"without_card_type": "land"}}, "untap": True, "group_player": "chosen"}},
             ]}),
         ]),
     ]
