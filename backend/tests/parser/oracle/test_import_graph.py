@@ -29,6 +29,8 @@ _ALLOWED_FUNCTION_SCOPED: dict[tuple[str, str], str] = {
     ("spec", "subtype_forms"): "validate() needs the subtype vocabulary that sits above spec in the import graph",
     # ENG-70: the same shape for the closed vocabularies of the other categorical params (keywords come from `catalogue`).
     ("spec", "vocabulary"): "validate() needs the closed value vocabularies that sit above spec in the import graph",
+    # ENG-72 M3: the same shape for a target frame in a kind slot (the frames import the union vocabulary from spec).
+    ("spec", "target_frames"): "validate() checks target frames, which import the union vocabulary that lives in spec",
 }
 _ALLOWED_PRIVATE: dict[tuple[str, str, str], str] = {}
 

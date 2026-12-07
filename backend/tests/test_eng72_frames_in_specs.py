@@ -1,0 +1,105 @@
+"""ENG-72 M3: a spec states a target requirement as a frame, and the binder reads it.
+
+A kind slot (``target_kind`` and the per-slot patient keys, `target_frames.KIND_SLOT_KEYS`) holds either a kind string
+(the compatibility spelling, and the referent words) or a `Frame.to_dict()` mapping.  A mapping is validated closed and
+named (`frame_check`), and the registry lowers it to the canonical kind of the same frame before the effect class sees
+it, so the requirement it builds offers exactly the targets the kind string does.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from mtg_analyzer.game import targeting
+from mtg_analyzer.game.effects.core import EffectRegistry
+from mtg_analyzer.parser.oracle import frames as F
+from mtg_analyzer.parser.oracle import target_frames as tf
+from mtg_analyzer.parser.oracle.spec import AbilitySpec, EffectSpec, SpecValidationError
+from tests.support import target_boards
+
+#: The two ``*_kind`` patient keys that look like slots but are not target requirements (an equip-cost kind and an attack
+#: defender's kind).
+NOT_REQUIREMENTS = {"attach_kind", "defender_kind"}
+#: The kinds that have a second spelling; the audit of v1175 found 31 (`creature_including_self`, the graveyard unions that
+#: a named class also spells).
+SYNONYM_COUNT = 31
+#: An effect type whose only requirement is its ``target_kind``.
+SLOT_EFFECT = "destroy"
+
+
+def _spec(params: dict) -> AbilitySpec:
+    return AbilitySpec("spell_effect", [EffectSpec(SLOT_EFFECT, params)])
+
+
+class TestTheSlotVocabulary:
+    def test_the_slots_are_the_frame_keys_that_look_like_slots_less_the_two_that_are_not(self) -> None:
+        candidates = {"target_kind"} | {
+            key for key, (role, domain, _family) in F.KEYS.items()
+            if key.endswith("_kind") and role == "patient" and "str" in domain}
+        assert tf.KIND_SLOT_KEYS == candidates - NOT_REQUIREMENTS
+
+    def test_every_slot_key_takes_a_mapping_as_well_as_a_string(self) -> None:
+        assert {key for key in tf.KIND_SLOT_KEYS if "dict" not in F.KEYS[key][1] or "str" not in F.KEYS[key][1]} == set()
+
+
+class TestEveryKindRoundTripsThroughItsFrame:
+    def test_a_frame_maps_back_to_a_kind_with_the_same_frame(self) -> None:
+        for kind in sorted(tf.every_kind()):
+            frame = tf.frame_for(kind)
+            back = tf.canonical_kind(tf.Frame.from_dict(json.loads(json.dumps(frame.to_dict()))))
+            assert back is not None and tf.frame_for(back) == frame, kind
+
+    def test_the_synonyms_are_the_known_merges_and_have_equal_frames(self) -> None:
+        synonyms = tf.kind_synonyms()
+        assert len(synonyms) == SYNONYM_COUNT
+        for kind, canonical in synonyms.items():
+            assert tf.frame_for(kind) == tf.frame_for(canonical) and len(canonical) <= len(kind), kind
+
+    def test_a_kind_that_is_not_a_synonym_is_its_own_canonical_spelling(self) -> None:
+        for kind in tf.every_kind() - set(tf.kind_synonyms()):
+            assert tf.canonical_kind(tf.frame_for(kind)) == kind
+
+
+class TestTheSpecAcceptsAFrameOnlyIfItIsClosedAndNamed:
+    def test_a_named_frame_validates(self) -> None:
+        _spec({"target_kind": tf.frame_for("creature_you_control").to_dict()}).validate()
+
+    def test_a_kind_string_and_a_referent_word_still_validate(self) -> None:
+        _spec({"target_kind": "creature_you_control"}).validate()
+        _spec({"target_kind": "trigger_subject"}).validate()
+
+    @pytest.mark.parametrize("bad", [
+        {"pools": [{"object": "dragon", "zone": "battlefield"}]},
+        {"pools": [{"object": "permanent", "zone": "battlefield", "terms": [{"types": ["not_a_type"]}]}]},
+        {"pools": [{"object": "permanent", "zone": "battlefield", "unknown_field": 1}]},
+        {"pools": "creature"},
+        {"kind": "creature"},
+        # closed and valid, but no named requirement: until M4 a requirement is one of the named frames.
+        {"pools": [{"object": "permanent", "zone": "battlefield", "scope": "defending", "terms": [{"types": ["land", "creature"]}]}]},
+    ])
+    def test_anything_else_is_refused(self, bad) -> None:
+        with pytest.raises(SpecValidationError):
+            _spec({"target_kind": bad}).validate()
+
+
+class TestTheBinderReadsTheFrame:
+    def test_the_built_requirement_names_the_frames_kind(self) -> None:
+        for kind in ("creature", "artifact_or_enchantment_you_dont_control", "graveyard_creature", "player", "any", "spell"):
+            built = EffectRegistry.create(SLOT_EFFECT, {"target_kind": tf.frame_for(kind).to_dict()})
+            assert tf.frame_for(built.target_spec.kind) == tf.frame_for(kind), kind
+
+    def test_a_malformed_frame_does_not_build(self) -> None:
+        with pytest.raises(ValueError):
+            EffectRegistry.create(SLOT_EFFECT, {"target_kind": {"pools": [{"object": "x", "zone": None}]}})
+
+    def test_a_requirement_built_from_a_frame_offers_the_targets_of_the_kind_string(self) -> None:
+        board = target_boards.Board()
+        for kind in sorted(tf.KIND_FRAMES):
+            if kind in target_boards.NEEDS_SOURCE:
+                continue  # a relation to the source needs a source: the golden test covers those
+            from_string = EffectRegistry.create(SLOT_EFFECT, {"target_kind": kind}).target_spec
+            from_frame = EffectRegistry.create(SLOT_EFFECT, {"target_kind": tf.frame_for(kind).to_dict()}).target_spec
+            assert (targeting.legal_targets(board.state, target_boards.CONTROLLER, from_frame)
+                    == targeting.legal_targets(board.state, target_boards.CONTROLLER, from_string)), kind

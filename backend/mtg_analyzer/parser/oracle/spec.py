@@ -1863,6 +1863,12 @@ class AbilitySpec:
                 bad = frame_check.node_violations(_effect_type, params)
                 if bad:
                     raise SpecValidationError(f"param outside the {_effect_type!r} frame: {bad[:3]!r}")
+                # ENG-72 M3: a kind slot that holds a mapping must hold a closed, named target frame.
+                from .target_frames import slot_problems  # sits above spec in the import graph (it reads the union vocabulary from here)
+
+                slots = slot_problems(params)
+                if slots:
+                    raise SpecValidationError(f"target frame outside the closed vocabularies in {_effect_type!r}: {slots[:3]!r}")
         if _effect_type == 'complete_turn_life_loss':
             params['threshold'] = max(0, min(int(params.get('threshold', 0)), MAX_EFFECT_MAGNITUDE))
         if _effect_type == 'free_cast_from_hand' and 'zones' in params:

@@ -88,6 +88,21 @@ def lower(effect_type: str, params: Optional[Params]) -> Params:
     return lowered
 
 
+def lower_target_frames(params: Optional[Params]) -> Params:
+    """``params`` with every target-frame value (ENG-72 M3) under a kind slot spelt as the kind string that names it.
+
+    A spec states a requirement as a frame (`parser/oracle/target_frames`); the effect classes still take a kind
+    string, so the registry hands them the canonical spelling of the same frame until M4 moves them onto frames.  A
+    string (a kind, or a referent word) passes through; a malformed or unnamed frame raises ``ValueError``."""
+    from ...parser.oracle import target_frames  # function-scoped: keeps this leaf module's import time unchanged
+
+    params = params or {}
+    if not any(isinstance(params.get(key), dict) for key in target_frames.KIND_SLOT_KEYS):
+        return params
+    return {key: target_frames.slot_kind(value) if key in target_frames.KIND_SLOT_KEYS else value
+            for key, value in params.items()}
+
+
 # -- draw ---------------------------------------------------------------------------------------
 
 rule(

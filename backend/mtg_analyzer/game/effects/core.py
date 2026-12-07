@@ -2572,7 +2572,7 @@ class EffectRegistry:
             raise ValueError(f"unknown effect type: {effect_type!r}")
         from . import operands  # function-scoped: operands is a leaf module beside this one
 
-        effect = cls._factories[effect_type](operands.lower(effect_type, params))
+        effect = cls._factories[effect_type](operands.lower(effect_type, operands.lower_target_frames(params)))
         if (params or {}).get(EXCLUDES_SOURCE_PARAM):
             # BUG-57, RULE 109.5: the clause said "another"/"other" -- the requirement leaves the source out.
             from ..targeting import mark_source_exclusion  # function-scoped: targeting imports this module

@@ -15,7 +15,10 @@ from mtg_analyzer.parser.oracle.spec import AbilitySpec, EffectSpec, SpecValidat
 
 #: Distinct param keys in MODELED parser specs at PARSER_VERSION 1164 (section 9 baseline); it may only fall.
 V1164_DISTINCT_PARAM_KEYS = 788
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "build_param_frames.py"
+#: The generator sync test runs every distinct spec node of the whole cache through its real factory (about 200 s on
+#: an idle machine; the 20 s pytest.ini default timed it out under load), like the other full-cache sweeps.
+FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
+SCRIPT =Path(__file__).resolve().parents[1] / "scripts" / "build_param_frames.py"
 
 
 def _generator():
@@ -182,6 +185,7 @@ def test_the_distinct_param_key_count_stays_below_the_v1164_baseline(full_cache_
 
 
 @pytest.mark.full_cache
+@pytest.mark.timeout(FULL_CACHE_SWEEP_TIMEOUT_SECONDS)
 def test_the_frame_module_is_in_sync_with_its_generator(full_cache_parse):
     generator = _generator()
     parsed = {}

@@ -670,3 +670,93 @@ def frame_for(kind: str) -> Optional[Frame]:
 def every_kind() -> frozenset[str]:
     """Every kind string with a frame: the hand-named kinds and the whole graveyard family."""
     return frozenset(KIND_FRAMES) | GRAVEYARD_KINDS
+
+
+# --- frames in specs (ENG-72 M3) ---------------------------------------------------------------------------------------------
+
+#: The param keys whose value is a target requirement: the top-level ``target_kind`` and the per-slot patient keys of the
+#: multi-target types.  Each may carry a kind string (the compatibility spelling) or a `Frame.to_dict()` mapping, the
+#: spec-level form.  ``attach_kind`` (an equip/fortify cost kind) and ``defender_kind`` (an attack defender) are not target
+#: requirements and are not listed; `scripts/target_kind_inventory.py` checks this list against `frames.KEYS`.
+KIND_SLOT_KEYS: frozenset[str] = frozenset({
+    "target_kind", "attach_target_kind", "copy_target_kind", "creature_kind", "dealer_kind", "dest_target_kind",
+    "fighter_kind", "first_target_kind", "from_target_kind", "mover_kind", "other_kind", "permanent_target_kind",
+    "protected_target_kind", "recipient_target_kind", "source_target_kind", "target_creature_kind", "to_kind", "what_kind",
+})
+
+
+def _frame_key(frame: Frame) -> str:
+    """A canonical text of a frame: equal frames give equal keys whatever their kind names."""
+    return repr(frame.to_dict())
+
+
+def _canonical_kinds() -> dict[str, str]:
+    """Frame key -> the one kind string that names it (the shortest, then alphabetical: ``creature`` over
+    ``creature_including_self``, ``graveyard_creature_or_land`` over ``graveyard_types_creature_land``).  31 frames have
+    a second spelling; the frames are identical, so the choice cannot change what a requirement may name."""
+    by_frame: dict[str, str] = {}
+    for kind in sorted(every_kind(), key=lambda k: (len(k), k)):
+        by_frame.setdefault(_frame_key(frame_for(kind)), kind)
+    return by_frame
+
+
+_CANONICAL: Optional[dict[str, str]] = None
+
+
+def kind_synonyms() -> dict[str, str]:
+    """Every kind string whose frame is also another kind's -> the canonical spelling (the 31 merges)."""
+    return {kind: canonical_kind(frame_for(kind)) for kind in sorted(every_kind())
+            if canonical_kind(frame_for(kind)) != kind}
+
+
+def canonical_kind(frame: Frame) -> Optional[str]:
+    """The kind string that names ``frame`` (the compatibility map read backwards), or ``None`` for a frame no kind names."""
+    global _CANONICAL
+    if _CANONICAL is None:
+        _CANONICAL = _canonical_kinds()
+    return _CANONICAL.get(_frame_key(frame))
+
+
+def frame_of_value(value: Any) -> Frame:
+    """The frame a slot value stands for: a `Frame`, a `Frame.to_dict()` mapping or a kind string.
+
+    Raises ``ValueError`` for anything else, a kind no frame describes, or a mapping that is not a closed frame."""
+    if isinstance(value, Frame):
+        return value
+    if isinstance(value, str):
+        frame = frame_for(value)
+        if frame is None:
+            raise ValueError(f"no frame describes the target kind {value!r}")
+        return frame
+    return Frame.from_dict(value)
+
+
+def slot_kind(value: Any) -> Any:
+    """The kind string a slot value spells.  A string passes through untouched (a kind or a referent word such as
+    ``trigger_subject``; those are not requirements), ``None`` too; a frame mapping becomes the canonical kind that
+    names it.  Raises ``ValueError`` for a malformed mapping or a frame no kind names (until ENG-72 M4 a requirement is
+    one of the named frames)."""
+    if value is None or isinstance(value, str):
+        return value
+    frame = frame_of_value(value)
+    kind = canonical_kind(frame)
+    if kind is None:
+        raise ValueError("the frame matches no named target requirement")
+    return kind
+
+
+def slot_problems(params: Any) -> list[tuple[str, str]]:
+    """``(key, reason)`` for every kind-slot value in one effect node's ``params`` that is a mapping but not a closed,
+    named frame (the fail-closed check `frame_check` applies to every effect node)."""
+    if not isinstance(params, dict):
+        return []
+    found: list[tuple[str, str]] = []
+    for key in KIND_SLOT_KEYS & params.keys():
+        value = params[key]
+        if value is None or isinstance(value, str):
+            continue
+        try:
+            slot_kind(value)
+        except (ValueError, TypeError) as error:
+            found.append((key, str(error)))
+    return found

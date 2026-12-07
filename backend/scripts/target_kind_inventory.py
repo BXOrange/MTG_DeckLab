@@ -51,7 +51,15 @@ EXAMPLE_LIMIT = 3
 
 
 def slot_keys() -> frozenset[str]:
-    """Every param key that carries a target kind: ``target_kind`` and the patient-role ``*_kind`` keys."""
+    """Every param key that carries a target kind: the closed `target_frames.KIND_SLOT_KEYS` (ENG-72 M3)."""
+    from mtg_analyzer.parser.oracle import target_frames
+
+    return target_frames.KIND_SLOT_KEYS
+
+
+def slot_key_candidates() -> frozenset[str]:
+    """The keys of the ENG-71 frames that *look* like kind slots (``target_kind`` and the patient-role ``*_kind`` string
+    keys): `slot_keys` must be this set less the two keys that are not requirements (``attach_kind``, ``defender_kind``)."""
     from mtg_analyzer.parser.oracle import frames as F
 
     keys = {TOP_LEVEL_SLOT}

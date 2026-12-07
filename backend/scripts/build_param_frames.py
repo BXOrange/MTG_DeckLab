@@ -495,6 +495,7 @@ def build(specs_cache: Path | None, specs=None):
 
     all_keys = sorted({key for row in rows.values() for key in (*row["frame"], *row["unread"], *row["universal"])})
     import param_key_roles
+    from mtg_analyzer.parser.oracle import target_frames
 
     unclassified = [key for key in all_keys if param_key_roles.class_of(key) is None]
     if unclassified:
@@ -505,7 +506,10 @@ def build(specs_cache: Path | None, specs=None):
     key_table = {}
     for key in all_keys:
         vocab = vocabulary_class_of(key)
-        domain = sorted(tokens.get(key, set()))
+        domain = set(tokens.get(key, set()))
+        if key in target_frames.KIND_SLOT_KEYS:
+            domain.add("dict")  # ENG-72 M3: a kind slot may hold a target frame (a mapping) besides a kind string
+        domain = sorted(domain)
         key_table[key] = (classify(key), tuple(domain), vocab)
     return rows, key_table, {"parsed_cards": len(parsed), "authored_cards": len(authored), "emitted_nodes": len(samples),
                              "parser_keys": len({k for t in emit["parser"].values() for k in t}),
