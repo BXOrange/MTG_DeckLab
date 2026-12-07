@@ -24,6 +24,28 @@ into a real ticket instead of hand-authored alone. Delete a row once its
 card is closed (hand-authored or, having gained a sibling, promoted) —
 same "closing = deleting" discipline as `BACKLOG.md`.
 
+### PAR-298 · isolated choice shapes (15 cards)
+
+Left over when PAR-298 closed (PARSER_VERSION 1164): cards whose only open fragments are choice clauses no other card shares. Re-run the blocked check before authoring one.
+
+| Card | Gap | Notes |
+| --- | --- | --- |
+| Amy Pond | choose a suspended card you own, remove that many time counters | combat-damage trigger |
+| Barrin's Unmaking | `shares a color with the most common color among all permanents` | |
+| Brago's Representative | `while voting, you get an additional vote` | vote primitive exists |
+| Círdan the Shipwright | `each player secretly votes for a player`, draws per vote received | second deferral (PAR-284 → PAR-298): hand-author, do not route again |
+| Erestor of the Council | `whenever players finish voting`, per-opponent agreement count | second deferral (PAR-284 → PAR-298): hand-author, do not route again |
+| Chira, All In | deck-building / meta text | Commander-legal (mbc); consider DEFERRED.md |
+| Day of the Moon | `choose a card name` per chapter, goad creatures with that name | Saga |
+| End-Blaze Epiphany | exile N from the top by the dead creature's power, then choose one with a lasting rider | delayed trigger |
+| Fortunate Few | each other player secretly chooses a nonland permanent | simultaneous secret choice |
+| Goliath Hatchery | draw equal to a chosen creature's total toxic value | |
+| Riftsweeper | `choose target face-up exiled card` | |
+| Sundering Titan | choose a land of each basic land type, destroy them | |
+| The Clone Saga | `choose a card name` chapter | Saga |
+| Tolabow, Loch Rascal | commander color-identity text | Commander-legal (mbc); consider DEFERRED.md |
+| Zevlor, Elturel Exile | next instant/sorcery targeting a single opponent: copy for each other opponent | |
+
 ### PAR-300 · isolated counter shapes (64 cards)
 
 Left over when PAR-300 closed (PARSER_VERSION 1157): cards whose only open fragments were counter clauses that no other card shares. Re-run the blocked check before authoring one.

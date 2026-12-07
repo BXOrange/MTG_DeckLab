@@ -56,6 +56,7 @@ it had lived in `BACKLOG.md`.
   Small modifiers on Un-set cards stay parked too (PAR-288 close, v1003): Squidnapper (`ransom` payment
   alternative); Auntie Ant keeps its existing `singletons.md` row.
   "Gotcha" returns on Un-set cards stay parked too (PAR-295 close, v1118): Cardpecker, Creature Guy, Deal Damage, Kill! Destroy!, Laughing Hyena, Name Dropping, Number Crunch, Spell Counter, Stop That, Touch and Go.
+  Choice sentences on Un-set cards stay parked too (PAR-298 close, v1164): Brushstroke Paintermage, By Gnome Means, Fascist Art Director, Gleemax, Greater Morphling, Infernal Spawn of Infernal Spawn of Evil, Jester's Sombrero.
 - **Joke variant cards (BUG-69).** Silver-border planar cards ("That's Enough Slices", type line
   Phenome-nom; "sAnS mERcY", pLAnE — sECreT LaIR) are excluded from the planar, scheme and Vanguard
   catalogue by type line (`services/variant_card_database.py`), owner decision 2026-11-24. Parked, not planned.
@@ -70,6 +71,7 @@ it had lived in `BACKLOG.md`.
   Pony cards, Gleemox, and banned Nadu, Winged Wisdom). Listed as
   `GEPARKT Nicht Commander-legale Sonderkarten`; a card that becomes Commander-legal
   leaves this package on the next scan and must get a family ticket.
+  Choice sentences on cards legal in no format stay parked too (PAR-298 close, v1164; Unknown Event, Mystery Booster 2 playtest, promo sets): A Chaotic Night in Vegas, Gem Bazaar, My Deck is About a Seven, Night Out in Vegas, Saga of Krark Losing His Thumb, Saji's Torrent, The Ash Lizard, The Crab Queen, The Disciple of Vess, The Traveling Postman, Tibalt the Chaotic, Tornellan Protector, Trial and Error, Unknown Event Shores, Yeah Nah // Nah Yeah.
 
 
 
