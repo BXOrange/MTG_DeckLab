@@ -3831,9 +3831,13 @@ class CopyPermanentEffect(GameEffect):
         remove_keywords: Optional[list[str]] = None,
         only_types: Optional[list[str]] = None,
         set_loyalty: Optional[int] = None,
+        creators: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         self.only_types = list(only_types or [])
+        #: ``"target"``: "target opponent creates a token that's a copy of it" (Wedding Ring) -- the copy is
+        #: made by (so controlled by) the opponent this effect's own RULE 115 target names, not the ability's controller.
+        self.creators_target = creators == "target"
         #: "…a token that's a copy of ~ that's tapped and attacking **that player or a planeswalker they
         #: control**" (Myriad, RULE 702.116a): inside a `for_each` over players, the copy attacks the iteration
         #: player, and its controller may then pick one of that player's planeswalkers instead (RULE 508.4a).
@@ -3964,8 +3968,17 @@ class CopyPermanentEffect(GameEffect):
             )
             if target_kind is not None and not self._attached_mode else None
         )
+        if self.creators_target and self.target_spec is None:
+            self.target_spec = TargetSpec(kind="opponent")
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        if self.creators_target:
+            chosen = [t for t in (targets or []) if t is not None and getattr(t, "instance_id", None) is None]
+            if not chosen:
+                return  # RULE 608.2b: the targeted opponent is gone, so nobody creates the token
+            self.controller_id = chosen[0].id
+            self.target = self.source  # the copy is of this permanent; the target named only its creator
+            targets = None
         self._iteration_targets = targets  # the `for_each` item, kept across an `optional` pause (Myriad)
         if self.other_opponents:
             controller_id = _controller_of(self.source, context).id

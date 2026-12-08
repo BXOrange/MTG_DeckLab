@@ -183,6 +183,7 @@ class TestVocabularyIsClosed:
     def test_no_flag_is_dead(self) -> None:
         from mtg_analyzer.game.card_catalogue.u.ultimate_magic_meteor import _ultimate_magic_meteor
         from mtg_analyzer.game.card_catalogue.l.lifestream_s_blessing import _lifestream_s_blessing
+        from mtg_analyzer.game.card_catalogue.b.baleful_mastery import _baleful_mastery
 
         # New cards may emit structured conditions directly, without adding
         # an unnecessary legacy spelling just to satisfy this vocabulary audit.
@@ -203,7 +204,7 @@ class TestVocabularyIsClosed:
             "its prowl cost was paid",
         ))
         conditions.extend(effect.condition
-                          for abilities in (_ultimate_magic_meteor(), _lifestream_s_blessing())
+                          for abilities in (_ultimate_magic_meteor(), _lifestream_s_blessing(), _baleful_mastery())
                           for ability in abilities for effect in ability.effects
                           if effect.condition is not None)
         used = {

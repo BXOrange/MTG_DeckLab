@@ -99,3 +99,4 @@ from . import eriette_the_beguiler  # noqa: F401
 
 from . import extraction_integrant  # noqa: F401
 from . import ensign_pavel_chekov  # noqa: F401
+from . import extraplanar_lens  # noqa: F401

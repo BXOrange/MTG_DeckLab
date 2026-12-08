@@ -48,3 +48,4 @@ from . import vesuvan_drifter  # noqa: F401
 from . import valgavoth_terror_eater  # noqa: F401
 from . import valakut_the_molten_pinnacle  # noqa: F401
 from . import venser_shaper_savant  # noqa: F401
+from . import varragoth_bloodsky_sire  # noqa: F401

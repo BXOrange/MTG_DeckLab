@@ -765,13 +765,20 @@ class CreateTurnTriggerEffect(GameEffect):
                 target = targets[0] if targets else None
             if target is None:
                 return  # RULE 608.2b: fizzle — no legal target remained
-            chosen_object = target
-            trigger["condition"] = {
-                **dict(trigger.get("condition") or {}),
-                "instance_id_override": target.instance_id,
-                **({"graveyard_incarnation_override": target.zone_incarnation + 1}
-                   if trigger.get("event") == "DIES" else {}),
-            }
+            if hasattr(target, "instance_id"):
+                chosen_object = target
+                trigger["condition"] = {
+                    **dict(trigger.get("condition") or {}),
+                    "instance_id_override": target.instance_id,
+                    **({"graveyard_incarnation_override": target.zone_incarnation + 1}
+                       if trigger.get("event") == "DIES" else {}),
+                }
+            else:
+                # RULE 603.7c: a chosen *player* ("choose target opponent. Whenever a creature you control deals combat
+                # damage to that player this turn", Great Train Heist) scopes the DAMAGE recipient, not the acting object.
+                trigger["condition"] = {
+                    **dict(trigger.get("condition") or {}), "recipient_player_id_override": target.id,
+                }
         # RULE 400.7: a body that acts on this ability's own source ("destroy ~") must not touch a later
         # incarnation of it, so the zone stay it was created in rides along as a parameter.
         source_stay = getattr(self.source, "zone_incarnation", None)

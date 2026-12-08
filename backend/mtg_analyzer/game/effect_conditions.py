@@ -162,6 +162,13 @@ CONTEXT_CONDITION_KINDS: frozenset[str] = frozenset(
         "combat_since_your_last_upkeep",
         # RULE 310.8: the battle ``of`` names is protected by an opponent of the ability's controller.
         "protected_by_opponent",
+        # RULE 107.1: the player ``of`` names has strictly more of ``selector`` than each other living player ("if that
+        # player has more cards in hand than each other player", Battle Angels of Tyr).
+        "player_has_most",
+        # RULE 201.2 / 108.1: the player ``of`` names controls a permanent with ``name`` ("an opponent who controls an
+        # artifact named Wedding Ring"), and RULE 500.1: that player is the active player ("during their turn").
+        "player_controls_named",
+        "player_is_active",
         # RULE 601.2: "if this spell is the first spell you've cast this game" (First Contact) -- the resolving spell's own
         # cast ordinal, so spells cast in response after it do not disturb the answer.
         "source_is_first_spell_cast_this_game",
@@ -619,6 +626,32 @@ def _context_holds(
             return None
         protector = getattr(battle, "protector_id", None)
         return protector is not None and protector != _controller_id(source, context)
+
+    if kind in ("player_controls_named", "player_is_active"):
+        holder = subject_of(str(condition.get("of") or "event_player"), context, source, targets)
+        if holder is None or not hasattr(holder, "hand"):
+            return None
+        if kind == "player_is_active":
+            return getattr(context.state.active_player, "id", None) == holder.id
+        name = static_conditions._same_card_name_key(str(condition.get("name") or ""))
+        return bool(name) and any(
+            static_conditions._same_card_name_key(getattr(o, "name", "") or "") == name
+            and o.controller_id == holder.id
+            and (not condition.get("card_type")
+                 or str(condition["card_type"]).lower() in {w.lower() for w in o.type_words})
+            for o in context.state.permanents()
+        )
+
+    if kind == "player_has_most":
+        holder = subject_of(str(condition.get("of") or "event_player"), context, source, targets)
+        selector = condition.get("selector")
+        if holder is None or not hasattr(holder, "hand") or not selector:
+            return None
+        from .continuous import count_selector  # function-scoped: continuous imports this module
+
+        mine = count_selector(context.state, holder.id, selector, source=source)
+        return all(mine > count_selector(context.state, other.id, selector, source=source)
+                   for other in context.state.living_players() if other.id != holder.id)
 
     if kind == "milled_land_this_way":
         milled = getattr(context, "milled_objects", None)

@@ -197,7 +197,7 @@ class LegalActionsMixin:
         reveal_x = bool(ability.cost.reveal_x_color)
         if (mana.has_variable or remove_counters_x or sacrifice_x or tap_x or reveal_x
                 or ability.cost.pay_energy == PAY_ENERGY_X or ability.cost.exile_others_total_mana_value_x
-                or ability.cost.sacrifice_count_mana_value_x
+                or ability.cost.sacrifice_count_mana_value_x or ability.cost.discard_mana_value_x
                 or ability.cost.exile_from_graveyard == EXILE_FROM_GRAVEYARD_X):
             action["has_x"] = True
             action["min_x"] = ability.cost.minimum_x

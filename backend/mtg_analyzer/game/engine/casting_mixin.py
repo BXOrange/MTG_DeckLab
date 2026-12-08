@@ -1233,7 +1233,7 @@ class CastingMixin:
         has_temp_flash |= any(
             continuous.next_spell_flash_grant_matches(self.state, g, player.id, obj)
             for g in self.state.next_spell_flash_grants
-            if not g.get("help_pay_keyword")  # a help-pay grant (Archway of Innovation) is not a flash permission
+            if not g.get("help_pay_keyword") and not g.get("no_flash")  # a help-pay grant (Archway of Innovation) or a riders-only record (Summon: Fenrir) is not a flash permission
         )
         # PAR-124: "You may cast sorcery spells this turn as though they
         # had flash." (Complete the Circuit) — the type-scoped sibling of
@@ -3486,6 +3486,7 @@ class CastingMixin:
             obj.impending_cost_paid = bool(alt_cost and "impending" in obj.parametric_keywords)
             obj.prowl_cost_paid = bool(alt_cost and (getattr(obj, "alt_cast_condition", None) or {}).get("prowl"))
             obj.emerge_cost_paid = bool(alt_cost and 'emerge' in (obj.parametric_keywords or {}))
+            obj.alternative_cost_paid = bool(alt_cost)  # RULE 118.9: any alternative cost, not one keyword's
             # Lurrus-shaped: record the casting turn so `_move_to_graveyard`
             # can honor the permission source's own "if a spell cast this
             # way would be put into a graveyard this turn, exile it

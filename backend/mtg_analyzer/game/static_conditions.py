@@ -66,6 +66,11 @@ TURN_STEP_ORDER: tuple[str, ...] = tuple(
     step.name for _phase, step in default_turn_sequence().iter_steps()
 )
 
+#: The steps of the combat phase (RULE 506.1), read off the same default sequence.
+COMBAT_STEPS: frozenset[str] = frozenset(
+    step.name for phase, step in default_turn_sequence().iter_steps() if phase.name == "combat"
+)
+
 #: Every recognized ``kind``. A condition naming anything else is false.
 STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
     {
@@ -131,6 +136,8 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "your_upkeep",
         # "…if it's your main phase" (Moraug, Fury of Akoum): the controller's own precombat or postcombat main phase.
         "your_main_phase",
+        # "…if it's your combat phase" (Great Train Heist): any step of the controller's own combat phase (RULE 506.1).
+        "your_combat_phase",
         "source_blocking",
         "source_has_blockers",  # PAR-176: "at least one creature is blocking ~"
         "source_paired",  # RULE 702.94b soulbond
@@ -514,6 +521,7 @@ SUBJECT_FLAGS: frozenset[str] = frozenset(
         "cast_via_sneak",
         "surge_cost_paid",  # RULE 702.117 — "if its/this spell's surge cost was paid"
         "emerge_cost_paid",  # RULE 702.119
+        "alternative_cost_paid",  # RULE 118.9 — "if the {1}{B} cost was paid" (Baleful Mastery)
         # RULE 601.2b's generic optional additional cost, stamped by
         # `GameEngine.cast_spell` — was ``additional_cost_paid``.
         "additional_cost_paid",
@@ -985,6 +993,14 @@ def condition_holds(
             and controller_id is not None
             and active.id == controller_id
             and getattr(state, "current_step", "") in ("main1", "main2")
+        )
+    if kind == "your_combat_phase":
+        active = getattr(state, "active_player", None)
+        return (
+            active is not None
+            and controller_id is not None
+            and active.id == controller_id
+            and getattr(state, "current_step", "") in COMBAT_STEPS
         )
     if kind == "your_upkeep":  # PAR-28 RULE 702.57b Forecast
         active = getattr(state, "active_player", None)
@@ -2040,6 +2056,7 @@ def describe(condition: Optional[dict[str, Any]]) -> str:
         "source_enchanted": "verzaubert",
         "source_attacked_this_turn": "hat diesen Zug angegriffen",
         "your_main_phase": "in deiner Hauptphase",
+        "your_combat_phase": "in deiner Kampfphase",
         "you_attacked_this_turn": "du hast diesen Zug angegriffen",
         "you_attacked_with_this_turn": "du hast diesen Zug mit dem genannten Angreifer angegriffen",
         "source_solved": "solange gelöst",

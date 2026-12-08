@@ -791,6 +791,9 @@ _FILTER_KEYS: frozenset[str] = frozenset(
         # ENG-64 / RULE 201.2: "destroy each permanent with the same name as another permanent" (Eye of Singularity) --
         # some other permanent on the battlefield has a name in common with this one; needs ``state``.
         "same_name_as_another_permanent",
+        # RULE 201.2 / 607.2a: "a land with the same name as the exiled card" (Extraplanar Lens) -- a name in common with
+        # a card the reference (the ability source) exiled and remembers; needs ``state``.
+        "same_name_as_imprinted",
         # RULE 707.2 base power: "with base power 0" (Primo) and "with power
         # greater than its base power" (Kutzil).
         "base_power", "base_toughness", "power_gt_base",
@@ -1519,6 +1522,11 @@ def matches_object_filter(
         if state is None or not any(
             other is not obj and set(other.names) & set(obj.names) for other in state.permanents()
         ):
+            return False
+    if filt.get("same_name_as_imprinted"):
+        from .linked_exile import remembered_cards  # function-scoped: linked_exile imports this module lazily
+
+        if state is None or not any(set(card.names) & set(obj.names) for card in remembered_cards(state, reference)):
             return False
     if filt.get("paired_with_reference"):
         # The pair only exists while the reference is on the battlefield and still paired

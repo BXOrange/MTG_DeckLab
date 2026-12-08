@@ -1448,11 +1448,11 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'copy_permanent': (
         'add_ability_lines', 'add_colors', 'add_keywords', 'add_subtypes', 'add_types', 'attack_iteration_player',
         'attacking', 'controller_id', 'count', 'count_from_trigger_event', 'count_if_kicked', 'count_selector',
-        'creature_filter', 'enter_counters', 'extra_temp_keywords', 'haste', 'legendary', 'max_mana_value',
-        'not_legendary', 'only_types', 'optional', 'other_opponents', 'referent', 'remove_keywords',
-        'require_exiled_trigger_subject', 'set_colors', 'set_loyalty', 'set_power', 'set_toughness', 'tapped',
-        'target', 'target_count', 'target_count_max', 'target_count_selector', 'target_instance_id', 'target_kind',
-        'target_optional',
+        'creators', 'creature_filter', 'enter_counters', 'extra_temp_keywords', 'haste', 'legendary',
+        'max_mana_value', 'not_legendary', 'only_types', 'optional', 'other_opponents', 'referent',
+        'remove_keywords', 'require_exiled_trigger_subject', 'set_colors', 'set_loyalty', 'set_power',
+        'set_toughness', 'tapped', 'target', 'target_count', 'target_count_max', 'target_count_selector',
+        'target_instance_id', 'target_kind', 'target_optional',
     ),
     'copy_placed_counters': ('one_each', 'optional', 'original_placer', 'other', 'recipient_filter', 'target_kind'),
     'copy_player_creatures': ('ability_line',),
@@ -1913,8 +1913,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'grant_evoke': ('cost', 'subtype'),
     'grant_fixed_protection_group': ('color', 'selector'),
     'grant_flash_until_eot': (
-        'cant_be_countered', 'card_types', 'entry_counters', 'keyword', 'next_only', 'of_chosen_type',
-        'spell_filter',
+        'cant_be_countered', 'card_types', 'entry_counters', 'grants_flash', 'keyword', 'next_only',
+        'of_chosen_type', 'spell_filter',
     ),
     'grant_flashback_to_target': (
         'as_permission', 'colors', 'cost', 'during_resolution', 'exile_if_would_be_put_into_graveyard', 'free',

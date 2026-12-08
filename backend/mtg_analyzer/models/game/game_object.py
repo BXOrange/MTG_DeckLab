@@ -317,6 +317,9 @@ class GameObject:
         self.prowl_cost_paid: bool = False
         self.impending_cost_paid: bool = False
         self.emerge_cost_paid: bool = False  # RULE 702.119: alternative-cost choice.
+        #: RULE 118.9: this spell was cast by paying an alternative cost ("If the {1}{B} cost was paid", Baleful
+        #: Mastery) — stamped by `GameEngine.cast_spell`, reassigned every cast.
+        self.alternative_cost_paid: bool = False
         #: RULE 406.3: face-down exile identity is hidden unless the effect
         #: permits a player to look. Explicit viewers can be empty (Flamewar);
         #: older owner-visible exile paths retain their existing default.
@@ -1715,6 +1718,7 @@ class GameObject:
         self.prowl_cost_paid = False
         self.impending_cost_paid = False
         self.emerge_cost_paid = False
+        self.alternative_cost_paid = False
         self.face_down_in_exile = False
         self.face_down_exile_viewers = set()
         self.face_down_exile_viewers_explicit = False

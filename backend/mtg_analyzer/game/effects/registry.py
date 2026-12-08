@@ -1508,7 +1508,7 @@ EffectRegistry.register(
         card_types=p.get("card_types"), next_only=bool(p.get("next_only", False)),
         entry_counters=p.get("entry_counters"), cant_be_countered=bool(p.get("cant_be_countered", False)),
         of_chosen_type=bool(p.get("of_chosen_type", False)), spell_filter=p.get("spell_filter"),
-        help_pay_keyword=p.get("keyword"),
+        help_pay_keyword=p.get("keyword"), grants_flash=bool(p.get("grants_flash", True)),
     ),
 )
 EffectRegistry.register(
@@ -3570,6 +3570,7 @@ EffectRegistry.register(
         attack_iteration_player=bool(p.get("attack_iteration_player", False)),
         add_ability_lines=p.get("add_ability_lines"),
         remove_keywords=p.get("remove_keywords"), only_types=p.get("only_types"),
+        creators=p.get("creators"),  # Wedding Ring: "target opponent creates a token that's a copy of it"
     ),
 )
 EffectRegistry.register(

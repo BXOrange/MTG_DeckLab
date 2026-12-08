@@ -927,6 +927,9 @@ def _build_group_ok(
     # this ability's controller; and "…to **a creature**" — an object recipient
     # read through the shared filter (a planeswalker is not a creature).
     wants_recipient_opponent = bool(condition.get("recipient_is_opponent"))
+    # "…deals combat damage to **that player** this turn" (Great Train Heist): the one player a `create_turn_trigger`
+    # target baked in (RULE 603.7c), not "an opponent" in general.
+    recipient_player_id = condition.get("recipient_player_id_override")
     recipient_filter = condition.get("recipient_filter")
     # RULE 702.122c: "whenever a Vehicle crewed by ~ this turn attacks"
     # (Balthier and Fran) — a filter on the acting object's own state
@@ -1071,6 +1074,7 @@ def _build_group_ok(
         filter_source=source,
         want_recipient_opponent=wants_recipient_opponent,
         want_recipient_filter=recipient_filter,
+        want_recipient_player_id=recipient_player_id,
     ) -> bool:
         # RULE 109.5: "you" is this ability's current controller, including
         # after a control change or a cloned state reuses the predicate.
@@ -1099,6 +1103,10 @@ def _build_group_ok(
             return False
         if want_recipient_opponent and not (
             event.get("is_player") and event.get("target_id") not in (None, cid)
+        ):
+            return False
+        if want_recipient_player_id is not None and not (
+            event.get("is_player") and event.get("target_id") == want_recipient_player_id
         ):
             return False
         if want_recipient_filter:

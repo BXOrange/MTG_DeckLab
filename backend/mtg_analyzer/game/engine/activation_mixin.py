@@ -440,6 +440,10 @@ class ActivationMixin:
         bound: Optional[int] = None
         if cost.exile_others_total_mana_value_x:
             return max(self._exile_value_cost_sums(player, source, cost), default=0)
+        if cost.discard_mana_value_x and not cost.mana.has_variable:
+            # RULE 202.3 / 602.2b: with no {X} to pay, X is the mana value of the card discarded as the cost (Kozilek,
+            # the Great Distortion), so the costliest card in hand bounds it.
+            return max((obj.mana_value for obj in self._discard_cost_pool(player, exclude=source)), default=0)
         if cost.pay_energy == PAY_ENERGY_X:
             bound = player.counters.get("energy", 0)
         if cost.exile_from_graveyard == EXILE_FROM_GRAVEYARD_X:
