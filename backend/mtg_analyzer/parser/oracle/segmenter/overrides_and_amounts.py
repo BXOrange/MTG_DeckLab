@@ -1317,7 +1317,8 @@ _THIS_WAY_TYPES = (
 )
 #: verb -> the effect types that perform it (the first clause must contain one) and whether it needs the event window.
 _THIS_WAY_VERBS: dict[str, tuple[frozenset[str], bool]] = {
-    "exiled": (frozenset({"exile"}), False),
+    # PAR-336: a library exile fills the pool through `GameContext.exile` too (Bonehoard Dracosaur).
+    "exiled": (frozenset({"exile", "exile_top_of_library"}), False),
     "destroyed": (frozenset({"destroy"}), False),
     "milled": (frozenset({"mill"}), False),
     "discarded": (frozenset({"discard"}), True),
@@ -1346,6 +1347,7 @@ _THIS_WAY_WHEN_RE = re.compile(
 #: graveyard is immaterial to the tally (every card the resolution milled); a non-mill producer ("put that pile into your
 #: graveyard") is refused later by the producer check, so only a real `mill` instruction can feed it.
 _PUT_INTO_GRAVEYARD_THIS_WAY_RE = re.compile(r"\bput into (?:your|their|its owner's|that player's) graveyards? this way\b")
+_YOU_EXILED_THIS_WAY_RE = re.compile(r"\bif you exiled (an? [a-z]+ card) this way\b")
 _THIS_WAY_SPLIT_RE = re.compile(
     rf"(?:\.\s+|,\s+(?=then [^.]+ for each [a-z ]*(?:{_THIS_WAY_VERB_RE}) this way))(?=(?:if an? [a-z]+ (?:card )?(?:was|is) (?:{_THIS_WAY_VERB_RE}) this way, "
     rf"|when you discard (?:an? |1 or more )?[a-z]* ?cards? this way, "
@@ -1366,6 +1368,8 @@ def this_way_sequences(
 ) -> "Optional[list[EffectSpec]]":
     """The instruction + its "this way" consumers (see the block comment above), for the pools in ``verbs``."""
     body = _PUT_INTO_GRAVEYARD_THIS_WAY_RE.sub("milled this way", body)
+    # PAR-336: "if you exiled a land card this way" is the active voice of "if a land card was exiled this way".
+    body = _YOU_EXILED_THIS_WAY_RE.sub(r"if \1 was exiled this way", body)
     if " this way" not in body or not (
         any(f" {v} this way" in body for v in verbs)
         or ("discarded" in verbs and _THIS_WAY_WHEN_RE.search(body.split(". ")[-1].strip()))

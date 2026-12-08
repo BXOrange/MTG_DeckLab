@@ -675,8 +675,15 @@ class ReturnFromGraveyardEffect(GameEffect):
         include_source: bool = False,
         subtype_any: Optional[list[str]] = None,
         exclude_sacrificed: bool = False,
+        distinct_names: bool = False,
     ) -> None:
         super().__init__(source)
+        #: PAR-336 untargeted pick: "any number of permanent cards with different names" (Eerie Ultimatum) /
+        #: "up to two creature cards with total mana value 4 or less" (Lively Dirge) -- the pick's own group limits.
+        self.distinct_names = bool(distinct_names)
+        self.pick_any_number = bool(any_number)
+        self.pick_count = max(1, int(count)) if isinstance(count, int) else 1
+        self.pick_total_mana_value_max = total_mana_value_max
         self.counter_choices_on_return = list(counter_choices_on_return or [])
         self.target = target
         #: RULE 205.3m: the mass mode's creature-type *union* ("all Klingon and Warrior creature cards"): a card
@@ -1164,10 +1171,12 @@ class ReturnFromGraveyardEffect(GameEffect):
             chosen_id = getattr(self.source, "chosen_player_id", None)
             chooser = next((p for p in context.state.living_players() if p.id == chosen_id), player)
         context.engine._request_choose_objects(
-            chooser, candidates, action, count=1, optional=self.optional,
+            chooser, candidates, action,
+            count=len(candidates) if self.pick_any_number else self.pick_count, optional=self.optional,
             prompt="Karte aus dem Friedhof zurückbringen", source=self.source,
             control_recipient_id=player.id if self.under_your_control else None,
             then_specs=self.then_effects or None,
+            total_mana_value_budget=self.pick_total_mana_value_max, distinct_names=self.distinct_names,
         )
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:

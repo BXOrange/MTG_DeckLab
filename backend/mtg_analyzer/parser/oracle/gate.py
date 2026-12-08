@@ -91,7 +91,7 @@ _ATTACH_KEYWORDS = ATTACH_KINDS
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1182"
+PARSER_VERSION = "1183"
 
 
 def parser_source_hash() -> str:
@@ -1980,9 +1980,10 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
         # PAR-45: an opponent choice and its entry-counter consequence are
         # two independent pre-entry replacements printed on one line.  Split
         # only this fully-known composition; a generic sentence split would
-        # incorrectly claim arbitrary unresolved tails.
+        # incorrectly claim arbitrary unresolved tails.  PAR-336: a creature-type choice composes the same way
+        # (Banner of Kinship).
         opponent_entry = re.fullmatch(
-            r"(?P<choice>as ~ enters, choose an opponent)\.\s*(?P<tail>.+)", line, re.I
+            r"(?P<choice>as ~ enters, choose (?:an opponent|a creature type))\.\s*(?P<tail>.+)", line, re.I
         )
         # "Flashback {8}{G}{G}. This spell costs {X} less to cast this way, where X is …" (the Visions cycle): the
         # keyword half is `parse_keywords`'s; the sentence about its own cost is a graveyard-gated cost reduction.

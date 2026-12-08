@@ -227,6 +227,7 @@ class ObjectSelectionMixin:
         entry_specs: Optional[list[dict]] = None,
         all_or_nothing: bool = False,
         record_referent: bool = False,
+        distinct_names: bool = False,
     ) -> None:
         """Open a "choose N of these objects" decision (RULE 601.2c-style).
 
@@ -334,6 +335,9 @@ class ObjectSelectionMixin:
         ``all_or_nothing`` (PAR-225 — "sacrifice it unless you return two Forests you control") makes an optional
         pick of ``count`` objects an indivisible decision: declining is offered only before the first pick, and
         a pool smaller than ``count`` cannot satisfy it at all, so ``else_specs`` run without a prompt.
+
+        ``distinct_names`` (PAR-336, "any number of permanent cards with different names", Eerie Ultimatum) offers
+        only objects whose name no earlier pick of this choice shares (RULE 201.2: names are compared as printed).
         """
         if action not in self.CHOOSE_OBJECT_ACTIONS:
             raise ValueError(f"unknown choose-objects action {action!r}")
@@ -420,6 +424,7 @@ class ObjectSelectionMixin:
             entry_counters=entry_counters, entry_specs=entry_specs,
             all_or_nothing=all_or_nothing,
             record_referent=referent_kind is not None,
+            distinct_names=distinct_names,
         ))
     def _pick_labels(self, obj: GameObject, pick_slots: Optional[list[dict[str, Any]]]) -> set:
         """What one pick can stand for in a "one card per slot" selection: its RULE 205.2a card types, or -- with
@@ -527,6 +532,7 @@ class ObjectSelectionMixin:
         entry_specs: Optional[list[dict]] = None,
         all_or_nothing: bool = False,
         record_referent: bool = False,
+        distinct_names: bool = False,
     ) -> dict[str, Any]:
         """Build the serializable `choose_objects` `pending_choice`."""
         source = self._object_by_instance_id(source_id)
@@ -615,6 +621,7 @@ class ObjectSelectionMixin:
             "all_or_nothing": bool(all_or_nothing),
             # MEC-171: whether each pick is recorded as a last-known referent on ``source`` (`_request_choose_objects`).
             "record_referent": bool(record_referent),
+            "distinct_names": bool(distinct_names),
         }
     @continuations.choice("choose_objects", answer=continuations.ANSWER_INT, rule="601.2b")
     def _resume_choose_objects(self, choice: dict[str, Any], instance_id: Optional[int]) -> None:
@@ -708,6 +715,9 @@ class ObjectSelectionMixin:
             remaining_pool = [
                 obj for obj in remaining_pool if self._power_for_budget(obj) <= int(power_budget) - spent_power
             ]
+        if choice.get("distinct_names"):
+            picked_names = {o.name for o in (self._object_by_instance_id(i) for i in picked) if o is not None}
+            remaining_pool = [o for o in remaining_pool if o.name not in picked_names]
         if choice.get("distinct_card_types") or slots:
             remaining_pool = [o for o in remaining_pool if _distinct_card_type_assignment(
                 picked_card_types + [self._pick_labels(o, slots)]
@@ -773,6 +783,7 @@ class ObjectSelectionMixin:
             entry_counters=choice.get("entry_counters"), entry_specs=choice.get("entry_specs"),
             all_or_nothing=bool(choice.get("all_or_nothing")),
             record_referent=bool(choice.get("record_referent")),
+            distinct_names=bool(choice.get("distinct_names")),
         )
         next_choice["effect_controller_id"] = choice.get("effect_controller_id")
         next_choice["source_incarnation"] = choice.get("source_incarnation")

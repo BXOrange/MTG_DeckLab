@@ -10,6 +10,7 @@ from . import parasitic_impetus  # noqa: F401
 from . import parting_gust  # noqa: F401
 from . import path_to_exile  # noqa: F401
 from . import pathbreaker_ibex  # noqa: F401
+from . import patriarch_s_bidding  # noqa: F401
 from . import patrolling_peacemaker  # noqa: F401
 from . import pawn_of_ulamog  # noqa: F401
 from . import pearl_ear_imperial_advisor  # noqa: F401

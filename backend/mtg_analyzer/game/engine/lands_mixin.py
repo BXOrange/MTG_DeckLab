@@ -476,7 +476,7 @@ class LandsMixin:
             and obj.zone == Zone.EXILE
             and state.temp_play_permission_player.get(obj.instance_id) == player.id
             and obj.instance_id in state.temp_play_permissions
-        )
+        ) or linked_exile.play_grant(state, player, obj, feature="life_payment") is not None  # Valgavoth's standing form
 
     def _top_library_life_payment(
         self, player: Player, obj: GameObject, card: Optional["Card"] = None

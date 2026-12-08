@@ -734,6 +734,8 @@ _ALIAS_TYPES: dict[str, str] = {
     "dragon_brothers_manifest_hand": "manifest",
     "dragon_brothers_elder": "create",
     "guile_shuffle": "shuffle",
+    "each_player_chooses_type_return_all": "move_object",  # PAR-336 Patriarch's Bidding: each player names a type, then all return
+    "chandra_exile_cast_or_burn": "exile",  # PAR-336: exile the top card, offer the cast, burn if it stays uncast
     "alara_exile": "exile",
     "alara_take_hand": "move_object",
     "alara_bottom_rest": "move_object",

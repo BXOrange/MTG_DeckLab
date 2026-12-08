@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..clause_reading import ClauseReading
 from .costs_mana_limits import activation_condition_dict
+from .search_control_attach import ANY_NUMBER_SEARCH_CAP
 
 import re
 
@@ -826,6 +827,8 @@ def _play_hideaway(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: you may cast noncreature spells from among those cards without paying their mana costs."). The whole pair is one
 #: row so the pronoun can only name what the first sentence exiled; `casting_window.py` owns every axis of the window.
 _EXILE_CAST_WINDOW_RE = compile_clause(
+    # PAR-336 (Urza, Lord High Artificer): "Shuffle your library, then exile the top card." leads the pair.
+    r"(?P<shuffle>shuffle your library, then )?"
     r"(?:exile|mill|reveal|target (?:player|opponent) mills|each opponent (?:mills|exiles)|look at the top card of [^.]+ library,? (?:and |then )?exile) [^.]+\.\s+[^.]+"
     rf"(?:\.\s+{LIFE_PAYMENT_RIDER})?"  # RULE 118.9 (Inside Information, Xander's Pact)
     r"(?:\.\s+if (?:a|that) spell(?: cast this way)? would be put into (?:a|your) graveyard, exile it instead)?"  # PAR-325
@@ -837,7 +840,17 @@ _EXILE_CAST_WINDOW_RE = compile_clause(
 def _exile_cast_window(m: re.Match[str], reading) -> Optional[list[EffectSpec]]:
     # PAR-292 M26: "that player's library" (the player a combat-damage / spell trigger names) reads through the clause's
     # own referent environment, exactly as the stand-alone library exile does.
-    return parse_exile_cast_window(m.group(0), lambda clause: match_clause(clause, reading=reading))
+    text = m.group(0)
+    if m.group("shuffle"):
+        # RULE 701.24 / 701.13: only the own-library top exile reads after a shuffle; anything else stays unclaimed.
+        text = text[len(m.group("shuffle")):]
+        if not text.startswith("exile the top card."):
+            return None
+        text = "exile the top card of your library." + text[len("exile the top card."):]
+    specs = parse_exile_cast_window(text, lambda clause: match_clause(clause, reading=reading))
+    if specs is not None and m.group("shuffle"):
+        specs = [EffectSpec("shuffle", {"of_controller": True}), *specs]
+    return specs
 
 
 #: PAR-325 (Tersa Lightshatter, Radiant Scrollwielder, Storm of Memories): "Exile [a|an <type>] card [with mana value N or
@@ -1145,7 +1158,7 @@ def _group_hand_entry(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 
 
 _PUT_FROM_HAND_RE = compile_clause(
-    r"(?:you may )?put (?:an?|up to (?P<put_count>\d+|x)) (?P<types>[a-z, ]+?) cards?"
+    r"(?:you may )?put (?:an?|up to (?P<put_count>\d+|x)|(?P<any_number>any number of)) (?P<types>[a-z, ]+?) cards?"
     # RULE 601.2c-style card filter between "card" and "from your hand":
     # "with lesser power" (Shadowfax) — vs this effect's source; "with mana
     # value N or less" (fixed) / "with mana value x or less" (dynamic, needs
@@ -1248,7 +1261,9 @@ def _put_from_hand(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     else:
         params_extra = {}
     count = m.groupdict().get("put_count")
-    params: dict = {"criteria": criteria, "count": "x" if count == "x" else int(count or 1), **params_extra}
+    # RULE 107.1: "any number of" is a free count bounded by the hand, the same ceiling a library search uses.
+    put_count = ANY_NUMBER_SEARCH_CAP if m.groupdict().get("any_number") else "x" if count == "x" else int(count or 1)
+    params: dict = {"criteria": criteria, "count": put_count, **params_extra}
     if m.groupdict().get("finality"):
         if len(last) != 2 or last[1] != "creature" or not _is_creature_subtype_word(last[0]) or len(segments) != 1:
             return None

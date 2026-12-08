@@ -123,6 +123,8 @@ PLAYER_SCOPES: frozenset[str] = frozenset({
     "creature_spells_you_control", "subtype_spells", "subtype_spells_you_control", "instant_sorcery_spells_you_control", "more", "fewer",
     "all_spells", "artifacts_and_creatures_you_control", "color_spells_you_control",
     "creature_or_enchantment_spells_you_control", "noncreature_spells_you_control",
+    # PAR-336 M3: `graveyard_redirect` scope, a card of another owner that the redirecting permanent's controller did not control.
+    "opponent_uncontrolled",
 })
 
 #: Effect types whose ``kind`` param names a counter kind.  ``kind`` also names a condition kind or an amount kind in
@@ -347,7 +349,8 @@ PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
         "color_spells_you_control", "combat", "controller", "creature",
         "creature_or_enchantment_spells_you_control", "creature_spells", "creature_spells_you_control",
         "each_opponent", "each_player", "enchanted", "event_player", "instant_sorcery_spells_you_control",
-        "keyword_cost", "noncreature_spells_you_control", "not_you", "opponent", "opponents", "permanent",
+        "keyword_cost", "noncreature_spells_you_control", "not_you", "opponent", "opponent_uncontrolled", "opponents",
+        "permanent",
         "self", "source", "starting_with_you", "subtype_spells", "subtype_spells_you_control", "target",
         "target_opponent", "token", "turn", "you"
     }),

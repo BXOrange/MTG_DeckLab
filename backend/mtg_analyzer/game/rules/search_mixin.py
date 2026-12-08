@@ -247,12 +247,18 @@ class SearchMixin:
                                  copy_for_player_id: Optional[str] = None,
                                  draw_if_no_cast_player_id: Optional[str] = None,
                                  max_casts: Optional[int] = None,
-                                 sacrifice_unless_cast: bool = False) -> None:
+                                 sacrifice_unless_cast: bool = False,
+                                 if_not_cast_specs: Optional[list[dict]] = None,
+                                 source: Optional[GameObject] = None) -> None:
         """RULE 608.2g: offer a cast/play from the specified zone during this resolution. ``repeat`` offers the pool
         again after each cast; ``max_casts`` caps how many ("cast up to two sorcery spells from among them").
 
         ``sacrifice_unless_cast`` ("...sacrifices it unless they cast it", Animate Spell, RULE 701.17): the offered
-        permanents, which are on the battlefield, are sacrificed when the offer closes without having been cast."""
+        permanents, which are on the battlefield, are sacrificed when the offer closes without having been cast.
+
+        ``if_not_cast_specs`` (PAR-336, "You may cast that card. If you don't, <effect>", Chandra, Torch of Defiance) are
+        serialized `EffectSpec` dicts run for ``source`` when the offer closes without a cast, including when nothing
+        in the pool can be cast at all (RULE 608.2c: "if you don't" covers a card that cannot be cast)."""
         if self.state.pending_choice or self.state.resolution_play_choice:
             raise ValueError("another resolution choice is already pending")
         zones = [zone] if isinstance(zone, str) else zone
@@ -268,6 +274,7 @@ class SearchMixin:
                     self.lose_life(self.state.player_by_id(loss["owner_id"]), loss["amount"])
             if draw_if_no_cast_player_id:
                 self.draw(self.state.player_by_id(draw_if_no_cast_player_id), 1)
+            self._apply_effect_specs(list(if_not_cast_specs or []), source)
             return
         choice = {
             "kind": "play_during_resolution", "player_id": player.id, "mandatory": bool(mandatory),
@@ -278,6 +285,8 @@ class SearchMixin:
             "copy_for_player_id": copy_for_player_id,
             "draw_if_no_cast_player_id": draw_if_no_cast_player_id,
             "sacrifice_unless_cast": bool(sacrifice_unless_cast),
+            "if_not_cast_specs": [dict(spec) for spec in (if_not_cast_specs or [])],
+            "if_not_cast_source_id": getattr(source, "instance_id", None),
             "mana_wildcard": mana_wildcard, "cast_rider": cast_rider,
             "owner_life_loss": bool(owner_life_loss), "owner_life_losses": list(owner_life_losses or []),
             "prior_wildcard": {obj.instance_id: self.state.mana_wildcard_permission.get(obj.instance_id)
@@ -302,7 +311,7 @@ class SearchMixin:
         if mana_wildcard in {"color", "type"}:
             self.state.mana_wildcard_permission.update({iid: mana_wildcard for iid in choice["instance_ids"]})
         provider = getattr(self, "resolution_play_actions_provider", None)
-        if free and provider is not None and not any(
+        if (free or if_not_cast_specs) and provider is not None and not any(
             action["type"] in {"cast_spell", "play_land"} for action in provider(player, choice=choice)
         ):
             # RULE 608.2g: an uncastable free card (including a land in a cast-only
@@ -376,6 +385,10 @@ class SearchMixin:
                                 choose_new_targets=True)
             elif played_id is None and choice.get("draw_if_no_cast_player_id"):
                 self.draw(self.state.player_by_id(choice["draw_if_no_cast_player_id"]), 1)
+            if played_id is None and choice.get("if_not_cast_specs"):
+                self._apply_effect_specs(
+                    list(choice["if_not_cast_specs"]), self._object_by_instance_id(choice.get("if_not_cast_source_id")),
+                )
 
     @continuations.choice("play_during_resolution", answer=continuations.ANSWER_STR, rule="608.2g")
     def _resume_play_during_resolution(self, choice: dict[str, Any], answer: Optional[str]) -> None:

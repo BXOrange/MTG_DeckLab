@@ -35,7 +35,10 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 #: "your life total can't change ... until end of turn", RULE 119.6) is the one-turn sibling of Teferi's Protection's
 #: until-next-turn life lock; no existing type carries a turn-stamped player life lock, and it is an alias of
 #: `create_continuous_effect` like `grant_player_hexproof_until_eot`.
-EFFECT_TYPE_CEILING = 804
+#: PAR-336 M3 raised it 804 -> 806: `each_player_chooses_type_return_all` (Patriarch's Bidding: each player names a creature type, then
+#: every player returns all creature cards of any type named this way -- a two-phase APNAP choice no existing return type carries) and
+#: `chandra_exile_cast_or_burn` (Chandra, Torch of Defiance's +1: exile, offer the cast, burn if uncast; a hand-authored runtime effect).
+EFFECT_TYPE_CEILING = 806
 #: PAR-336 M2 raised the handler-row ceiling 1069 -> 1072: three rows with no existing shape to widen -- `you_and_group_hexproof`
 #: (a player half beside a group grant), `life_lock_and_group_keywords` (two effects in one printed clause) and
 #: `counter_spell_or_ability_targeting` (a stack union narrowed by what the item targets).

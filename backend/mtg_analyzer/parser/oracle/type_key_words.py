@@ -59,7 +59,7 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     ('grant_hexproof_ignored_until_eot', 'scope'): frozenset({'creature'}),
     ('grant_search_prohibited', 'scope'): frozenset({'all'}),
     ('grant_triggered_ability', 'recipient_relation'): frozenset({'opponent'}),
-    ('graveyard_redirect', 'scope'): frozenset({'any', 'opponent', 'self'}),
+    ('graveyard_redirect', 'scope'): frozenset({'any', 'opponent', 'opponent_uncontrolled', 'self'}),
     ('group_put_from_hand', 'scope'): frozenset({'each_player', 'opponents'}),
     ('hexproof_ignored_permission', 'scope'): frozenset({'creature', 'permanent'}),
     ('impulsive_look', 'hit_destination'): frozenset({'battlefield', 'battlefield_attacking', 'hand'}),

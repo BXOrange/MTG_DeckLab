@@ -1688,8 +1688,13 @@ def _shuffle_graveyard_cards(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: untargeted pick: no "target", so the controller chooses at resolution (`ReturnFromGraveyardEffect.pick`).
 _RETURN_PICK_FROM_GRAVEYARD_RE = compile_clause(
     r"(?P<may>you may )?(?:"
-    rf"return an? (?:(?P<type>{GRAVEYARD_TYPE_WORD}) )?card{_NAMED_LITERAL_SLOT}"
-    rf"(?: with mana value (?P<mv>\d+) or less)? from (?P<scope>{GRAVEYARD_SCOPE_WORD}) graveyard to "
+    rf"return (?:an? (?:(?P<type>{GRAVEYARD_TYPE_WORD}) )?card{_NAMED_LITERAL_SLOT}"
+    rf"(?: with mana value (?P<mv>\d+) or less)?"
+    # PAR-336 (RULE 107.1 / 201.2 / 202.3): the untargeted group picks -- "any number of <type> cards with different
+    # names" (Eerie Ultimatum), "up to two <type> cards with total mana value 4 or less" (Lively Dirge).
+    rf"|(?P<group>any number of|up to (?P<up_to_n>\d+)) (?:(?P<gtype>{GRAVEYARD_TYPE_WORD}) )?cards"
+    rf"(?: with (?:(?P<diff>different names)|total mana value (?P<budget>\d+) or less))?)"
+    rf" from (?P<scope>{GRAVEYARD_SCOPE_WORD}) graveyard to "
     r"(?P<dest>the battlefield|your hand)(?P<tapped> tapped)?"
     # RULE 614.1c: "…to the battlefield with a +1/+1 counter on it" — the counters follow the picked card.
     rf"(?: with (?P<ewc_n>a|an|\d+|x)(?: additional)? (?P<ewc_kind>-1/-1|\+1/\+1|{'|'.join(KEYWORD_COUNTER_KINDS)}) counters? on it)?"
@@ -1703,7 +1708,7 @@ def _return_pick_from_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     groups = m.groupdict()
     put = groups.get("scope2") is not None
     kind = graveyard_target_kind(
-        groups["type2"] if put else groups.get("type"), groups["scope2"] if put else groups["scope"],
+        groups["type2"] if put else groups.get("type") or groups.get("gtype"), groups["scope2"] if put else groups["scope"],
     )
     if kind is None:
         return None
@@ -1720,6 +1725,21 @@ def _return_pick_from_graveyard(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         params["under_your_control"] = True
     if groups.get("mv") is not None:
         params["max_mana_value"] = int(groups["mv"])
+    if groups.get("group"):
+        if destination != "battlefield" or put or groups.get("ewc_kind"):
+            return None
+        if groups.get("up_to_n"):
+            if int(groups["up_to_n"]) < 2 or not groups.get("budget"):
+                return None
+            params.update(count=int(groups["up_to_n"]), optional=True)
+        else:
+            if not groups.get("diff"):
+                return None
+            params.update(any_number=True, optional=True)
+        if groups.get("diff"):
+            params["distinct_names"] = True
+        if groups.get("budget"):
+            params["total_mana_value_max"] = int(groups["budget"])
     if groups.get("named"):
         params["creature_filter"] = {"name": groups["named"]}  # RULE 201.2/201.5: exact creating-card name
     if groups.get("ewc_kind"):

@@ -616,6 +616,16 @@ class CastingResolutionMixin:
                 for permanent in self.state.battlefield
                 if permanent.controller_id == chosen_id and permanent.is_creature
             )
+        elif condition.get("chosen_type_creatures_scale"):
+            # RULE 614.1c / 205.3m: "...for each creature you control of the chosen type" (Banner of Kinship) -- counted
+            # as it enters, so the entering permanent never counts itself; nothing chosen matches nothing.
+            chosen_type = getattr(obj, "chosen_type", None)
+            amount = condition["count"] * sum(
+                1
+                for permanent in self.state.battlefield
+                if chosen_type and permanent is not obj and permanent.controller_id == obj.controller_id
+                and permanent.is_creature and continuous.has_subtype(permanent, str(chosen_type))
+            )
         elif condition.get("escape_count") is not None:
             # RULE 614.1c / 702.138: Polukranos replaces its normal entry
             # count on an escaped cast; the two amounts are not additive.

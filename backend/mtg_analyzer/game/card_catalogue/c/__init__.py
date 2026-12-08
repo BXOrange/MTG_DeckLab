@@ -181,3 +181,4 @@ from . import curie_emergent_intelligence  # noqa: F401
 from . import choice_of_damnations  # noqa: F401
 
 from . import curse_of_the_cabal  # noqa: F401
+from . import chandra_torch_of_defiance  # noqa: F401

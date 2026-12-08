@@ -2910,7 +2910,11 @@ class DamageDeathMixin:
             if not exiled_by_would_die and not (obj.zone == Zone.EXILE and obj in owner.exile):
                 # A card already in exile that "would be put into a graveyard" (Madness, Hermit Druid, ...) stays put:
                 # the replaced event never happens (RULE 614.6), so there is no second exile visit.
+                redirect = continuous.graveyard_redirect_source(self.state, obj)
                 self.exile(obj)
+                if redirect is not None and redirect.params.get("track_exiled_with") and obj.zone == Zone.EXILE:
+                    # RULE 607.2a: the card was exiled "with" the static's source (Valgavoth, Terror Eater).
+                    self.state.track_exiled_with(redirect.source, obj)
             if void_holder_id is not None and not plain_exile:
                 self.state.void_counter_holder[obj.instance_id] = void_holder_id
             elif void_holder_id is not None and not obj.is_token:  # a token ceases to exist either way (RULE 704.5d)

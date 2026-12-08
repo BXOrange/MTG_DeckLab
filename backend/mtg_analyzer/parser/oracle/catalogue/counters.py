@@ -241,6 +241,15 @@ _CHOSEN_OPPONENT_CREATURES_ENTRY_COUNTERS_RE = re.compile(
     re.IGNORECASE,
 )
 
+#: PAR-336, RULE 614.1c: "~ enters with a fellowship counter on it for each creature you control of the chosen type."
+#: (Banner of Kinship), after the "as ~ enters, choose a creature type" replacement has stamped ``chosen_type``; the
+#: count is fixed at the same pre-entry moment, so it belongs beside the other entry-counter conditions.
+_CHOSEN_TYPE_CREATURES_ENTRY_COUNTERS_RE = re.compile(
+    rf"^{_SUBJECT} {_ENTERS} with {_FIXED_AMOUNT} {_COUNTER_TYPE} counters? on it "
+    r"for each creature you control of the chosen type\.?$",
+    re.IGNORECASE,
+)
+
 #: RULE 702.43a **Sunburst**: "~ enters with a +1/+1 counter on it for each
 #: **color of mana spent to cast it**." (Chamber Sentry / Crystalline
 #: Crawler / Rancorous Archaic / Skyrider Elf / Etched Oracle). Scaled by
@@ -493,6 +502,12 @@ def entry_counters_condition(line: str) -> Optional[dict[str, Any]]:
             "is_x": False, "count": _fixed_count(match.group(1)),
             "counter_type": match.group(2).lower(), "chosen_opponent_creatures_scale": True,
         }
+    match = _CHOSEN_TYPE_CREATURES_ENTRY_COUNTERS_RE.match(line)  # PAR-336
+    if match is not None:
+        return {
+            "is_x": False, "count": _fixed_count(match.group(1)),
+            "counter_type": match.group(2).lower(), "chosen_type_creatures_scale": True,
+        }
     match = _ENTRY_COUNTERS_COMPOUND_RE.match(line)
     if match is not None:
         parts = [
@@ -539,7 +554,7 @@ def entry_counters(card: Any) -> Optional[dict[str, Any]]:
         # one printed line (Canker Abomination).  The gate performs the same
         # narrow split before binding the choice; expose the counter tail to
         # this engine-facing recognizer too so the two paths cannot drift.
-        compound = re.fullmatch(r"as ~ enters, choose an opponent\.\s*(?P<tail>.+)", line, re.I)
+        compound = re.fullmatch(r"as ~ enters, choose (?:an opponent|a creature type)\.\s*(?P<tail>.+)", line, re.I)
         if compound is not None:
             line = compound.group("tail")
         condition = entry_counters_condition(line)

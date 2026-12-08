@@ -619,6 +619,8 @@ def parse_linked_copy_cast(
 
 # RULE 607.2a: unlike a pronoun, this pool explicitly names the source's linked cards.
 _LINKED_PLAY_RE = re.compile(
+    # PAR-336 (Valgavoth, Terror Eater): the standing form's turn gate, "During your turn, you may play cards exiled with ~."
+    r"(?:(?P<turn>during your turn), )?"
     rf"(?:(?P<pre>{_WINDOW}), )?(?:you may )?(?P<verb>cast|play) "
     r"(?:(?P<quant>an?|any number of) )?(?:(?P<type>(?:(?!\bfrom\b)[^.,])+?) )?"
     r"(?P<noun>cards?|spells?|lands?)"
@@ -626,7 +628,9 @@ _LINKED_PLAY_RE = re.compile(
     r"(?P<free_before> without paying (?:its|their) mana costs?)?"
     rf"(?P<post> (?:{_WINDOW}))?"
     r"(?P<free> without paying (?:its|their) mana costs?)?"
-    rf"(?:{_WILD_TAIL})?\.?", re.IGNORECASE,
+    rf"(?:{_WILD_TAIL})?"
+    # RULE 118.9: the life-payment rider of a standing permission ("... pay life equal to its mana value rather than ...").
+    rf"(?:\.\s+(?P<life>{LIFE_PAYMENT_RIDER}))?\.?", re.IGNORECASE,
 )
 
 
@@ -639,6 +643,8 @@ def parse_linked_play(text: str, *, static: bool = False) -> Optional[list[Effec
     word = (m['pre'] or m['post'] or '').strip().lower()
     if static and word:
         return None
+    if (m['turn'] or m['life']) and (not static or m['turn'] and word):
+        return None  # the turn gate and the life rider are the standing permission's; one window phrase only
     noun, quant = m['noun'].lower(), (m['quant'] or '').lower()
     if noun.endswith('s') == (quant in ('a', 'an')):
         return None
@@ -667,6 +673,12 @@ def parse_linked_play(text: str, *, static: bool = False) -> Optional[list[Effec
         params['free'] = True
     if m['wild']:
         params['mana_wildcard'] = (m['wild_what'] or m['wild_what2']).lower()
+    if m['life']:
+        if params.get('only_lands') or params.get('free') or params.get('mana_wildcard'):
+            return None  # the rider replaces the mana cost: it excludes a free cast and a land play
+        params['life_payment'] = True
+    if m['turn']:
+        params['active_if'] = {'kind': 'your_turn'}
     if static:
         params.pop('linked')  # the marker is read for the resolution-local pool windows only, never by the static
         return [EffectSpec('linked_exile_permission', params)]

@@ -5309,6 +5309,11 @@ def void_counter_redirect_controller_for(state: "GameState", obj: Any) -> Option
 
 
 def graveyard_redirect_active(state: "GameState", obj: Any) -> bool:
+    """Whether a standing graveyard-redirect static exiles ``obj`` instead (`graveyard_redirect_source`)."""
+    return graveyard_redirect_source(state, obj) is not None
+
+
+def graveyard_redirect_source(state: "GameState", obj: Any) -> Any:
     """"If a card would be put into an opponent's graveyard from anywhere,
     exile it instead." (Leyline of the Void)/"If a card or token would be
     put into a graveyard from anywhere, exile it instead." (Rest in Peace,
@@ -5327,25 +5332,35 @@ def graveyard_redirect_active(state: "GameState", obj: Any) -> bool:
     unlike Leyline/Rest in Peace, it's whose-*color*-scoped, not
     whose-*graveyard*-scoped, so it always passes ``scope="any"``
     alongside its own ``colors`` list.
+
+    Returns the redirecting static (``None`` when no replacement applies): a ``track_exiled_with`` one also links the
+    exiled card to its source (RULE 607.2a, Valgavoth's "cards exiled with ~").
     """
+    from ..models.game.game_object import Zone  # function-scoped: models must not import game at load, and vice versa
+
     # RULE 113.6h / 614.1: a self-only graveyard replacement works on its source in any zone.
-    if not getattr(obj, "loses_all_abilities", False) and any(
-        getattr(ability, "layer", None) == "graveyard_redirect" and ability.params.get("scope") == "self"
-        for ability in getattr(obj, "static_effects", ())
-    ):
-        return True
+    for ability in getattr(obj, "static_effects", ()):
+        if (not getattr(obj, "loses_all_abilities", False) and getattr(ability, "layer", None) == "graveyard_redirect"
+                and ability.params.get("scope") == "self"):
+            return ability
     for ability in _battlefield_static_abilities(state):
         if ability.layer != "graveyard_redirect" or ability.params.get("scope") == "self":
             continue
         colors = ability.params.get("colors")
         if colors and not (set(getattr(obj, "colors", None) or ()) & set(colors)):
             continue
-        if ability.params.get("scope", "opponent") == "any":
-            return True
+        scope = ability.params.get("scope", "opponent")
+        if scope == "any":
+            return ability
         controller_id = getattr(ability.source, "controller_id", None)
         if controller_id is not None and controller_id != getattr(obj, "owner_id", None):
-            return True
-    return False
+            # RULE 108.4 / 110.2: only a permanent or spell has a controller, so "a card you didn't control" (Valgavoth,
+            # Terror Eater) is a card of another owner that this static's controller does not currently control.
+            if (scope == "opponent_uncontrolled" and obj.zone in (Zone.BATTLEFIELD, Zone.STACK)
+                    and getattr(obj, "controller_id", None) == controller_id):
+                continue
+            return ability
+    return None
 
 
 def mana_type_override_for(
@@ -8319,6 +8334,9 @@ def granted_cast_keyword_instances(state, obj, event, keyword):
             if card_types and not {str(t).lower() for t in card_types}.intersection(cast.get("object_types", [])):
                 return False
             if ability.params.get("from_hand") and not cast.get("from_hand"):
+                return False
+            # RULE 601.2a: "...spell you cast from exile..." (Wild-Magic Sorcerer) reads the zone the spell was cast from.
+            if ability.params.get("from_zone") and cast.get("from_zone") != ability.params["from_zone"]:
                 return False
             kind = ability.params.get("mana_source_kind")
             return kind is None or cast.get("mana_spent_by_source", {}).get(kind, 0) > 0

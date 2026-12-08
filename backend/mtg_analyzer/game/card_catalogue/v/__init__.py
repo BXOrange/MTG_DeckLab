@@ -45,3 +45,4 @@ from . import visitor_from_planet_q  # noqa: F401
 from . import vulcan_mind_meld  # noqa: F401
 from . import v_x_child_of_the_collective  # noqa: F401
 from . import vesuvan_drifter  # noqa: F401
+from . import valgavoth_terror_eater  # noqa: F401

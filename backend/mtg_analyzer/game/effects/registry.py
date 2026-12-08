@@ -1845,6 +1845,7 @@ EffectRegistry.register(
         attach_host=p.get("attach_host"),
         shared_creature_type=bool(p.get("shared_creature_type", False)),
         distinct_mana_values=bool(p.get("distinct_mana_values", False)),
+        distinct_names=bool(p.get("distinct_names", False)),
     ),
 )
 EffectRegistry.register(
@@ -4170,6 +4171,8 @@ EffectRegistry.register(
             # Wildsear: "Enchantment spells you cast from your hand have cascade."
             **({"card_types": list(p["card_types"])} if p.get("card_types") else {}),
             **({"from_hand": True} if p.get("from_hand") else {}),
+            # Wild-Magic Sorcerer: "The first spell you cast from exile each turn has cascade."
+            **({"from_zone": str(p["from_zone"])} if p.get("from_zone") else {}),
             # ENG-31: parametric keyword grants ("~ has firebending N …") —
             # ``[{"name": str, "n": int}, ...]``, stamped onto
             # `GameObject._granted_parametric_keywords` by `continuous._apply_
@@ -5063,6 +5066,8 @@ EffectRegistry.register(
         "graveyard_redirect", affects="self",
         params={
             "scope": p.get("scope", "opponent"),
+            # RULE 607.2a: "...exile it instead" that a later "cards exiled with ~" clause reads (Valgavoth).
+            **({"track_exiled_with": True} if p.get("track_exiled_with") else {}),
             # "…**black or red**…" (Sanctifier en-Vec, MEC-43 round 2) — a
             # colour-scoped redirect instead of/alongside a graveyard-owner
             # one; see `continuous.graveyard_redirect_active`.

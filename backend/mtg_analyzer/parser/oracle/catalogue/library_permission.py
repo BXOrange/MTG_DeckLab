@@ -32,6 +32,9 @@ _NOT_A_TYPE_WORDS = frozenset({"common", "uncommon", "rare", "mythic"})
 FINALITY_COUNTER = "finality"
 
 _BODY_RE = re.compile(
+    # The look permission is always part of the spec (``look``), so its own spelled-out lead is redundant (PAR-336,
+    # Case of the Locked Hothouse: "you may look at the top card of your library any time, and you may play lands ...").
+    r"(?:you may look at the top card of your library any time, and )?"
     r"(?P<once>once each turn, |once during each of your turns, )?you may (?P<body>.+?) from the top of your library",
     re.IGNORECASE,
 )
