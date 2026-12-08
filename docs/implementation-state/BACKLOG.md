@@ -80,7 +80,7 @@ that, every open card is still assigned and counted.
   - Akroma's Will (protection from each color);
   - Urza's Incubator, Goblin Anarchomancer, Oketra's Monument, Jhoira's Familiar, Nightscape Familiar
     (cost reductions filtered by type, color or chosen type);
-  - Silent Arbiter, Crawlspace (attack and block count limits);
+  - Silent Arbiter, Crawlspace (attack and block count limits, MEC-181);
   - Strionic Resonator (copy target triggered ability);
   - Torment of Hailfire, Imp's Mischief, Ghalta, Stampede Tyrant, Mirror Entity, Painful Quandary,
     Siren Stormtamer.
@@ -132,6 +132,7 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 ## MEC — Game mechanic
 
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
+- **MEC-181 · Attack and block count caps per combat (RULE 508.1c, 508.1d, 509.1b).** Silent Arbiter 1174 ("No more than one creature can attack each combat. No more than one creature can block each combat."), Crawlspace 1407 ("No more than two creatures can attack you each combat."), The Eternal Wanderer 1802 ("No more than one creature can attack The Eternal Wanderer each combat."; her −4 is separate). Nothing counts attackers or blockers per combat: `max_attackers` / `attack_limit` are absent, `combat.max_blockers` caps blockers per attacker, and `cant_attack_alone` / "can't block alone" are the only whole-declaration restrictions. Seam: a restriction kind in `combat.py` beside `cant_attack_alone`, emitted by a static row, scoped globally, per defending player or per planeswalker (RULE 506.2, 508.1b); checked in `GameEngine.declare_attackers` next to `_enforce_attack_alone_restrictions` (counting attackers already declared, keyed by defender) and in the declare-blockers projection beside "can't block alone". Done when the three cards parse and bind, `legal_actions` offers only capped declarations, one attacker too many raises `ValueError`, and the planeswalker cap counts only attackers aimed at it.
 
 ## PLR — Player management
 

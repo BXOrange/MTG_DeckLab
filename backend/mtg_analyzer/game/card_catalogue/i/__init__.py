@@ -2,6 +2,7 @@
 from . import icy_blast  # noqa: F401
 from . import ifnir_deadlands  # noqa: F401
 from . import ikra_shidiqi_the_usurper  # noqa: F401
+from . import illusionist_s_bracers  # noqa: F401
 from . import illusionist_s_gambit  # noqa: F401
 from . import immolation_shaman  # noqa: F401
 from . import immoral_bargain  # noqa: F401

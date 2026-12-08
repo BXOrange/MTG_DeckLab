@@ -1936,7 +1936,8 @@ _TRIGGER_COPY_SPELL_RE = compile_clause(
 #: count and optional retargeting rider (RULE 707.10c). The sibling ability
 #: target keeps stack identity; its fixed count differs from Gogo's X.
 _TARGETED_STACK_COPY_RE = compile_clause(
-    rf"copy (?:(?P<ability>target activated or triggered ability)(?P<ability_scope> you control)?|{SPELL_TARGET})"
+    rf"copy (?:(?P<ability>target activated or triggered ability)(?P<ability_scope> you control)?"
+    rf"|(?P<triggered>target triggered ability) you control|{SPELL_TARGET})"
     r"(?: (?P<copy_count>twice|x times|\d+ times))?\.?"
     r"(?P<except>,? except it isn't legendary(?: if the spell is legendary)?)?"
     r"(?:\s*(?P<retarget>you may choose new targets for (?:the|that) cop(?:y|ies))\.?)?"
@@ -1953,6 +1954,10 @@ def _targeted_stack_copy(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         params["not_legendary"] = True  # RULE 707.9b: Double Major's exception is a no-op for a nonlegendary spell
     if m.group("ability"):
         params["target_kind"] = "ability_you_control" if m.group("ability_scope") else "ability"
+        return [EffectSpec("copy_target_ability", params)]
+    if m.group("triggered"):
+        # RULE 603.1 / 707.10: Strionic Resonator copies a triggered ability only (an activated one is no legal target).
+        params["target_kind"] = "triggered_ability_you_control"
         return [EffectSpec("copy_target_ability", params)]
     filt = resolve_spell_filter(m.group("target"))
     if filt is None:

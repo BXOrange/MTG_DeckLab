@@ -103,7 +103,22 @@ _COPY_FOR_EACH_RE = compile_clause(
 )
 
 
+#: PAR-336: "copy it for each other instant and sorcery spell you've cast before it this turn" (Thousand-Year Storm) counts
+#: the casts that preceded the triggering one, so it reads a tally stamped on that SPELL_CAST event (RULE 601.2, 707.10:
+#: the copies themselves are not cast) rather than a live selector, which would also count later casts.
+_COPY_COUNT_FROM_CAST_EVENT: dict[str, str] = {
+    "other instant and sorcery spell you've cast before it this turn": "prior_instant_sorcery_casts",
+}
+
+
 def _copy_for_each(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    stamped = _COPY_COUNT_FROM_CAST_EVENT.get(m.group("phrase"))
+    if stamped is not None:
+        return [EffectSpec("copy_spell", {
+            "spell_from_trigger_event": "instance_id",
+            "count_from_trigger_event": stamped,
+            "choose_new_targets": bool(m.group("retarget")),
+        })]
     # "for each time you've cast ..." is the plural count phrase "the number of times you've cast ..." (`count_phrase`).
     selector = parse_amount_phrase(f"the number of {re.sub(r'^time ', 'times ', m.group('phrase'))}")
     # Only a named selector can scale a copy count (`CopySpellEffect.count_selector`); anything else stays unclaimed.
@@ -1508,7 +1523,34 @@ def _base_pt_previous(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec("grant_until", params)]
 
 
+#: PAR-336 (Dawn's Truce): "you and permanents you control gain hexproof until end of turn" -- the group pump plus the
+#: controller's own one-turn hexproof (RULE 702.11b: a player can have hexproof; `grant_player_hexproof_until_eot`).
+_YOU_AND_GROUP_HEXPROOF_RE = compile_clause(rf"you and {SUBJECT} gain (?P<kw>hexproof) until end of turn")
+
+#: PAR-336 (Flare of Fortitude): "your life total can't change, and permanents you control gain hexproof and
+#: indestructible until end of turn" -- RULE 119.6 life lock for the turn (`lock_player_life_until_eot`) plus the group pump.
+_LIFE_LOCK_AND_GROUP_RE = compile_clause(
+    rf"your life total can't change, and {SUBJECT} gains? (?P<kw>[a-z0-9, ]+?) until end of turn"
+)
+
+
+def _you_and_group_hexproof(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    pump = _pump_keywords(m)
+    if pump is None:
+        return None
+    return [*pump, EffectSpec("grant_player_hexproof_until_eot", {})]
+
+
+def _life_lock_and_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    pump = _pump_keywords(m)
+    if pump is None:
+        return None
+    return [EffectSpec("lock_player_life_until_eot", {}), *pump]
+
+
 ROWS: list[EffectHandler] = [
+    EffectHandler("you_and_group_hexproof", _YOU_AND_GROUP_HEXPROOF_RE, _you_and_group_hexproof),
+    EffectHandler("life_lock_and_group_keywords", _LIFE_LOCK_AND_GROUP_RE, _life_lock_and_group),
     # "target creature gains flying until end of turn" (keyword-only pump) /
     # "creatures you control gain flying until end of turn".
     EffectHandler(
@@ -1519,7 +1561,8 @@ ROWS: list[EffectHandler] = [
         # fail-closes on anything that isn't a FLAG or a grantable
         # parametric keyword.
         compile_clause(
-            rf"{SUBJECT} gains? (?P<kw>[a-z0-9, ]+?) until end of turn"
+            # PAR-336: "if the gift was promised, permanents you control **also** gain indestructible" (Dawn's Truce).
+            rf"{SUBJECT}(?: also)? gains? (?P<kw>[a-z0-9, ]+?) until end of turn"
             # PAR-124: "…gains deathtouch until end of turn and must be
             # blocked this turn if able." (Deadly Allure).
             rf"(?P<must_blocked> and must be blocked this turn if able)?"

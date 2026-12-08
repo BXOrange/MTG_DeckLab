@@ -1685,6 +1685,19 @@ class GrantPlayerHexproofEffect(GameEffect):
             player.player_effects.append(marker)
 
 
+class LockPlayerLifeEffect(GameEffect):
+    """RULE 119.6 + 611.2a: "Your life total can't change" until end of turn (Flare of Fortitude). Appends an independent
+    `PlayerShieldEffect` life lock (no protection half) stamped with the turn it was made; `GameEngine` cleanup sweeps it,
+    since the spell that made it is already in the graveyard (the `GrantPlayerHexproofEffect` idiom)."""
+
+    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        player = _controller_of(self.source, context)
+        if player is not None:
+            marker = PlayerShieldEffect(life_locked=True, protection_from_everything=False, source=self.source)
+            marker.expires_turn = context.state.internal_turn.number
+            player.player_effects.append(marker)
+
+
 class GrantHexproofIgnoredEffect(GameEffect):
     """RULE 702.11b + 609.4 (Detection Tower): until end of turn the controller's spells and abilities may target
     opponents and their permanents "as though they didn't have hexproof". A marker on the controller's

@@ -215,7 +215,11 @@ class TargetSpec:
     #: beyond the bare "target spell". ``single_target: True`` (Misdirection's
     #: "target spell **with a single target**") is checked against the stack
     #: item's own current ``targets`` count instead of the spell's printed
-    #: characteristics, since it's a fact about the stack, not the card.
+    #: characteristics, since it's a fact about the stack, not the card;
+    #: ``targets_any`` (Rebuff the Wicked / Siren Stormtamer, "that targets you / a creature you control / a
+    #: permanent you control") is the same kind of stack fact, a list from `target_frames.STACK_TARGET_CLASSES`
+    #: read from the chooser's side (`_item_targets_any`, also applied to the ability half of a spell-or-ability
+    #: pool); ``multicolored: True`` (RULE 105.2a) reads the spell's colours.
     #: ``None``/``{}`` means unfiltered.
     spell_filter: Optional[dict[str, Any]] = None
     #: A WUBRG colour letter (``"W"``/``"U"``/``"B"``/``"R"``/``"G"``)
@@ -476,6 +480,7 @@ class TargetSpec:
             "ability": "aktivierte oder ausgelöste Fähigkeit",
             "activated_ability": "aktivierte Fähigkeit",
             "ability_you_control": "aktivierte oder ausgelöste Fähigkeit, die du kontrollierst",
+            "triggered_ability_you_control": "ausgelöste Fähigkeit, die du kontrollierst",
             "spell_or_ability": "Zauberspruch oder Fähigkeit",
             "creature_you_control": "Kreatur unter deiner Kontrolle",
             "other_creature_you_control": "andere Kreatur unter deiner Kontrolle",
@@ -913,6 +918,8 @@ def stack_source_matches(source: Optional[GameObject], source_filter: Optional[d
 
 #: PAR-285: the negation / union keys of a spell filter, carried by the "counter" parser row through the registry and
 #: `CounterSpellEffect` into `TargetSpec.spell_filter` (one list so the three hops cannot drift apart).
+#: RULE 105.2a: a multicolored object is of two or more colours.
+MULTICOLORED_MIN_COLORS = 2
 SPELL_FILTER_EXTRA_KEYS: tuple[str, ...] = ("color_any", "non_color", "without_card_types", "without_subtype")
 
 
@@ -948,6 +955,9 @@ def _spell_matches_filter(
     non_color = spell_filter.get("non_color")
     if non_color and non_color in obj.colors:
         return False
+    # RULE 105.2a: "counter target multicolored spell" -- a spell of two or more colours.
+    if spell_filter.get("multicolored") and len(obj.colors) < MULTICOLORED_MIN_COLORS:
+        return False
     # RULE 205.2a / 205.3: "nonartifact spell", "non-Faerie spell".
     for type_word in spell_filter.get("without_card_types") or ():
         if _spell_has_card_type(obj, type_word):
@@ -968,6 +978,8 @@ def _spell_matches_filter(
             "battle": bool(obj.is_battle),
             # "counter target creature or Aura spell" (Nullify): an Aura spell carries the Aura subtype (RULE 303.4).
             "aura": obj.has_subtype("aura"),
+            # RULE 110.1: a "permanent spell" (Lithoform Engine) is any spell that is not an instant or a sorcery.
+            "permanent": not (obj.is_instant or obj.is_sorcery),
         }
         if not any(type_checks.get(t, False) for t in card_types):
             return False
@@ -1597,9 +1609,27 @@ def _spell_options(
             card_filter["name"] = getattr(source, "chosen_card_name", None) or ""
         if card_filter.pop("single_target", False):
             items = [item for item in items if len(item.targets) == 1]
+        targets_any = card_filter.pop("targets_any", None)
+        if targets_any:
+            items = [item for item in items if _item_targets_any(state, controller_id, item, targets_any)]
         if card_filter:
             items = [item for item in items if _spell_matches_filter(item.obj, card_filter, state)]
     return [{"instance_id": item.obj.instance_id, "name": item.description or item.obj.name} for item in items]
+
+
+def _item_targets_any(state: GameState, controller_id: str, item: Any, classes: Any) -> bool:
+    """RULE 115.1 / 608.2b: whether a stack item (spell or ability) has a chosen target of one of ``classes`` -- "a spell
+    or ability that targets you or a creature you control", read from the chooser's side
+    (`target_frames.STACK_TARGET_CLASSES`). A class outside the vocabulary names nothing."""
+    permanents = state.permanents()
+    for target in item.targets or []:
+        if isinstance(target, Player):
+            if "you" in classes and target.id == controller_id:
+                return True
+        elif isinstance(target, GameObject) and target in permanents and target.controller_id == controller_id:
+            if "permanent_you_control" in classes or ("creature_you_control" in classes and target.is_creature):
+                return True
+    return False
 
 
 def _ability_options(
@@ -1607,12 +1637,15 @@ def _ability_options(
 ) -> list[dict[str, Any]]:
     # `.obj` is `None` for an ability item, so it is keyed by `StackItem.stack_id` instead (ENG-26). ``item.source is None``
     # is the rare hand-built ability with no bound permanent; fail closed on it like a spell with no object.
+    # "spell or ability that targets <X>" (Siren Stormtamer): the ability half honours only that one spell-filter key.
+    targets_any = (spec.spell_filter or {}).get("targets_any") if tf.Q_SPELL_FILTER in pool.honours else None
     return [
         {"stack_id": item.stack_id, "name": item.description or item.source.name}
         for item in state.stack
         if item.kind == "ability" and item.source is not None
         and (pool.scope != SCOPE_YOU or item.controller_id == controller_id)
-        and (not pool.stack_category or item.category == pool.stack_category)  # RULE 602.1: activated abilities only
+        and (not pool.stack_category or item.category == pool.stack_category)  # RULE 602.1 / 603.1: one ability kind
+        and (not targets_any or _item_targets_any(state, controller_id, item, targets_any))
         and stack_source_matches(item.source, spec.stack_source_filter)
     ]
 

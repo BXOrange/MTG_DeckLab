@@ -24,6 +24,8 @@ from ..subgrammars import (
     resolve_target_creature_state_filter,
     resolve_target_kind,
     SPELL_TARGET,
+    STACK_TARGET_PHRASES,
+    STACK_TARGETS_PHRASE,
     TARGET,
     target_kind_allowed,
     THAT_PLAYER_TAIL,
@@ -608,6 +610,11 @@ def _counter(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if filt is None:
         return None
     params: dict = dict(filt)
+    # RULE 105.2a / 115.1: the two stack-item criteria travel in the structured `spell_filter` (an existing key), not as
+    # counter params of their own.
+    nested = {k: params.pop(k) for k in ("multicolored", "targets_any") if k in params}
+    if nested:
+        params["spell_filter"] = nested
     if m.groupdict().get("cost"):
         # "pays twice {X}" (Thassa's Intervention) is two X symbols: `ManaCost.with_x` fills both.
         params["unless_pays"] = "{x}{x}" if m.group("cost") == "twice {x}" else m.group("cost")
@@ -1244,6 +1251,16 @@ ROWS: list[EffectHandler] = [
     ),
     # PAR-150: "counter up to two target spells [and/or abilities]" (RULE 115.1a plural of the row above).
     EffectHandler("counter_multi_target", _COUNTER_MULTI_RE, _counter_multi),
+    # "counter target spell or ability that targets you or a creature you control." (Siren Stormtamer) -- RULE 115.1: the
+    # spell-or-ability union, both halves narrowed by what they target (`targeting._item_targets_any`).
+    EffectHandler(
+        "counter_spell_or_ability_targeting",
+        compile_clause(rf"counter target spell or ability that targets (?P<what>{STACK_TARGETS_PHRASE})"),
+        lambda m: [EffectSpec("counter", {
+            "target_kind": "spell_or_ability",
+            "spell_filter": {"targets_any": list(STACK_TARGET_PHRASES[m.group("what")])},
+        })],
+    ),
     # "counter target spell, activated ability, or triggered ability." (Disallow, Voidslime, Deny the Witch) —
     # `TargetSpec` kind ``spell_or_ability`` (Deflecting Swat's union of the stack's spells and abilities).
     EffectHandler(

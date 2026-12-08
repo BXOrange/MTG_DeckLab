@@ -1269,7 +1269,9 @@ IF_COLOR_SUFFIX = rf"(?: if it'?s (?P<cond_color>{_COLOR_ALT}))?"
 #: _spell_matches_filter`'s ``type_checks`` keys by `tests/test_counter_family.py`.
 #: PAR-285: "aura" for "counter target creature or Aura spell" (Nullify): an Aura spell is an enchantment spell with the Aura
 #: subtype, so it is its own entry of the OR list (`targeting._spell_matches_filter`).
-_SPELL_TYPE_WORD = r"(?:artifact|battle|creature|enchantment|instant|planeswalker|sorcery|aura)"
+_SPELL_TYPE_WORD = r"(?:artifact|battle|creature|enchantment|instant|planeswalker|sorcery|aura|permanent)"
+#: PAR-336 / RULE 110.1: "permanent spell" (Lithoform Engine) is a spell that becomes a permanent as it resolves: any card
+#: type word of the list above that is not an instant or a sorcery (`targeting._spell_matches_filter`).
 #: PAR-285: the "non<word>" negation slot's card-type words ("nonartifact spell"); a colour or a creature subtype
 #: ("non-Faerie") is the other legal word (validated in `resolve_spell_filter`).
 _SPELL_NON_TYPE_WORDS = ("artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle")
@@ -1292,6 +1294,18 @@ _SPELL_SUBTYPE_WORD = r"(?:spirit|arcane)"
 _SPELL_SUBTYPE_LIST = (
     rf"{_SPELL_SUBTYPE_WORD}(?:,\s*{_SPELL_SUBTYPE_WORD})*(?:,?\s+or\s+{_SPELL_SUBTYPE_WORD})?"
 )
+#: RULE 115.1: "…spell that targets you / a creature you control / a permanent you control" (Rebuff the Wicked), the
+#: phrase -> `target_frames.STACK_TARGET_CLASSES` map. Longest phrase first so the union wins over its parts.
+STACK_TARGET_PHRASES: dict[str, tuple[str, ...]] = {
+    "you or a creature you control": ("you", "creature_you_control"),
+    "a creature you control": ("creature_you_control",),
+    "a permanent you control": ("permanent_you_control",),
+    "you": ("you",),
+}
+STACK_TARGETS_PHRASE = "|".join(re.escape(p) for p in STACK_TARGET_PHRASES)
+#: The optional "that targets <X>" tail of a spell-target phrase (group ``stack_targets``).
+STACK_TARGETS_TAIL = rf"(?: that targets (?P<stack_targets>{STACK_TARGETS_PHRASE}))?"
+
 #: The bare "target [noncreature|<type list>] spell [with mana value N]"
 #: phrase, unanchored (embedded inside a handler's own regex via `SPELL_
 #: TARGET`) — never both ``noncreature`` and ``types`` (no real card prints
@@ -1300,6 +1314,8 @@ _SPELL_TARGET_BODY = (
     r"target "
     # PAR-285: "red or green spell" (Flashfreeze): a spell of either colour.
     rf"(?:(?P<color>{_COLOR_ALT})(?: or (?P<color2>{_COLOR_ALT}))?\s+)?"
+    # RULE 105.2a: "multicolored spell" (Null Elemental Blast).
+    r"(?:(?P<multicolored>multicolored)\s+)?"
     r"(?:(?P<noncreature>noncreature)\s+)?"
     # PAR-285: "nonblue spell" (Frazzle), "nonartifact spell" (Revolutionary Rebuff), "non-Faerie spell" (Faerie Trickery).
     r"(?:non-?(?P<nonword>[a-z]+)\s+)?"
@@ -1316,6 +1332,7 @@ _SPELL_TARGET_BODY = (
     r"(?P<chosen_name>\s+with the chosen name)?"
     # PAR-128: the controller scope slot — "counter target spell **you don't control**".
     r"(?P<scope_after> (?:you control|you don'?t control|an opponent controls|your opponents control))?"
+    + STACK_TARGETS_TAIL
 )
 #: The same phrase captured under a ``target`` group, for embedding inline in
 #: a handler regex the way `TARGET` is (e.g. ``counter {SPELL_TARGET}``).
@@ -1356,6 +1373,10 @@ def resolve_spell_filter(phrase: str) -> Optional[dict[str, Any]]:
             return None
     if m.group("noncreature"):
         filt["noncreature"] = True
+    if m.group("multicolored"):
+        filt["multicolored"] = True
+    if m.group("stack_targets"):
+        filt["targets_any"] = list(STACK_TARGET_PHRASES[m.group("stack_targets")])
     if m.group("types"):
         # ", or " (the Oxford-comma joiner before the last item) must split as
         # one separator — trying the plain "," alternative first would leave

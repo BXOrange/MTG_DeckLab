@@ -179,8 +179,11 @@ class TestLegalTargetsAreUnchanged:
 
     def test_the_golden_covers_exactly_the_kinds_the_golden_was_recorded_for(self, golden) -> None:
         # Two kinds were reachable before but missing from the old `ALLOWED_TARGET_KINDS`; they are decided by frames now.
+        # `triggered_ability_you_control` (PAR-336, Strionic Resonator) was added after the golden was recorded; its
+        # offers are checked in `test_par336_stack_copy_counter_grants.py`.
         assert {_current_kind(kind) for kind in golden["kinds"]} | {
-            "equipment_attached_to_source", "player_or_planeswalker_or_creature_subtype"} == set(tf.every_kind())
+            "equipment_attached_to_source", "player_or_planeswalker_or_creature_subtype",
+            "triggered_ability_you_control"} == set(tf.every_kind())
 
     def test_every_kind_offers_something_somewhere_on_the_board(self, recorded_results) -> None:
         """Guards the board against going vacuous: a kind that never offers anything proves nothing."""

@@ -963,6 +963,7 @@ _ALIAS_TYPES: dict[str, str] = {
     "grant_owned_card_type": "create_continuous_effect",
     "grant_hexproof_ignored_until_eot": "create_continuous_effect",
     "grant_player_hexproof_until_eot": "create_continuous_effect",
+    "lock_player_life_until_eot": "create_continuous_effect",
     "grant_spell_keyword": "create_continuous_effect",
     "homura_return_flipped": "move_object",
     "human_torch_create_trigger": "create_delayed_trigger",

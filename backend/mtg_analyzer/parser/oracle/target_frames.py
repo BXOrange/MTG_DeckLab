@@ -96,8 +96,11 @@ RELATIONS: frozenset[str] = frozenset({
 })
 #: Attachment narrowing (RULE 701.3): attached to anything / to the source / to a creature the controller controls.
 ATTACHED: frozenset[str] = frozenset({"", "any", "to_source", "host_you_control"})
-#: The abilities a stack pool may be narrowed to (RULE 602.1: activated abilities only).
-STACK_CATEGORIES: frozenset[str] = frozenset({"", "activated_ability"})
+#: The abilities a stack pool may be narrowed to (RULE 602.1: activated abilities; RULE 603.1: triggered abilities).
+STACK_CATEGORIES: frozenset[str] = frozenset({"", "activated_ability", "triggered_ability"})
+#: What "a spell or ability that targets <X>" may name (RULE 115.1): the chooser, a creature or any permanent the chooser
+#: controls. A closed vocabulary read by `targeting._item_targets_any`; the spell-filter key is ``targets_any``.
+STACK_TARGET_CLASSES: tuple[str, ...] = ("you", "creature_you_control", "permanent_you_control")
 
 #: RULE 110.4: the card types a permanent has (battle included).
 PERMANENT_TYPES: tuple[str, ...] = ("artifact", "battle", "creature", "enchantment", "land", "planeswalker")
@@ -203,6 +206,10 @@ class Frame:
     def names_activated_abilities(self) -> bool:
         """The requirement names an activated ability on the stack (RULE 602.1)."""
         return any(pool.object == "ability" and pool.stack_category == "activated_ability" for pool in self.pools)
+
+    def names_triggered_abilities(self) -> bool:
+        """The requirement names a triggered ability on the stack (RULE 603.1)."""
+        return any(pool.object == "ability" and pool.stack_category == "triggered_ability" for pool in self.pools)
 
     def names_creatures(self, scope: str) -> bool:
         """Some battlefield pool of ``scope`` may name a creature (RULE 205.2a): one of its terms lists the creature
@@ -537,8 +544,10 @@ def _spell(scope: str = SCOPE_ANY, honours: tuple[str, ...] = _NONE) -> Pool:
     return Pool("spell", "stack", (), scope, exclude_source=True, targetable=False, honours=honours)
 
 
-def _ability(scope: str = SCOPE_ANY, category: str = "") -> Pool:
-    return Pool("ability", "stack", (), scope, targetable=False, honours=(Q_STACK_SOURCE_FILTER,), stack_category=category)
+def _ability(scope: str = SCOPE_ANY, category: str = "", *, spell_filter: bool = False) -> Pool:
+    # ``spell_filter``: "spell or ability that targets <X>" narrows the ability half too, by what it targets only.
+    honours = (Q_STACK_SOURCE_FILTER, Q_SPELL_FILTER) if spell_filter else (Q_STACK_SOURCE_FILTER,)
+    return Pool("ability", "stack", (), scope, targetable=False, honours=honours, stack_category=category)
 
 
 _CREATURE_BOUNDS = _ALL_BOUNDS
@@ -692,7 +701,9 @@ _HAND_NAMED: dict[str, Frame] = {
     "ability": Frame((_ability(),)),
     "ability_you_control": Frame((_ability(SCOPE_YOU),)),
     "activated_ability": Frame((_ability(category="activated_ability"),)),
-    "spell_or_ability": Frame((_spell(honours=(Q_SPELL_FILTER,)), _ability())),
+    # RULE 603.1: Strionic Resonator's "target triggered ability you control".
+    "triggered_ability_you_control": Frame((_ability(SCOPE_YOU, category="triggered_ability"),)),
+    "spell_or_ability": Frame((_spell(honours=(Q_SPELL_FILTER,)), _ability(spell_filter=True))),
     "spell_or_creature": Frame((_spell(), _bf("creature"))),
     "spell_or_nonland_permanent": Frame((_spell(), _bf("nonland_permanent"))),
     "spell_or_nonland_permanent_you_dont_control": Frame((_spell(), _bf("nonland_permanent", SCOPE_NOT_YOU_STRICT))),

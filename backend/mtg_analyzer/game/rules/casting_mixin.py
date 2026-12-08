@@ -339,6 +339,8 @@ def _restore_x_sentinels(effect: Any) -> None:
 
 
 #: Card-type words that make a check-land phrase about permanents rather than land subtypes.
+#: RULE 304 / 307: the card types of an "instant and sorcery spell" tally (`prior_instant_sorcery_casts`).
+INSTANT_SORCERY_TYPE_WORDS = frozenset({"instant", "sorcery"})
 _CHECK_PERMANENT_TYPE_WORDS = frozenset({"creature", "artifact", "enchantment", "planeswalker"})
 
 
@@ -1233,6 +1235,12 @@ class CastingResolutionMixin:
                 EventType.SPELL_CAST, player_id=player.id, card_id=obj.card.id, spell=obj.name,
                 printed_rules_lines=physical_lines,
                 instance_id=obj.instance_id, object_types=sorted(obj.type_words),
+                # "…for each other instant and sorcery spell you've cast before it this turn" (Thousand-Year Storm): the
+                # tally *before* this cast, since the trigger resolves after later casts too (RULE 601.2, 707.10).
+                prior_instant_sorcery_casts=sum(
+                    1 for earlier in self.state.events_this_turn()
+                    if earlier.type == EventType.SPELL_CAST and earlier.get("player_id") == player.id
+                    and INSTANT_SORCERY_TYPE_WORDS & set(earlier.get("object_types") or ())),
                 zone_incarnation=obj.zone_incarnation,
                 mana_spent=obj.mana_spent_to_cast,
                 colors_spent=sorted(obj.colors_spent_to_cast),

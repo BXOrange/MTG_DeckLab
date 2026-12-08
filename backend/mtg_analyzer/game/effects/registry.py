@@ -916,6 +916,7 @@ EffectRegistry.register(
         max_mana_value=p.get("max_mana_value"), min_mana_value=p.get("min_mana_value"),  # PAR-215: "…with mana value N or less/greater"
         max_power_or_toughness=p.get("max_power_or_toughness"),  # PAR-281: Stern Scolding
         spell_filter_extra={k: p[k] for k in SPELL_FILTER_EXTRA_KEYS if k in p},  # PAR-285: colour union, non-X
+        nested_spell_filter=p.get("spell_filter"),  # PAR-336: "multicolored", "that targets <X>"
     ),
 )
 EffectRegistry.register(
@@ -4848,6 +4849,7 @@ EffectRegistry.register(
     lambda p: StaticAbility("mana_wildcard", affects="self", params={"wildcard": "color"}),
 )
 EffectRegistry.register("grant_player_hexproof_until_eot", lambda p: GrantPlayerHexproofEffect())
+EffectRegistry.register("lock_player_life_until_eot", lambda p: LockPlayerLifeEffect())  # PAR-336: Flare of Fortitude
 EffectRegistry.register(
     # "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells
     # and abilities you control as though they didn't have hexproof." (Detection Tower) -- see `GrantHexproofIgnoredEffect`.

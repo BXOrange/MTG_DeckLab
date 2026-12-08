@@ -56,6 +56,7 @@ class CounterSpellEffect(GameEffect):
         min_mana_value: Optional[int] = None,
         max_power_or_toughness: Optional[int] = None,
         spell_filter_extra: Optional[dict[str, Any]] = None,
+        nested_spell_filter: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
         self.target = target
@@ -153,6 +154,14 @@ class CounterSpellEffect(GameEffect):
         # PAR-285: "red or green" / "nonblue" / "nonartifact" / "non-Faerie" -- the keys `targeting.SPELL_FILTER_EXTRA_KEYS`
         # names, read back by `targeting._spell_matches_filter`.
         spell_filter.update({k: v for k, v in (spell_filter_extra or {}).items() if k in SPELL_FILTER_EXTRA_KEYS})
+        # "counter target multicolored spell" / "…spell or ability that targets you" (the structured filter's own two keys,
+        # `targeting._spell_matches_filter` / `_item_targets_any`); a class outside `STACK_TARGET_CLASSES` is dropped.
+        nested = nested_spell_filter or {}
+        if nested.get("multicolored"):
+            spell_filter["multicolored"] = True
+        targets_any = [c for c in nested.get("targets_any") or () if c in tf.STACK_TARGET_CLASSES]
+        if targets_any:
+            spell_filter["targets_any"] = targets_any
         # "counter target spell **with the chosen name**" (Declaration of Naught, MEC-134): the name the source stamped as it
         # entered, read when the targets are offered (`targeting._legal_targets_for`).
         if name_from_source:
@@ -335,8 +344,9 @@ class CopyTargetAbilityEffect(GameEffect):
         item = next((i for i in context.state.stack if i.stack_id == stack_id), None)
         controller_id = getattr(_controller_of(self.source, context), "id", None)
         if (item is None or item.kind != "ability" or controller_id is None
-                or self.target_spec.frame.only_scoped("ability", "you") and item.controller_id != controller_id):
-            return  # RULE 608.2b: the ability left the stack, or isn't one you control
+                or self.target_spec.frame.only_scoped("ability", "you") and item.controller_id != controller_id
+                or self.target_spec.frame.names_triggered_abilities() and item.category != "triggered_ability"):
+            return  # RULE 608.2b: the ability left the stack, isn't one you control, or isn't the named kind (RULE 603.1)
         if not stack_source_matches(item.source, self.target_spec.stack_source_filter):
             return  # RULE 608.2b / 113.7a: the target no longer has the required source
         resolving = context.resolving_stack_item

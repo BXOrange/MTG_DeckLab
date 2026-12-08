@@ -273,6 +273,7 @@ regenerate_self
 counter
 countered_this_way_destination
 counter_multi_target
+counter_spell_or_ability_targeting
 counter_spell_or_ability
 counter_activated_or_triggered_ability
 counter_typed_spell_or_ability
@@ -710,6 +711,8 @@ pump_and_lose_keyword
 gain_and_lose_keyword
 lose_and_gain_keyword
 lose_keyword_until_eot
+you_and_group_hexproof
+life_lock_and_group_keywords
 pump_keyword
 pump_and_quoted_grant
 pump_and_all_creature_types

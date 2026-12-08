@@ -31,9 +31,15 @@ BACKEND = Path(__file__).resolve().parents[1]
 HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTORY.md"
 
 #: Ceilings (ENG-73 baseline 808 types at 1176, lowered to 807 by M2 at 1177). They may only fall; a rise needs a reason in the same
-#: change and an edit here.
-EFFECT_TYPE_CEILING = 803
-HANDLER_ROW_CEILING = 1069
+#: change and an edit here. PAR-336 M2 raised the effect-type ceiling 803 -> 804: `lock_player_life_until_eot` (Flare of Fortitude's
+#: "your life total can't change ... until end of turn", RULE 119.6) is the one-turn sibling of Teferi's Protection's
+#: until-next-turn life lock; no existing type carries a turn-stamped player life lock, and it is an alias of
+#: `create_continuous_effect` like `grant_player_hexproof_until_eot`.
+EFFECT_TYPE_CEILING = 804
+#: PAR-336 M2 raised the handler-row ceiling 1069 -> 1072: three rows with no existing shape to widen -- `you_and_group_hexproof`
+#: (a player half beside a group grant), `life_lock_and_group_keywords` (two effects in one printed clause) and
+#: `counter_spell_or_ability_targeting` (a stack union narrowed by what the item targets).
+HANDLER_ROW_CEILING = 1072
 PARAM_KEY_CEILING = 780
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900

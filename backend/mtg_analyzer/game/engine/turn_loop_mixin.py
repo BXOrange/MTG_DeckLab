@@ -1262,7 +1262,10 @@ class TurnLoopMixin:
         for player in self.state.players:
             player.player_effects = [effect for effect in player.player_effects
                                      if not getattr(effect, "player_hexproof", False)
-                                     and not getattr(effect, "hexproof_ignored", False)]
+                                     and not getattr(effect, "hexproof_ignored", False)
+                                     # RULE 514.2: a turn-stamped life lock ("until end of turn") ends; Teferi's has none.
+                                     and not (getattr(effect, "player_life_locked", False)
+                                              and getattr(effect, "expires_turn", None) is not None)]
             if any(getattr(e, "damage_prevention_shield", False) for e in player.player_effects):
                 player.player_effects = [
                     e for e in player.player_effects
