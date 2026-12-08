@@ -4666,6 +4666,7 @@ EffectRegistry.register(
             "nonland_only": bool(p.get("nonland_only", False)),
             "card_types": list(p.get("card_types", []) or []),
             "subtypes": list(p.get("subtypes", []) or []),
+            **({"active_if": p["active_if"]} if p.get("active_if") else {}),
         },
     ),
 )

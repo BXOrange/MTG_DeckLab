@@ -789,7 +789,12 @@ _RETRACE_GRANT_SUBTYPES: frozenset[str] = frozenset({"merfolk", "druid"})
 _GRAVEYARD_CARD_TYPE_WORDS: frozenset[str] = CARD_TYPE_WORDS | {"instant", "sorcery"}
 
 
-def graveyard_retrace_grant_specs(filt: Optional[str]) -> Optional[list[EffectSpec]]:
+#: RULE 110.4: the permanent card types (besides land, which "nonland permanent" excludes). A graveyard card is a
+#: "permanent card" when it has one of these types (RULE 108.1 / 110.1 -- an instant or sorcery never is).
+_NONLAND_PERMANENT_CARD_TYPES: tuple[str, ...] = ("artifact", "creature", "enchantment", "planeswalker", "battle")
+
+
+def graveyard_retrace_grant_specs(filt: Optional[str], during_your_turn: bool = False) -> Optional[list[EffectSpec]]:
     """The `grant_retrace` spec for a "[<filter>] cards in your graveyard
     have retrace" clause, or ``None`` (fail-closed) on an unrecognised
     filter word. ``filt`` is ``None`` for the bare form, else a comma/"and"
@@ -799,28 +804,40 @@ def graveyard_retrace_grant_specs(filt: Optional[str]) -> Optional[list[EffectSp
     """
     params: dict[str, Any] = {}
     if filt:
+        # "nonland permanent" (Six) is two words of one part: the adjective narrows the noun.
         words = [
-            singularize(p.strip())
+            singularize(w)
             for p in re.split(r",\s*(?:and\s+)?|\s+and\s+", filt.strip())
-            if p.strip()
+            for w in p.split()
         ]
         card_types: list[str] = []
         subtypes: list[str] = []
         for w in words:
             if w == "nonland":
                 params["nonland_only"] = True
+            elif w == "permanent":
+                # "nonland permanent cards" (Six): every permanent card type but land; "permanent cards" alone would
+                # also name lands, which `card_types` then lists.
+                card_types.extend(_NONLAND_PERMANENT_CARD_TYPES if params.get("nonland_only") else (*_NONLAND_PERMANENT_CARD_TYPES, "land"))
             elif w in _GRAVEYARD_CARD_TYPE_WORDS:
                 card_types.append(w)
             elif w in _RETRACE_GRANT_SUBTYPES:
                 subtypes.append(w.capitalize())
             else:
                 return None
+        if "permanent" in words and params.get("nonland_only"):
+            # "nonland permanent" is already the list of non-land permanent types, so the separate flag is redundant
+            # (and `nonland_only` stays a key only the hand-authored cards emit).
+            del params["nonland_only"]
         if card_types:
             params["card_types"] = card_types
         if subtypes:
             params["subtypes"] = subtypes
         if not params:
             return None
+    if during_your_turn:
+        # RULE 613.6: "During your turn, ..." gates the grant by the controller's own turn (Six).
+        params["active_if"] = {"kind": "your_turn"}
     return [EffectSpec("grant_retrace", params)]
 
 

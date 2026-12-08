@@ -120,3 +120,4 @@ from . import dathon_his_heart_open  # noqa: F401
 from . import daniels_temporal_agent  # noqa: F401
 
 from . import devouring_sugarmaw  # noqa: F401
+from . import descent_into_avernus  # noqa: F401

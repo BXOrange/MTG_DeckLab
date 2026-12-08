@@ -1968,7 +1968,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'protects_controller', 'subtype', 'subtype_from_source', 'tokens',
     ),
     'grant_replicate': ('cost',),
-    'grant_retrace': ('card_types', 'nonland_only', 'subtypes'),
+    'grant_retrace': ('active_if', 'card_types', 'nonland_only', 'subtypes'),
     'grant_search_limited_to_top_n': ('count', 'n'),
     'grant_search_prohibited': ('scope',),
     'grant_self_activated_ability': ('cost', 'effects'),

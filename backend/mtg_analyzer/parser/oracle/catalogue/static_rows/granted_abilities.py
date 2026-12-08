@@ -611,7 +611,7 @@ ZONE_KEYWORD_GRANT_RE = re.compile(
 # is an optional list of main-type words (`card_types`) and/or creature
 # subtypes (`subtypes`), split in `graveyard_retrace_grant_specs`.
 GRAVEYARD_RETRACE_GRANT_RE = re.compile(
-    r"(?:(?P<filter>[a-z][a-z, ]*?) )?cards in your graveyard have retrace",
+    r"(?P<turn>during your turn, )?(?:(?P<filter>[a-z][a-z, ]*?) )?cards in your graveyard have retrace",
     re.IGNORECASE,
 )
 

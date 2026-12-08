@@ -1924,9 +1924,11 @@ def _each_player_lose_life_unless(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec("each_player_pay_or", params)]
 
 
-# RULE 608.2c / 101.4: finish one APNAP payment sweep for each counter.
+# RULE 608.2c / 101.4: finish one APNAP payment sweep for each counter, or for each X ("Repeat the following process X
+# times", Torment of Hailfire -- the spell's announced X, RULE 107.3c, measured once before the first pass).
 _COUNTER_PAY_OR_LOSE_RE = compile_clause(
-    r"put a (?P<counter>[a-z-]+) counter on it\. then for each (?P=counter) counter on it, "
+    r"(?:put a (?P<counter>[a-z-]+) counter on it\. then for each (?P=counter) counter on it"
+    r"|(?P<repeat>repeat the following process x times\.))(?:, |\. | )"
     r"each opponent loses (?P<n>\d+) life unless that player sacrifices a nonland permanent "
     r"of their choice or discards a card"
 )
@@ -1934,18 +1936,19 @@ _COUNTER_PAY_OR_LOSE_RE = compile_clause(
 
 def _counter_pay_or_lose(m: re.Match[str]) -> list[EffectSpec]:
     counter = m.group("counter")
-    return [
-        EffectSpec("add_counters", {"kind": counter, "amount": 1}),
-        EffectSpec("for_each", {
-            "over": {"repeat": {"kind": "counters", "counter": counter, "of": "source"}},
-            "effects": [{"type": "each_player_pay_or", "params": {
-                "scope": "each_opponent", "sacrifice_or_discard": True,
-                "effects": [{"type": "lose_life", "params": {
-                    "amount": int(m.group("n")), "target_kind": "player",
-                }}],
+    sweep = EffectSpec("for_each", {
+        "over": {"repeat": ({"kind": "x_paid", "of": "source"} if m.group("repeat")
+                            else {"kind": "counters", "counter": counter, "of": "source"})},
+        "effects": [{"type": "each_player_pay_or", "params": {
+            "scope": "each_opponent", "sacrifice_or_discard": True,
+            "effects": [{"type": "lose_life", "params": {
+                "amount": int(m.group("n")), "target_kind": "player",
             }}],
-        }),
-    ]
+        }}],
+    })
+    if m.group("repeat"):
+        return [sweep]
+    return [EffectSpec("add_counters", {"kind": counter, "amount": 1}), sweep]
 
 
 _SACRIFICE_SUBTYPE_DRAIN_RE = compile_clause(

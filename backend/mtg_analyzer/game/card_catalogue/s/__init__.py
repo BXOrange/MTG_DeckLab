@@ -250,3 +250,4 @@ from . import sulu_heroic_helmsman  # noqa: F401
 from . import sylvia_tilly_joy_of_discovery  # noqa: F401
 from . import sphinx_of_the_chimes  # noqa: F401
 from . import sin_spira_s_punishment  # noqa: F401
+from . import spelunking  # noqa: F401

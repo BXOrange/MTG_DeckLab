@@ -165,3 +165,4 @@ from . import the_archimandrite  # noqa: F401
 from . import tomb_of_urami  # noqa: F401
 from . import thelon_of_havenwood  # noqa: F401
 from . import tamiyo_seasoned_scholar  # noqa: F401
+from . import trouble_in_pairs  # noqa: F401

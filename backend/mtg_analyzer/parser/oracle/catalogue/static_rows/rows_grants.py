@@ -662,7 +662,7 @@ def static_graveyard_retrace_grant(ctx: StaticContext) -> StaticResult:
     text = ctx.text
     m = GRAVEYARD_RETRACE_GRANT_RE.fullmatch(text)
     if m is not None:
-        return claim(graveyard_retrace_grant_specs(m.group("filter")))
+        return claim(graveyard_retrace_grant_specs(m.group("filter"), during_your_turn=bool(m.group("turn"))))
     return None
 
 

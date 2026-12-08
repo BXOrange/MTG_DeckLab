@@ -2469,7 +2469,11 @@ def _trigger_condition(
     # tap actually produced (`TAPPED_FOR_MANA.produced`) includes the named type.
     produced_type = trigger.get("mana_produced_includes")
     if produced_type is not None:
-        def _mana_produced_ok(event: Any, context: Any, kind=str(produced_type).upper()) -> bool:
+        def _mana_produced_ok(event: Any, context: Any, kind=str(produced_type).upper(), src=source) -> bool:
+            if kind == "CHOSEN_COLOR":
+                # "Whenever a land's ability causes you to add one or more mana of the chosen color" (Caged Sun): the
+                # color the source chose as it entered (RULE 601.2b-style choice, `GameObject.chosen_color`), read live.
+                kind = str(getattr(src, "chosen_color", None) or "").upper()
             return (event.get("produced") or {}).get(kind, 0) > 0
 
         predicates.append(_mana_produced_ok)

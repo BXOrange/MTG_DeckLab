@@ -130,6 +130,9 @@ _SHARE_TYPE_TAILS = (" that share a creature type", " that have a creature type 
 #: "the greatest number of creatures you control that have a creature type in common" (Basalt Ravager, Skemfar Shadowsage)
 #: is the same largest-group count, said with its own superlative.
 _GREATEST_SHARED_NUMBER = re.compile(r"^the greatest number of (?P<phrase>.+)$")
+#: RULE 102.2 / 608.2h: "the greatest number of artifacts an opponent controls" (Cavern-Hoard Dragon) is the largest
+#: single opponent's count, not the sum over every opponent: ``aggregate: max_per_player`` on the ordinary count selector.
+_GREATEST_PER_OPPONENT = re.compile(r"^the greatest number of (?P<phrase>.+ an opponent controls)$")
 
 
 #: PAR-284 milestone 17 (RULE 102.2 / 608.2h): player-scoped count phrases -- "opponents who control more lands than you",
@@ -757,6 +760,12 @@ def parse_amount_term(text: str) -> "Optional[str | dict[str, Any]]":
     m = _NUMBER_OF.match(text)
     if m is not None:
         return parse_count_phrase(m.group("phrase"))
+    m = _GREATEST_PER_OPPONENT.match(text)
+    if m is not None:
+        selector = parse_count_phrase(m.group("phrase"))
+        if selector is None or selector.get("of") != "opponents" or {"distinct", "aggregate", "terms", "share"} & set(selector):
+            return None
+        return {**selector, "aggregate": "max_per_player"}
     m = _GREATEST_SHARED_NUMBER.match(text)
     if m is not None:
         selector = parse_count_phrase(m.group("phrase"))

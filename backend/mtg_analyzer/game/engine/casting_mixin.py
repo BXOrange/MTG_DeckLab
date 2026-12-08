@@ -2160,8 +2160,9 @@ class CastingMixin:
             added = getattr(obj, name, None)
             if added is not None:
                 cost = cost.add(added)
-        reduction, _ = continuous.cost_reduction_for(self.state, player, obj, targets=targets)
+        reduction, static_contributors = continuous.cost_reduction_for(self.state, player, obj, targets=targets)
         reduction += extra_reduction
+        self_contributors: list = []
         if obj is not None:
             self_reduction, self_contributors = continuous.self_cost_reduction_for(
                 obj, self.state, caster_id=player.id, targets=targets,
@@ -2171,10 +2172,10 @@ class CastingMixin:
             cost = cost.reduce_generic(reduction)
         elif reduction < 0:
             cost = cost.increase_generic(-reduction)
-        if obj is not None:
-            for contributor in self_contributors:
-                for color, amount in contributor.get("colored", {}).items():
-                    cost = cost.reduce_colored(color, amount)
+        # RULE 601.2f: coloured-only discounts, from the spell itself and from battlefield statics (Morophon).
+        for contributor in (*static_contributors, *self_contributors):
+            for color, amount in contributor.get("colored", {}).items():
+                cost = cost.reduce_colored(color, amount)
         if offering_reduction:
             from ..offering import reduce
 

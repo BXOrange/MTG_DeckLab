@@ -1136,6 +1136,14 @@ def _count_structured(
             for initial in initials:
                 counts[initial] = counts.get(initial, 0) + 1
         return max(counts.values(), default=0)
+    if aggregate == "max_per_player":
+        # RULE 102.2: "the greatest number of artifacts an opponent controls" -- the largest count any one player has
+        # (a permanent counts for its controller, a card in another zone for its owner), not the sum over opponents.
+        per_player: dict[Any, int] = {}
+        for obj in matched:
+            holder = getattr(obj, "controller_id", None) if spec.get("zone", "battlefield") == "battlefield" else obj.owner_id
+            per_player[holder] = per_player.get(holder, 0) + 1
+        return max(per_player.values(), default=0)
     if aggregate is not None:
         if spec.get("value") == "mana_symbols":
             from ..models.mana.mana_cost import ManaCost  # function-scoped model import
@@ -4852,11 +4860,20 @@ def cost_reduction_for(
         if per_target:
             signed *= matching_targets
         net += signed
+        # RULE 601.2f: "This effect reduces only the amount of colored mana you pay." (Morophon, the Boundless) -- a
+        # coloured channel beside the generic one: each listed colour removes that many pips of exactly that colour
+        # and leaves the generic part untouched (applied by `GameEngine._adjust_cost`, as for a spell's own
+        # coloured discount). Increases never carry it.
+        colored = None if ability.params.get("increase") else ability.params.get("colored")
         contributors.append(
             {
                 "source": _source_name(ability),
                 "amount": signed,
-                "description": f"Spells cost {{{abs(signed)}}} {'more' if signed < 0 else 'less'}",
+                **({"colored": colored} if colored else {}),
+                "description": (
+                    "Spells cost " + "".join(f"{{{c}}}" * n for c, n in colored.items()) + " less"
+                    if colored else f"Spells cost {{{abs(signed)}}} {'more' if signed < 0 else 'less'}"
+                ),
             }
         )
     for entry in getattr(state, "turn_cost_reductions", None) or []:
@@ -6598,6 +6615,10 @@ def granted_escape_for(state: "GameState", obj: "GameObject") -> Optional[dict[s
         # the same shape `_off_battlefield_objects` above already uses.
         if owner is None or obj not in owner.graveyard:
             continue
+        # RULE 613.6: "During your turn, ... have retrace." (Six) -- the ability-source-relative gate.
+        active_if = ability.params.get("active_if")
+        if active_if and not static_conditions.condition_holds(active_if, state, ability.source, controller_id):
+            continue
         if ability.params.get("nonland_only") and obj.is_land:
             continue
         granted_type = str(ability.params.get("card_type") or "").lower()
@@ -6664,6 +6685,10 @@ def granted_retrace_for(state: "GameState", obj: "GameObject") -> Optional[dict[
             continue
         owner = next((p for p in state.players if p.id == controller_id), None)
         if owner is None or obj not in owner.graveyard:
+            continue
+        # RULE 613.6: "During your turn, ... have retrace." (Six) -- the ability-source-relative gate.
+        active_if = ability.params.get("active_if")
+        if active_if and not static_conditions.condition_holds(active_if, state, ability.source, controller_id):
             continue
         if ability.params.get("nonland_only") and obj.is_land:
             continue
