@@ -261,6 +261,13 @@ def _double_pump(m: re.Match[str], params: dict) -> Optional[list[EffectSpec]]:
     if mult is None:
         return None
     params = {**params, "self_multiplier": mult}
+    # "…and it gains first strike until end of turn" (Legion Leadership): the same `pump` carries the
+    # keyword grant, so the doubling and the grant share one duration and one recipient (RULE 611.2a).
+    if m.groupdict().get("kw"):
+        keywords = token_keywords(m.group("kw"))
+        if not keywords:
+            return None
+        params["keywords"] = keywords
     stat = _DOUBLE_STAT_PARAM[m.group("stat").lower()]
     if stat != "both":
         params["self_multiplier_stat"] = stat
@@ -1267,6 +1274,16 @@ ROWS: list[EffectHandler] = [
         ),
         pump_,
     ),
+    # The keyword-first order of the same pump: "target creature gains trample and gets +1/+0 until end of turn"
+    # (Fists of Flame, whose "for each card you've drawn this turn" tail the amount grammar peels). One `pump`
+    # either way: the keyword and the stat change share one duration and one recipient (RULE 611.2a).
+    EffectHandler(
+        "pump_gains_then_gets",
+        compile_clause(
+            rf"{SUBJECT} gains? (?P<kw>[a-z0-9, ]+?) and gets? {PT_DELTA} until end of turn"
+        ),
+        pump_,
+    ),
     # RULE 701.10/11 "double"/"triple the power and toughness of <target
     # creature[ you control]>/each creature you control until end of turn"
     # (Dragonclaw Strike/Roar of Endless Song).
@@ -1285,7 +1302,7 @@ ROWS: list[EffectHandler] = [
         "double_pt_possessive",
         compile_clause(
             rf"(?P<mult>double|triple) (?:(?P<selfposs>~)|{TARGET})'s "
-            rf"{_DOUBLE_STAT} until end of turn"
+            rf"{_DOUBLE_STAT}(?: and (?:it|that creature) gains? (?P<kw>[a-z0-9, ]+?))? until end of turn"
         ),
         _double_pt_possessive,
     ),

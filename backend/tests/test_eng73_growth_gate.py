@@ -42,7 +42,9 @@ EFFECT_TYPE_CEILING = 806
 #: PAR-336 M2 raised the handler-row ceiling 1069 -> 1072: three rows with no existing shape to widen -- `you_and_group_hexproof`
 #: (a player half beside a group grant), `life_lock_and_group_keywords` (two effects in one printed clause) and
 #: `counter_spell_or_ability_targeting` (a stack union narrowed by what the item targets).
-HANDLER_ROW_CEILING = 1072
+#: PAR-336 M6 raised it 1072 -> 1075: `pump_gains_then_gets` (keyword-first pump order; the `pump` row cannot repeat its group names),
+#: `each_opponent_loses_life_they_lost` (a per-opponent measured loss) and `draw_half_x` (half of the announced X, rounded down).
+HANDLER_ROW_CEILING = 1075
 PARAM_KEY_CEILING = 780
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900

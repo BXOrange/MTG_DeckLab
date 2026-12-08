@@ -82,6 +82,18 @@ def _damage_each_creature_to_controller(m: re.Match[str]) -> list[EffectSpec]:
 _DRAW_THAT_MANY_RE = compile_clause(r"draws? that many cards?")
 
 
+#: RULE 107.2 / 107.3m: "draw half X cards, rounded down" (Wan Shi Tong, Librarian) -- the object's own announced X halved
+#: (`effect_amounts` ``divide``, rounding down unless ``round_up``).
+_DRAW_HALF_X_RE = compile_clause(r"draws? half x cards?, rounded (?P<dir>down|up)")
+
+
+def _draw_half_x(m: re.Match[str]) -> list[EffectSpec]:
+    amount: dict = {"kind": "x_paid", "divide": 2}
+    if m.group("dir") == "up":
+        amount["round_up"] = True
+    return [EffectSpec("draw", {"count": amount})]
+
+
 def _draw_that_many(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec("draw", {"count_from_trigger_event": "amount"})]
 
@@ -2295,6 +2307,7 @@ ROWS: list[EffectHandler] = [
     ),
     # "draw a card at the beginning of the next turn's upkeep" (RULE 603.7
     # delayed trigger) — Clairvoyance/Balduvian Rage/Carrier Pigeons-shaped.
+    EffectHandler("draw_half_x", _DRAW_HALF_X_RE, _draw_half_x),
     EffectHandler(
         "draw_next_upkeep",
         compile_clause(rf"(?:you )?draws? {COUNT} cards? at the beginning of the next turn's upkeep"),

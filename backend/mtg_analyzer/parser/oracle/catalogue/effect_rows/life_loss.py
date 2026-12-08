@@ -837,6 +837,21 @@ def _set_life_total(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("set_life", params)]
 
 
+#: RULE 119.3: "each opponent loses life equal to the life they lost this turn" (Wound Reflection) -- each opponent's own
+#: tally, so the amount is measured per player (`lose_life` ``measure_per_player``, the same per-player measure
+#: `set_life` uses) rather than once for the controller.
+_EACH_OPPONENT_LOSES_LIFE_THEY_LOST_RE = compile_clause(
+    r"each opponent loses life equal to the life they lost this turn"
+)
+
+
+def _each_opponent_loses_life_they_lost(m: re.Match[str]) -> list[EffectSpec]:
+    return [EffectSpec("lose_life", {
+        "selector": "each_opponent", "measure_per_player": True,
+        "amount": {"kind": "resource", "resource": "life_lost_this_turn"},
+    })]
+
+
 ROWS: list[EffectHandler] = [
     EffectHandler(
         "drain_triggering_saga",
@@ -856,6 +871,9 @@ ROWS: list[EffectHandler] = [
         })],
     ),
     EffectHandler("set_life_total", _SET_LIFE_TOTAL_RE, _set_life_total),
+    EffectHandler(
+        "each_opponent_loses_life_they_lost", _EACH_OPPONENT_LOSES_LIFE_THEY_LOST_RE, _each_opponent_loses_life_they_lost,
+    ),
     # "you gain 3 life" / "gain 5 life" / "target player gains 3 life" /
     # "you gain x life" (an {X}-cost spell/ability's own announced X).
     EffectHandler(

@@ -494,6 +494,10 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
                 r"among creatures on the battlefield", re.I),
      lambda m: {"kind": "creature_stat_extreme", "stat": m.group("stat").lower(), "extreme": m.group("ext").lower(),
                 "holder": "subject", "of": "chosen"}),
+    # RULE 702.138: "it escaped" -- the permanent was cast for its escape cost ("sacrifice it unless it escaped", Kroxa,
+    # Uro); `GameObject.cast_via_escape` is stamped at the escape cast site and kept across the zone change.
+    (re.compile(r"(?:it|~|this creature) escaped", re.I),
+     lambda m: {'kind': 'flag', 'flag': 'cast_via_escape'}),
     (re.compile(r"(?:~'s|its|this spell's) emerge cost was paid", re.I),
      lambda m: {'kind': 'flag', 'flag': 'emerge_cost_paid'}),
     # RULE 732.1: shared by conditional effect bodies and standing abilities.
@@ -1026,6 +1030,9 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     # draw-limit permission.
     (re.compile(rf"you'?ve drawn (?P<n>{NUMBER_WORD_PATTERN}) or more cards this turn", re.I),
      lambda m: {"kind": "drawn_cards_at_least", "amount": number_value(m.group("n").lower())}),
+    # RULE 121.1: "more than N cards" is the tally reaching N + 1 (Proft's Eidetic Memory).
+    (re.compile(rf"you'?ve drawn more than (?P<n>{NUMBER_WORD_PATTERN}) cards? this turn", re.I),
+     lambda m: {"kind": "drawn_cards_at_least", "amount": number_value(m.group("n").lower()) + 1}),
     (re.compile(rf"an opponent has drawn (?P<n>{NUMBER_WORD_PATTERN}) or more cards this turn", re.I),
      lambda m: {"kind": "drawn_cards_at_least", "scope": "opponents",
                 "amount": number_value(m.group("n").lower())}),

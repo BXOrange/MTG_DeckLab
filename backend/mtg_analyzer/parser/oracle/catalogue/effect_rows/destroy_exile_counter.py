@@ -378,6 +378,8 @@ _DESTROY_COLOR_ADJ_RE = compile_clause(
     # attacker / RULE 509.1 blocker status, a `creature_filter` boolean the
     # same offer-time way `attacking` already is.
     rf"(?: that'?s (?P<combat_state>attacking or blocking|attacking|blocking))?"
+    # RULE 105.2: "…that's one or more colors" (Ugin, the Ineffable) is any of the five colors, as in the exile row.
+    r"(?P<colored> that'?s 1 or more colors)?"
     + IF_COLOR_SUFFIX
 )
 
@@ -390,7 +392,11 @@ def _destroy_color_adj(m: re.Match[str]) -> Optional[list[EffectSpec]]:
             return None
         return _destroy_if_colour(f"target {m.group('noun')}", gd["cond_color"].lower(), False)
     params: dict = {"target_kind": _DESTROY_COLOR_NOUN_KINDS[m.group("noun")]}
-    if gd.get("c1") and gd.get("c2"):
+    if gd.get("colored"):
+        if any(gd.get(key) for key in ("c1", "c2", "color", "kw", "combat_state")):
+            return None
+        params["colors"] = list(COLOR_LETTERS.values())
+    elif gd.get("c1") and gd.get("c2"):
         colors = two_color_letters(m)
         if colors is None:
             return None
@@ -526,9 +532,38 @@ _MASS_GROUP_RE = compile_clause(
 )
 
 
+#: "destroy all creatures you don't control and all planeswalkers you don't control" (In Garruk's Wake): one
+#: "all <A> <owner scope> and all <B> <same owner scope>" object is the group "<A> and <B> <owner scope>" the count
+#: grammar already reads (RULE 601.2c: both nouns are chosen by the same untargeted instruction).
+_REPEATED_OWNER_SCOPE_RE = re.compile(
+    r"(?P<a>[a-z ]+?) (?P<scope>you don't control|your opponents control) and all (?P<b>[a-z ]+?) (?P=scope)")
+
+
+#: "exile each permanent with mana value X or less that's one or more colors" (Ugin, the Spirit Dragon): an announced-X
+#: mana-value ceiling (RULE 107.3, carried as the effect-level ``filter`` whose ``"x"`` sentinel the cast/activation
+#: substitutes) and/or RULE 105.2's "one or more colors" (a ``color_any`` of the five colors) on a plain mass group.
+_MASS_X_COLORED_TAIL_RE = re.compile(
+    r"(?P<base>.+?)(?: with mana value (?P<mv>x) or less)?(?P<colored> that'?s 1 or more colors)?")
+
+
 def _mass_group(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    group = m.group("group")
+    tail = _MASS_X_COLORED_TAIL_RE.fullmatch(group)
+    if tail is not None and (tail["mv"] or tail["colored"]):
+        params = mass_group_params(tail["base"], m.group("quant"), group_clause=reading.group_clause)
+        if params is None or m.group("no_regen"):
+            return None
+        if tail["colored"]:
+            params["group"] = {**params["group"], "filter": {
+                **params["group"].get("filter", {}), "color_any": list(COLOR_LETTERS.values())}}
+        if tail["mv"]:
+            params["filter"] = {"max_mana_value": "x"}
+        return [EffectSpec(m.group("verb"), params)]
+    folded = _REPEATED_OWNER_SCOPE_RE.fullmatch(group)
+    if folded is not None:
+        group = f"{folded['a']} and {folded['b']} {folded['scope']}"
     params = mass_group_params(
-        m.group("group"), m.group("quant"), group_clause=reading.group_clause, self_join=m.group("verb") == "destroy",
+        group, m.group("quant"), group_clause=reading.group_clause, self_join=m.group("verb") == "destroy",
     )
     if params is None:
         return None

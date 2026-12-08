@@ -52,6 +52,9 @@ _VERBS: dict[str, str] = {
     # RULE 701.20 / 104.3 (PAR-207): a library was shuffled (`SHUFFLE`) / a player lost the game (`PLAYER_LOST`).
     "shuffle your library": "SHUFFLE", "shuffles their library": "SHUFFLE",
     "lose the game": "PLAYER_LOST", "loses the game": "PLAYER_LOST",
+    # RULE 701.23: a library search (`RulesEngine._request_search` fires `LIBRARY_SEARCHED` keyed by ``player_id``).
+    "search their library": "LIBRARY_SEARCHED", "searches their library": "LIBRARY_SEARCHED",
+    "search your library": "LIBRARY_SEARCHED",
     # RULE 706 (PAR-147): "roll a die" is per die (`DIE_RESULT`, one event for each kept die);
     # "roll one or more dice" is per roll instruction (`DICE_ROLLED`).
     "roll a die": "DIE_RESULT", "rolls a die": "DIE_RESULT",

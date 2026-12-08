@@ -79,6 +79,10 @@ def amount_payment_specs(
         "draw that many cards", "if you do, draw that many cards",
     }:
         result = EffectSpec("draw", {"count": PAID_AMOUNT})
+    elif resource == "discard" and not target and payment["scope"] == "you" and payoff == "draw that many cards plus 1":
+        # RULE 608.2d: "that many cards plus 1" (Brass's Tunnel-Grinder) is the paid amount, then one more card, drawn even
+        # when the player discarded nothing (0 + 1).
+        result = [EffectSpec("draw", {"count": PAID_AMOUNT}), EffectSpec("draw", {"count": 1})]
     elif per_player and resource == "life" and not target:
         result = _token_payoff(per_player[1], parse_clause, "counts_by_player", PAID_BY_PLAYER)
     elif wipe and resource == "{e}" and not target:
@@ -104,6 +108,6 @@ def amount_payment_specs(
     specs.append(EffectSpec("amount_payment", {
         "resource": "energy" if resource == "{e}" else resource,
         "scope": _SCOPE[payment["scope"]], "repeat": repeat,
-        "effects": [result.to_dict()] if result is not None else [],
+        "effects": [r.to_dict() for r in (result if isinstance(result, list) else [result])] if result is not None else [],
     }))
     return specs

@@ -26,6 +26,7 @@ from . import tempt_with_bunnies  # noqa: F401
 from . import tempt_with_discovery  # noqa: F401
 from . import tempt_with_vengeance  # noqa: F401
 from . import tempting_licid  # noqa: F401
+from . import temur_battle_rage  # noqa: F401
 from . import temur_sabertooth  # noqa: F401
 from . import tenacious_dead  # noqa: F401
 from . import tenth_district_hero  # noqa: F401

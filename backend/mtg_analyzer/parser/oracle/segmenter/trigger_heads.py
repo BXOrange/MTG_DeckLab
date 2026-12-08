@@ -700,10 +700,18 @@ def _counter_then_source_bookkeeping(rest: str) -> Optional[list["EffectSpec"]]:
     return [EffectSpec("counter", {"target_from_trigger_event": "instance_id"}), *kept]
 
 
+_TRIGGER_LIMIT_SENTENCE_RE = re.compile(r"\.\s+this ability triggers only once each turn$", re.IGNORECASE)
+
+
 def _counter_triggering_spell_effects(body: str) -> Optional[list["EffectSpec"]]:
     """A cast-trigger body made only of `_TRIGGERING_SPELL_STEP_RES` steps that names "that spell" at least once
     (a lone "sacrifice ~" is `parse_effect_body`'s); `None` when any step is something else."""
     text = body.strip().rstrip(".").strip()
+    # RULE 603.2: "This ability triggers only once each turn." (Jin-Gitaxias, Progress Tyrant) is the trigger's own limit.
+    limited = _TRIGGER_LIMIT_SENTENCE_RE.search(text)
+    if limited is not None:
+        steps = _counter_triggering_spell_effects(text[:limited.start()])
+        return None if steps is None else [*steps, EffectSpec(TRIGGER_ONCE_PER_TURN_MARKER, {})]
     if "that spell" not in text.lower() and not _COUNTER_TRIGGERING_SPELL_RE.match(body.strip()):
         return None
     counter_then = _COUNTER_THEN_SOURCE_BOOKKEEPING_RE.fullmatch(text)

@@ -411,10 +411,16 @@ def splits_inside_gated_sentence(body: str, separator: str) -> bool:
     return any(lo <= cut.start() < hi for cut in re.finditer(separator, body) for lo, hi in spans)
 
 
+#: RULE 105.1: "blue and black" is one two-colour description (a token's colours), never two instructions.
+_COLOR_PAIR_AND_RE = re.compile(r"\b(?:white|blue|black|red|green)\s+and\s+(?:white|blue|black|red|green)\b")
+
+
 def split_effect_connector(body: str, separator: str) -> list[str]:
     """Keep a quoted ability intact while splitting the surrounding effects."""
+    color_pairs = [m.span() for m in _COLOR_PAIR_AND_RE.finditer(body)] if separator == AND_CONNECTOR else []
     spans = [(m.start(), m.end()) for m in re.finditer(separator, body)
-             if body[:m.start()].count('"') % 2 == 0]
+             if body[:m.start()].count('"') % 2 == 0
+             and not any(lo <= m.start() and m.end() <= hi for lo, hi in color_pairs)]
     if separator == CONNECTORS[0]:
         # A quoted ability's final period also ends its
         # enclosing sentence; retain the closing quote in that first part.

@@ -56,7 +56,7 @@ CHARACTERISTICS: frozenset[str] = frozenset({"power", "toughness", "mana_value",
 
 #: Player resources a ``resource`` amount may read.
 RESOURCES: frozenset[str] = frozenset(
-    {"life", "hand_size", "graveyard_size", "library_size", "ring_level"}
+    {"life", "hand_size", "graveyard_size", "library_size", "ring_level", "life_lost_this_turn"}
 )
 
 #: How a ``resource`` amount collapses a `scope`-worth of players to one
@@ -751,6 +751,10 @@ def _base(
         player = _as_player(context, subject if amount.get("of") else None, controller_id)
         if player is None:
             return 0
+        if resource == "life_lost_this_turn":
+            # RULE 119.3: the life this player lost so far this turn (Wound Reflection's "the life they lost this turn"),
+            # the per-player entry of the tally `continuous` sums for "your opponents lost".
+            return int((getattr(context.state, "life_lost_this_turn", None) or {}).get(player.id, 0) or 0)
         return _resource_of(player, resource)
 
     return 0  # fail-safe: an unmodelled measurement contributes nothing

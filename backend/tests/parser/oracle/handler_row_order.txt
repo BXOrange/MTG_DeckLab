@@ -132,6 +132,7 @@ draw_additional
 target_player_loot
 you_and_target_opponent_draw
 draw
+draw_half_x
 draw_next_upkeep
 recover_milled
 exile_milled
@@ -194,6 +195,7 @@ discard_and_sacrifice_triple
 drain_triggering_saga
 set_life_half_starting
 set_life_total
+each_opponent_loses_life_they_lost
 gain_life
 gain_life_equal_devotion
 gain_life_lost_this_way
@@ -664,6 +666,7 @@ pump_x_toughness_only
 pump_subtype_target
 grant_subtype_target
 pump
+pump_gains_then_gets
 double_pt_of
 double_pt_possessive
 double_pt_self_pronoun
