@@ -8037,9 +8037,122 @@ Not ticketed (PLAY-ALL Step 1). The plan called it "cycles through `register_fam
 - **Tests:** `test_par335_popularity.py` (20: rank lookup, buckets, weights, package scores, tail ordering),
   `test_par335_effect_type_reference.py` (listing completeness, freshness).
 
+### Top-2,000 coverage pass (PAR-336)
+
+- **What:** the 127 EDHREC top-2,000 cards open at v1175 (3 in the top 500, 18 more in the top 1,000) were worked
+  in nine milestones (M1–M9, PARSER_VERSION 1181–1187). 102 are now MODELED or hand-AUTHORED. The other 25 went
+  to the [singletons.md](singletons.md) queue table at close, by the owner's decision of 2026-12-08; ten of them
+  are also carried by an open ticket. The top 1,000 has no open card left, and the top 500 has only Akroma's Will (PAR-337).
+- **Shared parser axes:**
+  - **v1181:** spell-cost discounts by colour pair, colour plus type, and "historic" (RULE 700.6); `cost_reduction`'s
+    `spell_color` ORs over a list. "You don't lose unspent <colour> mana" emits `retain_mana` (RULE 500.4, 106.4).
+  - **v1182:**
+    - Copy target triggered ability: stack category `triggered_ability`.
+    - Counter a spell or ability that targets you or your permanents (`STACK_TARGET_CLASSES`).
+    - "Permanent spell" and "multicolored" spell words (`MULTICOLORED_MIN_COLORS`).
+    - One-turn player life lock; you-and-group hexproof.
+  - **v1183:**
+    - Cast the exiled card or take the alternative (`_request_resolution_play` with `if_not_cast_specs`).
+    - Per-opponent graveyard redirect (`graveyard_redirect_source`).
+    - Reanimation bounded by count, "any number of" or total mana value.
+    - Turn-gated linked play with a life rider.
+  - **v1184:**
+    - Coloured-only discounts: a coloured channel in `continuous.cost_reduction_for`, applied in `_adjust_cost` (RULE 601.2f).
+    - Per-opponent greatest counts (`aggregate: max_per_player`).
+    - Retrace and escape grants with `active_if`.
+    - `mana_produced_includes: chosen_color`.
+  - **v1185:**
+    - Targeted `remove_from_combat` on tap.
+    - Help-pay keyword grants.
+    - `spell_names_cast_this_game` with `source_name_cast_this_game_at_least` (Approach of the Second Sun).
+    - `opponent_has_more` with `of_player: active_player`.
+  - **v1186:**
+    - Keyword-first pump order.
+    - "Loses life equal to the life they lost this turn" (`life_lost_this_turn`).
+    - Draw half X.
+    - "It escaped"; "drawn more than N".
+    - "Search(es) their library" as a player event (`LIBRARY_SEARCHED`).
+    - Mass removal with a repeated owner scope, an X mana-value ceiling and "one or more colors".
+    - The once-each-turn trigger limit.
+  - **v1187:** mana riders read "colorless <type>" as a conjunction (RULE 105.2c, Eldrazi Temple). It is the only
+    rider that changed among the pool's 190 "spend this mana only" clauses.
+- **Hand-authored (66 catalogue files):**
+  - Urza's Incubator and Illusionist's Bracers.
+  - Valgavoth, Wild-Magic Sorcerer, Ugin, Eye of the Storms, Chandra, Torch of Defiance and Patriarch's Bidding.
+  - Caged Sun, Descent into Avernus, Hammer of Nazahn, Morophon, Spelunking, Trouble in Pairs and Unbreakable Formation.
+  - Approach of the Second Sun, Archway of Innovation, Charismatic Conqueror, Dark Deal, Imp's Mischief,
+    Mechanized Production, Reconnaissance, Valakut and Temur Battle Rage.
+  - Twenty in M7, Liberator through Koma.
+  - Fourteen in M8, Battle Angels of Tyr through Summon: Fenrir.
+  - Seven in M9: Caduceus, Dark Depths, Galadriel's Dismissal, Sting, The Skullspore Nexus, Marvin and Valakut Exploration.
+- **Engine pieces inside existing frames:**
+  - **Effect params:**
+    - `put_from_hand_onto_battlefield` `repeat`.
+    - `copy_permanent` `creators: target`.
+    - `grant_flash_until_eot` `grants_flash`.
+    - `phase_out` `group_player`.
+    - The `discard_mana_value_x` bound (RULE 202.3).
+  - **Conditions:**
+    - `cast_mana_exceeds_source_stat` `stat: power`.
+    - `player_has_most` (RULE 107.1), `player_controls_named` and `player_is_active` (RULE 201.2, 500.1).
+    - Static kinds `your_combat_phase` (RULE 506.1) and `source_in_combat_with` (RULE 509.1a).
+    - Subject flag `alternative_cost_paid` (RULE 118.9), set at cast and copied to spell copies.
+  - **Object filters:** `same_name_as_imprinted` (RULE 607.2a) and `without_same_name_as_reference`.
+  - **Triggers:** a baked recipient player on turn triggers; the batch capture `matching_power`.
+  - **Gate status:** these are hand-authored-only keys or condition fields, so the ENG-73 key gate (780) does not count them.
+- **Bug fixed on the way:** a land played via `play_land` never received its printed entry counters (Dark Depths,
+  Gemstone Mine, the depletion lands). `_finish_land_entry` now applies them before ENTERS_BATTLEFIELD (RULE 122.6, 614.12).
+- **Model counts (§9):** baseline 803 effect types / 1,069 handler rows / 780 param keys; at close 806 / 1,075 / 780.
+  - **New effect types:**
+    - `lock_player_life_until_eot` (RULE 119.6): the one-turn sibling of the until-next-turn life lock.
+    - `each_player_chooses_type_return_all`: a two-phase APNAP type choice feeding a mass return.
+    - `chandra_exile_cast_or_burn`: a hand-authored runtime effect.
+  - **New handler rows:**
+    - `you_and_group_hexproof`, `life_lock_and_group_keywords` and `counter_spell_or_ability_targeting` (M2).
+    - `pump_gains_then_gets`, `each_opponent_loses_life_they_lost` and `draw_half_x` (M6).
+    - The reasons are in the gate comment of `test_eng73_growth_gate.py`.
+  - **New target kinds:** `triggered_ability_you_control`, `other_creature_you_own` (RULE 108.3) and
+    `aura_or_equipment_you_control`; `spell_or_ability` honours a spell filter on its ability half.
+- **Routed at close:**
+  - **Queue:** all 25 open cards are in the singletons.md queue table, by rank. Eight rows whose cards are now covered
+    were dropped; the queue now holds 660 verified rows.
+  - **Tickets that also carry queued cards:**
+    - PAR-337: Akroma's Will.
+    - MEC-181: Silent Arbiter, Crawlspace, The Eternal Wanderer, The Aetherspark and Port Razer. It was widened by
+      Alexios's and Assault Suit's defender bars.
+    - New MEC-182, the attacking player chooses blocks: Odric, Master Tactician, Brutal Hordechief and Invasion Plans.
+    - New MEC-183, "can't be sacrificed": Alexios and four others.
+    - New MEC-184, a lasting watch on a created token: Ugin, the Ineffable and Mechtitan Core.
+    - New MEC-185, pawprint-budget modal spells: six cards.
+- **Validation:** each milestone was checked with a zero-loss `parser_probe.py diff`. The newly covered counts were
+  +11, +29, +15, +10, +12, +21, +20, +14 and +8, with 0 lost each time. The full-cache suite was green each time,
+  apart from the known `test_shipped_config_json_parses_and_is_the_source_of_truth` failure; at v1187, 30,272 passed.
+- **Coverage at close (v1187):** 27,854 / 35,444 (78.6%); Commander-legal 27,296 / 32,595 (83.7%); by bucket top 500
+  99.8%, top 1,000 100.0%, top 2,000 97.6% (24 open), top 5,000 83.4%. Full-pool axis scan: 6,293 open cards /
+  10,158 open sentences, every card assigned.
+- **Tests:**
+  - `test_par336_spell_cost_filters.py`, `test_par336_stack_copy_counter_grants.py` and `test_par336_cast_exiled_chosen_reanimate.py`.
+  - `test_par336_singletons_m4.py` and `test_par336_singletons_m5.py`.
+  - `test_par336_m6.py`, `test_par336_m7.py`, `test_par336_m8.py` and `test_par336_m9.py`.
+
 ### Coverage history before PAR-335
 
 Moved out of `PARSER_LONG_TAIL.md` "Where coverage stands" (PAR-335, 2026-12-07), which now keeps the current state only. Newest first; the figures are as measured at the time named.
+
+Measured on 2026-12-07 at PARSER_VERSION 1175 (`coverage_report.py --top 40`, ledger refreshed; counts include
+hand-authored cards and exclude sticker sheets from the denominator):
+
+- Cache coverage **27,714 / 35,444 (78.2%)**, 1,346 permanently unsupported. Commander-legal coverage
+  (`coverage_report.py --commander-legal-only`) **27,156 / 32,595 (83.3%)**.
+- By EDHREC rank (the same command; covered / open, share covered): top 500 492 / 3 (99.4%), top 1,000 479 / 18
+  (96.4%), top 2,000 891 / 106 (89.4%), top 5,000 2,499 / 501 (83.3%), rest 22,788 / 4,777 (82.7%), unranked
+  565 / 1,028 (35.5%). Popularity is the ranking basis ([BACKLOG.md](BACKLOG.md) completeness rule); weights live in
+  `backend/scripts/popularity.py`.
+- Full-cache axis scan (`find_fragments.py --all-cards --axes`, same version): **6,433 open cards / 10,342 open
+  sentences** of 35,493. Sentence classes: 8,886 CORE (no single-axis repair), 836 MOD, 304 HEAD, 187 REF, 129 BIND.
+  Every open card is assigned to one package (the Pakete and Beliebtheit tables of the report); the family
+  tickets in [BACKLOG.md](BACKLOG.md) carry the packages. Parked packages: Un-Sets, the Horde challenge deck and
+  non-Commander special cards ([DEFERRED.md](DEFERRED.md)).
 
 Measured on 2026-12-07 at PARSER_VERSION 1174 (`coverage_report.py --no-db`),
 including hand-authored cards, coverage is **27,714 / 35,444 (78.2%)**.

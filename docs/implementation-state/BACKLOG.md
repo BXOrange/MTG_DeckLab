@@ -73,21 +73,8 @@ the `only` cards are in the EDHREC top 5,000. Counts and the package scores are 
 Done means zero open cards in the EDHREC top 5,000 except `NEVER_SUPPORTED` and parked packages; below
 that, every open card is still assigned and counted.
 
-**Packages without a family ticket.** PAR-293 – PAR-299 closed under the earlier rule and left 1,019 open cards (115 in the EDHREC top 5,000) in 14 packages that no open ticket carries; the largest are `P2 P/T und Keyword-Vergabe` (240, 27 in the top 5,000), `P2 Ersatzeffekte (would/instead)` (177, 17), `P2 Friedhof (zurückbringen/reanimieren)` (134, 13), `P2 Schaden` (132, 11) and `P2 Spielsteine` (109, 15). They stay assigned in the scan and are listed per card under "Package residue awaiting routing" in [singletons.md](singletons.md). Opening family tickets for them is an owner decision; the top-2,000 cards among them are already PAR-336's.
+**Packages without a family ticket.** PAR-293 – PAR-299 closed under the earlier rule and left 1,019 open cards (115 in the EDHREC top 5,000) in 14 packages that no open ticket carries; the largest are `P2 P/T und Keyword-Vergabe` (240, 27 in the top 5,000), `P2 Ersatzeffekte (would/instead)` (177, 17), `P2 Friedhof (zurückbringen/reanimieren)` (134, 13), `P2 Schaden` (132, 11) and `P2 Spielsteine` (109, 15). They stay assigned in the scan and are listed per card under "Package residue awaiting routing" in [singletons.md](singletons.md). Opening family tickets for them is an owner decision; their top-2,000 cards were covered or queued by PAR-336.
 
-- **PAR-336 · Open cards in the EDHREC top 2,000.** 127 cards at v1175 (3 in the top 500, 18 more in the
-  top 1,000; `coverage_report.py` bucket table), e.g.:
-  - Akroma's Will (protection from each color);
-  - Urza's Incubator, Goblin Anarchomancer, Oketra's Monument, Jhoira's Familiar, Nightscape Familiar
-    (cost reductions filtered by type, color or chosen type);
-  - Silent Arbiter, Crawlspace (attack and block count limits, MEC-181);
-  - Strionic Resonator (copy target triggered ability);
-  - Torment of Hailfire, Imp's Mischief, Ghalta, Stampede Tyrant, Mirror Entity, Painful Quandary,
-    Siren Stormtamer.
-
-  Sizing: the bucket reports of `coverage_report.py`, `parser_probe.py rank` and `find_fragments.py --axes`. Cluster
-  with `parser_probe.py blocked`, build shared axes first, hand-author verified singletons, and re-measure the
-  bucket after each milestone. No new effect types or param keys before ENG-71 is closed.
 - **PAR-337 · Protection from qualities the engine cannot judge.** BUG-92 (v1166) made a protection quality
   outside the judged vocabulary (`subtype_forms.protection_quality_ok`) fail closed and withdrew 14 cards
   whose protection matched nothing. Build each quality as a predicate in `combat.protection_qualities_cover`

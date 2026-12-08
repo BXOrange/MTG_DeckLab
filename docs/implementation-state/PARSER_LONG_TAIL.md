@@ -14,20 +14,21 @@ PAR-12. Parser recognition alone is not proof of gameplay support.
 
 ## Where coverage stands
 
-Measured on 2026-12-07 at PARSER_VERSION 1175 (`coverage_report.py --top 40`, ledger refreshed; counts include
+Measured on 2026-12-08 at PARSER_VERSION 1187 (`coverage_report.py --no-db`, PAR-336 close; counts include
 hand-authored cards and exclude sticker sheets from the denominator):
 
-- Cache coverage **27,714 / 35,444 (78.2%)**, 1,346 permanently unsupported. Commander-legal coverage
-  (`coverage_report.py --commander-legal-only`) **27,156 / 32,595 (83.3%)**.
-- By EDHREC rank (the same command; covered / open, share covered): top 500 492 / 3 (99.4%), top 1,000 479 / 18
-  (96.4%), top 2,000 891 / 106 (89.4%), top 5,000 2,499 / 501 (83.3%), rest 22,788 / 4,777 (82.7%), unranked
-  565 / 1,028 (35.5%). Popularity is the ranking basis ([BACKLOG.md](BACKLOG.md) completeness rule); weights live in
+- Cache coverage **27,854 / 35,444 (78.6%)**, 1,346 permanently unsupported. Commander-legal coverage
+  (`coverage_report.py --commander-legal-only --no-db`) **27,296 / 32,595 (83.7%)**.
+- By EDHREC rank (the same command; covered / open, share covered): top 500 494 / 1 (99.8%), top 1,000 497 / 0
+  (100.0%), top 2,000 973 / 24 (97.6%), top 5,000 2,502 / 498 (83.4%), rest 22,823 / 4,742 (82.8%), unranked
+  565 / 1,028 (35.5%). The 25 open top-2,000 cards are rows of the [singletons.md](singletons.md) queue table.
+  Popularity is the ranking basis ([BACKLOG.md](BACKLOG.md) completeness rule); weights live in
   `backend/scripts/popularity.py`.
-- Full-cache axis scan (`find_fragments.py --all-cards --axes`, same version): **6,433 open cards / 10,342 open
-  sentences** of 35,493. Sentence classes: 8,886 CORE (no single-axis repair), 836 MOD, 304 HEAD, 187 REF, 129 BIND.
-  Every open card is assigned to one package (the Pakete and Beliebtheit tables of the report); the family
-  tickets in [BACKLOG.md](BACKLOG.md) carry the packages. Parked packages: Un-Sets, the Horde challenge deck and
-  non-Commander special cards ([DEFERRED.md](DEFERRED.md)).
+- Full-cache axis scan (`find_fragments.py --all-cards --axes`, same version): **6,293 open cards / 10,158 open
+  sentences** of 35,493, every open card assigned to a package. Sentence classes: 8,722 CORE (no single-axis
+  repair), 827 MOD, 296 HEAD, 186 REF, 127 BIND. The family tickets in [BACKLOG.md](BACKLOG.md) carry the packages
+  (their counts are from the v1175 scan). Parked packages: Un-Sets, the Horde challenge deck and non-Commander
+  special cards ([DEFERRED.md](DEFERRED.md)).
 - Single-card shapes are in [singletons.md](singletons.md), sorted by EDHREC rank.
 
 How the number moved since the first measurement (2026-09-15, v393, 45.0%), the per-ticket coverage gains and the
