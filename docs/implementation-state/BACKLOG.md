@@ -33,22 +33,6 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
 
 ## ENG — Game engine
 
-- **ENG-74 · Behaviour evidence for MODELED claims.** MODELED means "every clause claimed and the card binds"
-  (BUG-12 invariant), not "does what is printed". Leyline of Sanctity (fixed in v1162) and the BUG-92 cards
-  bound and did nothing.
-  - Record an evidence level per card (`parsed`, `bound`, `executed`) in the coverage ledger and reports.
-  - Add a full-cache satisfiability check: every static, anthem or grant filter can match some object under
-    the ENG-70 vocabularies, and every target frame has a possible legal target class.
-  - Add an opt-in `engine_bench`-based smoke tier: board each MODELED card, then cast, activate or trigger it
-    in a standard scenario, and flag exceptions and no-op resolutions for triage.
-  - `coverage_report.py` and the Engine-Status tab show `executed` separately from `bound`.
-  - ENG-71 residue for the satisfiability check: `vocabulary.PLAYER_SCOPE_SUBSETS` holds the emitted words, not
-    consumer-traced ones, for the generic `controller`/`owner`/`scope`/`players` filter- and trigger-dict
-    contexts, and it is per key, not per (type, key) (`acting: controller` passes on `optional`, whose consumer
-    reads only `chooser`). Trace those consumers and narrow per type where they differ.
-    The ENG-72 placement words (`parser/oracle/placements.py`) are likewise checked per key, not per type
-    (`dig_until` accepts `library_top` as a rest destination no code reads): narrow them per type too. The same holds
-    for `keywords` on `player_hexproof` (ENG-73 M2: only `hexproof` / `shroud`, rejected at bind, not by the gate).
 ## PAR — Parser
 
 Fragment-axis tickets carry `touched` / `only` counts from a `find-fragments`
@@ -189,6 +173,29 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
   leak via API/logs, idempotent Markdown sync.
 
 ## BUG — Bugs
+
+- **BUG-97 · Engine exceptions found by the smoke tier.** Found by ENG-74's full-pool run. Each crash reproduces
+  every time with `python backend/scripts/smoke_modeled.py --names "<card>"` (no `--write`), on a standard board, PARSER_VERSION 1180.
+  - **Variable target count `"x"` compared or sliced as a number.**
+    - Curse of the Swine: just holding it makes `legal_actions` raise, and so `GameSession.view` for its holder.
+      The cause is `targeting.all_requirements_satisfiable` (`len(options) >= count`, where count is `"x"`), called from `legal_actions_mixin._cast_action`.
+      This breaks the board for any deck holding the card.
+    - Pest Infestation: TypeError "slice indices must be integers" in `damage_draw._chosen_targets`, via `life_sacrifice.apply`.
+  - **Graveyard card target treated as a player.** AttributeError `'GameObject' object has no attribute 'graveyard'`.
+    - Feral Appetite: `exile_control._exile_graveyard`.
+    - Mistveil Plains: `exile_control.py` around line 2792.
+  - **Reflexive trigger built before its die roll.**
+    - Ancient Brass Dragon: on combat damage, `trigger_division.has_divisions` walks the reflexive "When you do" inner specs.
+      It builds `ReturnCreatureCardsWithTotalMVEffect` with the unsubstituted `$die` placeholder (`int("$die")`, `returns_graveyards.py`).
+  - **Spend-only cast offered though the pool cannot pay it.** Imperiosaur ("only mana produced by basic lands") and
+    Myr Superion ("only mana produced by creatures") are offered by `legal_actions`, then `cast_spell` refuses with
+    "cannot cast now". The offer should be locked when the restricted mana is not available (RULE 106.6).
+  - **Cast offered without a legal target set.** Rivals' Duel ("two target creatures that share no creature types") is
+    offered on a board whose six creatures are all Bears. Its requirement carries `group_relation:
+    no_shared_creature_type`, but `legal_actions` does not check that some pair satisfies the relation (RULE 601.2c).
+    The smoke now picks only relation-satisfying pairs and reports `not_castable`, so it no longer surfaces this:
+    test the offer directly.
+  - Done when each card above smokes without `exception`, with a regression test per root cause.
 
 ## REL — Release & deployment
 

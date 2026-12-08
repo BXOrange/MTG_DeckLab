@@ -84,3 +84,57 @@ def test_real_card_by_kind(name, expected):
     if card is None:
         pytest.skip(f"{name} not in the local card cache")
     assert sm.smoke_card(card).outcome == expected
+
+
+# -- target picks that respect the offer's own restrictions (no engine needed) ---------------------------------
+
+
+class _NoBoard:
+    """`_pick_targets` only asks the engine who controls an offered object; a bare stub answers 'nobody'."""
+
+    class state:  # noqa: N801 - mimics the attribute path engine.state.battlefield
+        battlefield: list = []
+
+
+def _requirement(**fields):
+    return {"options": [], "count": 1, **fields}
+
+
+def _option(instance_id, **fields):
+    return {"instance_id": instance_id, **fields}
+
+
+def test_optional_up_to_x_offered_at_zero_without_announced_x_picks_no_targets():
+    # "up to X target ..." with X = 0 verse counters: padding the count to 1 is refused by the engine.
+    requirement = _requirement(count=0, optional=True, options=[_option(1), _option(2)])
+    targets, _groups, feasible = sm._pick_targets(_NoBoard, {"targets": [requirement]}, 0)
+    assert feasible and targets is None
+
+
+def test_announced_x_still_picks_x_targets():
+    requirement = _requirement(count="x", options=[_option(1), _option(2), _option(3)])
+    targets, _groups, feasible = sm._pick_targets(_NoBoard, {"targets": [requirement], "has_x": True}, 2)
+    assert feasible and [t["instance_id"] for t in targets] == [1, 2]
+
+
+def test_single_graveyard_requirement_picks_from_one_owner_only():
+    options = [_option(1, graveyard_owner_id="p1"), _option(2, graveyard_owner_id="p2"),
+               _option(3, graveyard_owner_id="p1"), _option(4, graveyard_owner_id="p2"),
+               _option(5, graveyard_owner_id="p2")]
+    requirement = _requirement(count=4, optional=True, same_graveyard=True, options=options)
+    targets, _groups, feasible = sm._pick_targets(_NoBoard, {"targets": [requirement]}, 0)
+    assert feasible and [t["instance_id"] for t in targets] == [2, 4, 5]  # the larger graveyard, nothing from p1
+
+
+def test_no_shared_creature_type_relation_pairs_creatures_without_a_common_type():
+    options = [_option(1, creature_types=["bear"]), _option(2, creature_types=["bear"]),
+               _option(3, creature_types=["bird"])]
+    requirement = _requirement(count=2, group_relation="no_shared_creature_type", options=options)
+    targets, _groups, feasible = sm._pick_targets(_NoBoard, {"targets": [requirement]}, 0)
+    assert feasible and [t["instance_id"] for t in targets] == [1, 3]
+
+
+def test_a_relation_no_pair_can_satisfy_is_infeasible():
+    options = [_option(1, creature_types=["bear"]), _option(2, creature_types=["bear"])]
+    requirement = _requirement(count=2, group_relation="no_shared_creature_type", options=options)
+    assert sm._pick_targets(_NoBoard, {"targets": [requirement]}, 0) == (None, None, False)

@@ -6510,6 +6510,72 @@ The look count also accepts an `effect_amounts` operand measured at resolution.
   `replacements.py`; `game/card_catalogue/**/*_runtime.py`; `parser/oracle/vocabulary.py`, `target_slots.py`,
   `target_frames.py`; the authoring guide and `CODE_MAP.md`.
 
+### Behaviour evidence for MODELED claims (ENG-74)
+
+MODELED means "every clause is claimed and the card binds", not "the card does what it prints". ENG-74 adds a
+check that every claim can match something, and an evidence level per card.
+- **Satisfiability check (M1):** `parser/oracle/satisfiability.py`.
+  - Filter dicts and target frames are lowered to a `Shape`, a conjunction judged against the types, subtypes,
+    supertypes and colours an object of that class can have. The module has no `game/` imports.
+  - It is wired into `AbilitySpec.vocabulary_violations` as `("unsatisfiable", reason)`. A filter that can match
+    nothing therefore fails validation, and the gate leaves the clause unclaimed.
+- **Values per type (M1):** `parser/oracle/type_key_words.py` (`TYPE_KEY_WORDS`) adds 119 rows of allowed words
+  per (effect type or `@parent key`, key), checked after the per-key vocabularies.
+  - This closes the ENG-71 and ENG-72 residue (player scopes, placement words) and `player_hexproof.keywords`.
+  - It is observation-closed: a new handler that emits an unobserved word fails closed until the row gains it.
+  - Result: 0 MODELED cards fail, and no PARSER_VERSION bump was needed (`parser_probe diff` +0 / -0).
+- **Evidence levels in the ledger (M2):** `card_evidence(name, content_hash, level, detail, updated_at)` in
+  `services/coverage_db.py` (`EVIDENCE_LEVELS`, `evidence_rank`, `set_evidence`).
+  - Levels: `parsed` < `bound` < `executed`.
+  - A row counts only while its hash equals the card's current `content_hash`, which embeds PARSER_VERSION, so a
+    parser bump expires all evidence.
+  - The migration is additive.
+  - `scripts/behaviour_evidence.py` binds every covered card; `coverage_report.py --evidence` prints the histogram
+    per EDHREC bucket and the bind failures by category.
+- **Smoke tier (M3):** `scripts/smoke_modeled.py` plays each covered card once through the real `GameSession`
+  dispatch on a standard two-player board:
+  - cast or play with offered targets;
+  - each activated ability;
+  - statics judged on the other permanents' derived characteristics;
+  - a bounded two-turn walk for triggers.
+
+  The outcome set is closed: `ok`, `no_op`, `unreached`, `pending_choice`, `not_castable`, `skipped_kind`,
+  `exception`. Only `ok` records `executed`. The pytest marker `smoke` (`--smoke`) runs a fixed handful of real
+  cards; the full-pool run (about 38 min) is the script, part of no tier (OPERATIONS.md#tests).
+- **Engine-Status (M4):** `GET /api/cards/coverage-by-set` rows gain `executed` and `bound`, the covered cards with
+  valid evidence at that level.
+  - They are `null` without a ledger.
+  - The ledger is read through `coverage_db.read_evidence_levels`, which opens it read-only (`mode=ro`) and
+    never creates it.
+  - The tab shows both columns, a total and a legend saying `executed` is not a correctness check.
+- **Measured at PARSER_VERSION 1180:**
+  - 27,714 covered cards: all bind; 17,268 `executed` after the full-pool run, 17,270 after the target-pick fix
+    below.
+  - No-op results: 4,394, of which about 2,000 are statics that change no derived characteristic, such as cost,
+    "can't" and replacement effects the board digest cannot see.
+  - Unreached: 2,989. Other outcomes: 1,146 `not_castable`, 1,863 `skipped_kind`, 39 `pending_choice`,
+    15 `exception`.
+- **Triage of the 15 exceptions:** 13 reproduce every time.
+  - **Harness faults, fixed in the smoke script:**
+    - The script floored an optional "up to X" count of 0 to one target: the verse-counter enchantments, now
+      `no_op` at 0 counters.
+    - It mixed graveyards on a "single graveyard" requirement: Digsite Conservator and Shred Memory, now `ok`.
+    - It ignored `group_relation`.
+    - A 300-card sample was identical before and after the fix.
+  - **Engine faults, routed to BUG-97:**
+    - a variable count `"x"` compared as a number: just holding Curse of the Swine breaks `legal_actions` and the
+      view;
+    - a graveyard card treated as a player;
+    - a reflexive trigger built before its `$die` roll;
+    - spend-only casts offered that the pool cannot pay;
+    - Rivals' Duel offered without a legal target pair.
+- **What `executed` does not prove:** correctness. Back faces, modes after the first, dies/cast triggers and
+  responses are not driven.
+- **Files:** `parser/oracle/satisfiability.py`, `type_key_words.py`, `vocabulary.py`; `services/coverage_db.py`;
+  `scripts/behaviour_evidence.py`, `smoke_modeled.py`, `coverage_report.py`; `api/cards.py`;
+  `tests/test_eng74_*.py`, `tests/api/test_api_coverage_by_set_evidence.py`, `tests/conftest.py`;
+  `frontend/src/js/implementationStatusView.js` and the de/en locales; `user-docs/{de,en}/08_engine_status.md`.
+
 ### The atom inventory (ENG-34, `14_` S0)
 
 - **What:** `game/isa.py` — a CR-derived instruction set (**106** operations:

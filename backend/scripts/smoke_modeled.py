@@ -45,6 +45,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from mtg_analyzer.game.binding.core import bind_from_catalogue  # noqa: E402
 from mtg_analyzer.game.game_engine import GameEngine  # noqa: E402
+from mtg_analyzer.game.shared_type_targets import (  # noqa: E402
+    ALL_CREATURE_TYPES_FLAG, RELATION_EQUAL_TOUGHNESS, RELATION_NO_SHARED_CREATURE_TYPE)
 from mtg_analyzer.models import Card, EventType, GameObject, Zone  # noqa: E402
 from mtg_analyzer.services import coverage_db as cov  # noqa: E402
 from mtg_analyzer.game.continuations import DECLINE, SELECTION_CHOICE_KINDS  # noqa: E402
@@ -222,6 +224,43 @@ def _controller_of(engine: GameEngine, option: dict[str, Any]) -> Optional[str]:
     return next((o.controller_id for o in engine.state.battlefield if o.instance_id == option.get("instance_id")), None)
 
 
+def _share_type(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Whether two offered creatures share a creature type, from the per-option wire fields (a changeling shares one
+    with any creature that has a type)."""
+    every_a, every_b = a.get(ALL_CREATURE_TYPES_FLAG), b.get(ALL_CREATURE_TYPES_FLAG)
+    if every_a and every_b:
+        return True
+    if every_a or every_b:
+        return bool(b.get("creature_types") if every_a else a.get("creature_types"))
+    return bool(set(a.get("creature_types") or ()) & set(b.get("creature_types") or ()))
+
+
+def _compatible(relation: Optional[str], picked: list[dict[str, Any]], option: dict[str, Any]) -> bool:
+    """Whether ``option`` may join ``picked`` under the requirement's `group_relation` (RULE 601.2c)."""
+    if relation == RELATION_NO_SHARED_CREATURE_TYPE:
+        return not any(_share_type(other, option) for other in picked)
+    if relation == RELATION_EQUAL_TOUGHNESS:
+        return all(other.get("toughness") == option.get("toughness") for other in picked)
+    return True
+
+
+def _take(requirement: dict[str, Any], options: list[dict[str, Any]], count: int) -> list[dict[str, Any]]:
+    """Up to ``count`` of ``options`` that satisfy the requirement's group restrictions: all from one graveyard when
+    it is a "single graveyard" requirement (the owner with the most offered cards), pairwise compatible under its
+    `group_relation`. May return fewer than ``count`` when no such set exists."""
+    if requirement.get("same_graveyard"):
+        owners: dict[Any, list[dict[str, Any]]] = {}
+        for option in options:
+            owners.setdefault(option.get("graveyard_owner_id"), []).append(option)
+        options = max(owners.values(), key=len, default=[])
+    relation = requirement.get("group_relation")
+    taken: list[dict[str, Any]] = []
+    for option in options:
+        if len(taken) < count and _compatible(relation, taken, option):
+            taken.append(option)
+    return taken
+
+
 def _pick_targets(engine: GameEngine, action: dict[str, Any], x: int) -> tuple[Optional[list[dict]], Optional[list[list[dict]]], bool]:
     """Targets for an offered action: per requirement the first ``count`` options, an opponent's object first for a
     harmful effect and the actor's own otherwise. ``(targets, groups, feasible)``."""
@@ -231,16 +270,17 @@ def _pick_targets(engine: GameEngine, action: dict[str, Any], x: int) -> tuple[O
         # An effect good for its target (polarity "beneficial") takes the actor's own; anything else the opponent's.
         own_first = requirement.get("polarity") == "beneficial"
         options.sort(key=lambda o: (_controller_of(engine, o) == ACTOR) != own_first)
-        # A count that is itself the announced {X} arrives as the letter.
+        # A count that is itself the announced {X} arrives as the letter (or 0). Without an announced X an optional
+        # "up to X" offered at 0 means no targets: padding it to 1 is refused by the engine.
         raw = requirement.get("count", 1)
-        count = max(1, x if raw in VARIABLE_COUNTS else int(raw or 1))
+        count = x if raw in VARIABLE_COUNTS else max(1, int(raw or 1))
         taken = {(p.get("player_id"), p.get("instance_id")) for group in groups for p in group}
         options = [o for o in options if (o.get("player_id"), o.get("instance_id")) not in taken
                    or not requirement.get("distinct_from_others")]
-        if len(options) < count and not requirement.get("optional"):
+        chosen = _take(requirement, options, count)
+        if len(chosen) < count and not requirement.get("optional"):
             return None, None, False
-        groups.append([{k: v for k, v in o.items() if k in ("player_id", "instance_id", "stack_id")}
-                       for o in options[:count]])
+        groups.append([{k: v for k, v in o.items() if k in ("player_id", "instance_id", "stack_id")} for o in chosen])
     flat = [pick for group in groups for pick in group]
     return (flat or None), (groups if len(groups) > 1 else None), True
 
