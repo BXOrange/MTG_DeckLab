@@ -8,7 +8,7 @@ from ..casting_window import parse_linked_play
 from ..alt_cost_grant import parse_granted_alt_cast_cost, parse_granted_free_cast
 from ..library_permission import parse_graveyard_cast_permission, parse_top_library_permission
 from ...spec import EffectSpec
-from .anthem_patterns import CARD_TYPE_WORDS
+from .anthem_patterns import CARD_TYPE_WORDS, COLOR_WORDS
 from .object_scope import group_selector, scoped_group_selector, singularize
 from .combat_restrictions import ATTACHED_ABILITY_LOSS_RE, NO_UNTAP_ATTACHED_RE, color_statement_specs
 from .cost_patterns import (
@@ -48,6 +48,21 @@ from .rows_attached import static_attached_anthem
 # Mirror Gallery-shaped). Only the whole-board form: the engine's `ignore_legend_rule` exempts every permanent of the
 # controller, so the narrower scopes ("creature tokens you control", "this turn") stay unclaimed rather than widened.
 _IGNORE_LEGEND_RULE_RE = re.compile(r"the \"legend rule\" doesn't apply to permanents you control", re.IGNORECASE)
+
+
+# PAR-336 / RULE 500.4 + 106.4: "You don't lose unspent <color> mana as steps and phases end." (Electro, Ashling, Leyline
+# Tyrant) -- the standing `retain_mana` static `continuous.empty_mana_pool` reads; no colour word keeps every colour.
+_RETAIN_MANA_RE = re.compile(
+    r"you don't lose unspent (?:(?P<color>white|blue|black|red|green) )?mana as steps and phases end", re.IGNORECASE,
+)
+
+
+def static_retain_mana(ctx: StaticContext) -> StaticResult:
+    m = _RETAIN_MANA_RE.fullmatch(ctx.text.strip().rstrip("."))
+    if m is None:
+        return None
+    colors = {"colors": [COLOR_WORDS[m.group("color").lower()]]} if m.group("color") else {}
+    return [EffectSpec("retain_mana", colors)]
 
 
 def static_ignore_legend_rule(ctx: StaticContext) -> StaticResult:

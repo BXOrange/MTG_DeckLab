@@ -212,7 +212,12 @@ def test_subtype_scoped_variant_parses():
     assert static_effect_specs("equipment spells you cast cost {1} less to cast") == [
         EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_subtype": "equipment"})
     ]
-    assert static_effect_specs("historic spells you cast cost {1} less to cast") is None
+    # PAR-336: "historic" (RULE 700.6) is judged as a spell type by `continuous._spell_type_matches`; a grouping
+    # `cost_reduction_for` cannot check ("multicolored") stays fail-closed.
+    assert static_effect_specs("historic spells you cast cost {1} less to cast") == [
+        EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_type": "historic"})
+    ]
+    assert static_effect_specs("multicolored spells you cast cost {1} less to cast") is None
 
 
 def test_baral_full_card_is_modeled():

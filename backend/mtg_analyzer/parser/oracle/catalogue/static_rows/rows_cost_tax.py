@@ -32,6 +32,8 @@ from .cost_patterns import (
     SPELL_COST_SUBTYPE_UNION_RE,
     SPELL_COST_SUBTYPE_WORDS,
     SPELL_COST_TAX_COLOR_RE,
+    SPELL_COST_TAX_COLOR_TYPE_RE,
+    SPELL_COST_TAX_COLOR_UNION_RE,
     SPELL_COST_TAX_COMMANDER_RE,
     SPELL_COST_TAX_OPPONENTS_RE,
     SPELL_COST_TAX_RE,
@@ -156,6 +158,33 @@ def static_spell_cost_tax_color(ctx: StaticContext) -> StaticResult:
         }
         return [EffectSpec("cost_reduction", params)]
     return None
+
+
+def static_spell_cost_tax_color_type(ctx: StaticContext) -> StaticResult:
+    """PAR-336: "<Color> <type> spells you cast cost {N} less" -- a colour AND a main spell type (Oketra's Monument)."""
+    m = SPELL_COST_TAX_COLOR_TYPE_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    spell_type = m.group("type").lower()
+    if spell_type not in SPELL_TYPE_WORDS:
+        return DECLINE  # fail-closed: a subtype or an unknown word
+    return [EffectSpec("cost_reduction", {
+        "generic": int(m.group("n")), "increase": m.group("dir") == "more",
+        "spell_color": COLOR_WORDS[m.group("color").lower()], "spell_type": spell_type,
+    })]
+
+
+def static_spell_cost_tax_color_union(ctx: StaticContext) -> StaticResult:
+    """PAR-336: "each spell you cast that's red or green costs {N} less" / "blue spells and red spells you cast cost
+    {N} less" -- a spell of either colour (`spell_color` as a list, ORed by `continuous.cost_reduction_for`)."""
+    m = SPELL_COST_TAX_COLOR_UNION_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    first, second = (m.group("c1"), m.group("c2")) if m.group("c1") else (m.group("d1"), m.group("d2"))
+    return [EffectSpec("cost_reduction", {
+        "generic": int(m.group("n")), "increase": m.group("dir") == "more",
+        "spell_color": [COLOR_WORDS[first.lower()], COLOR_WORDS[second.lower()]],
+    })]
 
 
 def static_spell_cost_tax_commander(ctx: StaticContext) -> StaticResult:

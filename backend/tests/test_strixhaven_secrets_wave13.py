@@ -9,7 +9,7 @@ Two small parser widenings (PARSER_VERSION 288 -> 289):
   `_SPELL_COST_TAX_YOU_CAST_RE` handler routes a single curated
   creature/Aura/Equipment/Arcane subtype word to ``spell_subtype`` (already
   resolved by `continuous.cost_reduction_for` via `has_subtype`), staying
-  fail-closed on groupings ("historic", "commander").
+  fail-closed on groupings it cannot check ("multicolored"; "historic" is a spell type since PAR-336).
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ def test_subtype_cost_reduction_claimed(clause, sub):
 
 
 @pytest.mark.parametrize("clause", [
-    "historic spells you cast cost {1} less to cast",
+    "multicolored spells you cast cost {1} less to cast",
 ])
 def test_grouping_words_stay_fail_closed(clause):
     assert static_effect_specs(clause) is None

@@ -4592,6 +4592,9 @@ def _spell_type_matches(obj: "GameObject", spell_type: Union[str, list]) -> bool
         return any(_spell_type_matches(obj, t) for t in spell_type)
     if spell_type == "noncreature":
         return not obj.is_creature
+    if spell_type == "historic":
+        # RULE 700.6: an artifact, a legendary or a Saga (Jhoira's Familiar).
+        return _hand_card_matches_type(obj, spell_type)
     return _has_card_type(obj, spell_type)
 
 
@@ -4795,10 +4798,12 @@ def cost_reduction_for(
                 continue
             # RULE 105.2c: the parser spells "colorless" as the symbol ``C`` (Herald of Kozilek, It That Heralds the
             # End); a colorless spell has no colours, so ``C`` can never be a member of ``obj.colors``.
-            if str(spell_color).lower() in ("colorless", "c"):
-                if obj.colors:
-                    continue
-            elif spell_color.upper() not in (obj.colors or set()):
+            # RULE 105.1: a list ORs its colours ("that's red or green", Goblin Anarchomancer).
+            wanted_colors = spell_color if isinstance(spell_color, (list, tuple)) else [spell_color]
+            if not any(
+                (not obj.colors) if str(c).lower() in ("colorless", "c") else str(c).upper() in (obj.colors or set())
+                for c in wanted_colors
+            ):
                 continue
         # "Colorless Eldrazi spells you cast cost {2} less to cast." (Eye of
         # Ugin) — a creature-*subtype* filter, orthogonal to both of the

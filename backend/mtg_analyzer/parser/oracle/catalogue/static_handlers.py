@@ -139,6 +139,8 @@ from .static_rows.rows_cost_tax import (
     static_self_cost_reduction_where_x,
     static_spell_cost_tax,
     static_spell_cost_tax_color,
+    static_spell_cost_tax_color_type,
+    static_spell_cost_tax_color_union,
     static_spell_cost_tax_commander,
     static_spell_cost_tax_opponents,
     static_spell_cost_tax_that_target,
@@ -165,6 +167,7 @@ from .static_rows.rows_attached import (
     static_self_protection,
 )
 from .static_rows.rows_player_rules import (
+    static_retain_mana,
     static_activate_as_though_haste,
     static_all_enter_tapped,
     static_attached_ability_loss,
@@ -300,6 +303,7 @@ STATIC_MATCHERS: tuple[Union[StaticMatcher, StaticRewrite], ...] = (
     StaticMatcher("match_2", static_match_2),
     StaticMatcher("pip_life_option", static_pip_life_option),
     StaticMatcher("storm_grant", static_storm_grant),
+    StaticMatcher("retain_mana", static_retain_mana),
     StaticMatcher("instant_sorcery_spell_damage_keyword", static_instant_sorcery_spell_damage_keyword),
     StaticMatcher("during_other_turns_cost", static_during_other_turns_cost),
     StaticMatcher("trigger_doubler", static_trigger_doubler),
@@ -339,6 +343,8 @@ STATIC_MATCHERS: tuple[Union[StaticMatcher, StaticRewrite], ...] = (
     StaticMatcher("activation_prohibition", static_activation_prohibition),
     StaticMatcher("spell_cost_tax", static_spell_cost_tax),
     StaticMatcher("spell_cost_tax_color", static_spell_cost_tax_color),
+    StaticMatcher("spell_cost_tax_color_type", static_spell_cost_tax_color_type),
+    StaticMatcher("spell_cost_tax_color_union", static_spell_cost_tax_color_union),
     StaticMatcher("spell_cost_tax_commander", static_spell_cost_tax_commander),
     StaticMatcher("spell_cost_tax_that_target", static_spell_cost_tax_that_target),
     StaticMatcher("spell_cost_tax_opponents", static_spell_cost_tax_opponents),

@@ -954,7 +954,7 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'source_target_kind': ('patient', ('dict', 'str'), 'target_slot'),
     'source_visit': ('patient', (), None),
     'spell_cast_from': ('filter', ('list',), 'zone'),
-    'spell_color': ('filter', ('str',), 'color'),
+    'spell_color': ('filter', ('list', 'str'), 'color'),
     'spell_colors': ('filter', ('list',), 'color'),
     'spell_criteria': ('filter', ('dict',), None),
     'spell_discount': ('amount', ('int',), None),

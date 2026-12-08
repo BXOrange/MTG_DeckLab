@@ -90,8 +90,10 @@ def type_word_list(text: str) -> Optional[list[str]]:
 # cost …" phrasing with no "you cast"/"your opponents cast" qualifier taxes
 # *everyone*, the caster's own controller included; see
 # `SPELL_COST_TAX_YOU_CAST_RE` below for the self-scoped "you cast" sibling.
+#: RULE 700.6: "historic" (an artifact, a legendary or a Saga) is a spell class `continuous._spell_type_matches` judges
+#: like a type word (Jhoira's Familiar).
 SPELL_TYPE_WORDS: frozenset[str] = frozenset(
-    {"noncreature", "creature", "artifact", "instant", "sorcery", "enchantment", "planeswalker"}
+    {"noncreature", "creature", "artifact", "instant", "sorcery", "enchantment", "planeswalker", "historic"}
 )
 #: Printed *subtype* words a "<subtype> spells you cast cost {N} less" static
 #: may name (RULE 205.3 — Banneret/Warchief tribal-discount cycle, plus the
@@ -161,6 +163,23 @@ SPELL_UNION_SPLIT_RE = re.compile(r"(?: spells)?(?:, (?:and |or )?| and/or | and
 SPELL_COST_TAX_COLOR_RE = re.compile(
     r"(?P<color>white|blue|black|red|green|colorless) spells you cast"
     r"(?: with mana value (?P<mv>\d+) or (?P<mvdir>greater|less))? cost "
+    r"\{(?P<n>\d+)\} (?P<dir>more|less) to cast",
+    re.IGNORECASE,
+)
+
+# PAR-336 (RULE 601.2f + 105.1): the colour axes `SPELL_COST_TAX_COLOR_RE` cannot say. "<Color> <type> spells you cast
+# cost {N} less" (Oketra's Monument: a colour AND a main type), and a colour union -- "each spell you cast that's red or
+# green costs {1} less" (Goblin Anarchomancer) / "<Color> spells and <color> spells you cast cost {1} less"
+# (Nightscape Familiar). Both ride the `spell_color` / `spell_type` filters of `continuous.cost_reduction_for`.
+_SPELL_COLOR_WORD = r"white|blue|black|red|green"
+SPELL_COST_TAX_COLOR_TYPE_RE = re.compile(
+    rf"(?P<color>{_SPELL_COLOR_WORD}) (?P<type>[a-z]+) spells you cast cost "
+    r"\{(?P<n>\d+)\} (?P<dir>more|less) to cast",
+    re.IGNORECASE,
+)
+SPELL_COST_TAX_COLOR_UNION_RE = re.compile(
+    rf"(?:each spell you cast that'?s (?P<c1>{_SPELL_COLOR_WORD}) or (?P<c2>{_SPELL_COLOR_WORD})"
+    rf"|(?P<d1>{_SPELL_COLOR_WORD}) spells and (?P<d2>{_SPELL_COLOR_WORD}) spells you cast) costs? "
     r"\{(?P<n>\d+)\} (?P<dir>more|less) to cast",
     re.IGNORECASE,
 )
