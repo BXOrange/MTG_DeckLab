@@ -114,3 +114,4 @@ from . import genesis_device  # noqa: F401
 from . import gwyndala_the_progeny  # noqa: F401
 
 from . import gargantuan_gorilla  # noqa: F401
+from . import ghalta_and_mavren  # noqa: F401

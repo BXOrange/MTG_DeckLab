@@ -23,3 +23,4 @@ from . import jadzia_dax_living_legacy  # noqa: F401
 from . import jett_reno_problem_solver  # noqa: F401
 from . import jandor_s_ring  # noqa: F401
 from . import jegantha_the_wellspring  # noqa: F401
+from . import jaxis_the_troublemaker  # noqa: F401

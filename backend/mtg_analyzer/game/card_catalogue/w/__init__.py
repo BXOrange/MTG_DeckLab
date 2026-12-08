@@ -66,3 +66,4 @@ from . import warp_speed  # noqa: F401
 from . import world_at_war  # noqa: F401
 from . import weight_of_conscience  # noqa: F401
 from . import wild_magic_sorcerer  # noqa: F401
+from . import witness_protection  # noqa: F401

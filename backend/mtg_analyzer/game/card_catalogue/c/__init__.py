@@ -184,3 +184,6 @@ from . import curse_of_the_cabal  # noqa: F401
 from . import chandra_torch_of_defiance  # noqa: F401
 from . import caged_sun  # noqa: F401
 from . import charismatic_conqueror  # noqa: F401
+from . import charming_prince  # noqa: F401
+from . import cultivator_colossus  # noqa: F401
+from . import codsworth_handy_helper  # noqa: F401

@@ -109,3 +109,4 @@ from . import peace_in_our_time  # noqa: F401
 from . import painbringer  # noqa: F401
 
 from . import possessed_portal  # noqa: F401
+from . import phyrexian_obliterator  # noqa: F401

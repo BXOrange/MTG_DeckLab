@@ -1943,9 +1943,14 @@ class PutFromHandOntoBattlefieldEffect(GameEffect):
         then_effects: Optional[list[dict]] = None,
         placed_effects: Optional[list[dict]] = None,
         entry_counters_by_type: Optional[dict[str, dict[str, int]]] = None,
+        repeat: bool = False,
     ) -> None:
         super().__init__(source)
         self.entry_counters_by_type = dict(entry_counters_by_type or {})
+        #: "...put a land card from your hand onto the battlefield tapped. If you do, draw a card and **repeat this
+        #: process**." (Cultivator Colossus): after a card is placed and ``placed_effects`` ran, the same pick is offered
+        #: again (RULE 608.2c). Each round queues the next, so it ends the first time nothing is placed.
+        self.repeat = bool(repeat)
         self.criteria = criteria
         #: Instructions about the card just put onto the battlefield — "It gains indestructible until end of turn." /
         #: "Return that creature to its owner's hand at the beginning of the next end step." (Strefan, Zara) — run
@@ -2022,10 +2027,17 @@ class PutFromHandOntoBattlefieldEffect(GameEffect):
                 # impossible cap (fail closed) rather than an open pick.
                 criteria["max_power"] = (src_power - 1) if src_power is not None else -1
         count = int(getattr(self.source, "x_paid", 0) or 0) if self.count == "x" else self.count
+        placed = self.then_effects + self.placed_effects
+        if self.repeat:
+            placed = placed + [{"type": "put_from_hand_onto_battlefield", "params": {
+                "criteria": self.criteria, "count": self.count, "tapped": self.tapped,
+                "placed_effects": self.placed_effects, "repeat": True,
+                **({"zones": list(self.zones)} if self.zones != ["hand"] else {}),
+            }}]
         context._request_search(
             player, criteria, destination, count, optional=True, zones=list(self.zones),
             then_specs_if_none=(self.miss_effect_specs + self.then_effects) or None, source=self.source,
-            then_specs=(self.then_effects + self.placed_effects) or None,
+            then_specs=placed or None,
             extra_counters={"by_type": self.entry_counters_by_type} if self.entry_counters_by_type else None,
         )
 

@@ -251,3 +251,4 @@ from . import sylvia_tilly_joy_of_discovery  # noqa: F401
 from . import sphinx_of_the_chimes  # noqa: F401
 from . import sin_spira_s_punishment  # noqa: F401
 from . import spelunking  # noqa: F401
+from . import scheming_symmetry  # noqa: F401

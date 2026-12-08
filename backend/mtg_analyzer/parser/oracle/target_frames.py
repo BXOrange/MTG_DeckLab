@@ -619,6 +619,8 @@ _HAND_NAMED: dict[str, Frame] = {
     "nonbasic_land_you_dont_control": _row("nonbasic_land", _N),
     "non_human_creature_you_own": _row("non_human_creature", SCOPE_OWNER_YOU),
     "permanent_you_own": _row("permanent", SCOPE_OWNER_YOU),
+    # RULE 108.3: "another target creature you own" (Charming Prince) is owner-scoped, not controller-scoped.
+    "other_creature_you_own": _row("creature", SCOPE_OWNER_YOU, another=True),
     # --- type unions ----------------------------------------------------------------------------------------------------
     "creature_or_enchantment_you_control": _row("creature_or_enchantment", _Y),
     "creature_or_land_you_control": _row("creature_or_land", _Y),
@@ -660,6 +662,7 @@ _HAND_NAMED: dict[str, Frame] = {
     # --- attachments (RULE 701.3) ---------------------------------------------------------------------------------------
     "equipment": _row("equipment"),
     "equipment_you_control": _row("equipment", _Y),
+    "aura_or_equipment_you_control": _row("aura_or_equipment", _Y),  # Codsworth's "Aura or Equipment you control"
     "equipment_you_dont_control": _row("equipment", _N),
     "attached_equipment_you_control": _row("equipment", _Y, attached="any"),
     "equipment_attached_to_source": _row("equipment", attached="to_source"),

@@ -2295,8 +2295,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'put_from_defending_hand': ('attacking', 'criteria', 'placed_effects', 'tapped'),
     'put_from_hand_onto_battlefield': (
         'attacking', 'count', 'criteria', 'entry_counters_by_type', 'max_mana_value_from_trigger',
-        'max_mana_value_selector', 'miss_effect_specs', 'placed_effects', 'power_less_than_source', 'tapped',
-        'then_effects', 'trigger_attacks', 'type', 'zones',
+        'max_mana_value_selector', 'miss_effect_specs', 'placed_effects', 'power_less_than_source', 'repeat',
+        'tapped', 'then_effects', 'trigger_attacks', 'type', 'zones',
     ),
     'put_hand_card_on_bottom_then_draw': ('player',),
     'put_hand_cards_on_library': ('count', 'player', 'position'),

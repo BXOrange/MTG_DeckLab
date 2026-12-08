@@ -39,3 +39,4 @@ from . import old_rutstein  # noqa: F401
 from . import osgir_the_reconstructor  # noqa: F401
 from . import optimus_prime_hero  # noqa: F401
 from . import ormos_archive_keeper  # noqa: F401
+from . import overlord_of_the_hauntwoods  # noqa: F401

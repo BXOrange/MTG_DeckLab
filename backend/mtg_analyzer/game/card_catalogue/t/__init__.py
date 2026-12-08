@@ -167,3 +167,5 @@ from . import tomb_of_urami  # noqa: F401
 from . import thelon_of_havenwood  # noqa: F401
 from . import tamiyo_seasoned_scholar  # noqa: F401
 from . import trouble_in_pairs  # noqa: F401
+from . import taunt_from_the_rampart  # noqa: F401
+from . import terastodon  # noqa: F401

@@ -486,6 +486,11 @@ def _context_holds(
         if source is None or not source.is_creature or event.get("mana_spent") is None:
             return False
         spent = int(event.get("mana_spent") or 0)
+        # RULE 702.191a Increment compares against power OR toughness; a plain "greater than ~'s power" printing
+        # (Liberator) names one stat, passed as ``stat`` (no key = the Increment pair).
+        stat = condition.get("stat")
+        if stat == "power":
+            return spent > int(source.power or 0)
         return spent > int(source.power or 0) or spent > int(source.toughness or 0)
     if kind == "begun_extra_turn":
         controller_id = _controller_id(source, context)

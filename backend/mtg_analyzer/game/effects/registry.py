@@ -2536,6 +2536,7 @@ EffectRegistry.register(
         then_effects=p.get("then_effects"),
         placed_effects=p.get("placed_effects"),
         entry_counters_by_type=p.get("entry_counters_by_type"),
+        repeat=bool(p.get("repeat", False)),
     ),
 )
 EffectRegistry.register(

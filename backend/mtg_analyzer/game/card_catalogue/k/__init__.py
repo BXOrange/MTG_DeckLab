@@ -64,3 +64,5 @@ from . import kai_winn_faithless_leader  # noqa: F401
 from . import kaya_spirits_justice  # noqa: F401
 from . import knollspine_invocation  # noqa: F401
 from . import krovikan_sorcerer  # noqa: F401
+from . import kazuul_tyrant_of_the_cliffs  # noqa: F401
+from . import koma_cosmos_serpent  # noqa: F401

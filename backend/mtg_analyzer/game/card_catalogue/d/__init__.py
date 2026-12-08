@@ -122,3 +122,4 @@ from . import daniels_temporal_agent  # noqa: F401
 from . import devouring_sugarmaw  # noqa: F401
 from . import descent_into_avernus  # noqa: F401
 from . import dark_deal  # noqa: F401
+from . import demonic_counsel  # noqa: F401
