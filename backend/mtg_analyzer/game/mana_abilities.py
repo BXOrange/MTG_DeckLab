@@ -735,8 +735,11 @@ def _apply_mana_activation_limit(cost: ActivationCost, effect_text: str) -> None
 
 
 
-def _matches_type_word(obj: Any, word: str) -> bool:
-    """RULE 205.2/205.3 (MEC-174): whether ``obj`` is ``word`` — a card type, a subtype, or "colorless" (RULE 105.2c)."""
+def _matches_type_word(obj: Any, word: "str | list[str]") -> bool:
+    """RULE 205.2/205.3 (MEC-174): whether ``obj`` is ``word`` — a card type, a subtype, or "colorless" (RULE 105.2c).
+    A list is a conjunction ("colorless Eldrazi": every word must hold)."""
+    if isinstance(word, (list, tuple)):
+        return all(_matches_type_word(obj, part) for part in word)
     if word == COLORLESS_WORD:
         return not effective_colors(getattr(obj, "card", obj))
     return continuous._has_card_type(obj, word) or continuous.has_subtype(obj, word)

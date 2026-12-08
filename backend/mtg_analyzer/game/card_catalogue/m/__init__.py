@@ -130,3 +130,4 @@ from . import magosi_the_waterveil  # noqa: F401
 from . import meathook_massacre_ii  # noqa: F401
 from . import morophon_the_boundless  # noqa: F401
 from . import mechanized_production  # noqa: F401
+from . import marvin_murderous_mimic  # noqa: F401

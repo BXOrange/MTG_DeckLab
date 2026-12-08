@@ -255,3 +255,4 @@ from . import scheming_symmetry  # noqa: F401
 from . import stubborn_denial  # noqa: F401
 from . import sephiroth_one_winged_angel  # noqa: F401
 from . import summon_fenrir  # noqa: F401
+from . import sting_the_glinting_dagger  # noqa: F401

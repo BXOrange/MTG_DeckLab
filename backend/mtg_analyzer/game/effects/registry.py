@@ -3878,6 +3878,7 @@ EffectRegistry.register(
         tap_on_return=bool(p.get("tap_on_return")),
         untap_first=bool(p.get("untap_first")),
         counter_for_phased=p.get("counter_for_phased"),
+        group_player=p.get("group_player"),
     ),
 )
 EffectRegistry.register(

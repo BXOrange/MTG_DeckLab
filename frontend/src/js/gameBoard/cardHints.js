@@ -162,7 +162,8 @@ export function restrictionLabel(restriction) {
   if (kind === 'face_up_only') return t('bd.restrict.faceUp');
   if (kind === 'instant_or_sorcery_spell') return t('bd.restrict.instantSorcery');
   if (kind === 'type_spell' || kind === 'card_type_spell' || kind === 'type_list_spell') {
-    const types = (restriction.types || []).join('/');
+    // A list entry is a conjunction ("colorless Eldrazi"), shown as words separated by a space.
+    const types = (restriction.types || []).map((word) => (Array.isArray(word) ? word.join(' ') : word)).join('/');
     return restriction.allow_ability
       ? t('bd.restrict.typeSpellAbility', { types })
       : t('bd.restrict.typeSpell', { types });

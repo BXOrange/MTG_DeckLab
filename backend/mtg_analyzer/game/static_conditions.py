@@ -140,6 +140,9 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "your_combat_phase",
         "source_blocking",
         "source_has_blockers",  # PAR-176: "at least one creature is blocking ~"
+        # PAR-336: "as long as it's blocking or blocked by a Goblin or Orc" (Sting) -- some creature on the other side of
+        # the subject's block (an attacker it blocks, or a blocker of it) matches ``filter``. RULE 509.1a / 509.3.
+        "source_in_combat_with",  # + ``filter``
         "source_paired",  # RULE 702.94b soulbond
         "source_attached_to_affected",
         "source_attached",  # "as long as ~ is attached to a creature"
@@ -1024,6 +1027,19 @@ def condition_holds(
     if kind == "source_blocking":
         return getattr(subject, "blocking", None) is not None or bool(
             getattr(subject, "additional_blocking", None)
+        )
+    if kind == "source_in_combat_with":
+        # RULE 509.1a/509.3: the other side of a block is the attackers the subject blocks and the creatures blocking
+        # it; a phased-out or departed creature is no longer on the battlefield and does not count.
+        if subject is None:
+            return False
+        from .combat import blocking_attacker_ids, matches_object_filter
+
+        counterpart_ids = [*blocking_attacker_ids(subject), *(getattr(subject, "blocked_by", None) or ())]
+        battlefield = {obj.instance_id: obj for obj in state.permanents()}
+        return any(
+            iid in battlefield and matches_object_filter(battlefield[iid], condition.get("filter") or {}, state=state)
+            for iid in counterpart_ids
         )
     if kind == "source_paired":
         return getattr(subject, "paired_with", None) is not None
@@ -2049,6 +2065,7 @@ def describe(condition: Optional[dict[str, Any]]) -> str:
         "source_prepared": "vorbereitet",
         "source_attacking": "angreifend",
         "source_blocking": "blockend",
+        "source_in_combat_with": "im Kampf mit einer passenden Kreatur",
         "source_paired": "verbündet",
         "source_attached": "angelegt",
         "source_attached_to_affected": "an das betroffene Objekt angelegt",

@@ -2218,8 +2218,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'peek_top_land_or_hand': ('reveal_then',),
     'phase_in_prohibition': (),
     'phase_out': (
-        'count', 'count_selector', 'counter_for_phased', 'optional', 'previous_subject', 'selector', 'self_target',
-        'tap_on_return', 'target_kind', 'trigger_subject', 'untap_first', 'until_source_leaves',
+        'count', 'count_selector', 'counter_for_phased', 'group_player', 'optional', 'previous_subject', 'selector',
+        'self_target', 'tap_on_return', 'target_kind', 'trigger_subject', 'untap_first', 'until_source_leaves',
     ),
     'phase_out_all_you_control': ('nonland_only', 'target_kind'),
     'phase_out_proliferated': (),

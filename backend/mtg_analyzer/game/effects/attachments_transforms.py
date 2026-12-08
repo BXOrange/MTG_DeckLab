@@ -1644,11 +1644,18 @@ class PhaseOutEffect(GameEffect):
         tap_on_return: bool = False,
         untap_first: bool = False,
         counter_for_phased: Optional[str] = None,
+        group_player: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         self.target = target
         self.trigger_subject = trigger_subject
         self.selector = selector
+        #: "Each creature **target player** controls phases out" (Galadriel's Dismissal, kicked): ``selector`` is read
+        #: for the player this effect RULE 115-targets (``"player"``/``"opponent"``), `TapEffect.group_player`'s shape,
+        #: instead of for the ability's controller.
+        self.group_player = group_player if group_player in ("player", "opponent") else None
+        if self.group_player is not None and isinstance(selector, dict) and target_kind is None:
+            self.target_spec = TargetSpec(kind=self.group_player)
         self.until_source_leaves = until_source_leaves
         self.tap_on_return = tap_on_return
         self.untap_first = untap_first
@@ -1746,9 +1753,14 @@ class PhaseOutEffect(GameEffect):
             # ENG-61: a structured group selector (the battlefield group, relative to the effect's controller).
             from ..continuous import group_selector_objects  # avoid the continuous↔effects cycle
 
-            controller = _controller_of(self.source, context)
+            controller_id = getattr(_controller_of(self.source, context), "id", None)
+            if self.group_player is not None:
+                chosen = targets[0] if targets else None
+                if chosen is None or getattr(chosen, "instance_id", None) is not None:
+                    return  # the player target is gone / illegal (RULE 608.2b): nothing to scope the group to
+                controller_id = chosen.id
             self._phase_out_many(context, list(group_selector_objects(
-                context.state, getattr(controller, "id", None), self.selector, src=self.source)))
+                context.state, controller_id, self.selector, src=self.source)))
             context.recompute()
             return
         if self.trigger_subject:

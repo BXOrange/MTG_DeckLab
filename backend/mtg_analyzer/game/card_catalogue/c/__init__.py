@@ -187,3 +187,4 @@ from . import charismatic_conqueror  # noqa: F401
 from . import charming_prince  # noqa: F401
 from . import cultivator_colossus  # noqa: F401
 from . import codsworth_handy_helper  # noqa: F401
+from . import caduceus_staff_of_hermes  # noqa: F401

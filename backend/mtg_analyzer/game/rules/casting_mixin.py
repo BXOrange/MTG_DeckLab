@@ -3466,6 +3466,10 @@ class CastingResolutionMixin:
         # (payment choice or board-state check), resolved by
         # `enter_land_tapped`.
         self.enter_land_tapped(obj)
+        # RULE 122.6 / 614.12: "this land enters with N <kind> counters" (Dark Depths, Gemstone Mine) is a replacement
+        # on entry, so the counters are on it before ENTERS_BATTLEFIELD and before any state trigger looks at it. A
+        # played land was never cast, so there is no paid X (0).
+        self._apply_entry_counters(obj)
         self.state.add_to_battlefield(obj)
         player.lands_played_this_turn += 1
         if graveyard_grant is not None and graveyard_grant.source is not None:

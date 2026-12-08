@@ -232,21 +232,35 @@ _ZONE_OF_PHRASE = {"your graveyard": "graveyard", "exile": "exile"}
 HAND_ZONE = "hand"
 
 
-def _type_list(text: str, *, spells: bool) -> Optional[list[str]]:
+def _type_word(word: str) -> Optional["str | list[str]"]:
+    """One element of a type list as a restriction word: a plain type word, or "colorless <type word>" (RULE 105.2c,
+    Eldrazi Temple's "colorless Eldrazi spells") as the conjunction ``["colorless", "<type word>"]``; else ``None``."""
+    if word in _RESTRICTION_TYPE_WORDS:
+        return word
+    if word.endswith("s") and word[:-1] in _RESTRICTION_TYPE_WORDS:
+        return word[:-1]  # "artifacts", "lands", "creatures"
+    head, _, rest = word.partition(" ")
+    if head == COLORLESS_WORD and rest and rest != COLORLESS_WORD:
+        qualified = _type_word(rest)
+        if isinstance(qualified, str):
+            return [COLORLESS_WORD, qualified]
+    return None
+
+
+def _type_list(text: str, *, spells: bool) -> Optional[list["str | list[str]"]]:
     """``text`` ("a cleric, rogue, warrior, or wizard", "instant and/or sorcery", "dragon spell or an omen") as the
     list of type words it names, or ``None`` when any element is not a card type / subtype / colorless (so a
     compound like "a chandra planeswalker" stays unclaimed). ``spells``: elements may carry their own trailing
     "spell(s)" ("a dragon spell or an omen spell"); otherwise a plural noun ("lands", "artifacts") is singularised
     and a trailing "source(s)" dropped."""
-    words: list[str] = []
+    words: list["str | list[str]"] = []
     for element in _TYPE_LIST_SEPARATOR_RE.split(text.strip().lower()):
         word = re.sub(r"^(?:an?|any)\s+", "", element.strip())
         word = re.sub(r"\s+spells?$" if spells else r"\s+sources?$", "", word)
-        if word not in _RESTRICTION_TYPE_WORDS and word.endswith("s") and word[:-1] in _RESTRICTION_TYPE_WORDS:
-            word = word[:-1]  # "artifacts", "lands", "creatures"
-        if word not in _RESTRICTION_TYPE_WORDS:
+        resolved = _type_word(word)
+        if resolved is None:
             return None
-        words.append(word)
+        words.append(resolved)
     return words or None
 
 

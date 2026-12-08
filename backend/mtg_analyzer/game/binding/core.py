@@ -3859,6 +3859,9 @@ def bind_ability(
                         )),
                         matching_opponents=len({m.get("target_id") for m in matched
                                                 if m.get("is_player")}),
+                        # RULE 603.10a / 608.2h: "the total power of those creatures" is their power as each last
+                        # existed, which the DIES member recorded; zero for a member kind that carries no power.
+                        matching_power=sum(int(m.get("power") or 0) for m in matched),
                     )
                     captured.turn = firing_event.turn
                     return captured
