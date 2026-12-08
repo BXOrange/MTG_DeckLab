@@ -12,7 +12,7 @@ from . import effect_conditions
 
 
 def _walk(effects):
-    from .effects.composition import IfElseEffect
+    from .effects.composition import BindEffect, IfElseEffect
     from .effects.game_status import ConditionalEffect
 
     for effect in effects:
@@ -27,7 +27,9 @@ def _walk(effects):
                 yield from _walk([effect.inner])
             continue
         elif hasattr(effect, 'inner_specs'):
-            yield from _walk_specs(effect.inner_specs, effect.source)
+            # RULE 608.2c: a bind's measured amount ("$die") does not exist yet while the trigger is placed.
+            built_from = effect.unmeasured_specs() if isinstance(effect, BindEffect) else None
+            yield from _walk_specs(effect.inner_specs, effect.source, built_from)
             continue
         elif isinstance(getattr(effect, 'effects', None), list):
             yield from _walk(effect.effects)
@@ -35,11 +37,13 @@ def _walk(effects):
         yield effect, None
 
 
-def _walk_specs(specs, source):
+def _walk_specs(specs, source, built_from=None):
+    """Walk the effects ``specs`` build; ``built_from`` (same length) are the specs to build instead while the
+    originals are still what is yielded, so a recorded division lands on the real spec."""
     from .effects.composition import _build
 
-    for spec in specs:
-        built = _build([spec], source)
+    for spec, buildable in zip(specs, built_from if built_from is not None else specs):
+        built = _build([buildable], source)
         for leaf, raw in _walk(built):
             yield leaf, raw if raw is not None else spec
 

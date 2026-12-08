@@ -416,6 +416,7 @@ class ManaMixin:
         reserved_ids=(),
         reserved_permanents=(),
         reserved_life=0,
+        require_source_kind: Optional[str] = None,
     ) -> list[dict[str, int]]:
         """Find a tap plan (`game/mana_potential.py`'s `find_tap_plan`) for
         ``cost`` — or, if omitted, ``source``'s own effective cast cost — and
@@ -440,6 +441,7 @@ class ManaMixin:
         plan = mana_potential.find_tap_plan(
             self, player, cost, allows_restriction=allows_restriction,
             reserved_ids=reserved_ids, reserved_permanents=reserved_permanents, reserved_life=reserved_life,
+            require_source_kind=require_source_kind,
         )
         if plan is None:
             raise ValueError("no untapped mana sources can pay this cost")

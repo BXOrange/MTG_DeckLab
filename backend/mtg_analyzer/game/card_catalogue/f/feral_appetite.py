@@ -16,12 +16,13 @@ def _feral_appetite() -> list[AbilitySpec]:
     this way, create a 1/1 black and green Pest creature token with "When
     this token dies, you gain 1 life."
 
-    activated ability's conditional token needs authoring."""
+    RULE 115: the target is one *card* in any graveyard (`any_graveyard_card`), so it is exiled with ``exile``;
+    ``exile_target_graveyard`` takes a *player* and exiled their whole graveyard."""
     return [
         AbilitySpec(
             "activated",
             [
-                EffectSpec("exile_target_graveyard", {"target_kind": "graveyard_card"}),
+                EffectSpec("exile", {"target_kind": "any_graveyard_card"}),
                 EffectSpec("create_token", {
                     "count": 1, "token_name": "Pest", "power": 1, "toughness": 1,
                     "colors": ["B", "G"], "subtypes": ["Pest"], "token_dies_gain_life": 1,

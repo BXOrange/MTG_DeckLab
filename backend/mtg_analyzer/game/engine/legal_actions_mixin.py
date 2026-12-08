@@ -92,7 +92,7 @@ class LegalActionsMixin:
         per non-optional requirement, computed from the live board.
         """
         requirements = requirements_with_targets(self.state, player.id, obj)
-        return all_requirements_satisfiable(requirements)
+        return all_requirements_satisfiable(requirements, self.state)
     def _planeswalker_attack_barred(self, player: Player, planeswalker: GameObject) -> bool:
         """"Creatures they control can't attack Jaces you control this turn." (Jace, Multiverse Architect) — RULE 508.1a: a
         ``(attacker, defending player, subtype)`` bar recorded in `GameState.no_attack_planeswalker_subtypes_this_turn`."""
@@ -219,7 +219,7 @@ class LegalActionsMixin:
                         continue
                     source.x_paid = value
                     options = self._ability_target_requirements(player, ability, source, mode=mode)
-                    if all_requirements_satisfiable(options):
+                    if all_requirements_satisfiable(options, self.state):
                         by_x[str(value)] = options
             finally:
                 source.x_paid = previous_x
@@ -238,7 +238,7 @@ class LegalActionsMixin:
         if requirements:
             action["requires_target"] = True
             action["targets"] = requirements
-            if not all_requirements_satisfiable(requirements):
+            if not all_requirements_satisfiable(requirements, self.state):
                 action["locked"] = True
                 action["lock_reason"] = "Kein gültiges Ziel im Spiel"
         if ability.cost.tap_others:
@@ -970,7 +970,7 @@ class LegalActionsMixin:
         if requirements:
             action["requires_target"] = True
             action["targets"] = requirements
-            if not all_requirements_satisfiable(requirements):
+            if not all_requirements_satisfiable(requirements, self.state):
                 action["locked"] = True
                 action["lock_reason"] = "Kein gültiges Ziel im Spiel"
         if blitz is not None:
@@ -1015,7 +1015,7 @@ class LegalActionsMixin:
                         evoke=evoke, warp=warp, surge=surge, entwine=entwine,
                         pay_additional=pay_additional)
                     variant["cost_label"] = variant["effective_cost"] = cost.raw
-                    if not all_requirements_satisfiable(kicked_targets) or action.get("max_kicker", 0) < 1:
+                    if not all_requirements_satisfiable(kicked_targets, self.state) or action.get("max_kicker", 0) < 1:
                         variant["locked"] = True
                         variant["lock_reason"] = "Kicker-Kosten oder Ziele nicht verfügbar"
                     action["kicker_variant"] = variant
@@ -1118,7 +1118,8 @@ class LegalActionsMixin:
         if not self.can_cast(player, obj, x, face=face, assume_mana_available=True):
             return False
         cost = self.effective_cast_cost(player, obj, x, face=face)
-        return mana_potential.is_castable_via_potential(self, player, cost)
+        return mana_potential.is_castable_via_potential(
+            self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None))
 
     def _least_announceable_x(self, player: Player, obj: GameObject) -> int:
         """The X a castability probe announces: 0, except that a spell whose additional cost sacrifices a permanent
@@ -1181,7 +1182,8 @@ class LegalActionsMixin:
                 minimum_x = option.minimum_x(obj.card)
                 if self.can_cast(player, obj, minimum_x, blitz=index, assume_mana_available=True):
                     cost = self.effective_cast_cost(player, obj, minimum_x, blitz=index)
-                    if mana_potential.is_castable_via_potential(self, player, cost):
+                    if mana_potential.is_castable_via_potential(
+                        self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                         return True
         # RULE 702.74b (MEC-42): Evoke pays real mana (just a different
         # amount), so — unlike free/alt_cost's zero-mana paths above — it
@@ -1190,7 +1192,8 @@ class LegalActionsMixin:
         if self._warp_cost(obj) is not None:
             if self.can_cast(player, obj, warp=True, assume_mana_available=True):
                 cost = self.effective_cast_cost(player, obj, warp=True)
-                if mana_potential.is_castable_via_potential(self, player, cost):
+                if mana_potential.is_castable_via_potential(
+                    self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                     return True
         has_evoke = self._has_evoke(obj)
         if has_evoke:
@@ -1198,7 +1201,8 @@ class LegalActionsMixin:
                 return True
             if self.can_cast(player, obj, face=face, evoke=True, assume_mana_available=True):
                 cost = self.effective_cast_cost(player, obj, face=face, evoke=True)
-                if mana_potential.is_castable_via_potential(self, player, cost):
+                if mana_potential.is_castable_via_potential(
+                    self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                     return True
         # RULE 702.117: Surge is likewise real mana against a different cost,
         # gated on a spell having been cast earlier this turn (`can_cast`).
@@ -1207,7 +1211,8 @@ class LegalActionsMixin:
                 return True
             if self.can_cast(player, obj, face=face, surge=True, assume_mana_available=True):
                 cost = self.effective_cast_cost(player, obj, face=face, surge=True)
-                if mana_potential.is_castable_via_potential(self, player, cost):
+                if mana_potential.is_castable_via_potential(
+                    self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                     return True
         # PAR-23: RULE 702.51/702.66/702.126 — a spell castable only because
         # Convoke/Delve/Improvise can cover the shortfall (`help_pay=True`
@@ -1218,7 +1223,8 @@ class LegalActionsMixin:
                 return True
             if self.can_cast(player, obj, face=face, help_pay=True, assume_mana_available=True):
                 cost = self.effective_cast_cost(player, obj, face=face, help_pay=True)
-                if mana_potential.is_castable_via_potential(self, player, cost):
+                if mana_potential.is_castable_via_potential(
+                    self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                     return True
         # RULE 601.2b: an optional additional cost's *paid* variant (`pay_additional`) can be castable when the plain
         # one is not — "discard a card or pay {5}" with no {5} to spare (Lightning Axe): only the discard branch is.
@@ -1230,7 +1236,8 @@ class LegalActionsMixin:
                 return True
             if self.can_cast(player, obj, face=face, pay_additional=True, assume_mana_available=True):
                 cost = self.effective_cast_cost(player, obj, face=face, pay_additional=True)
-                if mana_potential.is_castable_via_potential(self, player, cost):
+                if mana_potential.is_castable_via_potential(
+                    self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                     return True
         return False
     def _activatable_now_or_via_potential(
@@ -1384,14 +1391,16 @@ class LegalActionsMixin:
             minimum_x = option.minimum_x(obj.card)
             if self.can_cast(player, obj, minimum_x, blitz=index, assume_mana_available=True):
                 cost = self.effective_cast_cost(player, obj, minimum_x, blitz=index)
-                if mana_potential.is_castable_via_potential(self, player, cost):
+                if mana_potential.is_castable_via_potential(
+                    self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                     actions.append(self._cast_action(player, obj, blitz=index))
         # RULE 702.74b (MEC-42): a printed or granted Evoke cost is a third,
         # independent payment method — same "offered alongside, never in
         # place of" treatment as free/alt_cost above.
         if self._warp_cost(obj) is not None and self.can_cast(player, obj, warp=True, assume_mana_available=True):
             cost = self.effective_cast_cost(player, obj, warp=True)
-            if mana_potential.is_castable_via_potential(self, player, cost):
+            if mana_potential.is_castable_via_potential(
+                self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                 actions.append(self._cast_action(player, obj, warp=True))
         has_evoke = self._has_evoke(obj)
         if has_evoke and self.can_cast(player, obj, evoke=True):

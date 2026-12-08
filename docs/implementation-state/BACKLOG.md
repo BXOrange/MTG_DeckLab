@@ -166,29 +166,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
-- **BUG-97 · Engine exceptions found by the smoke tier.** Found by ENG-74's full-pool run. Each crash reproduces
-  every time with `python backend/scripts/smoke_modeled.py --names "<card>"` (no `--write`), on a standard board, PARSER_VERSION 1180.
-  - **Variable target count `"x"` compared or sliced as a number.**
-    - Curse of the Swine: just holding it makes `legal_actions` raise, and so `GameSession.view` for its holder.
-      The cause is `targeting.all_requirements_satisfiable` (`len(options) >= count`, where count is `"x"`), called from `legal_actions_mixin._cast_action`.
-      This breaks the board for any deck holding the card.
-    - Pest Infestation: TypeError "slice indices must be integers" in `damage_draw._chosen_targets`, via `life_sacrifice.apply`.
-  - **Graveyard card target treated as a player.** AttributeError `'GameObject' object has no attribute 'graveyard'`.
-    - Feral Appetite: `exile_control._exile_graveyard`.
-    - Mistveil Plains: `exile_control.py` around line 2792.
-  - **Reflexive trigger built before its die roll.**
-    - Ancient Brass Dragon: on combat damage, `trigger_division.has_divisions` walks the reflexive "When you do" inner specs.
-      It builds `ReturnCreatureCardsWithTotalMVEffect` with the unsubstituted `$die` placeholder (`int("$die")`, `returns_graveyards.py`).
-  - **Spend-only cast offered though the pool cannot pay it.** Imperiosaur ("only mana produced by basic lands") and
-    Myr Superion ("only mana produced by creatures") are offered by `legal_actions`, then `cast_spell` refuses with
-    "cannot cast now". The offer should be locked when the restricted mana is not available (RULE 106.6).
-  - **Cast offered without a legal target set.** Rivals' Duel ("two target creatures that share no creature types") is
-    offered on a board whose six creatures are all Bears. Its requirement carries `group_relation:
-    no_shared_creature_type`, but `legal_actions` does not check that some pair satisfies the relation (RULE 601.2c).
-    The smoke now picks only relation-satisfying pairs and reports `not_castable`, so it no longer surfaces this:
-    test the offer directly.
-  - Done when each card above smokes without `exception`, with a regression test per root cause.
-
 ## REL — Release & deployment
 
 - **REL-1 · Hash-pinned dependency lock.** `requirements.txt` has only `>=` bounds;

@@ -217,12 +217,16 @@ class _CompositeEffect(GameEffect):
         super().__init__(source)
         self.inner_specs = _as_spec_dicts(effects)
 
+    def unmeasured_specs(self) -> list[dict[str, Any]]:
+        """The inner specs as built for structural inspection; a composite with a measured placeholder overrides."""
+        return self.inner_specs
+
     @property
     def created_objects_are_referent(self) -> bool:
         # Copy-producing compositions retain the copy effect's existing referent contract.
         if not self.inner_specs:
             return False
-        last = _build(self.inner_specs[-1:], self.source)
+        last = _build(self.unmeasured_specs()[-1:], self.source)
         return bool(last and getattr(last[-1], "created_objects_are_referent", False))
 
     def _run(
@@ -1214,9 +1218,20 @@ class BindEffect(_CompositeEffect):
     @property
     def target_specs(self) -> list[TargetSpec]:
         specs: list[TargetSpec] = []
-        for effect in _build(self.inner_specs, self.source):
+        for effect in _build(self.unmeasured_specs(), self.source):
             specs.extend(effect.target_specs)
         return specs
+
+    def unmeasured_specs(self) -> list[dict[str, Any]]:
+        """The inner specs with this bind's ``$name`` sentinel read as 0 -- only for building them to *inspect* their
+        structure (targets, divisions) before the measurement exists. RULE 608.2c: the measured amount (a die roll,
+        a count) is only known when the bind resolves, so a constructor that needs an int would otherwise fail on
+        the raw sentinel; the specs that actually run are rebuilt in `apply` with the real value."""
+        sentinel = f"${self.name}"
+        return [
+            {**spec, "params": self._substitute(dict(spec.get("params") or {}), sentinel, 0)}
+            for spec in self.inner_specs
+        ]
 
     @staticmethod
     def _substitute(value: Any, sentinel: str, measured: int) -> Any:

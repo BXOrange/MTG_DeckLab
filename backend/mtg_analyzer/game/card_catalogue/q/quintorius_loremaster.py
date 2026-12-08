@@ -21,7 +21,7 @@ def _quintorius_loremaster() -> list[AbilitySpec]:
         AbilitySpec(
             "triggered",
             [
-                EffectSpec("exile_target_graveyard", {"target_kind": "graveyard_card"}),
+                EffectSpec("exile", {"target_kind": "graveyard_card"}),
                 EffectSpec("create_token", {
                     "count": 1, "token_name": "Spirit", "power": 3, "toughness": 2,
                     "colors": ["R", "W"], "subtypes": ["Spirit"],

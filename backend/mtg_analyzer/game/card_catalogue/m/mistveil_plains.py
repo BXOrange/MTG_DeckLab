@@ -16,7 +16,7 @@ def _mistveil_plains() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "activated",
-            [EffectSpec("graveyard_to_library_bottom_random", {"target_kind": "graveyard_card"})],
+            [EffectSpec("return_to_library", {"target_kind": "graveyard_card", "position": "bottom"})],
             cost={"mana": "{W}", "taps_self": True},
         ),
     ]

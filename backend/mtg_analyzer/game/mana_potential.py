@@ -778,6 +778,8 @@ def _copy_pool(pool: ManaPool) -> ManaPool:
     copy.restricted = [
         {"restriction": lot["restriction"], "amounts": dict(lot["amounts"])} for lot in pool.restricted
     ]
+    # RULE 106.6: "spend only mana produced by <kind>" reads the pool's per-source tally.
+    copy.pool_by_source = {kind: dict(bucket) for kind, bucket in pool.pool_by_source.items()}
     return copy
 
 
@@ -832,7 +834,8 @@ def _sorted_candidates(candidates: list[_Candidate], needed_colors: set) -> list
 
 
 def find_tap_plan(
-    engine: Any, player: Player, cost: ManaCost, *, allows_restriction=None, reserved_ids=(), reserved_permanents=(), reserved_life=0
+    engine: Any, player: Player, cost: ManaCost, *, allows_restriction=None, reserved_ids=(), reserved_permanents=(), reserved_life=0,
+    require_source_kind: Optional[str] = None,
 ) -> Optional[TapPlan]:
     """A plan of untapped/unexiled mana sources to activate so ``cost``
     becomes payable, seeded from the player's **real, current** mana pool
@@ -842,18 +845,22 @@ def find_tap_plan(
     module docstring's own converter-ordering caveat). Never spends a
     sacrifice- or hand-exile-cost source (Treasures, Spirit Guides) — see
     `_auto_tappable_candidates`.
+
+    ``require_source_kind`` (RULE 106.6, "Spend only mana produced by basic lands to cast this spell"): only mana of
+    that source kind counts toward ``cost``, in the pool and in every simulated tap.
     """
     pool = _copy_pool(player.mana_pool)
-    if pool.can_pay(cost, life_available=player.life - reserved_life, allows_restriction=allows_restriction):
+    if pool.can_pay(cost, life_available=player.life - reserved_life, allows_restriction=allows_restriction,
+                    require_source_kind=require_source_kind):
         return TapPlan(steps=[])
 
     needed = _needed_colors(cost)
     candidates = _sorted_candidates([c for c in _auto_tappable_candidates(engine, player)
                                      if c.obj.instance_id not in reserved_ids], needed)[:_MAX_CANDIDATES_TRIED]
 
-    plan = _run_tap_search(engine, player, cost, candidates, allows_restriction, reserved_ids, reserved_permanents, reserved_life)
+    plan = _run_tap_search(engine, player, cost, candidates, allows_restriction, reserved_ids, reserved_permanents, reserved_life, require_source_kind)
     if plan is not None:
-        return _prune_tap_plan(engine, player, cost, candidates, plan, allows_restriction, reserved_ids, reserved_permanents, reserved_life)
+        return _prune_tap_plan(engine, player, cost, candidates, plan, allows_restriction, reserved_ids, reserved_permanents, reserved_life, require_source_kind)
 
     # RULE 605.1a: a permanent's mana abilities share its one activation, so
     # a filter land's cheap ``{T}: Add {C}.`` and its net-positive converter
@@ -864,13 +871,14 @@ def find_tap_plan(
     # converter be fed first.
     trimmed = _prefer_converter_abilities(candidates, needed)
     if len(trimmed) < len(candidates):
-        plan = _run_tap_search(engine, player, cost, trimmed, allows_restriction, reserved_ids, reserved_permanents, reserved_life)
+        plan = _run_tap_search(engine, player, cost, trimmed, allows_restriction, reserved_ids, reserved_permanents, reserved_life, require_source_kind)
         if plan is not None:
-            return _prune_tap_plan(engine, player, cost, trimmed, plan, allows_restriction, reserved_ids, reserved_permanents, reserved_life)
+            return _prune_tap_plan(engine, player, cost, trimmed, plan, allows_restriction, reserved_ids, reserved_permanents, reserved_life, require_source_kind)
     return None
 
 
-def _prune_tap_plan(engine, player, cost, candidates, plan, allows_restriction, reserved_ids, reserved_permanents, reserved_life):
+def _prune_tap_plan(engine, player, cost, candidates, plan, allows_restriction, reserved_ids, reserved_permanents, reserved_life,
+                    require_source_kind=None):
     """Discard redundant taps while retaining the established source priority.
 
     The greedy search can accumulate excess of one colour while waiting for
@@ -884,7 +892,7 @@ def _prune_tap_plan(engine, player, cost, candidates, plan, allows_restriction, 
                             if c.obj.instance_id in used
                             and c.obj.instance_id != step.instance_id]
         trial = _run_tap_search(engine, player, cost, trial_candidates,
-                                allows_restriction, reserved_ids, reserved_permanents, reserved_life)
+                                allows_restriction, reserved_ids, reserved_permanents, reserved_life, require_source_kind)
         if trial is not None:
             plan = trial
     return plan
@@ -920,6 +928,7 @@ def _run_tap_search(
     reserved_ids=(),
     reserved_permanents=(),
     reserved_life=0,
+    require_source_kind: Optional[str] = None,
 ) -> Optional[TapPlan]:
     """One bounded fixed-point search over ``candidates`` (already sorted
     and capped by the caller). A single linear pass would miss a converter
@@ -952,7 +961,8 @@ def _run_tap_search(
                 continue
             steps.append(step)
             progressed = True
-            if pool.can_pay(cost, life_available=commitment.life, allows_restriction=allows_restriction):
+            if pool.can_pay(cost, life_available=commitment.life, allows_restriction=allows_restriction,
+                            require_source_kind=require_source_kind):
                 return TapPlan(steps=steps)
         remaining = still_remaining
         if not progressed:
@@ -961,8 +971,10 @@ def _run_tap_search(
 
 
 def is_castable_via_potential(
-    engine: Any, player: Player, cost: ManaCost, *, allows_restriction=None, reserved_ids=()
+    engine: Any, player: Player, cost: ManaCost, *, allows_restriction=None, reserved_ids=(),
+    require_source_kind: Optional[str] = None,
 ) -> bool:
     """Whether `find_tap_plan` finds a way to pay ``cost`` — the predicate
     behind the frontend's castable-highlight border."""
-    return find_tap_plan(engine, player, cost, allows_restriction=allows_restriction, reserved_ids=reserved_ids) is not None
+    return find_tap_plan(engine, player, cost, allows_restriction=allows_restriction, reserved_ids=reserved_ids,
+                         require_source_kind=require_source_kind) is not None

@@ -6562,7 +6562,7 @@ check that every claim can match something, and an evidence level per card.
     - It mixed graveyards on a "single graveyard" requirement: Digsite Conservator and Shred Memory, now `ok`.
     - It ignored `group_relation`.
     - A 300-card sample was identical before and after the fix.
-  - **Engine faults, routed to BUG-97:**
+  - **Engine faults, routed to and fixed by BUG-97 (below):**
     - a variable count `"x"` compared as a number: just holding Curse of the Swine breaks `legal_actions` and the
       view;
     - a graveyard card treated as a player;
@@ -6575,6 +6575,40 @@ check that every claim can match something, and an evidence level per card.
   `scripts/behaviour_evidence.py`, `smoke_modeled.py`, `coverage_report.py`; `api/cards.py`;
   `tests/test_eng74_*.py`, `tests/api/test_api_coverage_by_set_evidence.py`, `tests/conftest.py`;
   `frontend/src/js/implementationStatusView.js` and the de/en locales; `user-docs/{de,en}/08_engine_status.md`.
+
+### Smoke-tier engine exceptions (BUG-97)
+
+- **What:** ENG-74's full-pool smoke left five engine faults that reproduced every time. Each is fixed at its
+  generic path. All eight cards now smoke without `exception`: Curse of the Swine, Pest Infestation, Feral
+  Appetite, Mistveil Plains and Ancient Brass Dragon are `ok`; Imperiosaur, Myr Superion and Rivals' Duel are
+  correctly `not_castable` on the smoke board.
+- **Variable "X target" count (RULE 601.2b, 107.3):**
+  - **Fault:** a literal `"x"` count was compared (`targeting.all_requirements_satisfiable`) and sliced
+    (`damage_draw._chosen_targets`) as a number. Just holding Curse of the Swine made `legal_actions` and
+    `GameSession.view` raise, which broke the board for its holder.
+  - **Fix:** `TargetSpec` now turns `"x"` into `count_selector: source_x_paid`, so `resolved_count` reads the
+    announced X. The resolve-time cap is `X_TARGET_RESOLVE_CAP` (10), the same as the parser's "any number of"
+    sentinel; an X above 10 still keeps only 10 targets, as the existing "up to X" shapes do. A count that is
+    still variable never locks a requirement.
+- **Graveyard card treated as a player (RULE 115):** three hand-authored cards targeted one graveyard card with
+  player-scoped types. Feral Appetite and Quintorius, Loremaster now use `exile`, and Mistveil Plains uses
+  `return_to_library` with `position: bottom` on its own graveyard, which is the parser's row for the same text.
+- **Reflexive trigger built before its die roll (RULE 608.2c):** placing Ancient Brass Dragon's trigger walked the
+  bind's inner specs (`damage_division._walk`, `created_objects_are_referent`) and built `"$die"` as an int.
+  `unmeasured_specs()` on `_CompositeEffect` / `BindEffect` reads the sentinel as 0 for structural inspection only;
+  the specs that run are still rebuilt with the real roll, and a recorded division lands on the original specs.
+- **Spend-only casts the pool cannot pay (RULE 106.6):** `mana_potential.find_tap_plan` and
+  `is_castable_via_potential` ignored `mana_source_kind_restriction`, and `_copy_pool` dropped `pool_by_source`.
+  `require_source_kind` now runs through the tap search, the cast-offer probes in `legal_actions_mixin` and
+  `casting_mixin` (plain, Blitz, warp, evoke, surge, help-pay, additional costs, max kicker and X) and the cast
+  auto-tap. Imperiosaur and Myr Superion are no longer offered without basic-land or creature mana.
+- **Cast offered without a legal target set (RULE 601.2c):** with `state`, `all_requirements_satisfiable` also needs
+  some group of options that satisfies a requirement's `group_relation`. Rivals' Duel is locked when every
+  creature shares a type.
+- **Model:** no new IR types, keys or conditions. PARSER_VERSION stays 1187.
+- **Tests:** `test_bug97_smoke_exceptions.py` (14). Eleven of them fail without the fix. The other three are
+  positive checks: Rivals' Duel unlocking, Imperiosaur being offered with basic-land mana, and the die-placeholder
+  unit test. Full-cache suite: 30,287 passed, only the known config failure.
 
 ### The atom inventory (ENG-34, `14_` S0)
 

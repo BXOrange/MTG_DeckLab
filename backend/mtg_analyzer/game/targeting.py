@@ -445,6 +445,14 @@ class TargetSpec:
         # frame (until M4 moves the readers of ``kind`` onto frames), so a raw spec param may be passed straight in.
         if isinstance(self.kind, dict):
             object.__setattr__(self, "kind", tf.slot_kind(self.kind))
+        if self.count == X_TARGET_COUNT or self.count_max == X_TARGET_COUNT:
+            # RULE 601.2b / 107.3: a variable "X target" count is announced with the spell, so it is the cast {X}
+            # (`TARGET_COUNT_SELECTORS`), never a number to compare or slice before that. Normalised here so every
+            # reader of ``count`` / ``count_max`` sees an int and `resolved_count` supplies the announced value.
+            object.__setattr__(self, "count", X_TARGET_RESOLVE_CAP)
+            object.__setattr__(self, "count_max", None)
+            if self.count_selector is None:
+                object.__setattr__(self, "count_selector", "source_x_paid")
 
     @property
     def frame(self) -> Optional[tf.Frame]:
@@ -1074,6 +1082,12 @@ PER_PLAYER_SCOPES: frozenset[str] = frozenset({"opponents", "players", "any_oppo
 #: least the largest table works; this is comfortably above the four seats the
 #: board UI supports (`services/lobby.MAX_SEATS`) without being unbounded.
 PER_PLAYER_TARGET_CAP = 16
+#: The literal a hand-authored or parsed target ``count`` / ``count_max`` uses for "X target ...".
+X_TARGET_COUNT = "x"
+#: The resolve-time slicing cap for an announced-X target count (`TargetSpec.effective_count`): X is only known once
+#: announced (RULE 601.2b), so the cap must never be the true bottleneck. Equal to the parser's "any number of"
+#: sentinel (`effect_rows.shared.ANY_NUMBER_TARGET_CAP`), which the same count shapes already use.
+X_TARGET_RESOLVE_CAP = 10
 
 #: The `TargetSpec` field(s) each pool qualifier reads (`target_frames.QUALIFIERS`).
 QUALIFIER_FIELDS: dict[str, tuple[str, ...]] = {
@@ -2621,13 +2635,34 @@ def validate_that_player_groups(
             raise ValueError(f"{source_name}: target is not controlled by that player")
 
 
-def all_requirements_satisfiable(requirements: list[dict[str, Any]]) -> bool:
+def all_requirements_satisfiable(requirements: list[dict[str, Any]], state: Optional[GameState] = None) -> bool:
     """Whether every requirement has enough legal targets to be castable.
 
     RULE 601.2c: a mandatory "N target X" needs at least ``N`` legal
     options to be castable at all; an "up to N" requirement is never
     locked (0 is always a legal choice, same as the existing "up to one").
+
+    With ``state``, a requirement carrying a cross-target ``group_relation`` ("two target creatures that share no
+    creature types") also needs *some* group of ``N`` options that satisfies it (RULE 601.2c: the targets are chosen
+    together), so a board with no such group does not offer a cast that could never be announced.
     """
-    return all(
-        req["optional"] or len(req["options"]) >= req.get("count", 1) for req in requirements
-    )
+    return all(req["optional"] or _requirement_satisfiable(req, state) for req in requirements)
+
+
+def _requirement_satisfiable(requirement: dict[str, Any], state: Optional[GameState]) -> bool:
+    """One mandatory requirement: enough options, and (given ``state``) a group of them meeting its relation."""
+    options = requirement["options"]
+    count = requirement.get("count", 1)
+    if not isinstance(count, int):
+        # RULE 601.2b / 107.3: a still-variable count ("X target ...") is announced with the spell; until then it is
+        # "any number up to what is legal", which never makes the cast impossible.
+        return True
+    if len(options) < count:
+        return False
+    relation = requirement.get("group_relation")
+    if not relation or state is None or count < 2:
+        return True
+    from .shared_type_targets import targets_satisfy_relation
+
+    objects = [state.find_object(option.get("instance_id")) for option in options]
+    return any(targets_satisfy_relation(relation, group) for group in itertools.combinations(objects, count))

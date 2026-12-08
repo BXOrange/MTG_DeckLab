@@ -225,6 +225,7 @@ class CastingMixin:
                     payable = mana_potential.is_castable_via_potential(
                         self, trial_player, cost,
                         allows_restriction=restriction_predicate_for_cast(obj, has_x=cost.has_variable),
+                        require_source_kind=getattr(obj, "mana_source_kind_restriction", None),
                     )
                 if payable:
                     allowed.append(n)
@@ -1790,7 +1791,8 @@ class CastingMixin:
             if not self.can_cast(player, obj, kicked=kicked, assume_mana_available=True):
                 continue
             cost = self.effective_cast_cost(player, obj, kicked=kicked)
-            if mana_potential.is_castable_via_potential(self, player, cost):
+            if mana_potential.is_castable_via_potential(
+                self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                 return kicked
         return 0
 
@@ -1810,7 +1812,8 @@ class CastingMixin:
                 if not self.can_cast(player, obj, kicked=announced, assume_mana_available=True):
                     continue
                 cost = self.effective_cast_cost(player, obj, kicked=announced)
-                if mana_potential.is_castable_via_potential(self, player, cost):
+                if mana_potential.is_castable_via_potential(
+                    self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                     options.append(announced)
         return options
     def max_affordable_kicker_x(self, player: Player, obj: GameObject) -> int:
@@ -1845,7 +1848,8 @@ class CastingMixin:
             if not self.can_cast(player, obj, kicked=1, kicker_x=kicker_x, assume_mana_available=True):
                 continue
             cost = self.effective_cast_cost(player, obj, kicked=1, kicker_x=kicker_x)
-            if mana_potential.is_castable_via_potential(self, player, cost):
+            if mana_potential.is_castable_via_potential(
+                self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                 return kicker_x
         return 0
     @splice.with_splice
@@ -2232,7 +2236,8 @@ class CastingMixin:
             if not self.can_cast(player, obj, x, blitz=blitz, warp=warp, assume_mana_available=True):
                 continue
             cost = self.effective_cast_cost(player, obj, x, blitz=blitz, warp=warp)
-            if mana_potential.is_castable_via_potential(self, player, cost):
+            if mana_potential.is_castable_via_potential(
+                self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                 return x
         return 0
     @assist.announce
@@ -2870,7 +2875,8 @@ class CastingMixin:
             if creature is not None:
                 reserved.append(creature.instance_id)
         try:
-            self.auto_tap_for(player, cost=cost, reserved_ids=reserved)
+            self.auto_tap_for(player, cost=cost, reserved_ids=reserved,
+                              require_source_kind=getattr(obj, "mana_source_kind_restriction", None))
         except ValueError:
             pass
     def _cast_current_face(

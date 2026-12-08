@@ -2615,7 +2615,8 @@ def _chosen_targets(targets: Optional[list[Any]], count: int, target: Any = None
     each reimplemented this identically.
     """
     if targets:
-        slots = targets[:count]
+        # RULE 601.2b: an unresolved announced-X cap ("x") cannot slice; the targets chosen at announcement are the cap.
+        slots = targets if isinstance(count, str) else targets[:count]
         return slots if preserve_slots else [obj for obj in slots if obj is not None]
     return [target] if target is not None else []
 
