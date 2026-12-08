@@ -1089,6 +1089,9 @@ class GameState:
         #: RULE 601.2: spells each player has cast this whole game (copies are not cast). Unlike `stats` it counts free
         #: casts too, and unlike the event log it survives `clone_for_search`'s turn trimming.
         self.spells_cast_this_game: dict[str, int] = {}
+        #: RULE 601.2 / 201.2: per player, how many spells of each name they have cast this whole game ("another spell
+        #: named Approach of the Second Sun"). Copies are not cast, so they never count.
+        self.spell_names_cast_this_game: dict[str, dict[str, int]] = {}
         self.stats: dict[str, Any] = {
             "players": {
                 player.id: {
@@ -2000,8 +2003,12 @@ class GameState:
             self.fire_event(GameEvent(EventType.EVENT_BATCH, batch_of=self.DAMAGE_PER_RECIPIENT_BATCH,
                                       members=recipient_members))
 
-    def note_spell_cast(self, player_id: str) -> int:
-        """Count one more spell cast by ``player_id`` and return its game-long ordinal (1 = their first spell)."""
+    def note_spell_cast(self, player_id: str, name: Optional[str] = None) -> int:
+        """Count one more spell cast by ``player_id`` and return its game-long ordinal (1 = their first spell).
+        ``name`` also feeds the per-name tally (`spell_names_cast_this_game`)."""
+        if name:
+            by_name = self.spell_names_cast_this_game.setdefault(player_id, {})
+            by_name[name] = by_name.get(name, 0) + 1
         self.spells_cast_this_game[player_id] = ordinal = self.spells_cast_this_game.get(player_id, 0) + 1
         return ordinal
 

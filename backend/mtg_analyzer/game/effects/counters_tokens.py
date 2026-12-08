@@ -3296,7 +3296,7 @@ class CreateTokenEffect(GameEffect):
         {
             "you", "each_player", "each_opponent", "previous_target_controller", "target",
             "trigger_subject_controller", "trigger_attacking_player", "iteration_item_controller",
-            "chosen_player",
+            "chosen_player", "source_controller",
         }
     )
 
@@ -3570,6 +3570,11 @@ class CreateTokenEffect(GameEffect):
             creator_ids = [p.id for p in context.state.living_players()]
         elif self.creators == "each_opponent":
             creator_ids = [p.id for p in context.state.living_players() if p.id != controller_id]
+        elif self.creators == "source_controller":
+            # "…they may tap that permanent. If they don't, **you** create a 1/1 Vampire" (Charismatic Conqueror) --
+            # the ability's own controller even though the branch runs as another player (RULE 109.5, `acting_player_id`).
+            owner = getattr(self.source, "controller_id", None)
+            creator_ids = [owner] if owner is not None else []
         elif self.creators == "previous_target_controller":
             # "Exile target nonland permanent. **Its controller** incubates
             # X…" (Excise the Imperfect) — the token's creator is whoever

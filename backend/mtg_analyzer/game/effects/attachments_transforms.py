@@ -341,6 +341,8 @@ class TapEffect(GameEffect):
                 else _chosen_targets(targets, self.target_spec.effective_count, self.target)
             )
             for one in chosen:
+                if self.remove_from_combat:
+                    self._remove_from_combat(context, one)
                 context.set_tapped(one, tapped=not self.untap, by_effect=True)
             return
         target = (targets[0] if targets else None) or self.target
@@ -351,6 +353,9 @@ class TapEffect(GameEffect):
         if target is None and self.target_spec is None:
             target = self.source
         if target is not None:
+            if self.remove_from_combat:
+                # RULE 506.4 (Reconnaissance): the targeted creature leaves combat, then untaps ("remove ... and untap it").
+                self._remove_from_combat(context, target)
             if self.choose_tap_or_untap:
                 context.engine._request_tap_or_untap_choice(target, source=self.source)
             elif self.untap_if_yours:

@@ -128,3 +128,5 @@ from . import azula_cunning_usurper  # noqa: F401
 from . import ambulatory_reactor  # noqa: F401
 from . import anje_maid_of_dishonor  # noqa: F401
 from . import animate_spell  # noqa: F401
+from . import archway_of_innovation  # noqa: F401
+from . import approach_of_the_second_sun  # noqa: F401

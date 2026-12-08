@@ -219,7 +219,7 @@ def _its_controller_loses_life_unless_sac_or_discard(m: re.Match[str]) -> list[E
 #: pay (`ActivationCost.sacrifice_or_discard`, Tergrid's Lantern's own primitive); declining or being unable loses the life.
 _LOSES_LIFE_UNLESS_SAC_OR_DISCARD_RE = compile_clause(
     r"(?P<who>target opponent|target player|each opponent|that player) loses (?P<n>\d+) life unless "
-    r"(?:they|that player) (?:sacrifices?) a nonland permanent of their choice or (?:discards?) a card"
+    r"(?:they|that player) (?:(?P<compound>sacrifices? a nonland permanent of their choice or )?discards? a card)"
 )
 _LOSES_UNLESS_PAYER: dict[str, dict] = {
     "target opponent": {"payer": "target", "target_kind": "opponent"},
@@ -230,14 +230,18 @@ _LOSES_UNLESS_PAYER: dict[str, dict] = {
 
 def _loses_life_unless_sac_or_discard(m: re.Match[str]) -> list[EffectSpec]:
     lose = {"type": "lose_life", "params": {"amount": int(m.group("n")), "target_kind": "player"}}
+    # PAR-336 (Painful Quandary): the plain "unless they discard a card" is the same pay-or-lose flow with one cost.
+    compound = bool(m.group("compound"))
     if m.group("who") == "each opponent":
         # RULE 101.4: every opponent is asked in turn order; the decliner is the one who loses the life.
         return [EffectSpec("each_player_pay_or", {
-            "cost": "sacrifice a nonland permanent", "sacrifice_or_discard": True, "scope": "each_opponent",
+            "cost": "sacrifice a nonland permanent" if compound else "discard a card",
+            **({"sacrifice_or_discard": True} if compound else {}), "scope": "each_opponent",
             "effects": [lose],
         })]
     return [EffectSpec("pay_cost_then", {
-        "cost": "", "sacrifice_or_discard": True, **_LOSES_UNLESS_PAYER[m.group("who")],
+        "cost": "" if compound else "discard a card", **({"sacrifice_or_discard": True} if compound else {}),
+        **_LOSES_UNLESS_PAYER[m.group("who")],
         "else_effects": [lose if "target_kind" in _LOSES_UNLESS_PAYER[m.group("who")] else
                          {"type": "lose_life", "params": {
                              "amount": int(m.group("n")), "player": {"of": "trigger_player", "as": "self"}}}],

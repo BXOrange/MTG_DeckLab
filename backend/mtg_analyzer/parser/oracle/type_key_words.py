@@ -42,7 +42,7 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     ('cost_reduction', 'scope'): frozenset({'activation', 'keyword_cost'}),
     ('counter', 'destination'): frozenset({'exile', 'hand', 'library_top'}),
     ('create_delayed_trigger', 'scope'): frozenset({'any', 'controller'}),
-    ('create_token', 'creators'): frozenset({'chosen_player', 'each_opponent', 'each_player', 'iteration_item_controller', 'previous_target_controller', 'target', 'trigger_subject_controller'}),
+    ('create_token', 'creators'): frozenset({'chosen_player', 'each_opponent', 'each_player', 'iteration_item_controller', 'previous_target_controller', 'source_controller', 'target', 'trigger_subject_controller'}),
     ('damage', 'group_player'): frozenset({'defending', 'event_player', 'opponent', 'player', 'player_or_planeswalker', 'previous_controller'}),
     ('delay_return_dying_subject', 'scope'): frozenset({'any', 'controller'}),
     ('destroy', 'group_player'): frozenset({'opponent', 'player'}),

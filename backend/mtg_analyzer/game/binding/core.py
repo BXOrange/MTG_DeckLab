@@ -1817,7 +1817,12 @@ def _trigger_condition(
     # (an "enters tapped unless …" land) have run: the trigger is checked right after it is on the battlefield.
     if trigger.get("entered_untapped"):
         def _entered_untapped_ok(event: Any, context: Any, src=source) -> bool:
-            return not bool(getattr(src, "tapped", False))
+            # A group head ("an artifact or creature an opponent controls enters untapped", Charismatic Conqueror) asks
+            # about the entering permanent the event names, not the ability's own source.
+            entering = src
+            if (trigger.get("condition") or {}).get("subject") == "group":
+                entering = context.state.find_object(event.get("instance_id")) if context.state is not None else None
+            return entering is not None and not bool(getattr(entering, "tapped", False))
 
         predicates.append(_entered_untapped_ok)
 

@@ -183,3 +183,4 @@ from . import choice_of_damnations  # noqa: F401
 from . import curse_of_the_cabal  # noqa: F401
 from . import chandra_torch_of_defiance  # noqa: F401
 from . import caged_sun  # noqa: F401
+from . import charismatic_conqueror  # noqa: F401

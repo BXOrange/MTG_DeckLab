@@ -303,7 +303,7 @@ PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
     # creators: `CreateTokenEffect._CREATORS` (the engine-only `trigger_attacking_player` is not a parser value)
     "creators": frozenset({
         "chosen_player", "each_opponent", "each_player", "iteration_item_controller",
-        "previous_target_controller", "target", "trigger_subject_controller", "you"
+        "previous_target_controller", "source_controller", "target", "trigger_subject_controller", "you"
     }),
     # defender_scope: `continuous` attack-tax / attack-ban scans
     "defender_scope": frozenset({"player", "player_or_planeswalker"}),

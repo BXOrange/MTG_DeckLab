@@ -753,7 +753,8 @@ _BASE_PT_UNTIL_EOT_RE = compile_clause(
     r"(?: (?:has|have) base (?:(?:power and toughness (?P<p>\d+|x)/(?P<t>\d+|x))"
     r"|(?P<stat>power|toughness) (?P<value>\d+))"
     r"|(?P<possessive>'s) base power and toughness (?:become|becomes) (?P<pp>\d+|x)/(?P<pt>\d+|x))"
-    r"(?: and gains? (?P<keywords>[a-z0-9{}, ]+?))?"
+    # PAR-336 (Mirror Entity): "... and gain all creature types" is RULE 702.73a's layer-4 marker, as the pump rows spell it.
+    r"(?: and gains? (?:(?P<all_types>all creature types)|(?P<keywords>[a-z0-9{}, ]+?)))?"
     rf"(?: (?P<duration>{FIXED_DURATION_PATTERN}))?"
     rf"(?:\. x can'?t be 0)?(?:\. activate only during your turn)?"
 )
@@ -792,6 +793,11 @@ def _base_pt_until_eot(m: re.Match[str], reading: ClauseReading) -> Optional[lis
         keywords, ward_cost = resolved
         extra_statics.append({"type": "grant_keyword", "params": {
             "keywords": keywords, "affects": params["affects"], **({"ward_cost": ward_cost} if ward_cost else {}),
+        }})
+    if m.group("all_types"):
+        # RULE 702.73a / 205.3m: the layer-4 "every creature type" marker (changeling), over the same subject.
+        extra_statics.append({"type": "type_change", "params": {
+            "add_subtypes": ["Changeling"], "affects": params["affects"],
         }})
     target_kind = None
     creature_filter = {}

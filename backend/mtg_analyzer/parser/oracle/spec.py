@@ -250,6 +250,7 @@ _STRUCTURED_CONDITION_FIELDS: dict[str, type] = {
     "op": str, "step": str,  # ``during_step`` (Misleading Signpost)
     "phase": str,  # ``during_phase`` (PAR-176)
     "margin": int,  # ``opponent_controls_more_lands`` (PAR-176)
+    "of_player": str,  # ``opponent_has_more`` (PAR-336): "active_player" compares only the player whose step it is
     "min": int, "max": int, "amount": int, "min_power": int,
     "zone": str, "incarnation": int,
     "attacker_id": int,  # PAR-299 ``you_attacked_with_this_turn`` (scope "source"): the exiling creature, stamped at resolution

@@ -442,7 +442,7 @@ _OPPONENTS_CONTROL_NO = re.compile(r"^your opponents control no (?P<phrase>.+)$"
 _CARD_IN_YOUR_GRAVEYARD = re.compile(r"^(?P<head>an? .+? cards?) (?:is|are) in your graveyard$")
 #: "an instant card and a sorcery card are in your graveyard" (Bloodfire Enforcers): each half must hold.
 _TWO_CARDS_IN_YOUR_GRAVEYARD = re.compile(r"^(?P<left>an? [a-z]+ card) and (?P<right>an? [a-z]+ card) are in your graveyard$")
-_OPPONENT_MORE = re.compile(r"^an opponent controls more (?P<phrase>.+?) than you$")
+_OPPONENT_MORE = re.compile(r"^(?P<who>an opponent|that player) controls more (?P<phrase>.+?) than you$")
 _YOU_MOST = re.compile(r"you control (?P<direction>more|fewer) (?P<phrase>.+?) than each other player")
 
 
@@ -478,7 +478,9 @@ def parse_count_condition(text: str) -> Optional[dict[str, Any]]:
         selector = parse_count_phrase(m.group("phrase"))
         if selector is None or selector.get("of") != "any" or selector.get("zone") != "battlefield":
             return None
-        return {"kind": "opponent_has_more", "selector": {**selector, "of": "you"}}
+        # PAR-336 (Keeper of the Accord): "that player" is the player whose step the trigger fires in (the active player).
+        return {"kind": "opponent_has_more", "selector": {**selector, "of": "you"},
+                **({"of_player": "active_player"} if m.group("who") == "that player" else {})}
     no_opponent_permanents = _OPPONENTS_CONTROL_NO.fullmatch(text)
     if no_opponent_permanents is not None:
         # RULE 102.2: "your opponents control no creatures" counts every opponent's permanents together (Erebos's Titan).

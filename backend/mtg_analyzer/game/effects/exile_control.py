@@ -3281,9 +3281,13 @@ class GrantFlashUntilEndOfTurnEffect(GameEffect):
         cant_be_countered: bool = False,
         of_chosen_type: bool = False,
         spell_filter: Optional[dict[str, Any]] = None,
+        help_pay_keyword: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         self.next_only = next_only
+        # RULE 702.126a: "The next spell you cast this turn has improvise" (Archway of Innovation) -- a one-shot
+        # Convoke/Delve/Improvise grant carried on the same next-spell record, which is not a flash permission.
+        self.help_pay_keyword = help_pay_keyword
         self.of_chosen_type = bool(of_chosen_type)
         self.spell_filter = dict(spell_filter or {})
         self.entry_counters = dict(entry_counters or {})
@@ -3309,7 +3313,8 @@ class GrantFlashUntilEndOfTurnEffect(GameEffect):
             context.state.next_spell_flash_grants.append({
                 'player_id': player.id, 'turn': turn, 'card_types': self.card_types or [],
                 'entry_counters': dict(self.entry_counters), 'cant_be_countered': self.cant_be_countered,
-                'object_filter': object_filter, 'next_only': self.next_only})
+                'object_filter': object_filter, 'next_only': self.next_only,
+                'help_pay_keyword': self.help_pay_keyword})
             return
         if self.card_types:
             context.state.temp_flash_until_turn_types[player.id] = (turn, tuple(self.card_types))

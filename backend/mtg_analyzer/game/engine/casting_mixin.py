@@ -1233,6 +1233,7 @@ class CastingMixin:
         has_temp_flash |= any(
             continuous.next_spell_flash_grant_matches(self.state, g, player.id, obj)
             for g in self.state.next_spell_flash_grants
+            if not g.get("help_pay_keyword")  # a help-pay grant (Archway of Innovation) is not a flash permission
         )
         # PAR-124: "You may cast sorcery spells this turn as though they
         # had flash." (Complete the Circuit) — the type-scoped sibling of
@@ -2681,6 +2682,12 @@ class CastingMixin:
             if combat.has(obj, kw):
                 return kw
         granted = continuous.granted_help_pay_keyword(self.state, obj)  # Inspiring Statuary
+        if granted is None:  # RULE 702.126a: "the next spell you cast this turn has improvise" (one-shot, Archway of Innovation)
+            for grant in self.state.next_spell_flash_grants:
+                if grant.get("help_pay_keyword") and continuous.next_spell_flash_grant_matches(
+                        self.state, grant, obj.controller_id, obj):
+                    granted = grant["help_pay_keyword"]
+                    break
         return granted if granted in self._HELP_PAY_KEYWORDS else None
 
     def _cast_help_pool(self, player: Player, obj: GameObject) -> list[GameObject]:

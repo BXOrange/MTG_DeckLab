@@ -165,6 +165,9 @@ CONTEXT_CONDITION_KINDS: frozenset[str] = frozenset(
         # RULE 601.2: "if this spell is the first spell you've cast this game" (First Contact) -- the resolving spell's own
         # cast ordinal, so spells cast in response after it do not disturb the answer.
         "source_is_first_spell_cast_this_game",
+        # RULE 601.2 / 201.2: "you've cast another spell named ~ this game" (Approach of the Second Sun) -- the controller has
+        # cast at least ``min`` spells with the source's name this game (the resolving spell itself is one of them).
+        "source_name_cast_this_game_at_least",
         # PAR-277 / RULE 608.2c: "target opponent gains control of target permanent you control. **If they do**, ..." --
         # an earlier control change of this resolution actually moved a permanent (`GameContext.former_controller_ids`).
         # Always answerable: no control change is a plain ``False``, so the rider is skipped (never "no referent").
@@ -590,6 +593,12 @@ def _context_holds(
 
     if kind == "source_is_first_spell_cast_this_game":
         return getattr(source, "cast_game_ordinal", None) == 1
+
+    if kind == "source_name_cast_this_game_at_least":
+        if source is None:
+            return None
+        by_name = context.state.spell_names_cast_this_game.get(_controller_id(source, context), {})
+        return by_name.get(source.name, 0) >= int(condition.get("min", 1))
 
     if kind == "combat_since_your_last_upkeep":
         creature = subject_of(str(condition.get("of") or "source"), context, source, targets)

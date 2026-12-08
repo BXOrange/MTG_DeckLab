@@ -1912,7 +1912,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'grant_escape': ('card_type', 'exile_from_graveyard', 'nonland_only'),
     'grant_evoke': ('cost', 'subtype'),
     'grant_fixed_protection_group': ('color', 'selector'),
-    'grant_flash_until_eot': ('cant_be_countered', 'card_types', 'entry_counters', 'next_only', 'of_chosen_type', 'spell_filter'),
+    'grant_flash_until_eot': (
+        'cant_be_countered', 'card_types', 'entry_counters', 'keyword', 'next_only', 'of_chosen_type',
+        'spell_filter',
+    ),
     'grant_flashback_to_target': (
         'as_permission', 'colors', 'cost', 'during_resolution', 'exile_if_would_be_put_into_graveyard', 'free',
         'lock_casting', 'max_mana_value', 'target_kind',

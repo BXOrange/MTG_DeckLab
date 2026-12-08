@@ -1394,10 +1394,14 @@ def condition_holds(
         if not selector or controller_id is None:
             return False
         mine = count_selector(state, controller_id, _selector_arg(selector), source=source)
+        # "at the beginning of each opponent's end step, if that player controls more creatures than you" (Keeper of the
+        # Accord): ``of_player: active_player`` compares only the player whose step it is, not "an opponent" (RULE 102.2).
+        only_active = condition.get("of_player") == "active_player"
+        active_id = getattr(getattr(state, "active_player", None), "id", None)
         return any(
             count_selector(state, other.id, _selector_arg(selector), source=source) > mine
             for other in getattr(state, "players", [])
-            if other.id != controller_id
+            if other.id != controller_id and (not only_active or other.id == active_id)
         )
     if kind == "opponent_has_fewer":
         # RULE 107.1: a comparison of two counts of the same selector, read from each player's own point of view.
