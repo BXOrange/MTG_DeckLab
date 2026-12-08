@@ -104,6 +104,16 @@ function coverageTier(fraction) {
   return 'impl-planned';
 }
 
+// ENG-74: `executed` / `bound` are null when the server has no evidence ledger: show a dash, never a false 0.
+function evidenceCell(count) {
+  return count === null || count === undefined ? '–' : String(count);
+}
+
+function evidenceTotal(rows, key) {
+  if (rows.some((row) => row[key] === null || row[key] === undefined)) return null;
+  return rows.reduce((sum, row) => sum + row[key], 0);
+}
+
 function coverageBySetTableHtml(rows) {
   if (!rows.length) {
     return '<p class="empty-state">Keine Karten im Cache.</p>';
@@ -116,15 +126,25 @@ function coverageBySetTableHtml(rows) {
           <td>${escapeHtml(row.setCode.toUpperCase())}</td>
           <td>${row.total}</td>
           <td>${row.covered}</td>
+          <td>${evidenceCell(row.executed)}</td>
+          <td>${evidenceCell(row.bound)}</td>
           <td class="${coverageTier(row.fraction)}">${pct.toFixed(1)} %</td>
         </tr>`;
     })
     .join('');
+  const covered = rows.reduce((sum, row) => sum + row.covered, 0);
+  const summary = t('status.evidenceSummary', {
+    covered,
+    executed: evidenceCell(evidenceTotal(rows, 'executed')),
+    bound: evidenceCell(evidenceTotal(rows, 'bound')),
+  });
   return `
+    <p class="hint" id="coverage-evidence-summary">${escapeHtml(summary)}</p>
+    <p class="hint">${escapeHtml(t('status.evidenceLegend'))}</p>
     <div class="coverage-set-table-wrap">
       <table class="coverage-set-table">
         <thead>
-          <tr><th>${t('status.col.set')}</th><th>${t('status.col.cards')}</th><th>${t('status.col.covered')}</th><th>${t('status.col.share')}</th></tr>
+          <tr><th>${t('status.col.set')}</th><th>${t('status.col.cards')}</th><th>${t('status.col.covered')}</th><th>${t('status.col.executed')}</th><th>${t('status.col.bound')}</th><th>${t('status.col.share')}</th></tr>
         </thead>
         <tbody>${body}</tbody>
       </table>

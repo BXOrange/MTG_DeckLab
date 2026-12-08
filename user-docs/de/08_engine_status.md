@@ -27,3 +27,5 @@ lassen, ob du auf einen Fehler oder eine bewusste Lücke gestoßen bist.
 Er wird von Hand parallel zur Engine selbst aktuell gehalten — behandle
 ihn also als maßgebliche Antwort auf die Frage "unterstützt die App
 X tatsächlich?" für jede Regelfrage, die dir beim Spielen begegnet.
+
+Die Tabelle **Abdeckung nach Set** am Ende zeigt je Set außerdem, wie viele abgedeckte Karten **Ausgeführt** sind (die Karte lief einmal in einem Standard-Smoke-Szenario und hat beobachtbaren Spielzustand verändert; das ist keine Prüfung auf Korrektheit) und wie viele nur **Gebunden** sind (die Fähigkeiten hängen sich an). Ein Strich bedeutet: keine Nachweisdaten vorhanden.

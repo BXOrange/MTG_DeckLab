@@ -384,6 +384,28 @@ class CoverageDatabase:
         return {r[0]: r[1] for r in rows}
 
 
+def read_evidence_levels(db_path: Union[str, Path] = DEFAULT_COVERAGE_DB_PATH) -> Optional[dict[str, tuple[str, str]]]:
+    """Every ``card_evidence`` row as ``{lower-cased name: (content_hash, level)}``, in one read-only query.
+
+    Opens the file with SQLite's ``mode=ro`` URI, so it never creates the ledger, its parent directory or a table
+    (`CoverageDatabase.__init__` does all three). Returns ``None`` when the file or the table is missing or
+    unreadable: callers show "unknown", not zero. The caller compares each hash with the card's current
+    `content_hash` (ENG-74: a stale row is no evidence).
+    """
+    path = Path(db_path)
+    if not path.is_file():
+        return None
+    try:
+        connection = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            rows = connection.execute("SELECT name, content_hash, level FROM card_evidence").fetchall()
+        finally:
+            connection.close()
+    except sqlite3.Error:
+        return None
+    return {name.lower(): (chash, level) for name, chash, level in rows}
+
+
 def commander_legal_names(store) -> set[str]:
     """Every card name whose raw Scryfall data reports it as part of the
     Commander card pool (`legalities.commander` in `COMMANDER_LEGAL_STATUSES`).

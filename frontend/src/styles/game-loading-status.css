@@ -194,7 +194,7 @@
 }
 
 .coverage-set-table-wrap {
-  max-width: 420px;
+  max-width: 620px; /* six columns since the ENG-74 evidence split */
   max-height: 480px;
   overflow-y: auto;
   border: 1px solid var(--border);

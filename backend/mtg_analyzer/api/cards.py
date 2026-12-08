@@ -30,6 +30,13 @@ from mtg_analyzer.parser.oracle.normalize import normalize
 from mtg_analyzer.parser.oracle.residue import split_parts
 from mtg_analyzer.services.card_browse_cache import CardBrowseCache, browse_cache, coverage_key
 from mtg_analyzer.services.card_database import CardDatabase
+from mtg_analyzer.services.coverage_db import (
+    DEFAULT_COVERAGE_DB_PATH,
+    EVIDENCE_BOUND,
+    EVIDENCE_EXECUTED,
+    content_hash,
+    read_evidence_levels,
+)
 from mtg_analyzer.services.deck_database import DeckDatabase
 from mtg_analyzer.services.lazy_card_loader import LazyCardLoader
 
@@ -302,9 +309,15 @@ def browse_cards(
     }
 
 
+def get_coverage_ledger_path() -> Path:
+    """The coverage ledger file (a dependency so tests can point it at a temporary ledger)."""
+    return Path(DEFAULT_COVERAGE_DB_PATH)
+
+
 @router.get("/coverage-by-set")
 def coverage_by_set(
     database: CardDatabase = Depends(get_card_database),
+    ledger_path: Path = Depends(get_coverage_ledger_path),
 ) -> list[dict[str, object]]:
     """Parser/engine coverage aggregated by set, for the Engine-Status tab's
     "Abdeckung nach Set" table (`implementationStatusView.js`).
@@ -312,14 +325,27 @@ def coverage_by_set(
     Same per-card verdict `GET /api/cards` already computes (`coverage_for`,
     relying on `parse_oracle`'s own per-process memoization to keep repeat
     calls cheap) — just grouped by `Card.set_code` instead of listed per card.
+
+    ENG-74 evidence: of the covered cards, `executed` counts those whose coverage-ledger evidence row is valid
+    (its hash equals the card's current `content_hash`) at level `executed`; `bound` those valid at `bound`. A
+    stale row, no row, or a `parsed` row counts as neither, so `executed + bound <= covered`. The ledger is
+    read once, read-only; if it or its `card_evidence` table is absent both fields are `null` ("unknown").
     """
+    evidence = read_evidence_levels(ledger_path)
     totals: dict[str, dict[str, int]] = {}
     for card in database.list_cards():
         set_code = card.set_code or "?"
-        bucket = totals.setdefault(set_code, {"total": 0, "covered": 0})
+        bucket = totals.setdefault(set_code, {"total": 0, "covered": 0, "executed": 0, "bound": 0})
         bucket["total"] += 1
-        if coverage_for(card)["modeled"]:
-            bucket["covered"] += 1
+        if not coverage_for(card)["modeled"]:
+            continue
+        bucket["covered"] += 1
+        row = evidence.get(card.name.lower()) if evidence is not None else None
+        if row is not None and row[0] == content_hash(card):
+            if row[1] == EVIDENCE_EXECUTED:
+                bucket["executed"] += 1
+            elif row[1] == EVIDENCE_BOUND:
+                bucket["bound"] += 1
 
     rows = [
         {
@@ -327,6 +353,8 @@ def coverage_by_set(
             "total": stats["total"],
             "covered": stats["covered"],
             "fraction": (stats["covered"] / stats["total"]) if stats["total"] else 0.0,
+            "executed": stats["executed"] if evidence is not None else None,
+            "bound": stats["bound"] if evidence is not None else None,
         }
         for set_code, stats in totals.items()
     ]

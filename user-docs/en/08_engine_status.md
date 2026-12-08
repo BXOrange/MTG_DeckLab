@@ -26,3 +26,5 @@ than leaving you to guess whether you hit a bug or an intentional gap.
 It's kept up to date by hand alongside the engine itself, so treat it
 as the authoritative answer to "does this app actually support X" for
 any rules question that comes up while you're playing.
+
+The **Abdeckung nach Set** table at the bottom also shows, per set, how many covered cards are **Executed** (the card ran once in a standard smoke scenario and changed observable game state; this is not a check that it is correct) and how many are only **Bound** (the abilities attach). A dash means no evidence data is available.

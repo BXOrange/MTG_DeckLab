@@ -176,7 +176,9 @@ export async function browseCachedCards(params, signal) {
 /**
  * Parser/engine coverage aggregated by set (GET /api/cards/coverage-by-set),
  * for the Engine-Status tab's "Abdeckung nach Set" table.
- * @returns {Promise<{setCode: string, total: number, covered: number, fraction: number}[] | null>} null on network/server failure
+ * `executed` / `bound` (ENG-74) count covered cards with valid behaviour evidence at that level; `null` when the
+ * server has no evidence ledger.
+ * @returns {Promise<{setCode: string, total: number, covered: number, fraction: number, executed: number | null, bound: number | null}[] | null>} null on network/server failure
  */
 export async function listCoverageBySet() {
   let response;
