@@ -127,6 +127,10 @@ or the test setup.
   independent of `--full-cache`; in-process HTTP/WebSocket tests still run by
   default. The marked cases cover the live admin listener, admin-page upstream,
   frontend proxy and MCP stdio/HTTP integration.
+- Tests marked `smoke` (ENG-74) play a fixed handful of real cards through `backend/scripts/smoke_modeled.py` and are
+  skipped unless `--smoke` is given (independent of `--full-cache`). The full-pool smoke run is that script
+  (`python backend/scripts/smoke_modeled.py --write`, tens of minutes, writes `executed` rows to the coverage ledger);
+  it is part of no pytest tier.
 - For runtime comparisons, use `python backend/scripts/run_tests.py --timings
   /tmp/tests-regular.xml -q` from the repository root, and a separate
   `/tmp/tests-full-cache.xml` with `--full-cache` for the full tier (choose an

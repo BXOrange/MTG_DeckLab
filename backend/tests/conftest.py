@@ -23,6 +23,8 @@ A test is treated as full-cache if it carries the `full_cache` marker OR lives
 in a `test_cube_batch_*` module (the established naming convention, so new
 cube batches are covered automatically with no per-file change).
 
+The `smoke` tier (ENG-74: real cards driven through `scripts/smoke_modeled.py`) is opt-in with `--smoke`.
+
 Real local sockets are a separate opt-in tier: `real_socket` tests bind an OS
 socket and fail in restricted sandboxes. Run them with `--socket-tests`.
 In-process TestClient HTTP/WebSocket tests remain in the standard suite.
@@ -43,6 +45,10 @@ def pytest_addoption(parser):
         help="run integration tests that bind real local sockets (off in the standard suite)",
     )
     parser.addoption(
+        "--smoke", action="store_true", default=False,
+        help="run the ENG-74 smoke tier (real cards played through scripts/smoke_modeled.py) - off by default",
+    )
+    parser.addoption(
         "--full-cache",
         action="store_true",
         default=False,
@@ -54,6 +60,9 @@ def pytest_addoption(parser):
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "real_socket: binds a real local socket; opt in with --socket-tests.",
+    )
+    config.addinivalue_line(
+        "markers", "smoke: plays real cards through scripts/smoke_modeled.py; opt in with --smoke.",
     )
     config.addinivalue_line(
         "markers",
@@ -87,6 +96,8 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if not full_cache and _is_full_cache(item):
             item.add_marker(skip)
+        if not config.getoption("--smoke") and item.get_closest_marker("smoke"):
+            item.add_marker(pytest.mark.skip(reason="smoke tier; opt in with --smoke"))
         if not config.getoption("--socket-tests") and item.get_closest_marker("real_socket"):
             item.add_marker(pytest.mark.skip(reason="real local socket; opt in with --socket-tests"))
 
