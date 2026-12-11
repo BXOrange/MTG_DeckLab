@@ -114,7 +114,7 @@ PLAYER_SCOPES: frozenset[str] = frozenset({
     "players", "player", "target", "target_player", "target_opponent", "target_controller", "any", "all", "self",
     "controller", "owner", "chooser", "subject", "you_control", "starting_with_you", "active_player",
     # Event / iteration references.
-    "event_player", "defending", "defending_player", "player_or_planeswalker", "facing", "source_controller",
+    "event_player", "defending", "defending_player", "defending_players", "player_or_planeswalker", "facing", "source_controller",
     "previous_controller", "previous_target_controller", "iteration_item_controller", "trigger_subject_controller",
     "enchanted", "host", "chosen", "chosen_player", "attached_permanent", "event_controller",
     "attacked_by_source_this_turn",
@@ -320,7 +320,7 @@ PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
     }),
     "holder": frozenset({"subject", "you_control"}),
     "owner": frozenset({"not_you", "you"}),
-    "owners": frozenset({"active_player", "each_opponent", "each_player", "target_player", "you"}),
+    "owners": frozenset({"active_player", "defending_players", "each_opponent", "each_player", "target_player", "you"}),
     # payer: `PayCostThenEffect` and the keyword-cost reduction scan (`you` / `opponents` / `any`)
     "payer": frozenset({
         "any", "attached_permanent", "controller", "defending_player", "event_controller", "event_player",

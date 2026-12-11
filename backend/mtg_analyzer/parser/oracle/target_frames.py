@@ -353,6 +353,7 @@ BATTLEFIELD_CLASSES: dict[str, tuple[Term, ...]] = {
     "battle": _any_of("battle"),
     "noncreature_artifact": (_t(types=("artifact",), not_types=("creature",)),),
     "nontoken_artifact": (_t(types=("artifact",), token=False),),
+    "nontoken_creature": (_t(types=("creature",), token=False),),
     "nonbasic_land": (_t(types=("land",), not_supertypes=("basic",)),),
     "basic_land": (_t(types=("land",), supertypes=("basic",)),),
     "mountain": (_t(types=("land",), subtypes=("mountain",)),),
@@ -619,6 +620,8 @@ _HAND_NAMED: dict[str, Frame] = {
     "nonbasic_land_you_dont_control": _row("nonbasic_land", _N),
     "non_human_creature_you_own": _row("non_human_creature", SCOPE_OWNER_YOU),
     "permanent_you_own": _row("permanent", SCOPE_OWNER_YOU),
+    # PAR-330 (Become Anonymous): "target nontoken creature you own" is owner-scoped (RULE 108.3).
+    "nontoken_creature_you_own": _row("nontoken_creature", SCOPE_OWNER_YOU),
     # RULE 108.3: "another target creature you own" (Charming Prince) is owner-scoped, not controller-scoped.
     "other_creature_you_own": _row("creature", SCOPE_OWNER_YOU, another=True),
     # --- type unions ----------------------------------------------------------------------------------------------------

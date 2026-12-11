@@ -38,8 +38,11 @@ class FaceDownPileEffect(GameEffect):
 
     def __init__(self, from_zone: str = FROM_LIBRARY, count: int = 0, with_source: bool = False,
                  card_types: Optional[list[str]] = None, destination: str = DEST_BATTLEFIELD,
-                 kind: str = KIND_MANIFEST, all_or_nothing: bool = False, source: Optional[Any] = None) -> None:
+                 kind: str = KIND_MANIFEST, all_or_nothing: bool = False, target_kind: Optional[str] = None,
+                 source: Optional[Any] = None) -> None:
         super().__init__(source)
+        #: Become Anonymous: "exile target nontoken creature you own and the top two cards ..." -- the RULE 115 target joins the pile.
+        self.target_kind = target_kind
         #: Triumph of Saint Katherine's ruling: with fewer cards than asked for, or without the source, nothing is exiled
         #: (RULE 609.3 "as much as possible" does not apply; the pile is all-or-nothing).
         self.all_or_nothing = bool(all_or_nothing)
@@ -51,6 +54,8 @@ class FaceDownPileEffect(GameEffect):
         self.kind = kind
         if from_zone == FROM_GRAVEYARD:
             self.target_spec = TargetSpec(kind='player')
+        elif target_kind:
+            self.target_spec = TargetSpec(kind=target_kind)
 
     def _gather(self, context: GameContext, controller: Any, targets: Optional[list[Any]]) -> list[Any]:
         pile: list[Any] = []
@@ -65,6 +70,10 @@ class FaceDownPileEffect(GameEffect):
                 pile.append(self.source)
             elif self.all_or_nothing:
                 return []
+        if self.target_kind:
+            target = targets[0] if targets else None
+            if target is not None and getattr(target, 'zone', None) == Zone.BATTLEFIELD:  # RULE 608.2b
+                pile.append(target)
         if self.from_zone == FROM_LIBRARY:
             if self.all_or_nothing and len(controller.library) < self.count:
                 return []
@@ -116,4 +125,4 @@ class FaceDownPileEffect(GameEffect):
 EffectRegistry.register('face_down_pile', lambda p: FaceDownPileEffect(
     from_zone=p.get('from_zone', FROM_LIBRARY), count=p.get('count', 0), with_source=p.get('with_source', False),
     card_types=p.get('card_types'), destination=p.get('destination', DEST_BATTLEFIELD), kind=p.get('kind', KIND_MANIFEST),
-    all_or_nothing=p.get('all_or_nothing', False)))
+    all_or_nothing=p.get('all_or_nothing', False), target_kind=p.get('target_kind')))

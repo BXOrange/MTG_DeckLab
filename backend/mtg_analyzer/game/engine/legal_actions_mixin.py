@@ -1905,6 +1905,23 @@ class LegalActionsMixin:
             # A creature already blocking is left out — `declare_blockers` is
             # additive, but re-offering it would let the UI double-assign it.
             attackers = [o for o in self.state.battlefield if o.attacking]
+            if self.state.pile_blocks_this_turn:
+                # PAR-330 (Camouflage): block piles replace the declaration. Offered whenever this player is defending.
+                pile_count = sum(1 for a in attackers if self._attacker_attacks_player(a, player))
+                if pile_count:
+                    actions.append({
+                        "type": "declare_block_piles", "player_id": player.id, "pile_count": pile_count,
+                        "creatures": [{"instance_id": o.instance_id, "name": o.name,
+                                       "max_piles": combat.max_blocks_for(o)}
+                                      for o in self.state.permanents_controlled_by(player.id) if o.is_creature],
+                    })
+                    # A client that cannot build piles (the board UI) is offered the empty declaration only: one blocker
+                    # row with no attackers, whose "no block" answer is accepted as zero creatures in the piles.
+                    first = next((o for o in self.state.permanents_controlled_by(player.id) if o.is_creature), None)
+                    if first is not None:
+                        actions.append({"type": "declare_blockers", "block_tax_amount": 0, "instance_id": first.instance_id,
+                                        "name": first.name, "player_id": player.id, "legal_attackers": []})
+                attackers = []
             for obj in self.state.permanents_controlled_by(player.id):
                 if combat.blocking_attacker_ids(obj):
                     continue

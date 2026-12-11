@@ -1509,6 +1509,46 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
 - **Why:** built while working the library family; M22 (Do or Die, Liliana of the Veil, Make an Example, Death or Glory, Bend or Break, Boneyard Parley, Split the Spoils) is outside it and belongs to the choice family (PAR-298), which now holds the remaining pile cards.
 - **Validation:** real-engine tests (`tests/test_par292_revealed_piles.py`, `tests/test_par292_separated_piles.py`, `tests/test_par292_pool_cast_and_pile_plays.py`): who separates and who chooses, each pile's fate, hidden face-down piles, regeneration and indestructible, three players. The continuation inventory limit moved 123 -> 124 for `separate_piles`.
 
+### Face-down piles, pile fates and block piles (PAR-330, PARSER_VERSION 1188, +14)
+
+- **What:** the remaining pile shapes, promoted after their second deferral (PAR-292 -> PAR-298), all fourteen named cards
+  built plus the sibling Become Anonymous. RULE 406.3, 700.3, 701.20, 701.40, 701.58, 706, 508.1a, 509.1a, 509.1.
+  - `face_down_pile` (new, alias of `exile`): the resolving source, the top N library cards or a targeted graveyard's
+    creature cards exiled face down, shuffled with the seeded RNG, then manifested / cloaked (tapped) or put back on top;
+    the existing `all_or_nothing` rider makes Triumph of Saint Katherine do nothing when it left the graveyard or the
+    library is short (its ruling). Ghastly Conscription, Jeskai Infiltrator, Triumph (parser rows); Become Anonymous
+    (authored, new hand-named target kind `nontoken_creature_you_own`, RULE 108.3).
+  - `separate_piles` widened: fates `only_attack` / `only_block` backed by `GameState.pile_combat_limits_this_turn`
+    (one allowed set per resolution, a creature must be in all; late arrivals stay barred), owners `active_player` /
+    `defending_players`, `piles: 3` with the `at_random` rider, fate `block_labels` with
+    `GameState.attacker_block_limits_this_combat` (Stand or Fall, Fight or Flight, Whims of the Fates, Raging River).
+  - `reveal_split_piles` widened: prebuilt consecutive piles (`piles` with no divider), defending-player chooser,
+    `then_specs`, `all_or_nothing`, and a closed `fate` vocabulary (`pick_one_rest_bottom`, `exile_chosen_search_other`,
+    `face_up_pick`, `graveyard_cast_other_rest_hand`, `hand_other_exile`): Phyrexian Portal, Hostile Negotiations,
+    Abstract Performance (its one-card special retired), Intrude on the Mind (`cards_put_into_graveyard_this_way`),
+    The Celestial Toymaker.
+  - Linked face-down piles: `search` links `exile_face_down` cards to its source, `linked_exile_move` `position: random`
+    (the top of a shuffled face-down pile), `draw_instead` `optional` through the optional-draw replacement flow
+    (Mangara's Tome, Parallel Thoughts).
+  - Camouflage: `block_by_piles_this_turn` (new, alias of `create_continuous_effect`; no continuous type replaced a
+    combat step's declaration procedure) switches the step to `GameEngine.declare_block_piles` (piles assigned to
+    attackers at random, legal blocks applied). A client that only knows `declare_blockers` is offered the empty
+    declaration, so a human seat never stalls; the pile UI is VIS-26.
+  - The Celestial Toymaker's tally is `GameState.pile_formation_resolutions_this_turn`, one entry per resolving spell
+    or ability that formed piles or made a player guess (every pile instruction above, the face-down pile searches,
+    `ask_player` guesses).
+- **Why:** anti-rollover: every named card ends built or authored. Shapes are params on the existing pile
+  instructions; the two new types carry operations no param or composition node expressed (§9 rule 1).
+- **Model counts (§9):** 1,075 rows / 806 types / 780 keys at v1187 -> 1,081 / 807 / 782. Rows: six (three
+  `face_down_pile`, three `separate_piles`). Types: +`face_down_pile`, +`block_by_piles_this_turn`,
+  -`abstract_performance`. Keys: `piles` (new) and `from_zone` (an existing `source_zone` key first emitted by an
+  effect). `isa_report.py --registry`: 807 classified (375 alias, 135 continuation, 128 instruction, 76 static,
+  63 one-card special, 25 replacement, 5 composition). Limits: a Camouflage pile whose group block is illegal as a
+  whole makes no block; bots answer Camouflage with empty piles.
+- **Validation:** `tests/test_par330_{face_down_piles,linked_piles,prebuilt_piles,block_piles}.py` on real engines
+  (rulings per card, session-level Camouflage path), full-pool verdict diff vs v1187 +6 / 0 lost (parser rows),
+  fast suite 29,822 passed and `--full-cache` 30,339 passed (1 known config failure each). Coverage (`coverage_report.py --no-db`): 27,869 / 35,444 (+15 vs v1187).
+
 ### Restrictions (PAR-290, PARSER_VERSION 1008–1009, +95, 18 corrected)
 
 - **What:** the `P2 Einschränkungen` operation family in two milestones. M1 (v1008): host evasion buffs ("gets +N/+N and can't be blocked"), "can't attack you" on `cant_attack_defender` (`attached_to_source`, `object_filter`, `active_if`), host activation bans, `cast_prohibition` scope `you`, one-shot "target player can't cast creature spells / play lands this turn", the new `land_play_prohibition` static (RULE 305.1, checked first by `can_play_land`), Platinum Angel's pair, uncounterable scopes for every player's creature / subtype spells, counter placement bars and "Cast this spell only during <window> / if <condition>" (`segmenter/line_rows_cast_only.py`). M2 (v1009): "can't block creatures you control" (controller-stamped `cant_block_filtered`), `attack_cost` / `block_cost` combat restrictions paid with the attack and block taxes (RULE 508.1g / 509.1c), group "can't attack / block this turn" as one floating `grant_keyword` static, combat conditions, and cast bars during combat, by mana value and of the chosen colour.

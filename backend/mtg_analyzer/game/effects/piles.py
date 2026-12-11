@@ -15,7 +15,7 @@ from ...models.game.events import EventType, GameEvent
 from ...models.game.game_object import Zone
 from .. import continuations
 from ..targeting import TargetSpec
-from .core import EffectRegistry, GameEffect, _controller_of
+from .core import EffectRegistry, GameEffect, _controller_of, _defending_player_of
 
 #: Who divides the cards (``RevealSplitPilesEffect.divider``); the other player chooses the pile (RULE 101.4).
 DIVIDER_OPPONENT = 'opponent'
@@ -54,6 +54,11 @@ FATE_GRAVEYARD_CAST_OTHER_REST_HAND = 'graveyard_cast_other_rest_hand'
 #: PAR-330 (The Celestial Toymaker): the chosen pile goes to the hand and the other stays in exile (a pile "exiled" face
 #: down or up by the ability).
 FATE_HAND_OTHER_EXILE = 'hand_other_exile'
+#: PAR-330 (Raging River): "choose left or right" for each attacking creature of the controller. No pile is chosen by a player
+#: for a fate: the separation of each defending player's creatures is the whole first half, and `_finish` then asks the
+#: controller for a label per attacker; that attacker may be blocked only by flyers and by creatures of that pile
+#: (`GameState.attacker_block_limits_this_combat`, RULE 509.1b).
+FATE_BLOCK_LABELS = 'block_labels'
 #: PAR-292 M23 (Brilliant Ultimatum): "you may play lands and cast spells from one of those piles ... without paying
 #: its mana cost" -- the chosen pile's cards stay exiled and are offered to the controller during this resolution (RULE
 #: 608.2g, 118.9); the other pile stays exiled.
@@ -74,10 +79,13 @@ _FATE_PROMPTS = {
 }
 #: Which objects a pool holds, and whose.
 SET_CREATURES, SET_PERMANENTS, SET_NONTOKEN_LANDS = 'creatures', 'permanents', 'nontoken_lands'
+SET_CREATURES_WITHOUT_FLYING = 'creatures_without_flying'
 SET_GRAVEYARD_CREATURES, SET_EXILED_THIS_WAY = 'graveyard_creature_cards', 'exiled_this_way'
 OWNERS_TARGET_PLAYER, OWNERS_EACH_OPPONENT, OWNERS_EACH_PLAYER, OWNERS_YOU = 'target_player', 'each_opponent', 'each_player', 'you'
 #: PAR-330 (Fight or Flight): the player whose turn it is.
 OWNERS_ACTIVE_PLAYER = 'active_player'
+#: PAR-330 (Raging River): every player an attacking creature of the controller is attacking (RULE 506.2).
+OWNERS_DEFENDING_PLAYERS = 'defending_players'
 
 
 def _cards(rules, choice):
@@ -285,6 +293,13 @@ def _resume_divider(rules, choice, answer):
 
 def _separated(rules, choice):
     """The pile boundaries are fixed: pick the pile (``random`` chooser) or ask the chooser (RULE 101.4)."""
+    if choice.get('chosen_fate') == FATE_BLOCK_LABELS:
+        # Raging River: no pile is chosen now; remember each defending player's two piles for the attackers' labels.
+        first = list(choice['first_ids'])
+        rest = [i for i in choice['card_ids'] if i not in set(first)]
+        labelled = {**choice.get('labelled', {}), choice['owner_id']: {_FIRST: first, _SECOND: rest}}
+        _pool_done(rules, {**choice, 'labelled': labelled}, first, rest)
+        return
     if choice.get('at_random'):  # RULE 706: nobody chooses, the pile is picked at random (Whims of the Fates)
         _pick_random_pile(rules, choice)
     else:
@@ -456,6 +471,9 @@ def _object_pool(context, controller, owner, which):
         what = {SET_CREATURES: 'creature', SET_PERMANENTS: 'permanent', SET_NONTOKEN_LANDS: 'land'}[which]
         return [o for o in context.state.permanents_controlled_by(owner.id) if _matches_permanent_type(o, what)
                 and not (which == SET_NONTOKEN_LANDS and o.is_token)]
+    if which == SET_CREATURES_WITHOUT_FLYING:
+        from .. import combat  # function-scoped: combat imports the effect layer's neighbours
+        return [o for o in context.state.permanents_controlled_by(owner.id) if o.is_creature and not combat.has(o, 'flying')]
     if which == SET_GRAVEYARD_CREATURES:
         return [o for o in owner.graveyard if o.is_creature]
     # SET_EXILED_THIS_WAY: the cards the preceding instruction moved to exile and that are still there (RULE 400.7)
@@ -500,7 +518,40 @@ def _pool_done(rules, choice, chosen_ids, other_ids):
                         'other_ids': [*choice['other_ids'], *other_ids]})
 
 
+def _label_attackers(rules, choice):
+    """Raging River: the controller labels each of their attacking creatures "left" or "right" in turn."""
+    pending = list(choice.get('label_queue') or [])
+    while pending:
+        attacker = rules.state.find_object(pending.pop(0))
+        if attacker is not None and attacker.attacking:
+            rules.open_choice({**choice, 'kind': 'label_attacker_pile', 'player_id': choice['controller_id'],
+                               'optional': False, 'label_queue': pending, 'attacker_id': attacker.instance_id,
+                               'attacker_incarnation': attacker.zone_incarnation,
+                               'prompt': f'Wähle für {attacker.name} "links" oder "rechts"',
+                               'options': [{'id': _FIRST, 'label': 'Links'}, {'id': _SECOND, 'label': 'Rechts'}]})
+            return
+
+
+@continuations.choice('label_attacker_pile', answer=continuations.ANSWER_STR, rule='509.1b')
+def _resume_label(rules, choice, answer):
+    if answer not in {_FIRST, _SECOND}:
+        rules.open_choice(choice)
+        raise ValueError('Choose left or right')
+    attacker = rules.state.find_object(choice['attacker_id'])
+    if attacker is not None and attacker.zone_incarnation == choice['attacker_incarnation']:
+        defender = _defending_player_of(attacker, rules.context)
+        members = (choice.get('labelled', {}).get(getattr(defender, 'id', None)) or {}).get(answer, [])
+        allowed = {(o.instance_id, o.zone_incarnation) for o in (rules.state.find_object(i) for i in members)
+                   if o is not None}
+        rules.state.attacker_block_limits_this_combat[(attacker.instance_id, attacker.zone_incarnation)] = allowed
+    _label_attackers(rules, choice)
+
+
 def _finish(rules, choice):
+    if choice['chosen_fate'] == FATE_BLOCK_LABELS:
+        _label_attackers(rules, {**choice, 'label_queue': [o.instance_id for o in rules.state.battlefield
+                                                          if o.attacking and o.controller_id == choice['controller_id']]})
+        return
     by_id = lambda ids: [o for o in (rules.state.find_object(i) for i in ids) if o is not None]
     with rules.state.simultaneous():
         _apply_fate(rules, by_id(choice['chosen_ids']), choice['chosen_fate'], choice)
@@ -547,6 +598,14 @@ class SeparatePilesEffect(GameEffect):
             return [p for p in state.living_players_apnap() if p.id != controller.id]
         if self.owners == OWNERS_EACH_PLAYER:
             return state.living_players_apnap()
+        if self.owners == OWNERS_DEFENDING_PLAYERS:
+            defenders = {}
+            for obj in state.battlefield:
+                if obj.attacking and obj.controller_id == controller.id:
+                    defender = _defending_player_of(obj, context)
+                    if defender is not None and not defender.has_lost:
+                        defenders[defender.id] = defender
+            return [p for p in state.living_players_apnap() if p.id in defenders]
         if self.owners == OWNERS_ACTIVE_PLAYER:
             active = state.active_player
             return [active] if active is not None and not active.has_lost else []

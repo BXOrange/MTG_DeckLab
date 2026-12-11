@@ -1113,7 +1113,7 @@ class GameSession:
         if (
             self.interactive_priority
             and not (resolution_play or payment_mana)
-            and kind not in ("declare_blockers", "choose", "decline", "set_yield")
+            and kind not in ("declare_blockers", "declare_block_piles", "choose", "decline", "set_yield")
             and state.priority_player is not None
             and active is not state.priority_player
         ):
@@ -1135,7 +1135,7 @@ class GameSession:
         handler = self._ACTION_HANDLERS.get(kind)
         if handler is None:
             raise GameActionError(f"unknown action type: {kind!r}")
-        if kind not in ("pass_priority", "set_yield", "declare_blockers"):
+        if kind not in ("pass_priority", "set_yield", "declare_blockers", "declare_block_piles"):
             # VIS-12: acting for real means the seat is deciding again, not
             # fast-forwarding — the same signal the board's countdown uses.
             self._yields.pop(active.id, None)
@@ -1518,6 +1518,16 @@ class GameSession:
         ]
         self.engine.declare_blockers(blocker_player, pairs, pay_block_tax=bool(action.get("pay_block_tax", True)))
 
+    def _dispatch_declare_block_piles(self, action: dict[str, Any], active: Player) -> None:
+        # PAR-330 (Camouflage): ``piles`` is a list of lists of blocker instance ids, built by the defending player.
+        state = self.engine.state
+        defender_id = action.get("player_id")
+        player = (active if active is not state.active_player
+                  else state.player_by_id(defender_id) if defender_id else next(iter(state.non_active_players()), None))
+        if player is None:
+            raise GameActionError("no defending player to declare block piles")
+        self.engine.declare_block_piles(player, [[self._object_by_id(i) for i in pile] for pile in (action.get("piles") or [])])
+
     def _dispatch_ninjutsu(self, action: dict[str, Any], active: Player) -> None:
         # RULE 702.49a Ninjutsu: an activated ability from hand. Costs are
         # paid now and the ability waits on the stack like any other
@@ -1558,6 +1568,7 @@ class GameSession:
         "attack": _dispatch_declare_attackers,
         "declare_attackers": _dispatch_declare_attackers,
         "declare_blockers": _dispatch_declare_blockers,
+        "declare_block_piles": _dispatch_declare_block_piles,
         "ninjutsu": _dispatch_ninjutsu,
         "set_yield": _dispatch_set_yield,
     }
@@ -2466,7 +2477,7 @@ class GameSession:
                 return [
                     action
                     for action in self.engine.legal_actions(seat)
-                    if action["type"] == "declare_blockers"
+                    if action["type"] in ("declare_blockers", "declare_block_piles")
                 ]
         actions = self.engine.legal_actions(seat)
         if perspective is not None and perspective != seat.id:

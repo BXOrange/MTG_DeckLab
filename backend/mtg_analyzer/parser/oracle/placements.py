@@ -113,6 +113,8 @@ PLACEMENTS: dict[str, Placement] = {
     # PAR-330: the chosen pile alone may attack / block this turn (RULE 508.1a / 509.1a)
     "only_attack": Placement(verb="attack"),
     "only_block": Placement(verb="block"),
+    # PAR-330 (Raging River): each attacker is labelled with one of the two piles, which alone (and flyers) may block it
+    "block_labels": Placement(verb="block"),
     "cast_free": _p(None, "free", verb="cast"),
     "cast_during_resolution": _p(None, verb="cast", timing="resolution"),
     "cast_free_window": _p(None, "free", verb="cast", timing="window"),
@@ -146,7 +148,7 @@ _HIT = frozenset({
 #: ``chosen_fate`` / ``other_fate``: what happens to a pile (`effects.piles`: ``FATE_*``).
 _FATE = frozenset({
     "destroy", "destroy_no_regen", "sacrifice", "exile", "battlefield", "hand", "graveyard", "tap", "play_free",
-    "only_attack", "only_block",
+    "only_attack", "only_block", "block_labels",
 })
 
 PLACEMENT_KEY_WORDS: dict[str, frozenset[str]] = {

@@ -1154,6 +1154,13 @@ class GameState:
         #: pile this turn"): one key per spell or ability (its stack item id, or its source when resolved off the stack),
         #: so one ability that forms several piles and also guesses counts once. Swept at cleanup; deep-copied with the state.
         self.pile_formation_resolutions_this_turn: set[Any] = set()
+        #: PAR-330 (Camouflage, RULE 509.1a): "This turn, instead of declaring blockers, ..." -- while set, a defending player
+        #: declares block *piles* (`GameEngine.declare_block_piles`) and the ordinary `declare_blockers` is refused.
+        self.pile_blocks_this_turn: bool = False
+        #: PAR-330 (Raging River): ``(attacker id, zone incarnation)`` -> the ``(blocker id, zone incarnation)`` of the
+        #: non-flying creatures that may block it this combat (its chosen pile); a flying blocker is always allowed (the
+        #: card names creatures with flying). An attacker with no entry is unrestricted. Swept with the combat (RULE 511.3).
+        self.attacker_block_limits_this_combat: dict[tuple[int, int], set[tuple[int, int]]] = {}
         #: ``(attacking player id, defending player id, planeswalker subtype)`` — "creatures they control can't attack
         #: Jaces you control this turn" (Jace, Multiverse Architect); swept at cleanup with `no_attack_pairs_this_turn`.
         self.no_attack_planeswalker_subtypes_this_turn: set[tuple[str, str, str]] = set()
@@ -1541,6 +1548,11 @@ class GameState:
             obj for obj in self.battlefield
             if obj.controller_id == player_id and not obj.phased_out
         ]
+
+    def attacker_block_limit_allows(self, attacker, blocker, blocker_has_flying: bool) -> bool:
+        """Raging River: ``blocker`` may block ``attacker`` unless the attacker's chosen pile excludes it."""
+        allowed = self.attacker_block_limits_this_combat.get((attacker.instance_id, attacker.zone_incarnation))
+        return allowed is None or blocker_has_flying or (blocker.instance_id, blocker.zone_incarnation) in allowed
 
     def note_pile_or_guess(self, stack_item, source) -> None:
         """Record that the resolving spell or ability grouped cards into piles or made players guess (The Celestial

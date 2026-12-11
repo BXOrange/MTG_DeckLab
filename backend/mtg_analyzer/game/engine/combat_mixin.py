@@ -112,6 +112,7 @@ class CombatMixin:
         # that hasn't happened yet — reset alongside the per-object flags
         # above (`GameState.declared_blockers_this_combat`'s own docstring).
         self.state.declared_blockers_this_combat.clear()
+        self.state.attacker_block_limits_this_combat.clear()
         self.state.first_strike_step_combatants = None
     def _enforce_attacks_if_able(self) -> None:
         """RULE 508.1a: a creature under an "attacks each combat if able"
@@ -1319,7 +1320,7 @@ class CombatMixin:
         )
     def declare_blockers(
         self, player: Player, assignments: list[Any], *, pay_block_tax: bool = True,
-        cost_choices: tuple[int, ...] = (),
+        cost_choices: tuple[int, ...] = (), by_piles: bool = False,
     ) -> None:
         """Declare ``player``'s creatures as blockers (RULE 509).
 
@@ -1336,6 +1337,13 @@ class CombatMixin:
             raise ValueError("not in the declare-blockers step")
         if player is self.state.active_player:
             raise ValueError("the attacking player does not declare blockers")
+        if self.state.pile_blocks_this_turn and not by_piles:
+            # PAR-330 (Camouflage): "instead of declaring blockers" -- the piles replace the declaration. The empty
+            # declaration is the one answer a client that cannot build piles may give: every pile empty, no block.
+            if assignments:
+                raise ValueError("blockers are declared by piles this turn")
+            self.declare_block_piles(player, [])
+            return
         resolved: list[tuple[GameObject, GameObject]] = []
         for entry in assignments:
             if isinstance(entry, dict):
@@ -1546,6 +1554,61 @@ class CombatMixin:
         # nothing left on the board to mark (`GameState.
         # declared_blockers_this_combat`'s own docstring).
         self.state.declared_blockers_this_combat.add(player.id)
+    def declare_block_piles(self, player: Player, piles: list[list[Any]]) -> None:
+        """PAR-330 (Camouflage), RULE 700.3 / 509.1: "each defending player chooses any number of creatures they control and
+        divides them into a number of piles equal to the number of attacking creatures for whom that player is the defending
+        player ... Assign each pile to a different one of those attacking creatures at random. Each creature in a pile that
+        can block the creature that pile is assigned to does so."
+
+        ``piles`` is a list of lists of creatures (ids or objects), one inner list per pile; fewer piles than attackers
+        leave the rest empty (a pile may be empty), more is refused. A creature may stand in several piles only up to the
+        number of creatures it can block ("may likewise be put into additional piles"). The assignment of piles to
+        attackers is a uniformly random permutation from the seeded RNG; a pile whose creatures cannot legally block its
+        attacker as a group (menace, a block tax that cannot be paid) simply does not block.
+        """
+        if self.state.current_step != "declare_blockers":
+            raise ValueError("not in the declare-blockers step")
+        if not self.state.pile_blocks_this_turn:
+            raise ValueError("blockers are not declared by piles this turn")
+        if player is self.state.active_player or player.id in self.state.declared_blockers_this_combat:
+            raise ValueError("this player does not declare block piles now")
+        attackers = [o for o in self.state.battlefield if o.attacking and self._attacker_attacks_player(o, player)]
+        if len(piles) > len(attackers):
+            raise ValueError(f"at most {len(attackers)} piles")
+        resolved_piles: list[list[GameObject]] = []
+        uses: dict[int, int] = {}
+        for pile in piles:
+            members = []
+            for entry in pile:
+                obj = entry if isinstance(entry, GameObject) else self.state.find_object(entry)
+                if (obj is None or obj.controller_id != player.id or not obj.is_creature
+                        or obj not in self.state.permanents()):
+                    raise ValueError("a pile holds only creatures the defending player controls")
+                if obj in members:
+                    raise ValueError("a creature is in a pile once")
+                uses[obj.instance_id] = uses.get(obj.instance_id, 0) + 1
+                cap = combat.max_blocks_for(obj)
+                if cap is not None and uses[obj.instance_id] > cap:
+                    raise ValueError(f"{obj.name} can block at most {cap} creature(s)")
+                members.append(obj)
+            resolved_piles.append(members)
+        resolved_piles += [[] for _ in range(len(attackers) - len(resolved_piles))]
+        order = list(range(len(attackers)))
+        for i in range(len(order) - 1, 0, -1):  # Fisher-Yates over the seeded, undo-safe RNG
+            j = self.rules.random_int(i + 1)
+            order[i], order[j] = order[j], order[i]
+        self.state.declared_blockers_this_combat.add(player.id)
+        for pile, attacker_index in zip(resolved_piles, order):
+            attacker = attackers[attacker_index]
+            pairs = [(b, attacker) for b in pile if self.can_block(player, b, attacker)]
+            if not pairs:
+                continue
+            try:
+                self.declare_blockers(player, pairs, by_piles=True)
+            except ValueError:
+                continue  # an illegal group (menace, an unpayable tax) makes no block
+        self.state.declared_blockers_this_combat.add(player.id)
+
     def can_block(self, player: Player, blocker: GameObject, attacker: GameObject) -> bool:
         """RULE 509.1a: an untapped creature ``player`` controls may block an
         attacker that is attacking ``player`` (or a planeswalker they control,
@@ -1581,6 +1644,8 @@ class CombatMixin:
             return False
         if not self.state.pile_combat_limit_allows("block", blocker):
             return False  # PAR-330 / RULE 509.1a: only creatures in the chosen pile may block
+        if not self.state.attacker_block_limit_allows(attacker, blocker, combat.has(blocker, "flying")):
+            return False  # PAR-330 (Raging River): only flyers and the attacker's chosen pile may block it
         if getattr(blocker, "temp_cant_block", False):
             # "Target creature can't block this turn" (Falter's whole family)
             # — the blocker-side mirror of `temp_unblockable` above, likewise

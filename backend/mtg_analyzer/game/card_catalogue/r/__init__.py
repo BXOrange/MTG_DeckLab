@@ -111,3 +111,4 @@ from . import radagast_of_rhosgobel  # noqa: F401
 from . import rootwater_shaman  # noqa: F401
 from . import reconnaissance  # noqa: F401
 from . import rankle_master_of_pranks  # noqa: F401
+from . import raging_river  # noqa: F401

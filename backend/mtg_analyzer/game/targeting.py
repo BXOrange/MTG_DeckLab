@@ -508,6 +508,7 @@ class TargetSpec:
                 "Kreatur oder Planeswalker unter deiner Kontrolle",
             "artifact_creature_or_land_you_control": "Artefakt, Kreatur oder Land unter deiner Kontrolle",
             "permanent_you_own": "Permanent, das du besitzt",
+            "nontoken_creature_you_own": "Kreatur (kein Spielstein), die du besitzt",
             "other_creature_you_own": "Andere Kreatur, die du besitzt",
             "non_human_creature_you_own": "Nicht-Mensch-Kreatur, die du besitzt",
             "creature_you_dont_control": "Kreatur, die du nicht kontrollierst",

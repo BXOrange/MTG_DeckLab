@@ -106,6 +106,8 @@ class Bot:
             assignments = self.blocks(view, offers)
             if assignments:
                 return {"type": "declare_blockers", "assignments": assignments}
+        if any(a["type"] == "declare_block_piles" for a in actions):
+            return {"type": "declare_block_piles", "piles": []}  # PAR-330 (Camouflage): every pile empty, no block
         if failed_blocks:
             return {"type": "declare_blockers", "assignments": []}
         if not self.has_priority(view):
@@ -117,7 +119,7 @@ class Bot:
             return {"type": "set_yield", "mode": "turn"}
         if self.wants_own_turn_stops(view):
             return {"type": "set_stops", "own": list(BOT_OWN_STOPS), "opponent": list(ALL_STEPS)}
-        action = self.play(view, [a for a in actions if a["type"] != "declare_blockers"])
+        action = self.play(view, [a for a in actions if a["type"] not in ("declare_blockers", "declare_block_piles")])
         if action is None and self.wants_end_step_yield(view, actions):
             return {"type": "set_yield", "mode": "end_step"}
         return action

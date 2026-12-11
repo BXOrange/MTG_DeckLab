@@ -42,7 +42,9 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 #: library -- the pile is one object set across a source, a library top and a graveyard that no `exile` param or composition node carries).
 #: PAR-330 M5 lowered it 807 -> 806: the one-card `abstract_performance` special was retired for `reveal_split_piles` params (a prebuilt
 #: pile pair and two fates), so the card now composes an existing type.
-EFFECT_TYPE_CEILING = 806
+#: PAR-330 M6 raised it 806 -> 807: `block_by_piles_this_turn` (Camouflage, an alias of `create_continuous_effect` like `player_cant_attack_this_turn`: a
+#: turn-scoped flag that replaces the declare-blockers declaration with block piles; no existing continuous type switches a combat step's procedure).
+EFFECT_TYPE_CEILING = 807
 #: PAR-336 M2 raised the handler-row ceiling 1069 -> 1072: three rows with no existing shape to widen -- `you_and_group_hexproof`
 #: (a player half beside a group grant), `life_lock_and_group_keywords` (two effects in one printed clause) and
 #: `counter_spell_or_ability_targeting` (a stack union narrowed by what the item targets).

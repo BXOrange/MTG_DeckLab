@@ -180,11 +180,13 @@ class TestLegalTargetsAreUnchanged:
     def test_the_golden_covers_exactly_the_kinds_the_golden_was_recorded_for(self, golden) -> None:
         # Two kinds were reachable before but missing from the old `ALLOWED_TARGET_KINDS`; they are decided by frames now.
         # `triggered_ability_you_control` (PAR-336, Strionic Resonator) was added after the golden was recorded; its
-        # offers are checked in `test_par336_stack_copy_counter_grants.py`. `other_creature_you_own` and
+        # offers are checked in `test_par336_stack_copy_counter_grants.py`. `nontoken_creature_you_own` (PAR-330, Become
+        # Anonymous) likewise: its offers are checked in `test_par330_block_piles.py`. `other_creature_you_own` and
         # `aura_or_equipment_you_control` (PAR-336 M7) likewise; the kinds are exercised by the Arwen, Phyrexian Obliterator-era cards' bindings in `test_par336_m7.py`.
         assert {_current_kind(kind) for kind in golden["kinds"]} | {
             "equipment_attached_to_source", "player_or_planeswalker_or_creature_subtype",
-            "triggered_ability_you_control", "other_creature_you_own", "aura_or_equipment_you_control"} == set(tf.every_kind())
+            "triggered_ability_you_control", "other_creature_you_own", "aura_or_equipment_you_control",
+            "nontoken_creature_you_own"} == set(tf.every_kind())
 
     def test_every_kind_offers_something_somewhere_on_the_board(self, recorded_results) -> None:
         """Guards the board against going vacuous: a kind that never offers anything proves nothing."""
