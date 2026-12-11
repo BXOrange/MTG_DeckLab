@@ -1251,6 +1251,7 @@ class TurnLoopMixin:
         self.state.players_cant_attack_this_turn.clear()
         self.state.no_attack_pairs_this_turn.clear()
         self.state.pile_combat_limits_this_turn.clear()
+        self.state.pile_formation_resolutions_this_turn.clear()
         self.state.no_attack_planeswalker_subtypes_this_turn.clear()
         if ended_effects:
             self.recompute_continuous_effects()  # re-derive P/T sans the pumps

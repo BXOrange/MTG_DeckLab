@@ -3224,7 +3224,7 @@ class CreateNamedCardTokenEffect(GameEffect):
 #: `_resolve_extra_counter_amount`'s own ``count_from_context`` key, which
 #: today also only ever carries this one name).
 _TOKEN_COUNT_CONTEXT_ACCUMULATORS: frozenset[str] = frozenset({
-    "objects_exiled_this_way",
+    "objects_exiled_this_way", "cards_put_into_graveyard_this_way",
     # "…create a token for each nontoken creature you controlled that was
     # destroyed this way." (Ceaseless Conflict, PAR-60) — bumped by
     # `DestroyEffect` in the same resolution. Documented simplification:

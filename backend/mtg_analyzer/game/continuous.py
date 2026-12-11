@@ -1291,6 +1291,9 @@ def count_selector(
         return sum(1 for obj in state.permanents()
                    if obj.controller_id == controller_id
                    and (obj.instance_id, obj.zone_incarnation) in visits)
+    if selector == "pile_formations_this_turn":
+        # PAR-330 (The Celestial Toymaker): spells and abilities that grouped cards or permanents into piles this turn.
+        return len(state.pile_formation_resolutions_this_turn)
     if selector == "creatures_in_your_party":
         # RULE 700.8: a party has at most one Cleric, Rogue, Warrior and
         # Wizard. A creature with several of those subtypes can fill only one

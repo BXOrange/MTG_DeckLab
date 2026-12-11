@@ -96,6 +96,7 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     ('reveal_hand', 'whose'): frozenset({'defending_player'}),
     ('reveal_hand_choose_discard', 'destination'): frozenset({'exile', 'library_third', 'library_top'}),
     ('reveal_split_piles', 'divider'): frozenset({'opponent', 'you'}),
+    ('reveal_split_piles', 'fate'): frozenset({'exile_chosen_search_other', 'face_up_pick', 'graveyard_cast_other_rest_hand', 'hand_other_exile', 'pick_one_rest_bottom'}),
     ('reveal_top', 'whose'): frozenset({'defending_player', 'each_player', 'target', 'you'}),
     ('reveal_until', 'hit_destination'): frozenset({'battlefield', 'graveyard', 'library_bottom_random'}),
     ('reveal_until', 'rest_destination'): frozenset({'graveyard', 'library_bottom_order', 'library_bottom_random', 'library_shuffled'}),

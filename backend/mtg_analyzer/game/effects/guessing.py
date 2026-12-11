@@ -51,6 +51,7 @@ class AskPlayerEffect(GameEffect):
         # A note left by an earlier use of this object must never stand in for this resolution's answer.
         self.source.guess_notes.pop(self.note, None)
         source_id = self.source.instance_id
+        context.state.note_pile_or_guess(context.resolving_stack_item, self.source)  # Toymaker's tally: a guess
         if self.player == ASK_CONTROLLER:
             asked = [controller]
         else:

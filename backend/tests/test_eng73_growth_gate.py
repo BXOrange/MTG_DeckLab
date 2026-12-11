@@ -40,7 +40,9 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 #: `chandra_exile_cast_or_burn` (Chandra, Torch of Defiance's +1: exile, offer the cast, burn if uncast; a hand-authored runtime effect).
 #: PAR-330 raised it 806 -> 807: `face_down_pile` (an alias of `exile`: a pile exiled face down, shuffled, then manifested / cloaked / put on top of the
 #: library -- the pile is one object set across a source, a library top and a graveyard that no `exile` param or composition node carries).
-EFFECT_TYPE_CEILING = 807
+#: PAR-330 M5 lowered it 807 -> 806: the one-card `abstract_performance` special was retired for `reveal_split_piles` params (a prebuilt
+#: pile pair and two fates), so the card now composes an existing type.
+EFFECT_TYPE_CEILING = 806
 #: PAR-336 M2 raised the handler-row ceiling 1069 -> 1072: three rows with no existing shape to widen -- `you_and_group_hexproof`
 #: (a player half beside a group grant), `life_lock_and_group_keywords` (two effects in one printed clause) and
 #: `counter_spell_or_ability_targeting` (a stack union narrowed by what the item targets).

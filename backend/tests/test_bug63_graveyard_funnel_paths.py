@@ -13,7 +13,6 @@ from mtg_analyzer.game.effects.attachments_transforms import MadnessToGraveyardE
 from mtg_analyzer.game.effects.library import ReturnRemainingExiledEffect
 from mtg_analyzer.game.effects.life_sacrifice import CurrencyConverterCashOutEffect
 from mtg_analyzer.game.effects.replacements import _first_draw_look_two_replacement
-from mtg_analyzer.game.card_catalogue.a.abstract_performance_runtime import AbstractPerformanceEffect
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.game.events import EventType, GameEvent
 from mtg_analyzer.models.game.game_object import GameObject, Zone
@@ -356,7 +355,10 @@ def test_abstract_performance_pile_under_rest_in_peace_is_exiled():
     for _ in range(PILE_SIZE * 2):
         p1.library.append(_card("Island", "p1", Zone.LIBRARY))
     source = _card("Abstract Performance", "p1", Zone.STACK)
-    AbstractPerformanceEffect(source=source).apply(engine.rules.context)
+    engine.rules._apply_effect_specs([{"type": "reveal_split_piles", "params": {
+        "count": PILE_SIZE, "reveal": False, "piles": 2, "face_down": True,
+        "fate": "graveyard_cast_other_rest_hand"}}], source)
+    engine.resolve_pending_choice("first")  # the opponent puts the face-up pile into the graveyard
     assert not p1.graveyard  # RULE 614.1: the chosen pile went to exile, not the graveyard
 
 

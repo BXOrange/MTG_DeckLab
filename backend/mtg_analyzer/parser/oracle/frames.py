@@ -1173,7 +1173,6 @@ REPLACEMENT_TYPES: frozenset[str] = frozenset((
 FRAMES: dict[str, tuple[str, ...]] = {
     '_request_choose_creature_type_grant': ('then_specs',),
     '_request_choose_player': ('opponents_only', 'then_effects'),
-    'abstract_performance': (),
     'accept_offer': (),
     'action_once_per_turn_marker': (),
     'action_stamp': ('key',),
@@ -2457,7 +2456,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'reveal_opponents_hands': ('all_players',),
     'reveal_random_hand_card': ('selector', 'target', 'target_kind'),
     'reveal_random_hand_card_if_named': ('named_card', 'target', 'target_kind'),
-    'reveal_split_piles': ('all_or_nothing', 'count', 'count_selector', 'divider', 'face_down', 'fate', 'opponent', 'reveal'),
+    'reveal_split_piles': (
+        'all_or_nothing', 'count', 'count_selector', 'divider', 'face_down', 'fate', 'opponent', 'piles', 'reveal',
+        'then_specs',
+    ),
     'reveal_top': ('whose',),
     'reveal_top_hand_lose_life_loop': (),
     'reveal_top_library': (),

@@ -170,3 +170,4 @@ from . import trouble_in_pairs  # noqa: F401
 from . import taunt_from_the_rampart  # noqa: F401
 from . import terastodon  # noqa: F401
 from . import the_skullspore_nexus  # noqa: F401
+from . import the_celestial_toymaker  # noqa: F401

@@ -80,3 +80,4 @@ from . import h_m_s_bounty_unlikely_timeship  # noqa: F401
 from . import holo_engineer  # noqa: F401
 from . import hugh_first_of_many  # noqa: F401
 from . import hammer_of_nazahn  # noqa: F401
+from . import hostile_negotiations  # noqa: F401

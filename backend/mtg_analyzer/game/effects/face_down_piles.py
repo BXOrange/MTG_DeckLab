@@ -96,6 +96,7 @@ class FaceDownPileEffect(GameEffect):
             obj.face_down_exile_viewers_explicit = True
         if not exiled:
             return
+        context.state.note_pile_or_guess(context.resolving_stack_item, self.source)  # Toymaker's tally
         # RULE 701.20: shuffling the pile randomises its order (Fisher-Yates over the seeded, undo-safe RNG).
         for i in range(len(exiled) - 1, 0, -1):
             j = engine.random_int(i + 1)

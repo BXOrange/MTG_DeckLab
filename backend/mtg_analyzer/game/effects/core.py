@@ -233,6 +233,9 @@ class GameContext:
         #: Read by `CreateTokenEffect.extra_counters`' ``count_from_context``
         #: key. Same save/reset/restore idiom in `_apply_effects_partitioned`.
         self.objects_exiled_this_way: int = 0
+        #: PAR-330 (Intrude on the Mind): "...a +1/+1 counter on it for each card put into your graveyard this way" -- set by a
+        #: pile fate that put cards into a graveyard just before a `then_specs` tail runs, read by ``count_from_context``.
+        self.cards_put_into_graveyard_this_way: int = 0
         #: "Remove all charge counters from ~. Add 1 mana of any color for
         #: each charge counter removed this way." (Coalition Relic/Ventifact
         #: Bottle) — `permanents_destroyed_this_way`'s counter sibling

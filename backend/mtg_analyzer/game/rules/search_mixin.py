@@ -248,6 +248,7 @@ class SearchMixin:
                                  draw_if_no_cast_player_id: Optional[str] = None,
                                  max_casts: Optional[int] = None,
                                  sacrifice_unless_cast: bool = False,
+                                 hand_remaining: Optional[list[int]] = None,
                                  if_not_cast_specs: Optional[list[dict]] = None,
                                  source: Optional[GameObject] = None) -> None:
         """RULE 608.2g: offer a cast/play from the specified zone during this resolution. ``repeat`` offers the pool
@@ -292,6 +293,8 @@ class SearchMixin:
             "prior_wildcard": {obj.instance_id: self.state.mana_wildcard_permission.get(obj.instance_id)
                                for obj in cards},
             "bottom_remaining": list(bottom_remaining or []),
+            #: PAR-330 (Abstract Performance): "put the rest into your hand" -- the offered cards still in the zone at the same visit.
+            "hand_remaining": list(hand_remaining or []),
             "bottom_player_id": bottom_player_id,
             "bottom_in_chosen_order": bottom_in_chosen_order,
             "bottom_visits": dict(bottom_visits) if bottom_visits is not None else None,
@@ -377,6 +380,12 @@ class SearchMixin:
                 choice["bottom_remaining"], choice.get("zone", "exile"), choice.get("bottom_visits"),
                 choice.get("bottom_in_chosen_order", False),
             )
+        if not cancelled and not keep_bottom and choice.get("hand_remaining"):
+            for iid in choice["hand_remaining"]:
+                held = self.state.find_object(iid)
+                if (held is not None and held.zone.value in ([choice["zone"]] if isinstance(choice["zone"], str) else choice["zone"])
+                        and choice["zone_incarnations"].get(str(iid), held.zone_incarnation) == held.zone_incarnation):
+                    self.return_to_hand(held)
         if not cancelled:
             if played_id is not None and choice.get("copy_for_player_id"):
                 # RULE 707.10: copy the spell actually cast, after all
@@ -2343,6 +2352,8 @@ class SearchMixin:
                 for obj, dest in zip(chosen, effective_destinations):
                     if dest in ("exile", "exile_face_down"):  # PAR-330: a face-down pile is linked the same way
                         self.state.track_exiled_with(track_source, obj, track_source_incarnation)
+                if "exile_face_down" in effective_destinations:  # a face-down pile (Mangara's Tome): Toymaker's tally
+                    self.state.note_pile_or_guess(self.context.resolving_stack_item, track_source)
 
         if exile_rest:
             # MEC-37 (Doomsday): when ``destination`` is itself one of the

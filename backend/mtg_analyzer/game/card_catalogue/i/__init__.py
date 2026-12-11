@@ -67,3 +67,4 @@ from . import illuminated_folio  # noqa: F401
 
 from . import infernal_denizen  # noqa: F401
 from . import imp_s_mischief  # noqa: F401
+from . import intrude_on_the_mind  # noqa: F401

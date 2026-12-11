@@ -1149,6 +1149,11 @@ class GameState:
         #: with no entry is unrestricted; each entry is one resolution's allowed set and a creature must be in all of them (a creature that enters
         #: later was in no pile). Swept at cleanup (RULE 514.2).
         self.pile_combat_limits_this_turn: dict[tuple[str, str], list[set[tuple[int, int]]]] = {}
+        #: PAR-330 (The Celestial Toymaker): how many spells or abilities grouped cards or permanents into piles this
+        #: turn ("for each spell or ability that caused one or more players to ... group cards or permanents into a
+        #: pile this turn"): one key per spell or ability (its stack item id, or its source when resolved off the stack),
+        #: so one ability that forms several piles and also guesses counts once. Swept at cleanup; deep-copied with the state.
+        self.pile_formation_resolutions_this_turn: set[Any] = set()
         #: ``(attacking player id, defending player id, planeswalker subtype)`` — "creatures they control can't attack
         #: Jaces you control this turn" (Jace, Multiverse Architect); swept at cleanup with `no_attack_pairs_this_turn`.
         self.no_attack_planeswalker_subtypes_this_turn: set[tuple[str, str, str]] = set()
@@ -1536,6 +1541,13 @@ class GameState:
             obj for obj in self.battlefield
             if obj.controller_id == player_id and not obj.phased_out
         ]
+
+    def note_pile_or_guess(self, stack_item, source) -> None:
+        """Record that the resolving spell or ability grouped cards into piles or made players guess (The Celestial
+        Toymaker's tally); the same resolution noted twice is still one."""
+        stack_id = getattr(stack_item, 'stack_id', None)
+        self.pile_formation_resolutions_this_turn.add(
+            ('stack', stack_id) if stack_id is not None else ('source', getattr(source, 'instance_id', None)))
 
     def next_timestamp(self) -> int:
         """A fresh, strictly-increasing RULE 613.7b timestamp.

@@ -1214,7 +1214,6 @@ _SPECIAL_TYPES: dict[str, str] = {
     # Bookkeeping, not a rules action, and no card: records that an ability's action was performed this turn so its
     # "Do this only once each turn." gate (`action_unused_this_turn`) can refuse a second one (PAR-135).
     "action_stamp": "\"Do this only once each turn\" (Ondu Spiritdancer family)",
-    "abstract_performance": "Abstract Performance",
     # Bookkeeping link with no rules action of its own: RULE 607.2a's exiled-with link handed to a created token
     # (Mechtitan Core). (ENG-75: the crewed event moved behind Kotori's catalogue module, `time_counters` and the
     # event/continuation tails became aliases, `trained_event` was retired.)
