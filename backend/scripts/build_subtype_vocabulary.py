@@ -50,7 +50,8 @@ def collect_subtypes(db_path: Path) -> list[str]:
                 if multi in words:
                     found.add(multi)
                     words = words.replace(multi, " ")
-            found.update(w for w in words.split() if w.isalpha())
+            # RULE 205.3i: "urza's" is a land type, so an apostrophe may sit inside a subtype word.
+            found.update(w for w in words.split() if w.replace("'", "").isalpha())
     return sorted(found)
 
 

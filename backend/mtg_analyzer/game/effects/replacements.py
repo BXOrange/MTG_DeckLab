@@ -502,7 +502,9 @@ def _damage_source_scope_ok(
     if source_filter:
         from ..combat import matches_object_filter
         dealer = context.state.find_object(dealer_id)
-        if dealer is None or not matches_object_filter(dealer, source_filter, state=context.state):
+        # ``reference`` is the replacement's own host, so a dealer filter may read the host's ETB choice
+        # (``subtype_from_source``: "sources you control of the chosen type", RULE 601.2b / 614.1).
+        if dealer is None or not matches_object_filter(dealer, source_filter, reference=source, state=context.state):
             return False
     # RULE 609.7a: "a spell" / "an instant or sorcery source" -- a resolving instant or sorcery is the dealer.
     if params.get("is_spell") and not event.get("source_is_instant_or_sorcery"):

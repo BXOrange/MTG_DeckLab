@@ -85,6 +85,9 @@ _DAMAGE_OTHER_SELECTORS: frozenset[str] = frozenset({
     # RULE 608.2d / 109.5: the player the body runs as -- the chooser of an "unless <player> has ~ deal N damage to
     # them" punisher (`OptionalEffect` with ``acting="chooser"`` stamps `GameContext.acting_player_id`).
     "acting_player",
+    # RULE 120.3 / 603.7c: "whenever equipped creature deals combat damage to a player, ~ deals damage to **that player**"
+    # (Sword of War and Peace): the player the DAMAGE event hit (``target_id``), as `mill` / `gain_life` already name it.
+    "event_damaged_player",
 })
 
 
@@ -913,6 +916,11 @@ class DealDamageEffect(GameEffect):
                 player = _combat_defending_player(context)
             else:
                 player = _event_player(context, key="player_id") or _event_player(context, key="attacking_player_id")
+            if player is not None:
+                context.deal_damage(player, amount, self.source)
+            return
+        if self.selector == "event_damaged_player":
+            player = _event_player(context, key="target_id")
             if player is not None:
                 context.deal_damage(player, amount, self.source)
             return

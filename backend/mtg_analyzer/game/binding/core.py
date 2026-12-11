@@ -3046,6 +3046,15 @@ def _trigger_condition(
             return is_yours if rel == "you" else not is_yours
 
         predicates.append(_phase_relation_ok)
+    elif phase_relation == "event_player":
+        # RULE 500.1 "…during their turn" (The Council of Four): the player the event is about (the drawer / the caster)
+        # is the active player, read live off the event's ``player_id``.
+        def _phase_relation_event_player_ok(event: Any, context: Any) -> bool:
+            state = getattr(context, "state", None)
+            active = getattr(state, "active_player", None) if state is not None else None
+            return active is not None and event.get("player_id") == active.id
+
+        predicates.append(_phase_relation_event_player_ok)
     elif phase_relation == "enchanted_player":
         # "At the beginning of enchanted opponent's end step" (Tenuous Truce): the Aura is attached to a
         # *player* (``attached_to`` holds the player id), whose turn it must be.

@@ -132,3 +132,4 @@ from . import morophon_the_boundless  # noqa: F401
 from . import mechanized_production  # noqa: F401
 from . import marvin_murderous_mimic  # noqa: F401
 from . import mangara_s_tome  # noqa: F401
+from . import mutational_advantage  # noqa: F401

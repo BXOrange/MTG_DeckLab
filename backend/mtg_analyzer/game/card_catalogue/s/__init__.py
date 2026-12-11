@@ -256,3 +256,6 @@ from . import stubborn_denial  # noqa: F401
 from . import sephiroth_one_winged_angel  # noqa: F401
 from . import summon_fenrir  # noqa: F401
 from . import sting_the_glinting_dagger  # noqa: F401
+from . import settle_the_wreckage  # noqa: F401
+from . import sword_of_war_and_peace  # noqa: F401
+from . import sword_of_wealth_and_power  # noqa: F401

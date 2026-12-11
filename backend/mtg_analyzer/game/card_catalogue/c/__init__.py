@@ -189,3 +189,5 @@ from . import cultivator_colossus  # noqa: F401
 from . import codsworth_handy_helper  # noqa: F401
 from . import caduceus_staff_of_hermes  # noqa: F401
 from . import camouflage  # noqa: F401
+from . import chthonian_nightmare  # noqa: F401
+from . import collective_inferno  # noqa: F401
