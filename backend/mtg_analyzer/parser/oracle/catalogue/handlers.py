@@ -44,7 +44,7 @@ from .effect_rows import pump_stats
 from .effect_rows import pump_keywords
 from .effect_rows import ability_loss
 from .effect_rows import becomes
-from .effect_rows import assimilate, combat_rules, dig_each_opponent, keyword_actions, library_owner_moves, reveal_until_other, revealed_piles, separated_piles
+from .effect_rows import assimilate, combat_rules, dig_each_opponent, keyword_actions, face_down_piles, library_owner_moves, reveal_until_other, revealed_piles, separated_piles
 from .effect_rows import tokens_animate_misc
 from .effect_rows import party
 from .effect_rows import end_of_combat
@@ -257,6 +257,7 @@ HANDLERS: list[EffectHandler] = [
     *reveal_until_other.ROWS,  # PAR-292: RULE 701.20, another player's library dug until a hit
     *library_owner_moves.ROWS,  # PAR-292 M27: RULE 400.3, the source and others into their owners' libraries
     *revealed_piles.ROWS,  # PAR-292 M21: RULE 700.3, the top of a library divided into two piles
+    *face_down_piles.ROWS,  # PAR-330: RULE 406.3, a pile exiled face down, shuffled, manifested or put back on top
     *separated_piles.ROWS,  # PAR-292 M22: RULE 700.3, objects in a public zone divided into two piles
     *tokens_animate_misc.ROWS,
     *party.ROWS,

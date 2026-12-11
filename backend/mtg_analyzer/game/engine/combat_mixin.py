@@ -1092,6 +1092,7 @@ class CombatMixin:
         """
         return (
             player.id not in self.state.players_cant_attack_this_turn
+            and self.state.pile_combat_limit_allows("attack", obj)  # PAR-330: only the chosen pile may attack
             and obj.controller_id == player.id
             and obj.is_creature
             and obj in self.state.permanents()  # RULE 702.26c: excludes a phased-out creature
@@ -1578,6 +1579,8 @@ class CombatMixin:
         if any(getattr(effect, "prohibits_block", lambda obj: False)(blocker)
                for effect in active_statics(self.state)):
             return False
+        if not self.state.pile_combat_limit_allows("block", blocker):
+            return False  # PAR-330 / RULE 509.1a: only creatures in the chosen pile may block
         if getattr(blocker, "temp_cant_block", False):
             # "Target creature can't block this turn" (Falter's whole family)
             # — the blocker-side mirror of `temp_unblockable` above, likewise

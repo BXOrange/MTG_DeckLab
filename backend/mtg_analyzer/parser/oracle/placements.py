@@ -48,7 +48,7 @@ MODIFIERS: frozenset[str] = frozenset({
     "treasure_each",     # RULE 111: a Treasure token is created for each card that arrives
 })
 #: Verb-like fates: an action the engine performs on the object rather than a zone it is put into.
-VERBS: frozenset[str] = frozenset({"destroy", "destroy_no_regen", "sacrifice", "tap", "discard", "cast", "play"})
+VERBS: frozenset[str] = frozenset({"destroy", "destroy_no_regen", "sacrifice", "tap", "discard", "cast", "play", "attack", "block"})
 #: When a cast or play happens: ``resolution`` (RULE 608.2g, during the resolution of the instruction that offers it) or
 #: ``window`` (the card stays exiled under a permission for the rest of the turn or until cast).
 TIMINGS: frozenset[str] = frozenset({"resolution", "window"})
@@ -110,6 +110,9 @@ PLACEMENTS: dict[str, Placement] = {
     "destroy_no_regen": Placement(verb="destroy_no_regen"),
     "sacrifice": Placement(verb="sacrifice"),
     "tap": Placement(verb="tap"),
+    # PAR-330: the chosen pile alone may attack / block this turn (RULE 508.1a / 509.1a)
+    "only_attack": Placement(verb="attack"),
+    "only_block": Placement(verb="block"),
     "cast_free": _p(None, "free", verb="cast"),
     "cast_during_resolution": _p(None, verb="cast", timing="resolution"),
     "cast_free_window": _p(None, "free", verb="cast", timing="window"),
@@ -143,6 +146,7 @@ _HIT = frozenset({
 #: ``chosen_fate`` / ``other_fate``: what happens to a pile (`effects.piles`: ``FATE_*``).
 _FATE = frozenset({
     "destroy", "destroy_no_regen", "sacrifice", "exile", "battlefield", "hand", "graveyard", "tap", "play_free",
+    "only_attack", "only_block",
 })
 
 PLACEMENT_KEY_WORDS: dict[str, frozenset[str]] = {

@@ -506,6 +506,7 @@ _INSTRUCTION_TYPES: dict[str, str] = {
 #: of turn" grant is one operation with a different keyword operand.
 _ALIAS_TYPES: dict[str, str] = {
     # ENG-75: the effect types ENG-73 left pinned under `game/effects/` as "specials" are one instruction each.
+    "face_down_pile": "exile",  # PAR-330, RULE 406.3: a face-down pile exiled, shuffled, then manifested / cloaked / put on top
     "connived_event": "connive",  # RULE 701.50f: the completion half, queued as the discard's `then_specs` tail
     "become_aura": "create_continuous_effect",  # RULE 303.4f: grants the Aura's Enchant ability beside the subtype change
     "dies_return_as_enchantment": "move_object",  # RULE 400.7: graveyard -> battlefield, as an enchantment

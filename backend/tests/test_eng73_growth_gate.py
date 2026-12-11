@@ -38,14 +38,19 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 #: PAR-336 M3 raised it 804 -> 806: `each_player_chooses_type_return_all` (Patriarch's Bidding: each player names a creature type, then
 #: every player returns all creature cards of any type named this way -- a two-phase APNAP choice no existing return type carries) and
 #: `chandra_exile_cast_or_burn` (Chandra, Torch of Defiance's +1: exile, offer the cast, burn if uncast; a hand-authored runtime effect).
-EFFECT_TYPE_CEILING = 806
+#: PAR-330 raised it 806 -> 807: `face_down_pile` (an alias of `exile`: a pile exiled face down, shuffled, then manifested / cloaked / put on top of the
+#: library -- the pile is one object set across a source, a library top and a graveyard that no `exile` param or composition node carries).
+EFFECT_TYPE_CEILING = 807
 #: PAR-336 M2 raised the handler-row ceiling 1069 -> 1072: three rows with no existing shape to widen -- `you_and_group_hexproof`
 #: (a player half beside a group grant), `life_lock_and_group_keywords` (two effects in one printed clause) and
 #: `counter_spell_or_ability_targeting` (a stack union narrowed by what the item targets).
 #: PAR-336 M6 raised it 1072 -> 1075: `pump_gains_then_gets` (keyword-first pump order; the `pump` row cannot repeat its group names),
 #: `each_opponent_loses_life_they_lost` (a per-opponent measured loss) and `draw_half_x` (half of the announced X, rounded down).
-HANDLER_ROW_CEILING = 1075
-PARAM_KEY_CEILING = 780
+#: PAR-330 raised it 1075 -> 1081: three `face_down_pile` rows (graveyard / source-and-top manifest, source-and-top put back) and three
+#: `separate_piles` rows (Whims of the Fates' three random piles, Stand or Fall's blockers, Fight or Flight's attackers).
+HANDLER_ROW_CEILING = 1081
+#: PAR-330 raised it 780 -> 782: `piles` (the number of piles a `separate_piles` builds) and `from_zone` (an existing declared `source_zone` key that no MODELED effect emitted before; the three `face_down_pile` cards).
+PARAM_KEY_CEILING = 782
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
 #: History entries up to and including this version predate the count suffix and are not rewritten.

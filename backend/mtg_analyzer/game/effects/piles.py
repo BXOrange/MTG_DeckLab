@@ -30,6 +30,8 @@ POOL_OBJECTS = 'objects'
 #: Who separates / chooses over a pool of objects (RULE 101.4): the controller, the player the objects belong to, or an
 #: opponent of that player (the owner picks when several, "one of their opponents of their choice").
 ROLE_YOU, ROLE_OWNER, ROLE_OPPONENT = 'you', 'owner', 'opponent'
+#: ``SeparatePilesEffect.piles`` with ``at_random``: three piles, the third being whatever the first two leave.
+THREE_PILES = 3
 #: What a pile becomes. The chosen pile's fate is applied first, then the other's (the printed order of every card).
 FATE_DESTROY, FATE_DESTROY_NO_REGEN = 'destroy', 'destroy_no_regen'
 FATE_SACRIFICE, FATE_EXILE, FATE_BATTLEFIELD = 'sacrifice', 'exile', 'battlefield'
@@ -42,17 +44,26 @@ FATE_PICK_ONE_REST_BOTTOM = 'pick_one_rest_bottom'
 #: its mana cost" -- the chosen pile's cards stay exiled and are offered to the controller during this resolution (RULE
 #: 608.2g, 118.9); the other pile stays exiled.
 FATE_PLAY_FREE = 'play_free'
+#: PAR-330 (Stand or Fall, Fight or Flight): "only creatures in the chosen pile can block / attack this turn". The fate
+#: allows the pile's own members (RULE 509.1a / 508.1a restriction) and every other creature of that controller, and any
+#: that enters later, is barred for the rest of the turn (a creature that was in no pile is in no chosen pile).
+FATE_ONLY_ATTACK, FATE_ONLY_BLOCK = 'only_attack', 'only_block'
+#: Fate -> the `GameState.pile_combat_limits_this_turn` kind it stamps.
+_COMBAT_LIMIT_KINDS = {FATE_ONLY_ATTACK: 'attack', FATE_ONLY_BLOCK: 'block'}
 #: Fate -> the German clause the chooser's prompt names ("Wähle den Stapel, der ...").
 _FATE_PROMPTS = {
     FATE_DESTROY: 'zerstört wird', FATE_DESTROY_NO_REGEN: 'zerstört wird (keine Regeneration)',
     FATE_SACRIFICE: 'geopfert wird', FATE_EXILE: 'ins Exil kommt', FATE_BATTLEFIELD: 'aufs Schlachtfeld kommt',
     FATE_HAND: 'auf die Hand kommt', FATE_GRAVEYARD: 'in den Friedhof kommt', FATE_TAP: 'getappt wird',
     FATE_PLAY_FREE: 'gespielt bzw. kostenlos gewirkt werden darf',
+    FATE_ONLY_ATTACK: 'allein angreifen darf', FATE_ONLY_BLOCK: 'allein blocken darf',
 }
 #: Which objects a pool holds, and whose.
 SET_CREATURES, SET_PERMANENTS, SET_NONTOKEN_LANDS = 'creatures', 'permanents', 'nontoken_lands'
 SET_GRAVEYARD_CREATURES, SET_EXILED_THIS_WAY = 'graveyard_creature_cards', 'exiled_this_way'
 OWNERS_TARGET_PLAYER, OWNERS_EACH_OPPONENT, OWNERS_EACH_PLAYER, OWNERS_YOU = 'target_player', 'each_opponent', 'each_player', 'you'
+#: PAR-330 (Fight or Flight): the player whose turn it is.
+OWNERS_ACTIVE_PLAYER = 'active_player'
 
 
 def _cards(rules, choice):
@@ -77,14 +88,25 @@ def _begin(rules, choice, opponent_id):
     _split(rules, {**choice, 'chooser_id': chooser_id}, divider_id)
 
 
+def _taken_ids(choice):
+    """The objects already placed in a pile of this separation (the first and, for three piles, the second)."""
+    return {*choice.get('first_ids', []), *choice.get('second_ids', [])}
+
+
 def _split(rules, choice, divider_id):
     cards = _cards(rules, choice)
-    first = set(choice.get('first_ids', []))
+    taken = _taken_ids(choice)
+    second_stage = choice.get('stage') == _SECOND
     options = [{'id': str(o.instance_id), 'instance_id': o.instance_id,
-                'label': o.name, 'name': o.name} for o in cards if o.instance_id not in first]
-    options.append({'id': 'decline', 'label': 'Ersten Stapel abschließen'})
-    prompt = ('Wähle die Karten für den offenen Stapel (der Rest bildet den verdeckten)' if choice.get('face_down')
-              else 'Wähle die Karten für den ersten Stapel (der Rest bildet den zweiten)')
+                'label': o.name, 'name': o.name} for o in cards if o.instance_id not in taken]
+    options.append({'id': 'decline', 'label': 'Zweiten Stapel abschließen' if second_stage else 'Ersten Stapel abschließen'})
+    if second_stage:
+        prompt = 'Wähle die Karten für den zweiten Stapel (der Rest bildet den dritten)'
+    elif choice.get('pile_count') == THREE_PILES:
+        prompt = 'Wähle die Karten für den ersten Stapel (danach folgt der zweite, der Rest bildet den dritten)'
+    else:
+        prompt = ('Wähle die Karten für den offenen Stapel (der Rest bildet den verdeckten)' if choice.get('face_down')
+                  else 'Wähle die Karten für den ersten Stapel (der Rest bildet den zweiten)')
     rules.open_choice({**choice, 'kind': 'split_revealed_piles', 'player_id': divider_id,
                        'optional': True, 'options': options, 'prompt': prompt})
 
@@ -190,17 +212,44 @@ def _resume_divider(rules, choice, answer):
     _begin(rules, choice, answer)
 
 
+def _separated(rules, choice):
+    """The pile boundaries are fixed: pick the pile (``random`` chooser) or ask the chooser (RULE 101.4)."""
+    if choice.get('at_random'):  # RULE 706: nobody chooses, the pile is picked at random (Whims of the Fates)
+        _pick_random_pile(rules, choice)
+    else:
+        _choose_pile(rules, choice)
+
+
+def _pick_random_pile(rules, choice):
+    """RULE 706 / 700.3: one of the separated piles is chosen at random; the others are the rest (Whims of the Fates)."""
+    cards = _cards(rules, choice)
+    first, second = set(choice['first_ids']), set(choice.get('second_ids', []))
+    piles = [[o for o in cards if o.instance_id in first], [o for o in cards if o.instance_id in second],
+             [o for o in cards if o.instance_id not in first | second]]
+    picked = rules.random_int(len(piles))
+    chosen = piles[picked]
+    others = [o for i, pile in enumerate(piles) if i != picked for o in pile]
+    _pool_done(rules, choice, [o.instance_id for o in chosen], [o.instance_id for o in others])
+
+
 @continuations.choice('split_revealed_piles', answer=continuations.ANSWER_INT, rule='608.2d')
 def _resume_split(rules, choice, answer):
+    three = choice.get('pile_count') == THREE_PILES
     if answer is None:
-        _choose_pile(rules, choice)
+        if three and choice.get('stage') != _SECOND:
+            # the first pile is closed: the same separator now builds the second (RULE 700.3, three piles)
+            _split(rules, {**choice, 'stage': _SECOND}, choice['player_id'])
+        else:
+            _separated(rules, choice)
         return
     if answer not in {o.get('instance_id') for o in choice['options'] if 'instance_id' in o}:
         rules.open_choice(choice)
         raise ValueError('Choose a revealed card')
-    updated = {**choice, 'first_ids': [*choice['first_ids'], answer]}
-    if len(updated['first_ids']) == len(_cards(rules, updated)):
-        _choose_pile(rules, updated)
+    key = 'second_ids' if choice.get('stage') == _SECOND else 'first_ids'
+    updated = {**choice, key: [*choice.get(key, []), answer]}
+    taken = _taken_ids(updated)
+    if len(taken) == len(_cards(rules, updated)):
+        _separated(rules, updated)
     else:
         _split(rules, updated, choice['player_id'])
 
@@ -270,6 +319,9 @@ def _apply_fate(rules, objects, fate, choice):
         for obj in objects:
             if obj.zone == Zone.BATTLEFIELD:
                 obj.tapped = True
+    elif fate in _COMBAT_LIMIT_KINDS:
+        for obj in objects:
+            rules.state.allow_in_pile_combat_limit(_COMBAT_LIMIT_KINDS[fate], obj, choice['limits'][fate][obj.controller_id])
     # FATE_PLAY_FREE moves nothing: `_finish` offers the pile once every fate is through.
 
 
@@ -296,7 +348,7 @@ def _start_pool(rules, choice):
         return
     pool = queue.pop(0)
     choice = {**choice, 'queue': queue, 'owner_id': pool['owner_id'], 'card_ids': pool['card_ids'],
-              'first_ids': [], 'opponent_id': None}
+              'first_ids': [], 'second_ids': [], 'stage': _FIRST, 'opponent_id': None}
     if ROLE_OPPONENT not in (choice['separator'], choice['chooser']):
         _seat(rules, choice)
         return
@@ -349,8 +401,10 @@ class SeparatePilesEffect(GameEffect):
     """
 
     def __init__(self, set=SET_CREATURES, owners=OWNERS_YOU, separator=ROLE_YOU, chooser=ROLE_OWNER,
-                 chosen_fate=FATE_DESTROY, other_fate=None, source=None):
+                 chosen_fate=FATE_DESTROY, other_fate=None, piles=2, at_random=False, source=None):
         super().__init__(source)
+        self.at_random = bool(at_random)
+        self.piles = int(piles)
         self.set = set
         self.owners = owners
         self.separator = separator
@@ -369,16 +423,28 @@ class SeparatePilesEffect(GameEffect):
             return [p for p in state.living_players_apnap() if p.id != controller.id]
         if self.owners == OWNERS_EACH_PLAYER:
             return state.living_players_apnap()
+        if self.owners == OWNERS_ACTIVE_PLAYER:
+            active = state.active_player
+            return [active] if active is not None and not active.has_lost else []
         return [controller]
 
     def apply(self, context, targets=None):
         controller = _controller_of(self.source, context)
+        owners = self._owners(context, controller, targets)
         queue = [{'owner_id': owner.id,
                   'card_ids': [o.instance_id for o in _object_pool(context, controller, owner, self.set)]}
-                 for owner in self._owners(context, controller, targets)]
+                 for owner in owners]
+        limits = {}
+        for fate in (self.chosen_fate, self.other_fate):
+            if fate in _COMBAT_LIMIT_KINDS:
+                # RULE 508.1a / 509.1a: the bar covers every creature of an owner, also one with no creature to separate.
+                # Each resolution opens its own allowed set; a creature must be in every set opened this turn.
+                limits[fate] = {owner.id: context.state.open_pile_combat_limit(_COMBAT_LIMIT_KINDS[fate], owner.id)
+                                for owner in owners}
         choice = {'pool': POOL_OBJECTS, 'controller_id': controller.id, 'queue': queue,
                   'source_id': getattr(self.source, 'instance_id', None), 'divider': None,
                   'separator': self.separator, 'chooser': self.chooser, 'chosen_fate': self.chosen_fate,
+                  'pile_count': self.piles, 'at_random': self.at_random, 'limits': limits,
                   'other_fate': self.other_fate, 'chosen_ids': [], 'other_ids': [], 'face_down': False}
         _start_pool(context.engine, choice)
 
@@ -389,4 +455,5 @@ EffectRegistry.register('reveal_split_piles', lambda p: RevealSplitPilesEffect(
     fate=p.get('fate')))
 EffectRegistry.register('separate_piles', lambda p: SeparatePilesEffect(
     set=p.get('set', SET_CREATURES), owners=p.get('owners', OWNERS_YOU), separator=p.get('separator', ROLE_YOU),
-    chooser=p.get('chooser', ROLE_OWNER), chosen_fate=p.get('chosen_fate', FATE_DESTROY), other_fate=p.get('other_fate')))
+    chooser=p.get('chooser', ROLE_OWNER), chosen_fate=p.get('chosen_fate', FATE_DESTROY), other_fate=p.get('other_fate'),
+    piles=p.get('piles', 2), at_random=p.get('at_random', False)))

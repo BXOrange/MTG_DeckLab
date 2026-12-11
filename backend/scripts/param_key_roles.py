@@ -54,7 +54,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         rest_destination rest_to_bottom return_to_battlefield
     """.split()),
     "amount": frozenset("""
-        activations amount amount_from_context amount_from_defending_player_hand_size
+        activations piles amount amount_from_context amount_from_defending_player_hand_size
         amount_from_noncreature_spells_cast_this_turn amount_from_spells_cast_this_turn amount_from_subject
         amount_from_target_mana_value amount_from_trigger_event amount_if_bargained amount_if_cast_from_exile
         amount_if_full_party amount_if_kicked amount_if_mana_color_spent amount_if_raid amount_if_source_subtype

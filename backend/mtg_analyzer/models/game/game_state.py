@@ -1144,6 +1144,11 @@ class GameState:
         #: cleanup (RULE 514.2).
         self.players_cant_attack_this_turn: set[str] = set()
         self.no_attack_pairs_this_turn: set[tuple[str, str]] = set()
+        #: PAR-330 (Stand or Fall, Fight or Flight): ``(kind, controller id)`` -> the ``(instance id, zone incarnation)`` of
+        #: the creatures that may still attack / block this turn because they were in a pile chosen for it. A controller
+        #: with no entry is unrestricted; each entry is one resolution's allowed set and a creature must be in all of them (a creature that enters
+        #: later was in no pile). Swept at cleanup (RULE 514.2).
+        self.pile_combat_limits_this_turn: dict[tuple[str, str], list[set[tuple[int, int]]]] = {}
         #: ``(attacking player id, defending player id, planeswalker subtype)`` — "creatures they control can't attack
         #: Jaces you control this turn" (Jace, Multiverse Architect); swept at cleanup with `no_attack_pairs_this_turn`.
         self.no_attack_planeswalker_subtypes_this_turn: set[tuple[str, str, str]] = set()
@@ -1488,6 +1493,23 @@ class GameState:
 
     def living_players(self) -> list[Player]:
         return [p for p in self.players if not p.has_lost]
+
+    def open_pile_combat_limit(self, kind: str, controller_id: str) -> int:
+        """Start one pile-based bar on ``controller_id``'s creatures (PAR-330): none may ``kind`` ('attack' / 'block')
+        until `allow_in_pile_combat_limit` lists them. Every resolution opens its own allowed set (returned index)."""
+        sets = self.pile_combat_limits_this_turn.setdefault((kind, controller_id), [])
+        sets.append(set())
+        return len(sets) - 1
+
+    def allow_in_pile_combat_limit(self, kind: str, obj: GameObject, index: int) -> None:
+        """RULE 400.7: the creature as this zone visit may ``kind`` under limit ``index``; a later visit stays barred."""
+        self.pile_combat_limits_this_turn[(kind, obj.controller_id)][index].add((obj.instance_id, obj.zone_incarnation))
+
+    def pile_combat_limit_allows(self, kind: str, obj: GameObject) -> bool:
+        """Whether no pile-based bar stops ``obj`` from ``kind``. RULE 508.1a / 509.1a: every restriction applies, so the
+        creature must be in the allowed set of every limit opened this turn."""
+        key = (obj.instance_id, obj.zone_incarnation)
+        return all(key in allowed for allowed in self.pile_combat_limits_this_turn.get((kind, obj.controller_id), ()))
 
     def living_players_apnap(self) -> list[Player]:
         """Living seats in order starting with the active player (RULE 101.4)."""

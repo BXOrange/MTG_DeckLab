@@ -320,7 +320,7 @@ PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
     }),
     "holder": frozenset({"subject", "you_control"}),
     "owner": frozenset({"not_you", "you"}),
-    "owners": frozenset({"each_opponent", "each_player", "target_player", "you"}),
+    "owners": frozenset({"active_player", "each_opponent", "each_player", "target_player", "you"}),
     # payer: `PayCostThenEffect` and the keyword-cost reduction scan (`you` / `opponents` / `any`)
     "payer": frozenset({
         "any", "attached_permanent", "controller", "defending_player", "event_controller", "event_player",

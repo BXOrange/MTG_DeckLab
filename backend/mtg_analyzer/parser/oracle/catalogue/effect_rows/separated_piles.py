@@ -68,6 +68,25 @@ _EXILE_TOP_THEN_PLAY_PILE_RE = compile_clause(
 )
 
 
+#: PAR-330: the combat piles. Stand or Fall (on your turn: each defending player's creatures, that player picks the pile that
+#: may block) and Fight or Flight (on an opponent's turn: that player's creatures, that player picks the pile that may attack).
+_STAND_OR_FALL_RE = compile_clause(
+    rf"for each defending player, separate all creatures that player controls into {_TWO_PILES} and that player chooses (?:1|one)\.\s*"
+    r"only creatures in the chosen piles can block this turn"
+)
+_FIGHT_OR_FLIGHT_RE = compile_clause(
+    rf"separate all creatures that player controls into {_TWO_PILES}\.\s*"
+    r"only creatures in the pile of their choice can attack this turn"
+)
+
+
+#: PAR-330 (Whims of the Fates): three piles per player, one picked at random and sacrificed.
+_WHIMS_RE = compile_clause(
+    r"starting with you, each player separates all permanents they control into (?:3|three) piles\.\s*"
+    r"then each player chooses (?:1|one) of their piles at random and sacrifices those permanents"
+)
+
+
 def _piles(**params) -> list[EffectSpec]:
     return [EffectSpec("separate_piles", params)]
 
@@ -125,6 +144,18 @@ def _exile_top_play_pile(m: re.Match[str]) -> Optional[list[EffectSpec]]:
                             chosen_fate="play_free")
 
 
+def _whims(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    return _piles(set="permanents", owners="each_player", separator="owner", chooser="owner", chosen_fate="sacrifice", piles=3, at_random=True)
+
+
+def _stand_or_fall(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    return _piles(set="creatures", owners="each_opponent", separator="you", chooser="owner", chosen_fate="only_block")
+
+
+def _fight_or_flight(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    return _piles(set="creatures", owners="active_player", separator="you", chooser="owner", chosen_fate="only_attack")
+
+
 ROWS: list[EffectHandler] = [
     EffectHandler("piles_separate_target_players_objects", _TARGET_PLAYER_RE, _target_player),
     EffectHandler("piles_each_opponent_separates_creatures", _EACH_OPPONENT_RE, _each_opponent),
@@ -133,4 +164,7 @@ ROWS: list[EffectHandler] = [
     EffectHandler("piles_exile_graveyard_cards_opponent_separates", _EXILE_THEN_OPPONENT_SEPARATES_RE, _boneyard_parley),
     EffectHandler("piles_exile_own_graveyard_cards_separate", _EXILE_THEN_YOU_SEPARATE_RE, _split_the_spoils),
     EffectHandler("piles_exile_top_play_chosen_pile", _EXILE_TOP_THEN_PLAY_PILE_RE, _exile_top_play_pile),
+    EffectHandler("piles_each_player_three_piles_random_sacrificed", _WHIMS_RE, _whims),
+    EffectHandler("piles_each_defending_player_chooses_blockers", _STAND_OR_FALL_RE, _stand_or_fall),
+    EffectHandler("piles_active_players_creatures_choose_attackers", _FIGHT_OR_FLIGHT_RE, _fight_or_flight),
 ]

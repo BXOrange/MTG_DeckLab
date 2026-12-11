@@ -32,9 +32,9 @@ def _probe(text, type_line="Sorcery"):
     # the pile fate must be a modeled one
     "Separate all creatures target player controls into two piles. Put all creatures in the pile of that player's choice "
     "on top of their library.",
-    # three piles, a random pile (Whims of the Fates) is another mechanism
+    # three piles are modeled only with a random chooser (Whims of the Fates, PAR-330)
     "Starting with you, each player separates all permanents they control into three piles. "
-    "Then each player chooses one of their piles at random and sacrifices those permanents.",
+    "Then each player chooses one of their piles and sacrifices those permanents.",
     # the no-regeneration rider only qualifies a destruction, not a sacrifice
     "Separate all creatures target player controls into two piles. That player sacrifices all creatures in the pile of "
     "their choice. They can't be regenerated.",
