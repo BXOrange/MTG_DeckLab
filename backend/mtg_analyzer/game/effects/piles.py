@@ -40,6 +40,9 @@ FATE_HAND, FATE_GRAVEYARD, FATE_TAP = 'hand', 'graveyard', 'tap'
 #: hand and every other revealed card goes to the bottom of the library in any order, in place of the plain "chosen pile to
 #: hand, the other to the graveyard" (Fact or Fiction).
 FATE_PICK_ONE_REST_BOTTOM = 'pick_one_rest_bottom'
+#: PAR-330 (Phyrexian Portal): the chosen pile is exiled (face up: the card says no "face down"), the controller must take one card from
+#: the other pile (the search names no quality, so RULE 701.19b's fail-to-find does not apply), puts it into their hand and the rest of that pile is shuffled into the library.
+FATE_EXILE_CHOSEN_SEARCH_OTHER = 'exile_chosen_search_other'
 #: PAR-292 M23 (Brilliant Ultimatum): "you may play lands and cast spells from one of those piles ... without paying
 #: its mana cost" -- the chosen pile's cards stay exiled and are offered to the controller during this resolution (RULE
 #: 608.2g, 118.9); the other pile stays exiled.
@@ -113,6 +116,8 @@ def _split(rules, choice, divider_id):
 
 def _take_prompt(choice):
     if choice.get('pool') != POOL_OBJECTS:
+        if choice.get('fate') == FATE_EXILE_CHOSEN_SEARCH_OTHER:
+            return 'Wähle den Stapel, der ins Exil kommt; im anderen suchst du eine Karte'
         if choice.get('fate') == FATE_PICK_ONE_REST_BOTTOM:
             return 'Wähle den Stapel, aus dem eine Karte auf die Hand kommt; alle anderen Karten kommen nach unten'
         return 'Wähle den Stapel für die Hand; der andere kommt in den Friedhof'
@@ -128,6 +133,8 @@ def _choose_pile(rules, choice):
         members = [o for o in cards if (o.instance_id in first) == (pile == _FIRST)]
         if not members:
             return 'Leerer Stapel'
+        if choice.get('fate') == FATE_EXILE_CHOSEN_SEARCH_OTHER:
+            return f'Verdeckter Stapel ({len(members)})'  # RULE 406.3: both piles are face down, only the sizes are known
         if face_down and pile == _SECOND:
             # RULE 700.3 / 406.3: a face-down pile's cards are hidden from the chooser, only its size is known.
             return f'Verdeckter Stapel ({len(members)})'
@@ -156,9 +163,11 @@ class RevealSplitPilesEffect(GameEffect):
     """
 
     def __init__(self, count=1, source=None, count_selector=None, reveal=True, divider=DIVIDER_OPPONENT,
-                 face_down=False, opponent=None, fate=None):
+                 face_down=False, opponent=None, fate=None, all_or_nothing=False):
         super().__init__(source)
         self.fate = fate
+        #: Phyrexian Portal's "if your library has 10 or more cards in it": fewer than ``count`` cards does nothing.
+        self.all_or_nothing = bool(all_or_nothing)
         self.count = int(count)
         self.count_selector = count_selector
         self.reveal = bool(reveal)
@@ -178,6 +187,8 @@ class RevealSplitPilesEffect(GameEffect):
         player = _controller_of(self.source, context)
         opponents = [p for p in context.state.living_players() if p.id != player.id]
         count = self._measured(context, player)
+        if self.all_or_nothing and len(player.library) < count:
+            return
         cards = list(reversed(player.library[-count:])) if count > 0 else []
         if not cards:
             return
@@ -269,9 +280,29 @@ def _resume_take(rules, choice, answer):
     if choice.get('fate') == FATE_PICK_ONE_REST_BOTTOM:
         _pick_one_rest_bottom(rules, choice, chosen, chosen + others)
         return
+    if choice.get('fate') == FATE_EXILE_CHOSEN_SEARCH_OTHER:
+        _exile_chosen_search_other(rules, choice, chosen, others)
+        return
     with rules.state.simultaneous():
         _apply_fate(rules, chosen, FATE_HAND, choice)
         _apply_fate(rules, others, FATE_GRAVEYARD, choice)
+
+
+def _exile_chosen_search_other(rules, choice, chosen, others):
+    """RULE 406.3 / 701.19 (Phyrexian Portal): exile the chosen pile face up (the piles were face down only while being
+    separated), then the owner must take one card of the other pile (a non-empty pile cannot be failed to find in, RULE
+    701.19b needs a named quality), puts it into their hand and shuffles the rest of that pile into the
+    library (the pile's cards never left the library, so shuffling the library is shuffling them in)."""
+    owner = rules.state.player_by_id(choice['owner_id'])
+    for obj in chosen:
+        owner.remove_from_zone(obj, Zone.LIBRARY)
+        rules._put_searched_card(owner, obj, 'exile')
+    if not others:
+        rules.shuffle_library(owner)
+        return
+    rules._request_choose_objects(
+        owner, others, 'library_to_hand', count=1, optional=False, prompt='Suche im anderen Stapel eine Karte für deine Hand',
+        source=rules.state.find_object(choice.get('source_id')), then_specs=[{'type': 'shuffle', 'params': {}}])
 
 
 def _pick_one_rest_bottom(rules, choice, chosen, everything):
@@ -452,7 +483,7 @@ class SeparatePilesEffect(GameEffect):
 EffectRegistry.register('reveal_split_piles', lambda p: RevealSplitPilesEffect(
     count=p.get('count', 1), count_selector=p.get('count_selector'), reveal=p.get('reveal', True),
     divider=p.get('divider', DIVIDER_OPPONENT), face_down=p.get('face_down', False), opponent=p.get('opponent'),
-    fate=p.get('fate')))
+    fate=p.get('fate'), all_or_nothing=p.get('all_or_nothing', False)))
 EffectRegistry.register('separate_piles', lambda p: SeparatePilesEffect(
     set=p.get('set', SET_CREATURES), owners=p.get('owners', OWNERS_YOU), separator=p.get('separator', ROLE_YOU),
     chooser=p.get('chooser', ROLE_OWNER), chosen_fate=p.get('chosen_fate', FATE_DESTROY), other_fate=p.get('other_fate'),

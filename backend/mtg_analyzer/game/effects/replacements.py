@@ -2243,7 +2243,7 @@ ReplacementRegistry.register("life_gain_to_draw", life_gain_to_draw_replacement)
 def _draw_instead_replacement(params: dict[str, Any]) -> ReplacementEffect:
     """"If you would draw a card, <body> instead" (RULE 614.1a) -- see `DrawInsteadReplacement`."""
     from .draw_replacements import DrawInsteadReplacement
-    return DrawInsteadReplacement(params.get("effects"))
+    return DrawInsteadReplacement(params.get("effects"), optional=bool(params.get("optional", False)))
 
 
 def _lose_game_instead_replacement(params: dict[str, Any]) -> ReplacementEffect:

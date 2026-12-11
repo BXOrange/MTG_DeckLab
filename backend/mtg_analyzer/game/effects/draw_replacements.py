@@ -19,14 +19,19 @@ class DrawInsteadReplacement(ReplacementEffect):
     #: `durations.is_expired` window name for "this turn" (RULE 514.2 cleanup sweep).
     TURN_DURATION = "end_of_turn"
 
-    def __init__(self, body=None, one_shot=False, owner_id=None, source=None):
+    def __init__(self, body=None, one_shot=False, owner_id=None, source=None, optional=False):
         self.body = [dict(spec) for spec in (body or [])]
+        #: "If you would draw a card, you may <body> instead" (Parallel Thoughts): the rules engine offers the choice
+        #: through the optional-draw replacement flow (`RulesEngine._offer_optional_draw_dig`); declining draws normally.
+        self.optional = bool(optional)
         self.one_shot = bool(one_shot)
         self.owner_id = owner_id
         super().__init__(EventType.DRAW, self._replace, condition=self._matches, source=source,
                          description="Statt zu ziehen: Ersatzeffekt")
         if self.one_shot:
             self.duration = self.TURN_DURATION
+        if self.optional:
+            self.optional_draw_dig = {'body': self.body, 'random_order': False, 'categories': 'body'}
 
     def _owner(self):
         return self.owner_id if self.owner_id is not None else getattr(self.source, "controller_id", None)

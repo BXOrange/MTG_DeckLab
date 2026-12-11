@@ -308,6 +308,17 @@ class DrawDiscardMixin:
             "receipt": callback.get("receipt") if isinstance(callback, dict) else None,
         }
         categories = effect.optional_draw_dig.get("categories", "land_nonland")
+        if categories == "body":
+            # "If you would draw a card, you may <body> instead" (RULE 614.1a; Parallel Thoughts): draw or take the body.
+            self.open_choice({
+                "kind": "optional_draw_dig", "player_id": event.get("player_id"),
+                "prompt": "Karte ziehen oder stattdessen ersetzen?",
+                "options": [{"id": "decline", "label": "Karte ziehen"}, {"id": "instead", "label": "Stattdessen ersetzen"}],
+                "categories": categories, "event": event.copy_with(count=1), "applied": prior + [effect],
+                "callback": callback, "random_order": False, "body": [dict(spec) for spec in effect.optional_draw_dig["body"]],
+                "body_source_id": getattr(effect.source, "instance_id", None),
+            })
+            return
         kinds = ([{"id": "mana_base", "label": "Mana base"}, {"id": "removal", "label": "Removal"},
                   {"id": "win_condition", "label": "Win condition"}] if categories == "salubrious" else
                  [{"id": "land", "label": "Land"}, {"id": "nonland", "label": "Nichtland"}])
@@ -322,6 +333,16 @@ class DrawDiscardMixin:
 
     @continuations.choice("optional_draw_dig", answer=continuations.ANSWER_STR, rule="614.1a")
     def _resume_optional_draw_dig(self, choice, answer):
+        if choice.get("categories") == "body" and answer == "instead":
+            from ..effects.composition import _build
+            from ..effects.core import _apply_effects_partitioned
+            source = self.state.find_object(choice.get("body_source_id"))
+            _apply_effects_partitioned(_build(choice["body"], source), self.context, None, None, source=source)
+            if self.state.pending_choice:
+                self.state.pending_choice.setdefault("replacement_tails", []).append(choice["callback"])
+            else:
+                self._finish_replacement_continuation(choice["callback"], None)  # RULE 614.1a: the draw never happens
+            return
         salubrious = choice.get("categories") == "salubrious"
         if salubrious and answer is not None and answer not in {option["id"] for option in choice["options"]}:
             self.open_choice(choice)

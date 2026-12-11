@@ -66,8 +66,11 @@ EFFECT_FACTORIES = {
 class LinkedExileMoveEffect(GameEffect):
     """An untargeted linked-card operand, with serializable exact-visit choices."""
     def __init__(self, destination='hand', card_filter=None, all_cards=False,
-                 under_your_control=False, tapped=False, visits=None, haste=False, source=None):
+                 under_your_control=False, tapped=False, visits=None, haste=False, position=None, source=None):
         super().__init__(source)
+        #: ``'random'``: the card is the top of a face-down pile that was shuffled (Mangara's Tome, Parallel Thoughts), i.e. a
+        #: uniformly random card of the linked pile (RULE 701.20: the shuffle is unobservable beyond which card comes first).
+        self.position = position
         self.destination, self.card_filter = destination, card_filter
         self.all_cards, self.under_your_control, self.tapped = all_cards, under_your_control, tapped
         self.visits = visits
@@ -79,6 +82,12 @@ class LinkedExileMoveEffect(GameEffect):
         from ..combat import matches_object_filter
         player = _controller_of(self.source, context)
         if self.source is None or player is None:
+            return
+        if self.position == 'random' and self.visits is None:
+            pool = linked_cards(context.state, self.source, context.resolving_source_incarnation)
+            card = context.engine.random_choice(pool)  # an empty pile does nothing (the replaced draw still never happens)
+            if card is not None and self.destination == 'hand':
+                context.engine.return_to_hand(card)  # the card's owner's hand (RULE 400.3)
             return
         if self.visits is None:
             pool = [obj for obj in linked_cards(context.state, self.source, context.resolving_source_incarnation)
@@ -117,4 +126,4 @@ class LinkedExileMoveEffect(GameEffect):
 EFFECT_FACTORIES['linked_exile_move'] = lambda p: LinkedExileMoveEffect(
     destination=p.get('destination', 'hand'), card_filter=p.get('card_filter'),
     all_cards=bool(p.get('all_cards')), under_your_control=bool(p.get('under_your_control')),
-    tapped=bool(p.get('tapped')), visits=p.get('visits'), haste=bool(p.get('haste')))
+    tapped=bool(p.get('tapped')), visits=p.get('visits'), haste=bool(p.get('haste')), position=p.get('position'))

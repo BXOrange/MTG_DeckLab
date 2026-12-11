@@ -2341,7 +2341,7 @@ class SearchMixin:
             track_source = self.state.find_object(track_source_id)
             if track_source is not None:
                 for obj, dest in zip(chosen, effective_destinations):
-                    if dest == "exile":
+                    if dest in ("exile", "exile_face_down"):  # PAR-330: a face-down pile is linked the same way
                         self.state.track_exiled_with(track_source, obj, track_source_incarnation)
 
         if exile_rest:
