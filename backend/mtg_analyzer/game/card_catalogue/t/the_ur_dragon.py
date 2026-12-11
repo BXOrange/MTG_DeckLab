@@ -17,8 +17,7 @@ def _the_ur_dragon() -> list[AbilitySpec]:
     Eminence is a ``cost_reduction`` carrying ``from_command_zone`` (RULE 112.6: `continuous._battlefield_static_abilities`
     collects the marked ability from the command zone) and ``other_spells``, filtered by ``spell_subtype`` (the Ur-Sphinx
     shape). The attack trigger is the parser's own reading: a `bind` of the attackers-declared count (RULE 508.1) feeding
-    ``draw`` and an "up to one" pick from hand. The parser's own criteria ``{"type": "permanent"}`` matches no card
-    (``permanent`` is not a type-line word), so the pick uses the RULE 110.4 permanent types, as Anticausal Vestige.
+    ``draw`` and an "up to one" pick from hand. The pick uses the RULE 110.4 permanent types, the same criteria the parser's "permanent card" row emits (BUG-98).
     """
     return [
         AbilitySpec("static", [EffectSpec("cost_reduction", {

@@ -5358,6 +5358,22 @@ characteristics.
   MDFC back faces, stale blobs both ways, the cash-out effect, the graveyard frame, the schema upgrade keeping
   the cache).
 
+### "Permanent card" is six types, not a type-line word (BUG-98, PARSER_VERSION 1189)
+
+- **What:** `card_query._type_matches` reads `type` words against the type line, and "permanent" is no card type
+  (RULE 110.4), so the parser's "put a permanent card from your hand onto the battlefield" row
+  (`effect_rows/draw_discard_cast.py`, `_put_from_hand`) emitted a filter that matched nothing: Ugin, the Spirit
+  Dragon (−10), Emergency Powers, Kona, Rescue Beastie and Redshift, Rocketeer Chief were MODELED but offered no card.
+  A bare "permanent" segment now expands to `sorted(PERMANENT_CARD_TYPES)`, as the "historic permanent" branch
+  beside it already did; riders such as `max_mana_value` are unchanged. Found while authoring The Ur-Dragon.
+- **Why the row, not the matcher:** `_type_matches` is a type-line word matcher; a pseudo-type there would hide the
+  same mistake in any other producer. The sweep found no other `type: permanent` criteria in the parser, the
+  catalogue or the engine (the remaining hits are group conditions that `continuous.py` resolves itself).
+- **Validation:** `tests/test_bug98_permanent_card_filter.py` (8, red at 1188): the four cards' parsed specs run on a
+  real engine and offer creatures and lands but not instants, Emergency Powers only up to mana value 7. Full-pool
+  spec diff vs 1188: 6 cards changed (the four plus the parse repr of the unmodeled / authored Feroz and The
+  Ur-Dragon), 0 verdicts lost. Counts unchanged (1,081 / 807 / 782). Fast suite 29,864 passed, `--full-cache` 30,381 passed (1 known config failure each).
+
 ## Keyword Catalogue
 
 ### Mobilize (RULE 702.181)

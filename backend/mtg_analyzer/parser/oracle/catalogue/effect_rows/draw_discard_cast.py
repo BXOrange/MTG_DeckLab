@@ -1251,7 +1251,11 @@ def _put_from_hand(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         else:
             criteria = {"type": qualifiers if len(qualifiers) > 1 else qualifiers[0]}
     elif all(s in _PUT_FROM_HAND_TYPE_WORDS for s in segments):
-        criteria = {"type": segments if len(segments) > 1 else segments[0]}
+        # RULE 110.4: "permanent" is not a card type, so no type line carries the word; "permanent card" is
+        # any of the six permanent types (as the "historic permanent" branch above).
+        words = [w for s in segments for w in (sorted(PERMANENT_CARD_TYPES) if s == "permanent" else (s,))]
+        words = list(dict.fromkeys(words))
+        criteria = {"type": words if len(words) > 1 else words[0]}
     elif len(segments) == 1 and len(last) == 1 and _is_creature_subtype_word(last[0]):
         # PAR-152: "a Vampire card from your hand" (Strefan) — a bare creature subtype.
         criteria = {"type": last[0]}
