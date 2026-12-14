@@ -47,3 +47,15 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## VIS-27 · Block chooser panel for several defenders
+
+- **Started / last update:** 2026-12-14 / 2026-12-14 23:10
+- **Goal of this run:** The whole ticket: the board's block panel groups `declare_blockers` offers by `player_id` and submits one declaration per defender with that `player_id`; hint wording for a chooser who is the attacker; verified in a real browser (Solo 1v1 human chooser, 3-player multiplayer).
+- **Done:** —
+- **In progress:** —
+- **Next step:** Read `gameBoardView.js` `blockerPanelHtml` / `submitBlocks` / `restoreUiDraft` (block draft), the `declare_blockers` offers from `legal_actions_mixin._block_declaration_offers` and `GameSession._block_declaring_defender`; then implement the per-defender grouping and verify with Playwright.
+- **Decisions:** Owner asked 2026-12-14 to do VIS-27. Combat damage division (RULE 510.1c-d) is NOT part of it: MEC-182 changes who declares blocks, not who assigns damage; the engine auto-assigns combat damage everywhere (separate gap).
+- **Baselines / artefacts:** PARSER_VERSION 1192.
+- **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing config.json, pre-existing).
+- **Residue:** —
