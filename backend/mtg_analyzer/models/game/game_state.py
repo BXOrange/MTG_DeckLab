@@ -343,7 +343,8 @@ class TurnScopedTrigger:
                  bound_object_id: Optional[int] = None, bound_incarnation: Optional[int] = None,
                  bound_zone: Optional[str] = None, ends_when_object_moves: bool = False,
                  dealt_damage_visits: Optional[dict[int, int]] = None,
-                 until_next_turn_of: Optional[tuple[str, int]] = None) -> None:
+                 until_next_turn_of: Optional[tuple[str, int]] = None,
+                 through_next_turn_of: Optional[list[Any]] = None) -> None:
         self.ability = ability
         self.install_turn = install_turn
         self.once = once
@@ -360,6 +361,11 @@ class TurnScopedTrigger:
         #: RULE 611.2b "until your next turn, whenever ...": ``(player id, internal turn it was created in)``; the
         #: entry is dropped once a later turn of that player is under way. Set together with ``install_turn=None``.
         self.until_next_turn_of = until_next_turn_of
+        #: RULE 611.2 "until the end of your next turn, whenever ...": ``[player id, internal turn it was created in,
+        #: internal turn number of that player's next turn or None until it begins]``. The entry lives through that next
+        #: turn's cleanup and is dropped by the first event after it (the third slot is stamped by the first event of the
+        #: window). A plain list so clone/undo copy it. Set together with ``install_turn=None``.
+        self.through_next_turn_of = through_next_turn_of
 
     def __repr__(self) -> str:
         return f"TurnScopedTrigger(turn={self.install_turn}, once={self.once}, {self.ability.description!r})"

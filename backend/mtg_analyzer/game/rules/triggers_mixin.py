@@ -794,6 +794,12 @@ class TriggerCollectionMixin:
                 player_id, created = entry.until_next_turn_of
                 if turn != created and self.state.active_player.id == player_id:
                     continue  # RULE 611.2b: that player's next turn has begun.
+            if entry.through_next_turn_of is not None:
+                player_id, created, window = entry.through_next_turn_of
+                if window is None and turn != created and self.state.active_player.id == player_id:
+                    entry.through_next_turn_of[2] = window = turn  # RULE 611.2: that player's next turn has begun.
+                if window is not None and turn != window:
+                    continue  # ...and its cleanup has passed: "until the end of your next turn" is over.
             if entry.bound_zone is not None:
                 # RULE 113.6 / 400.7: a granted off-battlefield ability
                 # functions only during the visit that received the grant.

@@ -709,6 +709,8 @@ class CreateTurnTriggerEffect(GameEffect):
         self.created_subject = bool(created_subject)
         #: ``"your_next_turn"`` (RULE 611.2b) keeps the trigger past this turn, until the controller's next turn.
         self.until_your_next_turn = duration == "your_next_turn"
+        #: ``"end_of_your_next_turn"`` (RULE 611.2) keeps it through the cleanup of the controller's next turn.
+        self.through_your_next_turn = duration == "end_of_your_next_turn"
         self.trigger = dict(trigger or {})
         self.inner_specs = list(effects or [])
         self.optional = bool(optional)
@@ -884,15 +886,19 @@ class CreateTurnTriggerEffect(GameEffect):
             expiry = None
             if self.until_your_next_turn and one.controller_id is not None:
                 expiry = (one.controller_id, context.state.internal_turn.number)
+            through = None
+            if self.through_your_next_turn and one.controller_id is not None:
+                through = [one.controller_id, context.state.internal_turn.number, None]
             context.state.turn_scoped_triggers.append(
-                TurnScopedTrigger(one, None if self.grant_zone or expiry else context.state.internal_turn.number,
+                TurnScopedTrigger(one, None if self.grant_zone or expiry or through else context.state.internal_turn.number,
                     once=self.once,
                     bound_object_id=linked.instance_id if linked is not None
                     else (self.source.instance_id if self.grant_zone else None),
                     bound_incarnation=linked.zone_incarnation if linked is not None
                     else (source_stay if self.grant_zone else None),
                     bound_zone=self.grant_zone, ends_when_object_moves=linked is not None,
-                    dealt_damage_visits=dealt_damage_visits, until_next_turn_of=expiry)
+                    dealt_damage_visits=dealt_damage_visits, until_next_turn_of=expiry,
+                    through_next_turn_of=through)
             )
 
 

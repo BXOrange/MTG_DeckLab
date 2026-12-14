@@ -24,6 +24,11 @@ from . import scholar_of_new_horizons  # noqa: F401
 from . import scholar_of_the_lost_trove  # noqa: F401
 from . import scion_of_halaster  # noqa: F401
 from . import scourge_of_the_throne  # noqa: F401
+from . import season_of_gathering  # noqa: F401
+from . import season_of_loss  # noqa: F401
+from . import season_of_the_bold  # noqa: F401
+from . import season_of_the_burrow  # noqa: F401
+from . import season_of_weaving  # noqa: F401
 from . import scouring_swarm  # noqa: F401
 from . import scrawling_crawler  # noqa: F401
 from . import scriv_the_obligator  # noqa: F401

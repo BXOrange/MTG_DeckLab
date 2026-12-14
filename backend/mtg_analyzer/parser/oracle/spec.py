@@ -1052,7 +1052,19 @@ class AbilitySpec:
                 or not 1 <= override["choose"] <= len(options)
             ):
                 raise SpecValidationError("malformed modal override")
-        if self.modes.get("repeatable") and (
+        budget = self.modes.get("mode_budget")
+        if budget is not None:
+            # RULE 700.2i: a pawprint budget replaces the mode count; it needs a {P} count per mode, and the
+            # same-mode-repeats instruction (RULE 700.2d) comes with the printed header.
+            pawprints = self.modes.get("mode_pawprints")
+            if (
+                isinstance(budget, bool) or not isinstance(budget, int) or budget < 1
+                or not isinstance(pawprints, list) or len(pawprints) != len(options)
+                or any(isinstance(p, bool) or not isinstance(p, int) or not 1 <= p <= budget for p in pawprints)
+                or self.modes.get("or_both") or self.modes.get("at_least") or choose != 1
+            ):
+                raise SpecValidationError("malformed 'modes' pawprint budget")
+        elif self.modes.get("repeatable") and (
             self.modes.get("or_both") or self.modes.get("at_least") or choose < 2
         ):
             raise SpecValidationError(
@@ -2039,6 +2051,8 @@ class AbilitySpec:
             "options": [[e.to_dict() for e in opt] for opt in self.modes.get("options", [])],
             "descriptions": list(self.modes.get("descriptions") or []),
             "mode_costs": list(self.modes.get("mode_costs") or []) or None,
+            "mode_budget": self.modes.get("mode_budget"),
+            "mode_pawprints": list(self.modes.get("mode_pawprints") or []) or None,
         }
 
     @staticmethod
@@ -2056,6 +2070,8 @@ class AbilitySpec:
             ],
             "descriptions": list(data.get("descriptions") or []),
             "mode_costs": list(data.get("mode_costs") or []) or None,
+            "mode_budget": data.get("mode_budget"),
+            "mode_pawprints": list(data.get("mode_pawprints") or []) or None,
         }
 
     @classmethod

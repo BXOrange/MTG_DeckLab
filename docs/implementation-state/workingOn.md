@@ -47,15 +47,3 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
-
-## MEC-185 · Pawprint-budget modal spells
-
-- **Started / last update:** 2026-12-14 / 2026-12-14 21:00
-- **Goal of this run:** The whole ticket: Season of Gathering, Season of Loss, Season of Weaving, Season of the Bold, Season of the Burrow, Hela's Arcanum — a `mode_budget` on the modal spec ({P} costs summed, repeats allowed), the mode-choice step enforcing it, each pick resolving once in printed order.
-- **Done:** —
-- **In progress:** —
-- **Next step:** Grep the modal spec / mode chooser (`casting_mixin`, `continuations`, the Confluence "same mode more than once" path) and the parser's modal handler; then add the {P} mode-cost vocabulary and the budget check, card by card with real-engine tests.
-- **Decisions:** Order MEC-181 → 183 → 184 → 185 → 182 recorded by the owner (2026-12-11); owner asked 2026-12-14 to prioritize MEC/ENG/BUG tickets.
-- **Baselines / artefacts:** PARSER_VERSION 1191; counts 1,081 rows / 807 types / 783 parser keys (784 declared incl. authored-only `created_subject`); covered 27,892 of 35,493.
-- **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing config.json, pre-existing).
-- **Residue:** —

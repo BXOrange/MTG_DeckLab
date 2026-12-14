@@ -230,7 +230,10 @@ class SourceChoicesMixin:
         if kind == "parity":
             return [{"id": pid, "label": label} for pid, label in self._PARITY_OPTIONS]
         if kind == "card_type":
-            return [{"id": tid, "label": label} for tid, label in self._CARD_TYPE_OPTIONS]
+            # ``other_than`` rules card types out here too, which is how "Choose artifact or enchantment." (Season of
+            # Gathering) narrows RULE 205.2a's list to the two printed answers.
+            excluded = {t.lower() for t in other_than}
+            return [{"id": tid, "label": label} for tid, label in self._CARD_TYPE_OPTIONS if tid not in excluded]
         if kind == "creature_type":
             seen: set[str] = set()
             for obj in self._named_choice_cards(player):

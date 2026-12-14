@@ -2609,7 +2609,13 @@ class CastingMixin:
             return effects
         if isinstance(mode, (list, tuple)):
             indices = list(mode)
-            count_ok = len(indices) >= choose if at_least else len(indices) == choose
+            budget = getattr(obj, "spell_mode_budget", None)
+            if budget is not None:
+                # RULE 700.2i: any number of modes whose summed pawprints stay within the printed budget; RULE 700.2d
+                # the same mode may repeat. At least one mode, or the spell would do nothing.
+                count_ok = bool(indices) and self._pawprints_within_budget(obj, indices)
+            else:
+                count_ok = len(indices) >= choose if at_least else len(indices) == choose
             valid = (
                 count_ok
                 and (repeatable or len(set(indices)) == len(indices))
@@ -2621,9 +2627,20 @@ class CastingMixin:
             for i in sorted(indices):
                 effects.extend(modes[i]["effects"])
             return effects
-        if choose != 1 or not isinstance(mode, int) or not (0 <= mode < len(modes)):
+        if (choose != 1 or not isinstance(mode, int) or not (0 <= mode < len(modes))
+                or getattr(obj, "spell_mode_budget", None) is not None):  # RULE 700.2i: a budget takes a list of picks
             raise ValueError(f"{obj.name}: invalid mode {mode!r}")
         return list(modes[mode]["effects"])
+    @staticmethod
+    def _pawprints_within_budget(obj: GameObject, indices: list[Any]) -> bool:
+        """RULE 700.2i: whether the chosen modes' {P} counts sum to at most ``obj.spell_mode_budget``. An index outside
+        the printed modes is simply not within budget (the caller's range check reports it)."""
+        modes = list(getattr(obj, "spell_modes", None) or [])
+        budget = getattr(obj, "spell_mode_budget", None)
+        if budget is None or not all(isinstance(i, int) and 0 <= i < len(modes) for i in indices):
+            return False
+        return sum(int(modes[i].get("pawprints", 1)) for i in indices) <= budget
+
     def _mode_description(self, obj: GameObject, mode: Any) -> str:
         """A modal spell's chosen ``mode`` as UI label text."""
         modes = list(getattr(obj, "spell_modes", None) or [])

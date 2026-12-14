@@ -8889,6 +8889,12 @@ Reusable support includes additional token batches under replacement effects (Ch
 - **What:** The Confluence header `Choose N.
 - **Files:** `parser/oracle/catalogue/modal.py`, `parser/oracle/gate.py`, `parser/oracle/spec.py`, `game/binding/core.py`, `game/engine/legal_actions_mixin.py`, `game/engine/casting_mixin.py`, `game/rules/triggers_mixin.py`, `game/effects/core.py`, `tests/test_modal_choose_n.py`.
 
+### Pawprint-budget modes (MEC-185)
+
+- **What:** RULE 700.2i "choose up to N {P} worth of modes" with RULE 700.2d repeats. The `AbilitySpec.modes` dict takes `mode_budget` and `mode_pawprints` (validated and round-tripped in `spec.py`; mode-dict keys, not EffectSpec params, so no frame or param-key change). `_modal_cast_actions` offers every nonempty multiset of modes within the budget; `_effects_for_mode` refuses over-budget, empty or malformed picks with `ValueError` and resolves the picks in printed order (RULE 700.2a), a repeated pick being a repeated effect with its own targets (`target_groups`). Two small widenings for the mode bodies: `choose_for_source` `kind=card_type` honours `other_than` ("choose artifact or enchantment"), and `create_turn_trigger` accepts the existing `end_of_your_next_turn` duration (`TurnScopedTrigger.through_next_turn_of`, dropped after that turn's cleanup, RULE 611.2). No new effect type, param key, target kind or categorical value.
+- **Covered (hand-authored):** Season of Gathering, Season of Loss, Season of Weaving, Season of the Bold, Season of the Burrow, Hela's Arcanum. Left open: the parser has no `{P}` header vocabulary (these six are its only users), and the zero-mode selection is not offered (a legal subset of the choices).
+- **Files:** `parser/oracle/spec.py`, `game/binding/core.py`, `game/engine/casting_mixin.py`, `game/engine/legal_actions_mixin.py`, `game/effects/choices_actions.py`, `game/rules/source_choices_mixin.py`, `game/rules/triggers_mixin.py`, `models/game/game_state.py`, `game/card_catalogue/s/season_of_*.py`, `game/card_catalogue/h/hela_s_arcanum.py`. Tests `test_mec185_pawprint_modes.py` (34).
+
 ### Conditional modal headers (PAR-55 / MEC-66, PARSER_VERSION 266)
 
 - **What:** `Choose N.

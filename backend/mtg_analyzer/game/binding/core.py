@@ -5695,6 +5695,9 @@ def _build_mode_entries(modes: dict[str, Any], source: Any) -> list[dict[str, An
         entry: dict[str, Any] = {"effects": build_effects(option, source), "description": description}
         if i < len(mode_costs) and mode_costs[i]:
             entry["cost"] = mode_costs[i]
+        pawprints = modes.get("mode_pawprints") or []
+        if i < len(pawprints):
+            entry["pawprints"] = int(pawprints[i])  # RULE 700.2i: this mode's {P} count
         entries.append(entry)
     return entries
 
@@ -5726,6 +5729,9 @@ def _attach_modes(obj: Any, modes: dict[str, Any]) -> None:
     obj.spell_modes_choose = int(modes.get("choose", 1))
     obj.spell_modes_at_least = bool(modes.get("at_least", False))
     obj.spell_modes_repeatable = bool(modes.get("repeatable", False))
+    # RULE 700.2i: "choose up to N {P} worth of modes" -- a pawprint budget instead of a mode count.
+    budget = modes.get("mode_budget")
+    obj.spell_mode_budget = int(budget) if budget else None
     obj.spell_modes_override = modes.get("override")
     # RULE 702.120 Escalate with a non-mana cost: "Escalate—Tap an untapped creature you control." (Collective Effort) — one creature
     # tapped per mode chosen beyond the first (`GameEngine._escalate_tap_count`).

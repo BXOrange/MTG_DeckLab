@@ -1057,6 +1057,18 @@ class LegalActionsMixin:
         override = getattr(obj, "spell_modes_override", None) or {}
         condition = override.get("condition") if isinstance(override, dict) else None
         condition_kind = condition.get("kind") if isinstance(condition, dict) else condition
+        budget = getattr(obj, "spell_mode_budget", None)
+        if budget is not None:
+            # RULE 700.2i/700.2d: one offer per multiset of modes whose pawprints fit the budget (repeats allowed).
+            actions = [
+                self._cast_action(player, obj, mode=list(combo))
+                for size in range(1, budget + 1)
+                for combo in itertools.combinations_with_replacement(range(len(modes)), size)
+                if self._pawprints_within_budget(obj, list(combo))
+            ]
+            if include_kicker:
+                delattr(obj, "_modal_announced_kicked")
+            return actions
         if choose <= 1 and not at_least:
             actions = [self._cast_action(player, obj, mode=i) for i in range(len(modes))]
             if getattr(obj, "spell_modes_or_both", False) and len(modes) == 2:

@@ -18,6 +18,7 @@ from . import hive_of_the_eye_tyrant  # noqa: F401
 from . import hedron_field_purists  # noqa: F401
 from . import heidegger_shinra_executive  # noqa: F401
 from . import helga_skittish_seer  # noqa: F401
+from . import hela_s_arcanum  # noqa: F401
 from . import helicarrier_strike  # noqa: F401
 from . import heliod_sun_crowned  # noqa: F401
 from . import hellkite_tyrant  # noqa: F401
