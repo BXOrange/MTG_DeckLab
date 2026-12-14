@@ -47,15 +47,3 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
-
-## BUG-100 · Group "attack/block this turn if able" pumps miss later arrivals
-
-- **Started / last update:** 2026-12-14 / 2026-12-14 22:30
-- **Goal of this run:** The whole ticket: group `pump` grants of requirement flags (`attacks_if_able`, `must_be_blocked`, …) bind later arrivals for the turn (RULE 611.2c), characteristic grants in the same pump stay locked.
-- **Done:** —
-- **In progress:** —
-- **Next step:** Read `PumpEffect`'s group path and how `temp_keywords` requirement flags are read in combat; size the parsed/authored cards whose group pump carries a requirement flag; split the requirement half onto `install_turn_group_restriction` (BUG-99) with real-engine tests.
-- **Decisions:** Selected as a wrong-but-MODELED BUG (selection rule 1; owner asked 2026-12-14 to prioritize MEC/ENG/BUG). Residue of BUG-99.
-- **Baselines / artefacts:** PARSER_VERSION 1192; counts 1,081 rows / 808 types / 783 parser keys.
-- **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing config.json, pre-existing).
-- **Residue:** —

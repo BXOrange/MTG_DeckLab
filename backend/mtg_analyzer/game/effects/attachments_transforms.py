@@ -468,6 +468,34 @@ def _described_group(selector: Any) -> bool:
     )
 
 
+#: RULE 611.2c: the synthetic engine flags that are *requirements* ("attacks this turn if able", "must be blocked if
+#: able"), read by `combat.has` / `_enforce_attacks_if_able` / `_enforce_block_requirements`. They are not RULE 702
+#: abilities and change no characteristic, so a described group's grant of them stays live for the turn. (The other
+#: flags `vocabulary.ENGINE_FLAG_SLUGS` lists are the *restrictions*, which BUG-99 routes through
+#: ``combat_restriction`` kinds instead; ``cant_crew`` & co. never appear in a group pump.)
+TURN_REQUIREMENT_FLAGS = frozenset({
+    "attacks_if_able", "must_be_blocked", "all_must_block", "must_be_blocked_by_exactly_one",
+})
+
+
+def install_turn_group_static(
+    context: GameContext, source: Optional["GameObject"], selector: dict[str, Any],
+    effect_type: str, params: dict[str, Any],
+) -> None:
+    """RULE 611.2c: park a described group's end-of-turn static (``effect_type`` + ``params``) on
+    `GameState.floating_statics` so it also applies to a creature that arrives later in the turn."""
+    from .. import durations
+
+    ability = EffectRegistry.create(effect_type, dict(params))
+    ability.affects = dict(selector)
+    ability.timestamp = context.state.next_timestamp()
+    durations.stamp(ability, context, source, "end_of_turn")
+    context.state.floating_statics.append(ability)
+    from ..continuous import recompute  # the group is live at once, not at the next pass
+
+    recompute(context.state)
+
+
 def install_turn_group_restriction(
     context: GameContext, source: Optional["GameObject"], selector: dict[str, Any], restriction: dict[str, Any],
 ) -> None:
@@ -479,16 +507,7 @@ def install_turn_group_restriction(
     every `continuous.recompute` pass and swept at cleanup (RULE 514.2). "You" is frozen to the resolving controller
     (RULE 611.2b), and clone/undo carry the list like every other floating static.
     """
-    from .. import durations
-
-    ability = EffectRegistry.create("combat_restriction", dict(restriction))
-    ability.affects = dict(selector)
-    ability.timestamp = context.state.next_timestamp()
-    durations.stamp(ability, context, source, "end_of_turn")
-    context.state.floating_statics.append(ability)
-    from ..continuous import recompute  # the group is live at once, not at the next pass
-
-    recompute(context.state)
+    install_turn_group_static(context, source, selector, "combat_restriction", restriction)
 
 
 class UnblockableEffect(GameEffect):

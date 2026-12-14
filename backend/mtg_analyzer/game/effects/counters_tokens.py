@@ -858,8 +858,17 @@ class GrantUntilEffect(GameEffect):
             if not chosen_ids:
                 return
         elif self.lock_group:
-            chosen_ids = self._locked_group_ids(context, controller_id, payloads)
+            # RULE 611.2c: the requirement half of a group grant ("creatures your opponents control attack this turn if
+            # able") is no characteristic change, so it stays open to later arrivals (BUG-100); the rest is locked.
+            payloads, open_payloads = self._split_open_requirements(payloads)
+            chosen_ids = self._locked_group_ids(context, controller_id, payloads) if payloads else []
             if not chosen_ids:
+                payloads = []
+            for payload in open_payloads:
+                self._park_static(context, durations, payload, controller_id, None)
+            if not payloads:
+                if open_payloads:
+                    context.recompute()
                 return
 
         for payload in payloads:
@@ -875,6 +884,30 @@ class GrantUntilEffect(GameEffect):
         # (RULE 613.1) — the caller's SBA pass would get there anyway, but a
         # grant whose effect isn't visible until then reads as a bug.
         context.recompute()
+
+    @staticmethod
+    def _split_open_requirements(
+        payloads: list[dict[str, Any]],
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """RULE 611.2c: ``(locked, open)`` payloads of a ``lock_group`` grant. A ``grant_keyword`` over a described
+        group (`_described_group`) is split: its `TURN_REQUIREMENT_FLAGS` ride an open-ended static, every other
+        keyword stays in the locked payload."""
+        from .attachments_transforms import TURN_REQUIREMENT_FLAGS, _described_group
+
+        locked: list[dict[str, Any]] = []
+        opened: list[dict[str, Any]] = []
+        for payload in payloads:
+            params = dict(payload.get("params") or {})
+            keywords = list(params.get("keywords") or [])
+            requirements = [k for k in keywords if k in TURN_REQUIREMENT_FLAGS]
+            if payload.get("type") != "grant_keyword" or not requirements or not _described_group(params.get("affects")):
+                locked.append(payload)
+                continue
+            opened.append({**payload, "params": {**params, "keywords": requirements}})
+            rest = [k for k in keywords if k not in TURN_REQUIREMENT_FLAGS]
+            if rest:
+                locked.append({**payload, "params": {**params, "keywords": rest}})
+        return locked, opened
 
     def _locked_group_ids(
         self, context: GameContext, controller_id: Optional[str], payloads: list[dict[str, Any]],
@@ -2617,7 +2650,8 @@ class PumpEffect(GameEffect):
             stop_at_first=True,
         )
 
-    def _pump_one(self, obj: "GameObject") -> None:
+    def _pump_one(self, obj: "GameObject", keywords: Optional[list[str]] = None) -> None:
+        keywords = self.keywords if keywords is None else keywords
         if self.self_multiplier:
             # RULE 701.10/11: each recipient's own *current* power/toughness
             # (post-layer-engine, so an earlier anthem in the same resolution
@@ -2636,7 +2670,7 @@ class PumpEffect(GameEffect):
             )
         obj.temp_power += power
         obj.temp_toughness += toughness
-        obj.temp_keywords.update(self.keywords)
+        obj.temp_keywords.update(keywords)
         obj.temp_removed_keywords.update(self.removed_keywords)
         for pk in self.parametric_keywords:
             name, n = pk.get("name"), pk.get("n")
@@ -2646,13 +2680,13 @@ class PumpEffect(GameEffect):
             obj.temp_unblockable = True
         # Record a per-source breakdown for the board's per-card effect
         # summary (display-only — the aggregate ints above drive the math).
-        if power or toughness or self.keywords or self.removed_keywords or self.parametric_keywords:
+        if power or toughness or keywords or self.removed_keywords or self.parametric_keywords:
             obj.temp_effects.append(
                 {
                     "source": self.source.name if self.source is not None else "Effekt",
                     "power": power,
                     "toughness": toughness,
-                    "keywords": list(self.keywords),
+                    "keywords": list(keywords),
                     "removed_keywords": list(self.removed_keywords),
                 }
             )
@@ -2796,8 +2830,25 @@ class PumpEffect(GameEffect):
                 self.power, self.toughness = base_power, base_toughness
                 context.recompute()
                 return
+            from .attachments_transforms import TURN_REQUIREMENT_FLAGS, _described_group, install_turn_group_static
+
+            keywords = self.keywords
+            requirements = [k for k in keywords if k in TURN_REQUIREMENT_FLAGS]
+            if requirements and self.group_player is None and _described_group(self.selector):
+                # RULE 611.2c: "creatures you control attack this turn if able" changes no characteristic, so the
+                # requirement also binds a creature that arrives later; only the characteristic half stays locked.
+                keywords = [k for k in keywords if k not in TURN_REQUIREMENT_FLAGS]
+                described = dict(self.selector)
+                narrowing = dict(described.get("filter") or {})
+                if self.subtypes is not None:
+                    narrowing["subtype_any"] = list(self.subtypes)
+                narrowing.update(self.creature_filter or {})
+                if narrowing:
+                    described["filter"] = narrowing
+                install_turn_group_static(
+                    context, self.source, described, "grant_keyword", {"keywords": requirements})
             for obj in group:
-                self._pump_one(obj)
+                self._pump_one(obj, keywords)
             context.recompute()
             return
         if self._attached_mode:
