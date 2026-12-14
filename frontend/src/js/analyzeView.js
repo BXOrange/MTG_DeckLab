@@ -18,7 +18,7 @@
 import { parseDeckSections } from './parser.js';
 import { setDeckPrintingScope } from './cardHoverDetail.js';
 import { resolveCardImages } from './cardImages.js';
-import { analyzeDeck } from './deckAnalysis.js';
+import { analyzeDeck, BRACKET_NAMES } from './deckAnalysis.js';
 import { analyzeManaAdvice } from './manaAdvice.js';
 import { manaAdviceHtml, wireManaAdviceControls } from './manaAdviceView.js';
 import { escapeHtml } from './cardTile.js';
@@ -1019,6 +1019,7 @@ function comboAnalysisSectionHtml(stats, state) {
 function bracketAnalysisSectionHtml(stats, comboState) {
   const {
     gameChangers,
+    fastManaGameChangers,
     massLandDenial,
     extraTurnSpells,
     combos,
@@ -1041,22 +1042,26 @@ function bracketAnalysisSectionHtml(stats, comboState) {
   };
 
   const verdictText = minimumBracket
-    ? t('an.bracket.verdict', { bracket: minimumBracket })
+    ? t('an.bracket.verdict', { bracket: minimumBracket, name: BRACKET_NAMES[minimumBracket] })
     : t('an.bracket.verdictNone');
+  // The five official bracket definitions (Dec 14, 2026 beta update), so
+  // the verdict can be read against what each bracket allows.
+  const bracketDefinitionsHtml = `<ul class="issue-list">${[1, 2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<li><strong>${escapeHtml(`${n} · ${BRACKET_NAMES[n]}`)}</strong> — ${escapeHtml(t(`an.bracket.def${n}`))}</li>`
+    )
+    .join('')}</ul>`;
 
   const reasonsHtml = reasons.length
     ? `<ul class="issue-list">${reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`
     : '';
-  const comboSignals = combos.filter(
-    (combo) => combo.bracketImpact === 'bracket3' || combo.bracketImpact === 'bracket4'
-  );
+  const comboSignals = combos.filter((combo) => combo.bracketImpact === 'bracket4');
   const comboSignalRows = comboSignals.map((combo) => {
     const cards = combo.uses
       .map((use) => cardNameHtml(use.name, use.quantity))
       .join(' + ');
-    const impact = combo.bracketImpact === 'bracket4'
-      ? t('an.bracket.comboImpact4')
-      : t('an.bracket.comboImpact3');
+    const impact = t('an.bracket.comboImpact4');
     const turn = combo.earliestTurn === null
       ? t('an.bracket.comboSignalManaUnknown')
       : t('an.bracket.comboSignalTurn', { turn: combo.earliestTurn });
@@ -1092,7 +1097,6 @@ function bracketAnalysisSectionHtml(stats, comboState) {
               t('an.bracket.comboSummary', {
                 total: stats.bracketAnalysis.combos.length,
                 twoCard: stats.bracketAnalysis.comboTwoCardCount,
-                early: stats.bracketAnalysis.comboEarlyTwoCardCount,
               })
             )}</p>`;
 
@@ -1106,9 +1110,14 @@ function bracketAnalysisSectionHtml(stats, comboState) {
         ${comboSummary}
       </div>
       <div class="analyze-chart-card">
+        <h4>${t('an.bracket.definitionsHeading')}</h4>
+        ${bracketDefinitionsHtml}
+      </div>
+      <div class="analyze-chart-card">
         <h4>${t('an.bracket.signalsHeading')}</h4>
         <div class="accelerant-groups">
           ${list(t('an.bracket.gameChangers'), gameChangers)}
+          ${list(t('an.bracket.fastManaGameChangers'), fastManaGameChangers)}
           ${list(t('an.bracket.massLandDenial'), massLandDenial)}
           ${list(t('an.bracket.extraTurns'), extraTurnSpells)}
           ${comboSignalGroup}

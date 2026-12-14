@@ -86,35 +86,36 @@ just says so.
 ## Bracket-Analyse (bracket analysis)
 
 An **unofficial heuristic approximation** of Wizards of the Coast's
-"Commander Brackets" system — a 5-tier scale (1 Exhibition … 5 cEDH)
-meant to set power-level expectations before a game. This is **not an
-authoritative ruling**, just a rough estimate.
+"Commander Brackets" system (beta, as of the December 14, 2026 update) —
+a 5-tier scale meant to set power-level expectations before a game:
+1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited (which
+includes cEDH). This is **not an authoritative ruling**, just a rough
+estimate. The tab also lists the five official bracket definitions.
 
 Not every criterion that distinguishes brackets can be read from a
 decklist. This tab checks the following signals:
 
-- **Game Changers** — cards on WotC's official Game Changers list (not
-  allowed at all in Brackets 1–2, up to 3 in Bracket 3, unlimited in
-  4–5).
-- **Mass Land Denial** — effects that deny everyone's lands (not
-  intended below Bracket 4).
-- **Extra-Turn-Karten** (extra turn cards) — shown as a raw count for
-  you to judge; a single one is fine, repeated/looped ones are not
-  intended below Bracket 4.
+- **Game Changers** — cards on WotC's official Game Changers list (none
+  in Brackets 1–2, up to 3 in Bracket 3, up to 6 in Bracket 4, unlimited
+  in 5). Efficient tutors such as Entomb or Demonic Consultation are
+  Game Changers themselves; tutors are no separate criterion.
+- **Permanent Fast Mana** — the Game Changers in WotC's fast-mana
+  category (Mox Opal, Mana Vault, Ancient Tomb, …): none allowed in
+  Bracket 3, at most 3 in Bracket 4.
+- **Mass Land Denial** — effects that deny everyone's lands (only
+  Bracket 5).
+- **Extra-Turn-Karten** (extra turn cards) — a single one is fine; more
+  than one suggests the intent to take multiple extra turns, which
+  Brackets 1–3 exclude (suggested minimum Bracket 4).
 
 Two-card infinite combos are derived from Commander Spellbook variants
 whose listed outputs explicitly contain "Infinite". Variants with
-unverified template requirements are excluded. To estimate when the
-combo's pieces can be cast, the app pays each card's mana value from the
-maximum mana curve turn by turn. Pieces may be cast over multiple turns;
-unused mana does not carry forward, and mana spent on ramp is not counted
-again for combo cards. If all pieces can be cast by turn 6, the combo
-counts as early (suggested minimum Bracket 4); later combos count as a
-Bracket 3 signal. This assumes every combo card is available and does not
-simulate a specific combo hand, colors, or actual game states; it uses
-expected land drops as a mana budget. It is a
-project heuristic, not an official numeric WotC definition of "early".
-Tutors stopped being a bracket criterion in WotC's October 2025 update.
+unverified template requirements are excluded. Brackets 1–3 allow no
+two-card combos, so every such combo suggests at least Bracket 4. For
+information the app also shows the earliest turn the pieces could be
+cast, paying each card's mana value from the maximum mana curve turn by
+turn (unused mana does not carry forward; colors and actual game states
+are not simulated).
 
 The tab shows a suggested **minimum bracket** with its reasoning, plus
 the actual cards behind each signal. Absence of a signal never proves

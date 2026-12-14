@@ -458,59 +458,89 @@ export function isTutor(card) {
 
 // --- Commander Brackets (wizards.com's Beta power-level system) -----------
 //
-// A 5-tier scale (1 Exhibition … 5 cEDH) players use to set expectations
-// before a game. Of its four checkable criteria (Game Changers, Mass
-// Land Denial, Extra Turns, Tutors), only the first three are even
-// theoretically detectable from a decklist — WotC dropped tutors from
-// the system in their Oct 2025 update ("remove the tutor restrictions
-// ... and rely on Game Changers to catch the most efficient tutors").
-// Two-card infinite combos require cross-card knowledge. They are matched
-// against the local Commander Spellbook snapshot in analyzeView.js; only
-// explicitly infinite produced features can affect the bracket heuristic.
+// A 5-tier scale players use to set expectations before a game, as
+// redefined by the Dec 14, 2026 beta update (1 Exhibition, 2 Battlecruiser,
+// 3 Clash, 4 High-Power, 5 Unlimited — the old brackets 4 and 5 merged
+// into 5, which "includes cEDH, but is not limited to cEDH"). Checkable
+// from a decklist: Game Changers (with their Permanent Fast Mana subset),
+// Mass Land Denial and extra-turn cards. Tutors are no separate criterion
+// — the efficient ones are Game Changers. Two-card infinite combos require
+// cross-card knowledge. They are matched against the local Commander
+// Spellbook snapshot in analyzeView.js; only explicitly infinite produced
+// features can affect the bracket heuristic.
+
+//: Bracket number → its official name since the Dec 14, 2026 update.
+export const BRACKET_NAMES = {
+  1: 'Exhibition',
+  2: 'Battlecruiser',
+  3: 'Clash',
+  4: 'High-Power',
+  5: 'Unlimited',
+};
+
+//: Official Game Changer limits per bracket (Dec 14, 2026 update):
+//: none in Brackets 1–2, up to three in 3 (none of them Permanent Fast
+//: Mana), up to six in 4 (at most three of them Permanent Fast Mana),
+//: no restriction in 5.
+const BRACKET3_MAX_GAME_CHANGERS = 3;
+const BRACKET4_MAX_GAME_CHANGERS = 6;
+const BRACKET4_MAX_FAST_MANA_GAME_CHANGERS = 3;
+//: "Do you intend to take more than one additional turn?" (Brackets 1–3
+//: say no). WotC's heuristic: more than one extra-turn card generally
+//: fails it, so two or more suggests at least Bracket 4.
+const MULTIPLE_EXTRA_TURN_CARDS = 2;
 
 //: The official Game Changers list — unlike every other heuristic in
 //: this file, this must be an exact name match against a WotC-curated
 //: list, not a guessed pattern, so it's fetched verbatim rather than
 //: hand-written: `curl 'https://api.scryfall.com/cards/search?q=is%3Agamechanger'`
-//: (Scryfall keeps `is:gamechanger` synced to the official list). Pulled
-//: 2026-07-08 — WotC revisits this list every few months (10 cards were
-//: removed in the Oct 2025 update alone), so it will drift stale; re-run
-//: that query to refresh. Names are lowercased and, for modal DFCs,
+//: (Scryfall keeps `is:gamechanger` synced to the official list). Synced
+//: to the Dec 14, 2026 beta update (+Griselbrand, Sylvan Primordial,
+//: Entomb, Demonic Consultation, Tainted Pact, Displacer Kitten, Mana
+//: Drain, Mox Opal, Mox Amber, Gemstone Caverns; −Biorhythm, Coalition
+//: Victory, Consecrated Sphinx, Panoptic Mirror). WotC revisits this list
+//: every few months, so it will drift stale; re-run that query to
+//: refresh. Names are lowercased and, for modal DFCs,
 //: reduced to the front face (see `baseCardName`) to match however this
 //: app's own card data spells them.
 const GAME_CHANGERS = new Set([
   'ad nauseam',
   'ancient tomb',
   'aura shards',
-  'biorhythm',
   "bolas's citadel",
   'braids, cabal minion',
   'chrome mox',
-  'coalition victory',
-  'consecrated sphinx',
   'crop rotation',
   'cyclonic rift',
+  'demonic consultation',
   'demonic tutor',
+  'displacer kitten',
   'drannith magistrate',
   'enlightened tutor',
+  'entomb',
   'farewell',
   'field of the dead',
   'fierce guardianship',
   'force of will',
   "gaea's cradle",
   'gamble',
+  'gemstone caverns',
   'gifts ungiven',
   'glacial chasm',
   'grand arbiter augustin iv',
   'grim monolith',
+  'griselbrand',
   'humility',
   'imperial seal',
   'intuition',
   "jeska's will",
   "lion's eye diamond",
+  'mana drain',
   'mana vault',
   "mishra's workshop",
+  'mox amber',
   'mox diamond',
+  'mox opal',
   'mystical tutor',
   'narset, parter of veils',
   'natural order',
@@ -518,12 +548,13 @@ const GAME_CHANGERS = new Set([
   'notion thief',
   'opposition agent',
   'orcish bowmasters',
-  'panoptic mirror',
   'rhystic study',
   'seedborn muse',
   "serra's sanctum",
   'smothering tithe',
   'survival of the fittest',
+  'sylvan primordial',
+  'tainted pact',
   "teferi's protection",
   'tergrid, god of fright',
   "thassa's oracle",
@@ -532,6 +563,23 @@ const GAME_CHANGERS = new Set([
   'underworld breach',
   'vampiric tutor',
   'worldly tutor',
+]);
+
+//: The Game Changers in WotC's "Permanent Fast Mana" category (Dec 14,
+//: 2026 update): none allowed in Bracket 3, at most three in Bracket 4.
+const FAST_MANA_GAME_CHANGERS = new Set([
+  'ancient tomb',
+  'chrome mox',
+  "gaea's cradle",
+  'gemstone caverns',
+  'grim monolith',
+  "lion's eye diamond",
+  'mana vault',
+  "mishra's workshop",
+  'mox amber',
+  'mox diamond',
+  'mox opal',
+  "serra's sanctum",
 ]);
 
 //: Scryfall spells modal-DFC names as "Front // Back" — a deck entry
@@ -544,9 +592,14 @@ function baseCardName(name) {
     .toLowerCase();
 }
 
-/** On WotC's official Game Changers list (0 allowed in Bracket 1–2, ≤3 in Bracket 3, unlimited in 4–5). */
+/** On WotC's official Game Changers list (0 allowed in Bracket 1–2, ≤3 in Bracket 3, ≤6 in Bracket 4, unlimited in 5). */
 export function isGameChanger(card) {
   return GAME_CHANGERS.has(baseCardName(card.name));
+}
+
+/** A Game Changer in the Permanent Fast Mana category (none in Bracket 3, ≤3 in Bracket 4). */
+export function isFastManaGameChanger(card) {
+  return FAST_MANA_GAME_CHANGERS.has(baseCardName(card.name));
 }
 
 //: WotC's own named examples for "denies everyone's lands" effects whose
@@ -576,7 +629,7 @@ const MASS_LAND_DENIAL_NAMES = new Set([
 const MASS_LAND_DENIAL_RE =
   /\b(destroy|exile)[^.]{0,20}\ball lands\b|\beach player (sacrifices|returns)[^.]{0,30}\blands?\b|\breturn all lands\b|\bcan't untap more than (a|one) land\b/i;
 
-/** A Mass Land Denial effect (WotC: not intended below Bracket 4). */
+/** A Mass Land Denial effect (WotC: not intended below Bracket 5). */
 export function isMassLandDenial(card) {
   return (
     !card.is_land &&
@@ -584,10 +637,10 @@ export function isMassLandDenial(card) {
   );
 }
 
-//: WotC doesn't restrict a single copy ("acceptable for splashy
-//: moments") — only "chained in succession or looped," which isn't
-//: determinable from a decklist alone. This just counts raw occurrences
-//: as a coarse proxy a human still has to judge.
+//: WotC doesn't restrict a single copy (one Time Warp is fine) — only the
+//: intent to take more than one additional turn, which a decklist can't
+//: show for certain. Counting the cards is WotC's own rule of thumb (see
+//: `MULTIPLE_EXTRA_TURN_CARDS`); recursion for a single one stays a human call.
 const EXTRA_TURN_RE = /\btakes? an extra turn\b/i;
 
 /** Grants (some player) an extra turn. */
@@ -596,30 +649,46 @@ export function isExtraTurn(card) {
 }
 
 /**
- * A plain-language summary of what the three checkable bracket signals
- * imply, given their raw counts — a lower bound, not a verdict: absence
- * of a signal never rules brackets 1–3 *in*, since bracket 1 vs. 2 vs. 3
- * is about deck tuning/intent, not anything checkable from a card list.
+ * A plain-language summary of what the checkable bracket signals imply,
+ * given their raw counts — a lower bound, not a verdict: absence of a
+ * signal never rules brackets 1–3 *in*, since bracket 1 vs. 2 vs. 3 is
+ * about deck tuning/intent (expected turns of setup), not anything
+ * checkable from a card list.
  * @returns {{minimumBracket: number|null, reasons: string[]}}
  */
-export function suggestBracket(gameChangerCount, massLandDenialCount, extraTurnCount) {
+export function suggestBracket(gameChangerCount, fastManaGameChangerCount, massLandDenialCount, extraTurnCount) {
   const reasons = [];
   let minimumBracket = null;
+  const raise = (bracket) => {
+    minimumBracket = Math.max(minimumBracket || 0, bracket);
+  };
 
-  if (gameChangerCount > 3) {
-    minimumBracket = 4;
+  if (gameChangerCount > BRACKET4_MAX_GAME_CHANGERS) {
+    raise(5);
+    reasons.push(t('da.bracket.gcOver6', { count: gameChangerCount }));
+  } else if (gameChangerCount > BRACKET3_MAX_GAME_CHANGERS) {
+    raise(4);
     reasons.push(t('da.bracket.gcOver3', { count: gameChangerCount }));
   } else if (gameChangerCount >= 1) {
-    minimumBracket = 3;
+    raise(3);
     reasons.push(t('da.bracket.gcAny', { count: gameChangerCount }));
   }
 
+  if (fastManaGameChangerCount > BRACKET4_MAX_FAST_MANA_GAME_CHANGERS) {
+    raise(5);
+    reasons.push(t('da.bracket.fastManaOver3', { count: fastManaGameChangerCount }));
+  } else if (fastManaGameChangerCount >= 1) {
+    raise(4);
+    reasons.push(t('da.bracket.fastManaAny', { count: fastManaGameChangerCount }));
+  }
+
   if (massLandDenialCount >= 1) {
-    minimumBracket = 4;
+    raise(5);
     reasons.push(t('da.bracket.mld', { count: massLandDenialCount }));
   }
 
-  if (extraTurnCount >= 2) {
+  if (extraTurnCount >= MULTIPLE_EXTRA_TURN_CARDS) {
+    raise(4);
     reasons.push(t('da.bracket.extraTurns', { count: extraTurnCount }));
   }
 
@@ -1131,6 +1200,7 @@ export function analyzeDeck(commanderEntries, libraryEntries, resolved, comboDat
 
   // --- Commander Brackets --------------------------------------------------
   const gameChangers = []; // checked on lands too (Gaea's Cradle, Ancient Tomb, …)
+  const fastManaGameChangers = [];
   const massLandDenial = [];
   const extraTurnSpells = [];
 
@@ -1159,6 +1229,9 @@ export function analyzeDeck(commanderEntries, libraryEntries, resolved, comboDat
     // are themselves lands.
     if (isGameChanger(card)) {
       gameChangers.push({ name: card.name, qty });
+    }
+    if (isFastManaGameChanger(card)) {
+      fastManaGameChangers.push({ name: card.name, qty });
     }
     if (isMassLandDenial(card)) {
       massLandDenial.push({ name: card.name, qty });
@@ -1297,9 +1370,11 @@ export function analyzeDeck(commanderEntries, libraryEntries, resolved, comboDat
   // sensible on a legendary creature/planeswalker commander.
   for (const { entry, card } of commanders) {
     if (isGameChanger(card)) gameChangers.push({ name: card.name, qty: entry.qty });
+    if (isFastManaGameChanger(card)) fastManaGameChangers.push({ name: card.name, qty: entry.qty });
   }
   const bracketSuggestion = suggestBracket(
     gameChangers.reduce((s, c) => s + c.qty, 0),
+    fastManaGameChangers.reduce((s, c) => s + c.qty, 0),
     massLandDenial.reduce((s, c) => s + c.qty, 0),
     extraTurnSpells.reduce((s, c) => s + c.qty, 0)
   );
@@ -1380,12 +1455,13 @@ export function analyzeDeck(commanderEntries, libraryEntries, resolved, comboDat
       /\binfinite\b/i.test(feature)
     );
     const earliestTurn = manaValueKnown ? estimateComboCastTurn(comboCards, expectedManaCurve) : null;
+    // Dec 14, 2026 update: Brackets 1–3 allow no two-card combos at all
+    // (the old "before turn six" split is gone), so every verified one is
+    // a Bracket 4 signal; earliestTurn stays as information only.
     const bracketImpact =
       hasUnverifiedRequirements || cardCount !== 2 || !producesInfinite || !manaValueKnown
         ? 'unverified'
-        : earliestTurn !== null && earliestTurn <= 6
-          ? 'bracket4'
-          : 'bracket3';
+        : 'bracket4';
     return {
       ...combo,
       cardCount,
@@ -1403,18 +1479,11 @@ export function analyzeDeck(commanderEntries, libraryEntries, resolved, comboDat
       !combo.hasUnverifiedRequirements &&
       Number.isFinite(combo.totalManaValue)
   );
-  const earlyTwoCardCombos = twoCardCombos.filter((combo) => combo.bracketImpact === 'bracket4');
   let minimumBracket = bracketSuggestion.minimumBracket;
-  if (twoCardCombos.length) minimumBracket = Math.max(minimumBracket || 0, 3);
-  if (earlyTwoCardCombos.length) minimumBracket = Math.max(minimumBracket || 0, 4);
+  if (twoCardCombos.length) minimumBracket = Math.max(minimumBracket || 0, 4);
   const bracketReasons = [...bracketSuggestion.reasons];
   if (twoCardCombos.length) {
     bracketReasons.push(t('da.bracket.twoCardCombos', { count: twoCardCombos.length }));
-  }
-  if (earlyTwoCardCombos.length) {
-    bracketReasons.push(
-      t('da.bracket.earlyTwoCardCombos', { count: earlyTwoCardCombos.length })
-    );
   }
 
   return {
@@ -1485,12 +1554,12 @@ export function analyzeDeck(commanderEntries, libraryEntries, resolved, comboDat
     },
     bracketAnalysis: {
       gameChangers,
+      fastManaGameChangers,
       massLandDenial,
       extraTurnSpells,
       combos: comboAnalysis,
       comboDataLoaded: comboData !== null,
       comboTwoCardCount: twoCardCombos.length,
-      comboEarlyTwoCardCount: earlyTwoCardCombos.length,
       comboUnknownCount: comboAnalysis.filter((combo) => combo.bracketImpact === 'unverified').length,
       minimumBracket,
       reasons: bracketReasons,

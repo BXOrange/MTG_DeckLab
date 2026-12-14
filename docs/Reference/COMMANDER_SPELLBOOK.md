@@ -85,20 +85,23 @@ shows each combo that qualifies for the project heuristic with its estimated
 Bracket floor and mana-curve turn; other matched variants remain visible as
 non-qualifying counts rather than being presented as evidence.
 
-The project's "early" estimate schedules the individual combo-card mana
+Since the Commander Brackets beta update of Dec 14, 2026, Brackets 1–3 allow
+no two-card combos at all, so every qualifying combo raises the minimum
+estimate to Bracket 4 regardless of turn. The turn estimate below is shown as
+information only.
+
+The project's turn estimate schedules the individual combo-card mana
 values against the deck's maximum per-turn mana curve. The curve uses the
 exact expected number of land drops from opening-hand and turn-by-turn draws,
 with fetchlands cracked when played and assumed to find a remaining land; it
 does not cap the average number of lands drawn as though that were an actual
 hand. It subtracts the mana the curve commits that turn to casting
 accelerants, so the same mana isn't also spent on combo pieces. Combo pieces
-may be cast on different turns, but unused mana does not carry forward. If
-all pieces can be cast by turn 6, the heuristic raises the minimum estimate
-to Bracket 4; later two-card infinite combos raise it to Bracket 3. It assumes
+may be cast on different turns, but unused mana does not carry forward. It assumes
 all combo cards are available and does not simulate draws, colored mana,
 additional costs, or game states; it uses expected land drops as a mana
 budget, not the probability of a specific combo hand. This is an explicit
-project heuristic, not an official WotC numeric definition of "early". Do
+project heuristic, not an official WotC numeric definition. Do
 not infer a Bracket signal from every two-card Spellbook variant.
 
 Frontend lifecycle and display are in `frontend/src/js/analyzeView.js` and

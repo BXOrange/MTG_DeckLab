@@ -89,39 +89,40 @@ Tab weist derzeit nur darauf hin.
 ## Bracket-Analyse
 
 Eine **inoffizielle, heuristische Annäherung** an das
-"Commander Brackets"-System von Wizards of the Coast — eine
-5-stufige Skala (1 Exhibition … 5 cEDH), die die Power-Level-Erwartung
-vor einem Spiel einordnen soll. Das ist **kein offizielles Urteil**,
-sondern nur eine grobe Schätzung.
+"Commander Brackets"-System von Wizards of the Coast (Beta, Stand des
+Updates vom 14. Dezember 2026) — eine 5-stufige Skala, die die
+Power-Level-Erwartung vor einem Spiel einordnen soll: 1 Exhibition,
+2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited (umfasst cEDH). Das
+ist **kein offizielles Urteil**, sondern nur eine grobe Schätzung. Der
+Tab listet außerdem die fünf offiziellen Bracket-Definitionen.
 
 Nicht alle Kriterien, die Brackets unterscheiden, lassen sich aus einer
 Deckliste ablesen. Dieser Tab prüft die folgenden Signale:
 
 - **Game Changers** — Karten auf WotCs offizieller Game-Changers-Liste
-  (in Bracket 1–2 gar nicht erlaubt, bis zu 3 in Bracket 3, unbegrenzt
-  in 4–5).
+  (keine in Bracket 1–2, bis zu 3 in Bracket 3, bis zu 6 in Bracket 4,
+  unbegrenzt in 5). Effiziente Tutoren wie Entomb oder Demonic
+  Consultation sind selbst Game Changer; Tutoren sind kein eigenes
+  Kriterium.
+- **Permanent Fast Mana** — die Game Changer aus WotCs Fast-Mana-
+  Kategorie (Mox Opal, Mana Vault, Ancient Tomb, …): in Bracket 3 gar
+  nicht erlaubt, in Bracket 4 höchstens 3.
 - **Mass Land Denial** — Effekte, die allen Spielern die Länder
-  entziehen (unterhalb von Bracket 4 nicht vorgesehen).
-- **Extra-Turn-Karten** — als reine Anzahl gezeigt, zur eigenen
-  Einschätzung; eine einzelne ist unbedenklich, verkettete/wiederholte
-  sind unterhalb von Bracket 4 nicht vorgesehen.
+  entziehen (nur in Bracket 5).
+- **Extra-Turn-Karten** — eine einzelne ist unbedenklich; mehr als eine
+  deutet auf die Absicht, mehrere Extra-Turns zu nehmen, die
+  Bracket 1–3 ausschließen (geschätzt mindestens Bracket 4).
 
 Zwei-Karten-Infinite-Combos werden aus Commander-Spellbook-Varianten
 abgeleitet, deren ausdrücklich ausgewiesene Ergebnisse "Infinite"
 enthalten. Varianten mit nicht geprüften Template-Voraussetzungen
-werden nicht dafür verwendet. Zur zeitlichen Einordnung vergleicht die
-App die Manawerte der einzelnen Combo-Karten zugweise mit der maximalen
-Mana-Kurve. Combo-Karten können über mehrere Züge ausgespielt werden;
-ungenutztes Mana wird nicht übertragen, und für Ramp ausgegebenes Mana
-wird nicht doppelt gezählt. Können alle Teile bis einschließlich Zug 6
-ausgespielt werden, gilt die Combo als früh (geschätztes
-Mindest-Bracket 4), spätere Combos als Bracket-3-Signal. Die Schätzung setzt
-voraus, dass alle Combo-Karten verfügbar sind, und simuliert weder Ziehen
-noch Farben oder konkrete Spielsituationen. Sie nutzt erwartete Landdrops
-als Mana-Budget, nicht die Wahrscheinlichkeit einer bestimmten
-Combo-Hand. Das ist eine Projekt-Heuristik,
-keine offizielle numerische WotC-Definition von "früh".
-Tutoren sind seit WotCs Oktober-2025-Update kein Bracket-Kriterium mehr.
+werden nicht dafür verwendet. Bracket 1–3 erlauben keine
+Zwei-Karten-Combos, daher hebt jede solche Combo die Schätzung auf
+mindestens Bracket 4. Zur Info zeigt die App außerdem den frühesten Zug,
+in dem die Teile ausgespielt werden können; dafür werden die Manawerte
+zugweise mit der maximalen Mana-Kurve bezahlt (ungenutztes Mana wird
+nicht übertragen; Farben und konkrete Spielsituationen werden nicht
+simuliert).
 
 Der Tab zeigt eine vorgeschlagene **Mindest-Bracket** samt Begründung,
 sowie die tatsächlichen Karten hinter jedem Signal. Das Fehlen eines

@@ -149,7 +149,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## ANA — Deck analysis
 
-- **ANA-7 · Commander Brackets beta update of 2026-12-14 in the Bracket analysis.** WotC redefined the brackets (1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited; old 4+5 merged into 5). Update the Game Changers list (+Griselbrand, Sylvan Primordial, Entomb, Demonic Consultation, Tainted Pact, Displacer Kitten, Mana Drain, Mox Opal, Mox Amber, Gemstone Caverns; −Biorhythm, Coalition Victory, Consecrated Sphinx, Panoptic Mirror); new Permanent Fast Mana category (none in 3, ≤3 in 4); limits 0/0/≤3/≤6 Game Changers; Mass Land Denial only in 5; more than one extra-turn card and any two-card combo only from 4 (no turn-6 threshold any more). Done when `deckAnalysis.js`/`analyzeView.js`, de/en strings and user docs reflect the new rules and a browser check confirms the verdict.
 - **ANA-5 · Automatic missing-card discovery from saved decks.** After a permitted successful create/import
   or card-list-changing save (metadata-only edits reuse results), enqueue a durable, retryable, coalesced
   job that evaluates every distinct card with the authoritative coverage verdict (`api/saved_decks.py`
