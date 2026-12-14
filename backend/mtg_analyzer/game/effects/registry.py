@@ -1936,6 +1936,7 @@ EffectRegistry.register(
         grant_zone=p.get("grant_zone"),
         damaged_this_way=bool(p.get("damaged_this_way", False)),
         duration=p.get("duration"),
+        created_subject=bool(p.get("created_subject", False)),
     ),
 )
 EffectRegistry.register(

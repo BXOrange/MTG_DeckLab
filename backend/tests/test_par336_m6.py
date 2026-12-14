@@ -248,7 +248,7 @@ def test_ugin_the_spirit_dragon_exiles_only_coloured_permanents_up_to_x():
 def test_ugin_the_ineffable_destroys_any_coloured_permanent():
     (spec,) = [s for s in _specs("Ugin, the Ineffable", "Legendary Planeswalker — Ugin",
                                  "−3: Destroy target permanent that's one or more colors.")
-               if s.ability_kind == "activated"]
+               if s.ability_kind == "activated" and s.effects[0].type == "destroy"]  # MEC-184 added the +1
     assert spec.effects[0].type == "destroy"
     assert spec.effects[0].params["colors"] == ["W", "U", "B", "R", "G"]
 

@@ -47,15 +47,3 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
-
-## MEC-184 · A lasting watch on a token the ability created
-
-- **Started / last update:** 2026-12-14 / 2026-12-14 20:00
-- **Goal of this run:** The whole ticket: Ugin, the Ineffable's +1 and Mechtitan Core's "When that token leaves the battlefield, ..." as a delayed trigger watching a token created by the same instruction, whose body reads the cards linked to the same resolution.
-- **Done:** —
-- **In progress:** —
-- **Next step:** Grep for `create_delayed_trigger`, existing `watch` kinds, `track_exiled_with` and face-down exile; then build the `watch: created_token` + leaves-the-battlefield delayed trigger and its body over the recorded group, with real-engine tests for both cards.
-- **Decisions:** Order MEC-181 → 183 → 184 → 185 → 182 recorded by the owner (2026-12-11); owner asked 2026-12-14 to prioritize MEC/ENG/BUG tickets.
-- **Baselines / artefacts:** PARSER_VERSION 1191; counts 1,081 rows / 807 types / 783 keys; covered 27,892 of 35,493.
-- **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing config.json, pre-existing).
-- **Residue:** —

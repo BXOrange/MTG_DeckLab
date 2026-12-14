@@ -698,8 +698,15 @@ class CreateTurnTriggerEffect(GameEffect):
         grant_zone: Optional[str] = None,
         damaged_this_way: bool = False,
         duration: Optional[str] = None,
+        created_subject: bool = False,
     ) -> None:
         super().__init__(source)
+        #: "Create a 2/2 Spirit token. **When that token leaves the battlefield**, put the exiled card into your
+        #: hand." (Ugin, the Ineffable) -- RULE 603.7c: the watched object is the token this same resolution just
+        #: made (`GameContext.created_objects`), fixed now and watched for as long as that one battlefield visit
+        #: lasts (not the turn); the body reads the cards this resolution linked (RULE 607.2a), captured now so a
+        #: later activation of the same source keeps its own, independent link.
+        self.created_subject = bool(created_subject)
         #: ``"your_next_turn"`` (RULE 611.2b) keeps the trigger past this turn, until the controller's next turn.
         self.until_your_next_turn = duration == "your_next_turn"
         self.trigger = dict(trigger or {})
@@ -752,6 +759,13 @@ class CreateTurnTriggerEffect(GameEffect):
             return
         trigger = dict(self.trigger)
         chosen_object = None
+        created_watch = None
+        if self.created_subject:
+            made = [o for o in context.created_objects if getattr(o, "zone", None) == Zone.BATTLEFIELD]
+            if not made:
+                return  # RULE 608.2b: nothing was created, so "that token" names nothing to watch
+            created_watch = made[0]
+            trigger["condition"] = {**dict(trigger.get("condition") or {}), "instance_id_override": created_watch.instance_id}
         if not self.grant_zone and (trigger.get("condition") or {}).get("subject") == "you":
             controller = _controller_of(self.source, context)
             if controller is None:
@@ -859,6 +873,14 @@ class CreateTurnTriggerEffect(GameEffect):
                     effect.objects = list(baked_objects)
                     effect.incarnations = {o.instance_id: o.zone_incarnation for o in baked_objects}
             linked = chosen_object if chosen_object is not None and trigger.get("event") in LINKED_OBJECT_STAY_EVENTS else None
+            if created_watch is not None:
+                for effect in getattr(one, "effects", []):
+                    if hasattr(effect, "capture_linked_pool"):
+                        effect.capture_linked_pool(context)
+                context.state.turn_scoped_triggers.append(TurnScopedTrigger(
+                    one, None, once=True, bound_object_id=created_watch.instance_id,
+                    bound_incarnation=created_watch.zone_incarnation))
+                continue
             expiry = None
             if self.until_your_next_turn and one.controller_id is not None:
                 expiry = (one.controller_id, context.state.internal_turn.number)

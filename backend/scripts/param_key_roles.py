@@ -28,7 +28,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
     "patient": frozenset("""
         acceptor_is_target affects attach_host attach_kind attach_target_kind attach_to_creature_you_control
         attach_to_previous attach_to_trigger_subject attached attached_host attached_subject chosen_ids
-        chosen_incarnations controller_from_target copy_ids copy_target_kind creature_kind dealer_event_key
+        chosen_incarnations controller_from_target copy_ids copy_target_kind created_subject creature_kind dealer_event_key
         dealer_group dealer_kind dealer_subject declined_ids defender_kind dest_is_self dest_target_kind
         effect_targets exact_visit exile_else_target exiled_this_way fighter_kind first_target_kind from_group
         from_previous from_self from_target_kind grantor_subject graveyard_incarnations group group_other

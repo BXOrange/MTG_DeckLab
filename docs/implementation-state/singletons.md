@@ -1,6 +1,6 @@
 # Singleton queue
 
-**Re-sorted by EDHREC rank on 2026-12-07 (PAR-335, PARSER_VERSION 1175); updated 2026-12-11 (singleton batch after PAR-330, PARSER_VERSION 1188: 12 rows authored).** 643 verified rows (104 in the EDHREC top 5,000), 26 rows awaiting shape verification, 1,019 package-residue rows awaiting routing. Rows are cards or card groups sharing one row; the rank is the best EDHREC rank among the cards of the row (`edhrec_rank` from the raw store; – = unranked). Counts are rows, not a distinct-card coverage count.
+**Re-sorted by EDHREC rank on 2026-12-07 (PAR-335, PARSER_VERSION 1175); updated 2026-12-11 (singleton batch after PAR-330, PARSER_VERSION 1188: 12 rows authored).** 642 verified rows (103 in the EDHREC top 5,000), 26 rows awaiting shape verification, 1,019 package-residue rows awaiting routing. Rows are cards or card groups sharing one row; the rank is the best EDHREC rank among the cards of the row (`edhrec_rank` from the raw store; – = unranked). Counts are rows, not a distinct-card coverage count.
 
 ## Admission rule
 
@@ -15,7 +15,6 @@ This file holds **verified single-card shapes only**: each card was checked with
 | 185 | Akroma's Will | protection from each color: a protection quality the engine cannot judge yet | also carried by PAR-337 | PAR-336 v1187 |
 | 599 | Jodah, Archmage Eternal / Possibility Storm / Tibalt's Trickery / Unpredictable Cyclone / Guff Rewrites History | dig hits relative to a spell (a hit measured against the spell that triggered or was cast) | PAR-292 close; unmeasured per card (not re-checked at v1080) | PAR-292 v1054 |
 | 897 | Tempt with Discovery, Tempt with Mayhem | `For each opponent who searches a library this way ...` / `You copy that spell once plus an additional time for each opponent who copied the spell this way.` | Discovery is hand-authored; Mayhem counts copies of a spell (amount "plus one per acceptor") | PAR-291 M4 |
-| 1,100 | Ugin, the Ineffable | +1: a lasting watch on the token the ability created; when it leaves, the face-down exiled card goes to hand | shape shared with Mechtitan Core; also carried by MEC-184 | PAR-336 v1187 |
 | 1,119 | The Darkness Crystal | "instead exile it and you gain 2 life" replacement rider (the `die_to_exile` replacement carries a token rider but no life rider) and "put target creature card exiled with it onto the battlefield tapped with two additional +1/+1 counters". | Shares with Gisa, Glorious Resurrector the missing exiled-with tracking on `die_to_exile` (and needs an exiled-with-source target relation); promote the pair if both stay open. | PAR-336 v1187 |
 | 1,127 | Skrelv, Defector Mite | `Choose a color. Another target creature you control gains toxic 1 and hexproof from that color until end of turn. It can't be blocked by creatures of that color this turn.` | the chosen colour must bind into the hexproof-from quality and the `cant_be_blocked_by` blocker filter; both seams exist | PAR-336 v1187 |
 | 1,187 | The Black Gate | "choose a player with the most life or tied" binding into the temporary `cant_be_blocked_by` filter (the restriction and its blocker filter exist). |  | PAR-336 v1187 |
