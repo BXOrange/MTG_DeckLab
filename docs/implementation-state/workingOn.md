@@ -47,3 +47,15 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## MEC-183 · "Can't be sacrificed"
+
+- **Started / last update:** 2026-12-14 / 2026-12-14 19:30
+- **Goal of this run:** The whole ticket: parser rows + per-permanent scoping (self, equipped, control-but-not-own, Warrior tokens during your end step) on the existing `sacrifice_prohibition` static, and the sacrifice cost/effect checks consulting it.
+- **Done:** —
+- **In progress:** —
+- **Next step:** Read `sacrifice_prohibition` in `continuous.py` and every sacrifice cost/effect path (grep `sacrific` in `game/costs.py`, `game/effects/`), then build card by card with real-engine tests: Hithlain Rope, Alexios, Assault Suit, Garland, Zurgo.
+- **Decisions:** Order MEC-181 → 183 → 184 → 185 → 182 recorded by the owner (2026-12-11); owner asked 2026-12-14 to prioritize MEC/ENG/BUG tickets. Alexios's / Assault Suit's attack bars already shipped in MEC-181.
+- **Baselines / artefacts:** PARSER_VERSION 1190; counts 1,081 rows / 807 types / 783 keys; covered 27,890 of 35,493.
+- **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing config.json, pre-existing).
+- **Residue:** —
