@@ -68,12 +68,15 @@ export function createChoiceRenderer(ctx) {
     const heading = {
       proliferate: 'bd.proliferate.title',
       graveyard_replacement: 'bd.graveyardReplacement.title',
+      combat_damage_division: 'bd.combatDamage.title',
     }[pending.kind];
     const title = heading ? t(heading) : pending.prompt || pending.description || t('bd.choice.needed');
     const body = pending.kind === 'proliferate'
       ? proliferateChoiceHtml(pending)
       : pending.kind === 'graveyard_replacement'
       ? graveyardReplacementHtml(pending)
+      : pending.kind === 'combat_damage_division'
+      ? combatDamageDivisionHtml(pending)
       : ['physical_property_measurement', 'physical_environment_measurement'].includes(pending.kind)
       ? physicalMeasurementHtml(pending)
       : pending.kind === 'replacement_order'
@@ -159,6 +162,30 @@ export function createChoiceRenderer(ctx) {
       <div class="gf-choice-options">
         <button type="button" data-proliferate-clear ${ctx.busy ? 'disabled' : ''}>${t('bd.graveyardReplacement.none')}</button>
         <button type="button" class="primary" data-proliferate-confirm ${ctx.busy ? 'disabled' : ''}>${t('bd.proliferate.confirm')}</button>
+      </div>`;
+  }
+
+  // MEC-186 (RULE 510.1c-d): the controller divides one creature's combat damage among its blockers (or among the
+  // attackers it blocks); a trampler may also send the excess to the defender once every blocker has lethal
+  // damage (RULE 702.19b). Same number-input widget as the spell damage division (`bd.damage.*`). The draft keeps
+  // typed values across re-renders; the server re-validates every answer.
+  function combatDamageDivisionHtml(pending) {
+    if (ctx.combatDamageDraft.key !== pending.selection_id) {
+      ctx.combatDamageDraft = { key: pending.selection_id, values: { ...(pending.default || {}) } };
+    }
+    const values = ctx.combatDamageDraft.values;
+    const rows = (pending.recipients || []).map((r) => {
+      const hint = r.defender ? t('bd.combatDamage.defender') : t('bd.combatDamage.lethal', { n: r.lethal });
+      return `<label>${escapeHtml(r.name)} <small>(${escapeHtml(hint)})</small>
+        <input type="number" min="0" max="${escapeAttr(pending.power)}" step="1" value="${escapeAttr(values[r.key] ?? 0)}"
+          data-combat-damage-input="${escapeAttr(r.key)}" ${ctx.busy ? 'disabled' : ''} />
+      </label>`;
+    }).join('');
+    return `<fieldset class="gf-combat-damage"><legend>${escapeHtml(pending.creature_name || '')} — ${escapeHtml(t('bd.damage.total', { total: pending.power }))}</legend>${rows}</fieldset>
+      <p data-combat-damage-error role="alert"></p>
+      <div class="gf-choice-options">
+        <button type="button" data-combat-damage-auto ${ctx.busy ? 'disabled' : ''}>${escapeHtml(t('bd.combatDamage.auto'))}</button>
+        <button type="button" class="primary" data-combat-damage-confirm ${ctx.busy ? 'disabled' : ''}>${escapeHtml(t('bd.common.confirm'))}</button>
       </div>`;
   }
 

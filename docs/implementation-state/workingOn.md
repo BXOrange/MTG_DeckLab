@@ -48,18 +48,6 @@ Block template (do not change this, copy below the line, fill in there):
 
 ---
 
-## MEC-186 · Players divide combat damage themselves
-
-- **Started / last update:** 2026-12-15 / 2026-12-15 00:00
-- **Goal of this run:** The whole ticket: RULE 510.1c-d free division of combat damage (attacker among its blockers, blocker among the attackers it blocks; trample lethal-first floor, RULE 702.19), asked only when more than one legal division exists, validated server-side, bot default = today's auto-assignment, board dialog reusing the damage-division widget.
-- **Done:** —
-- **In progress:** —
-- **Next step:** Read `combat_mixin` combat damage step (`_assign_blocked_attacker`, `_split_blocker_damage`, Banding even split, first/double strike steps), `continuations.open_choice`/`resolve_choice`, and the spell damage-division widget in `gameBoard/castController.js`; design the per-step pending choice (one prompt per player covering all their creatures, RULE 510.1 simultaneous assignment) and build engine first with real-engine tests.
-- **Decisions:** Owner chose MEC-186 on 2026-12-15 (loop prompt said MEC-182, which is closed). CR 2026-11-06: no damage assignment order; division among blockers is free, only trample requires lethal to every blocker first.
-- **Baselines / artefacts:** PARSER_VERSION 1192; counts 1,081 rows / 808 types / 783 parser keys.
-- **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing config.json, pre-existing).
-- **Residue:** —
-
 ## ANA-7 · Commander Brackets beta update (2026-12-14)
 
 - **Started / last update:** 2026-12-15 / 2026-12-15

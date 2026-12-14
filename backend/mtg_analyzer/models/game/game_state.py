@@ -1044,6 +1044,12 @@ class GameState:
         #: ``(instance_id, zone_incarnation)`` of every attacker/blocker that took part in it (had first or
         #: double strike as the step began). Plain data, so clone/undo keep it; reset by `_clear_combat`.
         self.first_strike_step_combatants: Optional[list[tuple[int, int]]] = None
+        #: MEC-186 / RULE 510.1c-d: players divide a creature's combat damage themselves. Off, every division is
+        #: the engine's default (goldfish, tests, automation); on, a source with 2+ legal divisions asks its
+        #: controller. The suspended step's partial state (ids and plain data, so clone/undo keep it) lives in
+        #: ``combat_damage_division`` until the last answer deals the whole step at once (RULE 510.2).
+        self.interactive_combat_damage = False
+        self.combat_damage_division: Optional[dict[str, Any]] = None
 
         #: When True, the active player is asked to order their simultaneous
         #: triggered abilities (RULE 603.3b) via a `pending_choice` instead of

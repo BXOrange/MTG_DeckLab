@@ -172,6 +172,8 @@ export function createGameBoardView(opts = {}) {
   // graveyard or a permanent's text before answering.
   let choiceAside = false;
   let proliferateDraft = { key: null, ids: new Set() };
+  // MEC-186: the combat damage division being typed, keyed by the pending choice's selection id.
+  let combatDamageDraft = { key: null, values: {} };
   let waitingChoiceAside = false;
   // VIS-14: the same push-aside for the RULE 115 target-picker modal
   // (`castTargetModalHtml`) — while true the board is live and the legal
@@ -189,6 +191,8 @@ export function createGameBoardView(opts = {}) {
     get busy() { return busy; },
     get proliferateDraft() { return proliferateDraft; },
     set proliferateDraft(value) { proliferateDraft = value; },
+    get combatDamageDraft() { return combatDamageDraft; },
+    set combatDamageDraft(value) { combatDamageDraft = value; },
     get measurementDraft() { return measurementDraft; },
     set measurementDraft(value) { measurementDraft = value; },
     get choiceTextDraft() { return choiceTextDraft; },
@@ -884,6 +888,7 @@ export function createGameBoardView(opts = {}) {
     const stackNonEmpty = s.stack.length > 0;
     if (!pending) choiceAside = false;
     if (!SELECTION_KINDS.has(pending?.kind)) proliferateDraft = { key: null, ids: new Set() };
+    if (pending?.kind !== 'combat_damage_division') combatDamageDraft = { key: null, values: {} };
     if (!s.waiting_on_choice) waitingChoiceAside = false;
     if (!castTargeting) castTargetAside = false;
     updateTargetOverlays(s);
@@ -1452,6 +1457,26 @@ export function createGameBoardView(opts = {}) {
     root.querySelector('[data-proliferate-confirm]')?.addEventListener('click', () => {
       if (busy) return;
       act({ type: 'choose', selection_id: proliferateDraft.key, option_ids: [...proliferateDraft.ids] });
+    });
+    root.querySelectorAll('[data-combat-damage-input]').forEach(el => {
+      el.addEventListener('input', () => { combatDamageDraft.values[el.dataset.combatDamageInput] = el.value; });
+    });
+    root.querySelector('[data-combat-damage-auto]')?.addEventListener('click', () => {
+      if (!busy) act({ type: 'choose', option_id: 'auto' });
+    });
+    root.querySelector('[data-combat-damage-confirm]')?.addEventListener('click', () => {
+      if (busy) return;
+      const pending = view.state.pending_choice;
+      const shares = (pending.recipients || []).map(r => [r, Number(combatDamageDraft.values[r.key] ?? 0)]);
+      const total = shares.reduce((sum, [, n]) => sum + n, 0);
+      const wholeNumbers = shares.every(([, n]) => Number.isInteger(n) && n >= 0);
+      const toPlayer = shares.some(([r, n]) => r.defender && n > 0);
+      const lethalFirst = shares.every(([r, n]) => r.defender || !toPlayer || n >= r.lethal);
+      const error = root.querySelector('[data-combat-damage-error]');
+      if (!wholeNumbers || total !== pending.power) { error.textContent = t('bd.combatDamage.invalidTotal', { total: pending.power }); return; }
+      if (!lethalFirst) { error.textContent = t('bd.combatDamage.lethalFirst'); return; }
+      act({ type: 'choose', selection_id: pending.selection_id,
+        option_ids: shares.filter(([, n]) => n > 0).map(([r, n]) => `${r.key}:${n}`) });
     });
     const measurementForm = root.querySelector('[data-physical-measurement]');
     if (measurementForm) {

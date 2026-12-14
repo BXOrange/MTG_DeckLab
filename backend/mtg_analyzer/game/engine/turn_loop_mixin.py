@@ -568,6 +568,11 @@ class TurnLoopMixin:
 
         if step.name == "draw":
             return  # the resumable turn-based sequence owns this window
+        if self.state.combat_damage_division is not None:
+            # MEC-186: players are still dividing combat damage (RULE 510.1c-d); the window opens when the last
+            # division is answered and the step has been dealt (`_resume_combat_damage_division`).
+            self.state.pending_turn_step = {"phase": phase.name, "step": step.name, "gives_priority": step.gives_priority}
+            return
         self._finish_step_window(phase.name, step.name, step.gives_priority)
 
     def _finish_step_window(self, phase_name, step_name, gives_priority):
@@ -1076,7 +1081,12 @@ class TurnLoopMixin:
             # Step-less callers (a direct `_step_combat_damage()` with no
             # scheduled first-strike step) still get both damage steps.
             self._step_first_strike_damage()
-        self._deal_combat_damage_step(first_strike_step=False)
+            if self.state.combat_damage_division is not None:
+                # MEC-186: the regular step follows once the first-strike divisions are dealt.
+                self.state.combat_damage_division["then_regular"] = True
+                return
+        if self._deal_combat_damage_step(first_strike_step=False):
+            return
         self.rules.check_state_based_actions()
 
     def _step_first_strike_damage(self) -> None:
@@ -1092,7 +1102,8 @@ class TurnLoopMixin:
             for c in self._combat_creatures()
             if self._deals_in_step(c, first_strike_step=True)
         ]
-        self._deal_combat_damage_step(first_strike_step=True)
+        if self._deal_combat_damage_step(first_strike_step=True):
+            return
         self.rules.check_state_based_actions()
     def _step_end_combat(self) -> None:
         # RULE 511.1: "at end of combat" triggers fire as the step begins and RULE 511.2 gives players priority
@@ -1441,6 +1452,10 @@ class TurnLoopMixin:
             if self.state.turn_based_draws is not None:
                 self._resume_turn_based_draws()
                 return
+            if self.state.combat_damage_division is not None:
+                self._resume_combat_damage_division()  # MEC-186: every division answered: deal the step (RULE 510.2)
+                if self.state.combat_damage_division is not None or self.state.pending_choice:
+                    return
             self.rules._finish_pending_dredge_return()
             if self.state.pending_turn_step is not None:
                 pending = self.state.pending_turn_step
@@ -1578,7 +1593,8 @@ class TurnLoopMixin:
         self.rules.resolve_choice(answer)
         if self._resume_paused_announcement(choice_kind, pending):
             return
-        if self.state.turn_based_draws is not None:
+        # MEC-186: a combat damage division deals its step once the last division is answered.
+        if self.state.turn_based_draws is not None or self.state.combat_damage_division is not None:
             return self.resolve_until_stable()
         if choice_kind == 'untap_cap_selection':
             return self._resume_untap_cap_selection()

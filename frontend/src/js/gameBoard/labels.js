@@ -39,10 +39,10 @@ export function labelStep(name) {
 // Icon per choice kind — search, cascade and discover share the same
 // "answer one of these options" shape, so one renderer covers them.
 // Kinds answered with a checkbox subset (`selection_id` + `option_ids`); they share one draft.
-export const SELECTION_KINDS = new Set(['proliferate', 'graveyard_replacement']);
+export const SELECTION_KINDS = new Set(['proliferate', 'graveyard_replacement', 'combat_damage_division']);
 
 export const CHOICE_ICONS = {
-  proliferate: '🌱', graveyard_replacement: '⚖️', search: '🔎', cascade: '🌊', discover: '🔮', replacement_order: '⚖️',
+  proliferate: '🌱', graveyard_replacement: '⚖️', combat_damage_division: '⚔️', search: '🔎', cascade: '🌊', discover: '🔮', replacement_order: '⚖️',
   land_tapped: '💧', land_tapped_reveal: '💧', order_triggers: '🔀', trigger_target: '🎯', opponent_target: '🎯', opponent_chooser: '🧑‍⚖️',
   opponent_sacrifice_chooser: '🧑‍⚖️',
   enter_as_copy: '🪞', counter_unless_pays: '🚫', ward: '🛡️', trigger_doubler_tap: '🔁',

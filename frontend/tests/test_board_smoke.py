@@ -21,6 +21,8 @@ from mtg_analyzer.models.game.game_object import GameObject, Zone
 from mtg_analyzer.services.game_session import GameSession
 from test_cross_player_attachments import QuietHandler
 
+SHOTS = Path('/private/tmp/claude-501/s/865479456004/scratchpad/mec186')
+SHOTS.mkdir(parents=True, exist_ok=True)
 BOARD_PAGE = ('<html><head><link rel="stylesheet" href="/src/styles/main.css"></head>'
               '<body><main id="board"></main></body></html>')
 
@@ -286,6 +288,101 @@ class BoardSmokeTest(unittest.TestCase):
         page = self.open_recording_board(view)
         self.assertEqual(page.locator('.gf-block-panel').count(), 1)
         self.assertNotIn('Seat', page.locator('.gf-block-panel h4').inner_text())
+
+    def division_position(self, trample=False, rat_name='Cave Rat'):
+        """P1's 5/5 is blocked by two P2 creatures and the session is waiting on P1's RULE 510.1c division."""
+        forest = Card(id='forest', name='Forest', type_line='Basic Land — Forest', is_land=True)
+        engine = GameEngine.new_game([('p1', 'Human', [forest] * 10), ('p2', 'Bot', [forest] * 10)], starting_hand=0)
+        keywords = ['Trample'] if trample else []
+
+        def put(name, power, toughness, owner, keywords=()):
+            obj = GameObject(Card(id=name, name=name, type_line='Creature — Bear', is_creature=True, power=power,
+                                  toughness=toughness, keywords=list(keywords)), owner_id=owner, zone=Zone.BATTLEFIELD)
+            obj.summoning_sick = False
+            engine.state.add_to_battlefield(obj)
+            return obj
+
+        attacker = put('Big Bear', 5, 5, 'p1', keywords)
+        wall, rat = put('Stone Wall', 0, 3, 'p2'), put(rat_name, 1, 2, 'p2')
+        engine.recompute_continuous_effects()
+        engine.start()
+        session = GameSession(engine, mode='replay', require_setup=False)
+        while engine.state.current_step != 'declare_attackers':
+            engine.advance_step()
+        engine.declare_attackers(engine.state.active_player, [attacker])
+        engine.advance_step()
+        engine.declare_blockers(engine.state.player_by_id('p2'), [{'blocker': wall, 'attacker': attacker},
+                                                                 {'blocker': rat, 'attacker': attacker}])
+        while not engine.state.pending_choice:
+            engine.advance_step()
+        return session, attacker, wall, rat
+
+    def test_combat_damage_division_dialog_sends_the_typed_division(self):
+        session, attacker, wall, rat = self.division_position()
+        page = self.open_board(session)
+        page.locator('[data-combat-damage-input]').first.wait_for()
+        self.assertEqual(page.locator('[data-combat-damage-input]').count(), 2)
+        self.assertIn('Big Bear', page.locator('.gf-combat-damage legend').inner_text())
+        page.screenshot(path=str(SHOTS / 'division_dialog.png'))
+        # A wrong total is refused client-side and nothing is sent.
+        page.locator(f'[data-combat-damage-input="o{wall.instance_id}"]').fill('1')
+        page.locator(f'[data-combat-damage-input="o{rat.instance_id}"]').fill('1')
+        page.locator('[data-combat-damage-confirm]').click()
+        self.assertNotEqual(page.locator('[data-combat-damage-error]').inner_text(), '')
+        self.assertEqual(page.evaluate('actions'), [])
+        page.screenshot(path=str(SHOTS / 'division_invalid_total.png'))
+        # All 5 on the rat (RULE 510.1c: any split) is sent as an atomic answer and dealt by the real engine.
+        page.locator(f'[data-combat-damage-input="o{wall.instance_id}"]').fill('0')
+        page.locator(f'[data-combat-damage-input="o{rat.instance_id}"]').fill('5')
+        page.locator('[data-combat-damage-confirm]').click()
+        page.wait_for_function('window.lastResult != null')
+        sent = page.evaluate('actions')
+        self.assertEqual(sent[0]['type'], 'choose')
+        self.assertEqual(sent[0]['option_ids'], [f'o{rat.instance_id}:5'])
+        self.assertIsNone(session.engine.state.pending_choice)
+        self.assertIn(wall, session.engine.state.battlefield)
+        self.assertNotIn(rat, session.engine.state.battlefield)
+        page.wait_for_function('!document.querySelector("[data-combat-damage-input]")')
+        page.screenshot(path=str(SHOTS / 'division_after.png'))
+        self.assertEqual(self.errors, [])
+
+    def test_combat_damage_trample_dialog_names_the_player_and_enforces_lethal_first(self):
+        session, attacker, wall, rat = self.division_position(trample=True)
+        page = self.open_board(session)
+        page.locator('[data-combat-damage-input]').first.wait_for()
+        self.assertEqual(page.locator('[data-combat-damage-input]').count(), 3)  # two blockers and the defender
+        player_key = 'pp2'
+        # 3 to the player with the rat short of lethal (2) is refused before sending.
+        page.locator(f'[data-combat-damage-input="o{wall.instance_id}"]').fill('1')
+        page.locator(f'[data-combat-damage-input="o{rat.instance_id}"]').fill('1')
+        page.locator(f'[data-combat-damage-input="{player_key}"]').fill('3')
+        page.locator('[data-combat-damage-confirm]').click()
+        self.assertIn('Trample', page.locator('[data-combat-damage-error]').inner_text())
+        self.assertEqual(page.evaluate('actions'), [])
+        page.screenshot(path=str(SHOTS / 'division_trample_refused.png'))
+        page.locator(f'[data-combat-damage-input="o{wall.instance_id}"]').fill('3')
+        page.locator(f'[data-combat-damage-input="o{rat.instance_id}"]').fill('2')
+        page.locator(f'[data-combat-damage-input="{player_key}"]').fill('0')
+        page.locator('[data-combat-damage-confirm]').click()
+        page.wait_for_function('window.lastResult != null')
+        self.assertEqual(session.engine.state.player_by_id('p2').life, 40)
+        self.assertEqual(self.errors, [])
+
+    def test_combat_damage_default_button_answers_auto(self):
+        session, *_ = self.division_position()
+        page = self.open_board(session)
+        page.locator('[data-combat-damage-auto]').click()
+        page.wait_for_function('window.lastResult != null')
+        self.assertEqual(page.evaluate('actions')[0], {'type': 'choose', 'option_id': 'auto'})
+        self.assertIsNone(session.engine.state.pending_choice)
+        self.assertEqual(self.errors, [])
+
+    def test_combat_damage_dialog_escapes_creature_names(self):
+        session, attacker, wall, rat = self.division_position(rat_name='<img src=x onerror=window.pwned=1>')
+        page = self.open_board(session)
+        page.locator('[data-combat-damage-input]').first.wait_for()
+        self.assertIsNone(page.evaluate('window.pwned'))
+        self.assertIn('<img', page.locator('.gf-combat-damage').inner_text())
 
     def test_right_click_opens_the_card_menu(self):
         session, _, bear = position()

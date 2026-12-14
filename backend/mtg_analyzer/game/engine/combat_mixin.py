@@ -27,7 +27,7 @@ from ...models.game.game_object import GameObject, Zone
 from ...models.game.game_state import GameState, StackItem
 from ...models.mana.mana_cost import ManaCost
 from ...models.game.player import Player
-from .. import combat, combat_payments, condition_query, continuous, durations, face_down, variants
+from .. import combat, combat_damage_division as division, combat_payments, condition_query, continuous, durations, face_down, variants
 from ...models.decks import formats as game_format
 from ...models.decks.formats import GameFormat, get_format
 from ..costs import (
@@ -589,9 +589,15 @@ class CombatMixin:
             return True
         record = self.state.first_strike_step_combatants
         return record is None or (obj.instance_id, obj.zone_incarnation) not in record
-    def _deal_combat_damage_step(self, first_strike_step: bool) -> None:
+    def _deal_combat_damage_step(self, first_strike_step: bool) -> bool:
+        """Assign (RULE 510.1) and deal (RULE 510.2) one combat damage step. Returns True when the step is
+        suspended on players dividing their creatures' damage (MEC-186, `combat_damage_division`): nothing is
+        dealt until the last division is answered."""
         # (target, amount, source) gathered before anything is dealt.
         assignments: list[tuple[Any, int, GameObject]] = []
+        # MEC-186: sources with more than one legal division (RULE 510.1c-d), asked only when the session opts in.
+        decisions: list[dict[str, Any]] = []
+        ask = self.state.interactive_combat_damage
         # RULE 510.1: prohibited sources assign nothing, even if damage cannot be prevented.
         for attacker in self.attackers:
             if (getattr(attacker, "temp_assign_no_combat_damage", False)
@@ -613,7 +619,12 @@ class CombatMixin:
                     for b in (self.state.find_object(i) for i in attacker.blocked_by)
                     if b is not None and b in self.state.battlefield
                 ]
-                assignments.extend(self._assign_blocked_attacker(attacker, power, living))
+                auto = self._assign_blocked_attacker(attacker, power, living)
+                decision = division.attacker_decision(self, attacker, power, living, auto) if ask else None
+                if decision is not None:
+                    decisions.append(decision)
+                else:
+                    assignments.extend(auto)
             else:
                 defender = self._resolve_combat_defender(attacker.combat_defender)
                 if defender is not None:  # None → bare swing (solo goldfish)
@@ -637,15 +648,39 @@ class CombatMixin:
                 for a in (self.state.find_object(i) for i in attacker_ids)
                 if a is not None and a in self.state.battlefield
             ]
-            assignments.extend(self._split_blocker_damage(blocker, power, blocked_attackers))
+            auto = self._split_blocker_damage(blocker, power, blocked_attackers)
+            decision = division.blocker_decision(self, blocker, power, blocked_attackers, auto) if ask else None
+            if decision is not None:
+                decisions.append(decision)
+            else:
+                assignments.extend(auto)
 
+        if decisions:
+            division.open_division(self, first_strike_step=first_strike_step, fixed=assignments, decisions=decisions)
+            return True
         self._apply_combat_damage(assignments)
+        return False
+
+    def _resume_combat_damage_division(self) -> None:
+        """Deal the divided step once every division is answered (RULE 510.2), then finish what the suspended
+        step still owed: state-based actions, and the regular step of a step-less first-strike pass."""
+        pending = self.state.combat_damage_division
+        if pending is None or self.state.pending_choice or not pending["ready"]:
+            return
+        self.state.combat_damage_division = None
+        rows = pending["fixed"] + pending["answered"]
+        self._apply_combat_damage(division.deserialize_assignments(self.state, rows))
+        self.rules.check_state_based_actions()
+        if pending["first_strike_step"] and pending["then_regular"]:
+            if self._deal_combat_damage_step(first_strike_step=False):
+                return
+            self.rules.check_state_based_actions()
     def _split_blocker_damage(
         self, blocker: GameObject, power: int, attackers: list[GameObject]
     ) -> list[tuple[Any, int, GameObject]]:
         """Divide ``blocker``'s power among every attacker it's blocking (RULE
-        510.1c: "divided as its controller chooses among the attacking
-        creatures it's blocking") — an auto-pick even split (remainder to the
+        510.1d: "divided as its controller chooses among the attacking
+        creatures it's blocking") — the default when nobody chooses (MEC-186): an auto-pick even split (remainder to the
         earliest-blocked attackers), the same non-interactive simplification
         `_sacrifice_candidate` and friends already make elsewhere for a choice
         this engine has no UI to ask interactively. Degenerates to the
@@ -673,8 +708,9 @@ class CombatMixin:
     def _assign_blocked_attacker(
         self, attacker: GameObject, power: int, blockers: list[GameObject]
     ) -> list[tuple[Any, int, GameObject]]:
-        """Spread a blocked attacker's ``power`` across its blockers (RULE
-        510.1c ordering, lethal-first), trampling the excess onto the defender
+        """The default division of a blocked attacker's ``power`` across its blockers, used whenever no player
+        divides it (MEC-186: RULE 510.1c has no assignment order, the controller chooses freely): lethal-first
+        in block order, trampling the excess onto the defender
         if it has trample (RULE 702.19), else soaking the remainder on the last
         blocker. Deathtouch shrinks "lethal" to 1 (RULE 702.2b) so trample
         needs assign only 1 per blocker before spilling over.

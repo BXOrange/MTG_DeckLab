@@ -84,6 +84,14 @@ or interaction redesign has been delivered.
   sources and lethal damage. Existing menu, damage display and attack-line checks
   also pass, including the life-total endpoint after moving the banner.
 
+## Combat damage division dialog (MEC-186)
+
+- The board answers a `combat_damage_division` choice with a dialog (`gameBoard/choices.js`, `bd.combatDamage.*` de/en):
+  one number field per legal recipient with its lethal amount, a running total, client-side checks for the total and
+  the trample floor, and a "Default division" button that sends `auto`. Names and keys are escaped. Tests in
+  `frontend/tests/test_board_smoke.py` (4 new: typed division dealt, trample refused then accepted, default sends
+  `auto`, escaping), run headless against a real engine session.
+
 ## Block declarations made by a chooser (VIS-27)
 
 - RULE 509.1 with MEC-182's block chooser (Odric, Master Tactician; Brutal Hordechief; Invasion Plans): the board's

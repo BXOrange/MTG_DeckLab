@@ -84,7 +84,7 @@ ANSWER_FLAG = "flag"
 ANSWER_SELECTION = "selection"
 
 #: Choice kinds answered atomically with `selection_id` + `option_ids` (the client's checkbox list, any subset).
-SELECTION_CHOICE_KINDS: frozenset[str] = frozenset({"proliferate", "graveyard_replacement"})
+SELECTION_CHOICE_KINDS: frozenset[str] = frozenset({"proliferate", "graveyard_replacement", "combat_damage_division"})
 
 ANSWER_MODES: frozenset[str] = frozenset(
     {ANSWER_STR, ANSWER_INT, ANSWER_INT_REQUIRED, ANSWER_FLAG, ANSWER_SELECTION}

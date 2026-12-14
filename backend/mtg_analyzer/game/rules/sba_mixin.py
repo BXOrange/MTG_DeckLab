@@ -874,6 +874,7 @@ class StateBasedActionsMixin:
             self._cancel_conceded_amount_payment(player.id, ending_game=ending_game)
             self._cancel_conceded_graveyard_shuffle(player.id, ending_game=ending_game)
             self._cancel_conceded_fight(player.id, ending_game=ending_game)
+            self._cancel_conceded_combat_damage_division(player.id, ending_game=ending_game)
             self._cancel_conceded_loss_recovery(player.id, ending_game=ending_game)
             return
         self._lose_players([(player.id, reason)])
@@ -895,6 +896,20 @@ class StateBasedActionsMixin:
             self.state.pending_turn_step = None
             self.state.turn_draw_pending_triggers = None
             self.state.turn_draw_delayed_triggers.clear()
+
+    def _cancel_conceded_combat_damage_division(self, player_id, ending_game=False):
+        """MEC-186: a conceding player's pending combat damage divisions take the engine's default division (their
+        creatures leave the game anyway); at game end the whole suspended step is dropped."""
+        from ..combat_damage_division import CHOICE_KIND, concede_chooser
+
+        if self.state.combat_damage_division is None:
+            return
+        if ending_game:
+            self.state.combat_damage_division = None
+            if (self.state.pending_choice or {}).get("kind") == CHOICE_KIND:
+                self.state.pending_choice = None
+            return
+        concede_chooser(self, player_id)
 
     def _cancel_conceded_fight(self, player_id, ending_game=False):
         from ..effects.library import _FinishFightEffect

@@ -401,6 +401,10 @@
 }
 
 /* RULE 701.34: editable recipient selection before the single confirmation. */
+/* MEC-186: one row per recipient of a creature's combat damage. */
+.gf-combat-damage { display: grid; gap: .5rem; margin: 1rem 0; }
+.gf-combat-damage label { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.gf-combat-damage input { width: 4rem; }
 .gf-proliferate-options { display: grid; gap: .5rem; max-height: 50vh; overflow-y: auto; margin: 1rem 0; }
 .gf-proliferate-option { display: flex; align-items: center; gap: .75rem; padding: .65rem; border: 1px solid var(--border, #555); border-radius: .35rem; cursor: pointer; }
 .gf-proliferate-option input { flex: 0 0 auto; }

@@ -117,7 +117,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## MEC — Game mechanic
 
-- **MEC-186 · Players divide combat damage themselves (RULE 510.1c-d).** Combat damage is never asked for: `combat_mixin._assign_blocked_attacker` assigns an attacker's damage lethal-first across its blockers in block order (excess to the last blocker, or through with trample), `_split_blocker_damage` splits a multi-blocking creature's damage evenly, and Banding uses an even split. The board has no combat-damage UI (the "Schaden verteilen" dialog serves only spells that divide damage). RULE 510.1c-d (CR 2026-11-06) let the controller divide damage among the blockers, or among the attackers it blocks, freely in any split. Only trample constrains it: lethal damage to every blocker before any goes to the player or planeswalker (RULE 702.19). The engine's lethal-first order is one legal choice, not the only one. Affects every multi-block (e.g. all damage onto one blocker), deathtouch spread and trample choice; also Butcher Orgg-style "divided as you choose among defending player and/or creatures" (PAR-305). Seam: a `pending_choice` at the combat damage step only when more than one legal division exists (auto-assign otherwise), validated server-side, a bot default equal to today's auto-assignment, and a board dialog reusing the damage-division widget. Done when a player can choose any legal division, an illegal one is refused, single-recipient combat stays unprompted, and bots keep playing.
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
 
 ## PLR — Player management
@@ -167,6 +166,7 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
+- **BUG-101 · Trample floor ignores damage other attackers assign in the same step (RULE 702.19b).** `combat_damage_division`'s lethal check for a trampler counts only a blocker's already-marked damage, not damage other creatures assign to it in the same combat damage step, so a legal division (e.g. a second attacker already assigned lethal to the shared blocker) is refused. Done when the floor accounts for same-step assignments per RULE 702.19b, with a two-attackers-one-blocker test.
 ## REL — Release & deployment
 
 - **REL-1 · Hash-pinned dependency lock.** `requirements.txt` has only `>=` bounds;

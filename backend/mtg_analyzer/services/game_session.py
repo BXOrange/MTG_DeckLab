@@ -652,6 +652,7 @@ class GameSession:
         self.interactive_priority = mode == MULTIPLAYER
         engine.interactive_priority = self.interactive_priority
         engine.state.interactive_roll_picks = True  # MEC-117: pending pick answered by a human or bot
+        engine.state.interactive_combat_damage = True  # MEC-186: RULE 510.1c-d division asked of a human or bot
         #: Turn-1 draw option (UC3): True → the human draws on their first
         #: turn ("on the draw"); False (default) → they skip it, the standard
         #: on-the-play rule. Chosen in the setup screen; applied at keep-hand.
@@ -2243,6 +2244,15 @@ class GameSession:
         at each step, and stops once the next turn begins.
         """
         start_turn = self.engine.state.internal_turn.number
+        # MEC-186: autopilot has nobody to divide combat damage; it deals the engine's default division.
+        asking = self.engine.state.interactive_combat_damage
+        self.engine.state.interactive_combat_damage = False
+        try:
+            self._auto_turn_steps(start_turn)
+        finally:
+            self.engine.state.interactive_combat_damage = asking
+
+    def _auto_turn_steps(self, start_turn: int) -> None:
         for _ in range(60):  # generous per-turn step cap; guards runaway loops
             if self.engine.state.game_over:
                 return
