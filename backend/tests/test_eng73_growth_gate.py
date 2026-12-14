@@ -44,7 +44,9 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 #: pile pair and two fates), so the card now composes an existing type.
 #: PAR-330 M6 raised it 806 -> 807: `block_by_piles_this_turn` (Camouflage, an alias of `create_continuous_effect` like `player_cant_attack_this_turn`: a
 #: turn-scoped flag that replaces the declare-blockers declaration with block piles; no existing continuous type switches a combat step's procedure).
-EFFECT_TYPE_CEILING = 807
+#: MEC-182 raised it 807 -> 808: `choose_blocks_this_turn` (Odric, Brutal Hordechief; an alias of `create_continuous_effect` like
+#: `block_by_piles_this_turn`: a turn-scoped who-declares modifier naming the player that makes every opponent's block declaration).
+EFFECT_TYPE_CEILING = 808
 #: PAR-336 M2 raised the handler-row ceiling 1069 -> 1072: three rows with no existing shape to widen -- `you_and_group_hexproof`
 #: (a player half beside a group grant), `life_lock_and_group_keywords` (two effects in one printed clause) and
 #: `counter_spell_or_ability_targeting` (a stack union narrowed by what the item targets).

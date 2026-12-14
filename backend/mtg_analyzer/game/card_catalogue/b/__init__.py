@@ -67,6 +67,7 @@ from . import brightcap_badger  # noqa: F401
 from . import bring_to_light  # noqa: F401
 from . import brudiclad_telchor_engineer  # noqa: F401
 from . import bruenor_battlehammer  # noqa: F401
+from . import brutal_hordechief  # noqa: F401
 from . import burning_curiosity  # noqa: F401
 from . import burning_earth  # noqa: F401
 from . import burnt_offering  # noqa: F401

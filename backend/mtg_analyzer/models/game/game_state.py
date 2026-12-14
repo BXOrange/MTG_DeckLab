@@ -1163,6 +1163,10 @@ class GameState:
         #: PAR-330 (Camouflage, RULE 509.1a): "This turn, instead of declaring blockers, ..." -- while set, a defending player
         #: declares block *piles* (`GameEngine.declare_block_piles`) and the ordinary `declare_blockers` is refused.
         self.pile_blocks_this_turn: bool = False
+        #: MEC-182 (RULE 509.1): defending player id -> the player who makes that player's block declaration this turn
+        #: ("you choose which creatures block this combat and how those creatures block" -- Odric, Brutal Hordechief).
+        #: A later effect over the same defender replaces the earlier one. Swept at cleanup; deep-copied with the state.
+        self.block_choosers_this_turn: dict[str, str] = {}
         #: PAR-330 (Raging River): ``(attacker id, zone incarnation)`` -> the ``(blocker id, zone incarnation)`` of the
         #: non-flying creatures that may block it this combat (its chosen pile); a flying blocker is always allowed (the
         #: card names creatures with flying). An attacker with no entry is unrestricted. Swept with the combat (RULE 511.3).

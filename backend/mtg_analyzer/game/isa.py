@@ -977,6 +977,8 @@ _ALIAS_TYPES: dict[str, str] = {
     "player_cant_attack_this_turn": "create_continuous_effect",
     # PAR-330 (Camouflage): the declare-blockers step is replaced by block piles for the rest of the turn.
     "block_by_piles_this_turn": "create_continuous_effect",
+    # MEC-182 (RULE 509.1): "you choose how those creatures block" -- a turn-long who-declares modifier (Odric, Brutal Hordechief).
+    "choose_blocks_this_turn": "create_continuous_effect",
     "put_latest_exiled_onto_battlefield": "move_object",
     "sasaya_mana": "add_mana",
     "share_creature_combat_abilities": "create_continuous_effect",

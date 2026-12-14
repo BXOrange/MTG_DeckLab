@@ -47,15 +47,3 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
-
-## MEC-182 · The attacking player chooses how creatures block
-
-- **Started / last update:** 2026-12-14 / 2026-12-14 21:30
-- **Goal of this run:** The whole ticket: Odric, Master Tactician; Brutal Hordechief; Invasion Plans — a declaration-chooser override on the declare-blockers step, the chooser's block validated like a normal declaration (RULE 509.1a-c), the defender not asked, bots/legal_actions projected to the chooser.
-- **Done:** —
-- **In progress:** —
-- **Next step:** Read `declare_blockers` (combat_mixin), the declare-blockers branch of `legal_actions`, priority/`_dispatch` actor checks and bot policies; then add the chooser override (static for Invasion Plans, turn-long effect for Odric / Brutal Hordechief) with real-engine tests.
-- **Decisions:** Order MEC-181 → 183 → 184 → 185 → 182 recorded by the owner (2026-12-11); owner asked 2026-12-14 to prioritize MEC/ENG/BUG tickets.
-- **Baselines / artefacts:** PARSER_VERSION 1191; counts 1,081 rows / 807 types / 783 parser keys.
-- **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing config.json, pre-existing).
-- **Residue:** —

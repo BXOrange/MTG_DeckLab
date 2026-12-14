@@ -1637,6 +1637,22 @@ class CombatMixin:
         # nothing left on the board to mark (`GameState.
         # declared_blockers_this_combat`'s own docstring).
         self.state.declared_blockers_this_combat.add(player.id)
+    def block_declaration_chooser(self, defender: Player) -> Player:
+        """MEC-182, RULE 509.1: the player who makes ``defender``'s block declaration -- the defender, unless a turn-long
+        effect names another chooser ("you choose how those creatures block", Odric / Brutal Hordechief) or a standing
+        permanent hands it to the attacking player ("The attacking player chooses how each creature blocks each
+        combat", Invasion Plans). A turn-long effect outranks a standing one (it is the newer, more specific instruction);
+        a chooser who has left the game no longer chooses. The chooser only moves the *seat* that submits the declaration:
+        `declare_blockers` validates it for ``defender`` exactly as if they had made it (RULE 509.1a-c), and the block
+        costs are paid by the blockers' controller (RULE 509.1c)."""
+        chooser_id = self.state.block_choosers_this_turn.get(defender.id)
+        if chooser_id is None and any(
+            combat.combat_restrictions(source, "attacking_player_chooses_blocks") for source in self.state.battlefield
+        ):
+            chooser_id = self.state.active_player.id
+        chooser = self.state.player_by_id(chooser_id) if chooser_id else None
+        return chooser if chooser is not None and not chooser.has_lost else defender
+
     def declare_block_piles(self, player: Player, piles: list[list[Any]]) -> None:
         """PAR-330 (Camouflage), RULE 700.3 / 509.1: "each defending player chooses any number of creatures they control and
         divides them into a number of piles equal to the number of attacking creatures for whom that player is the defending

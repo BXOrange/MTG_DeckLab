@@ -85,6 +85,8 @@ class Bot:
         """The next action this bot wants to take, or None for "nothing"."""
         failed_blocks = ('declare_blockers',) in self._failed and any(
             a['type'] == 'declare_blockers' for a in actions)
+        # MEC-182: whose declaration the failed offers were for (the defender, or another player this bot chooses for).
+        failed_for = next((a.get('player_id') for a in actions if a['type'] == 'declare_blockers'), None)
         actions = [a for a in actions if self._signature(a) not in self._failed]
         # A pending choice blocks everything else (`GameSession._dispatch`),
         # so it has to be answered before anything is even considered.
@@ -102,6 +104,14 @@ class Bot:
         # priority — it isn't part of the "what do I do on my turn" question
         # below and is answered first.
         offers = [a for a in actions if a["type"] == "declare_blockers"]
+        # MEC-182 (RULE 509.1): offers for a defender other than this bot mean the bot *chooses* that player's blocks
+        # (Odric, Invasion Plans); answer one defender at a time and name them, since the dispatcher can't guess.
+        chosen_for = next((o["player_id"] for o in offers if o.get("player_id") != self.player_id), None)
+        if chosen_for is not None:
+            offers = [o for o in offers if o.get("player_id") == chosen_for]
+            assignments = self.chosen_blocks(view, offers)
+            return {"type": "declare_blockers", "player_id": chosen_for,
+                    "assignments": self._trim_blocks(assignments, offers)}
         if offers:
             assignments = self.blocks(view, offers)
             if assignments:
@@ -109,7 +119,8 @@ class Bot:
         if any(a["type"] == "declare_block_piles" for a in actions):
             return {"type": "declare_block_piles", "piles": []}  # PAR-330 (Camouflage): every pile empty, no block
         if failed_blocks:
-            return {"type": "declare_blockers", "assignments": []}
+            declared_for = {"player_id": failed_for} if failed_for not in (None, self.player_id) else {}
+            return {"type": "declare_blockers", **declared_for, "assignments": []}
         if not self.has_priority(view):
             return None
         # VIS-12: a bot accepts "Pass this turn" exactly as a human can arm
@@ -412,6 +423,28 @@ class Bot:
     ) -> list[dict[str, Any]]:
         """Blocker → attacker assignments (RULE 509.1a). Default: none."""
         return []
+
+    def chosen_blocks(
+        self, view: dict[str, Any], offers: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """MEC-182, RULE 509.1: blocks this bot makes *for another player's creatures* (it is the chooser). Every blocker is
+        put on the attacker it is most dangerous to meet -- the strongest one a creature may legally block, spread so no
+        attacker is doubled up before all are covered -- which also satisfies a "blocks if able" requirement (Invasion
+        Plans). A menacing attacker is skipped (a lone blocker would make the declaration illegal) and a choice the
+        server refuses falls back to the empty declaration via `decide`."""
+        objects = {o["instance_id"]: o for o in view["state"].get("battlefield", [])}
+        blocked: dict[Any, int] = {}
+        assignments: list[dict[str, Any]] = []
+        for offer in offers:
+            candidates = [a for a in offer.get("legal_attackers") or []
+                          if "Menace" not in (objects.get(a["instance_id"], {}).get("keywords") or [])]
+            if not candidates:
+                continue
+            attacker = min(candidates, key=lambda a: (blocked.get(a["instance_id"], 0),
+                                                      -(objects.get(a["instance_id"], {}).get("power") or 0)))
+            blocked[attacker["instance_id"]] = blocked.get(attacker["instance_id"], 0) + 1
+            assignments.append({"blocker": offer["instance_id"], "attacker": attacker["instance_id"]})
+        return assignments
 
     def play(
         self, view: dict[str, Any], actions: list[dict[str, Any]]

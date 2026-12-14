@@ -1119,6 +1119,17 @@ class GameSession:
         ):
             raise GameRuleRefusal("no_priority", name=active.name)
 
+        if kind in ("declare_blockers", "declare_block_piles"):
+            # MEC-182 (RULE 509.1): the declaration is submitted by whoever `block_declaration_chooser` names -- the
+            # defending player normally, the attacking player under Odric / Brutal Hordechief / Invasion Plans -- and
+            # by nobody else, so a defender cannot answer for a block they do not choose.
+            declarer = self._block_declaring_defender(action, active)
+            chooser = self.engine.block_declaration_chooser(declarer) if declarer is not None else None
+            # Only an *overridden* declaration is gated here: without one, solo/replay sessions still let the active seat
+            # declare for a defender it drives (no actor is threaded through), as before.
+            if chooser is not None and chooser is not declarer and chooser is not active:
+                raise GameRefusal("block_declaration_not_yours", name=active.name)
+
         if kind in ("advance_step", "advance", "next_step", "auto_turn"):
             # Moving the turn on belongs to whoever's turn it is (RULE 500.1
             # — the active player is the one who runs out of things to do
@@ -1491,6 +1502,21 @@ class GameSession:
         ]
         self.engine.declare_attackers(active, declarations)
 
+    def _block_declaring_defender(self, action: dict[str, Any], active: Player) -> Optional[Player]:
+        """The defending player a declare-blockers / block-piles action is *for*: the one named by ``player_id`` (a block
+        chooser declares for a seat that is not their own), else the acting seat when it is a defender, else the first
+        defending player (solo/replay, where no actor is threaded through)."""
+        state = self.engine.state
+        defender_id = action.get("player_id")
+        if defender_id:
+            try:
+                return state.player_by_id(defender_id)
+            except KeyError:
+                raise GameActionError("no such defending player") from None
+        if active is not state.active_player:
+            return active
+        return next(iter(state.non_active_players()), None)
+
     def _dispatch_declare_blockers(self, action: dict[str, Any], active: Player) -> None:
         # assignments: [{"blocker": id, "attacker": id}, ...], declared by
         # a defending player (dormant in solo goldfish — the dummy never
@@ -1499,14 +1525,7 @@ class GameSession:
         # case where no actor is threaded through, and it otherwise
         # falls back to the first non-active player.
         state = self.engine.state
-        defender_id = action.get("player_id")
-        blocker_player = (
-            active
-            if active is not state.active_player
-            else state.player_by_id(defender_id)
-            if defender_id
-            else next(iter(state.non_active_players()), None)
-        )
+        blocker_player = self._block_declaring_defender(action, active)
         if blocker_player is None:
             raise GameActionError("no defending player to declare blockers")
         pairs = [
@@ -1521,9 +1540,7 @@ class GameSession:
     def _dispatch_declare_block_piles(self, action: dict[str, Any], active: Player) -> None:
         # PAR-330 (Camouflage): ``piles`` is a list of lists of blocker instance ids, built by the defending player.
         state = self.engine.state
-        defender_id = action.get("player_id")
-        player = (active if active is not state.active_player
-                  else state.player_by_id(defender_id) if defender_id else next(iter(state.non_active_players()), None))
+        player = self._block_declaring_defender(action, active)
         if player is None:
             raise GameActionError("no defending player to declare block piles")
         self.engine.declare_block_piles(player, [[self._object_by_id(i) for i in pile] for pile in (action.get("piles") or [])])

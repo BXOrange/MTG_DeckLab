@@ -7946,6 +7946,8 @@ def _describe_combat_restriction(entry: dict[str, Any]) -> str:
         return f"no more than {entry.get('count', 1)} creature(s) can attack each combat"
     if kind == "max_blockers_total":
         return f"no more than {entry.get('count', 1)} creature(s) can block each combat"
+    if kind == "attacking_player_chooses_blocks":
+        return "the attacking player chooses how each creature blocks each combat"
     if kind == "cant_be_attacked":
         return "can't be attacked"
     if kind == "cant_attack_owner":

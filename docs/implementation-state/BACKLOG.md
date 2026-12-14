@@ -118,7 +118,6 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 ## MEC — Game mechanic
 
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
-- **MEC-182 · The attacking player chooses how creatures block (RULE 509.1, 509.1c).** Odric, Master Tactician 2502 ("... and the player chooses how creatures block"), Brutal Hordechief ("you choose how those creatures block"), Invasion Plans ("The attacking player chooses how each creature blocks each combat"). Blockers are declared by the defending player in `declare_blockers`; nothing lets another player pick each blocker's assignment while keeping RULE 509.1a-c legality. Seam: a declaration-chooser override on the blocking step (a static or turn-long effect naming the chooser), a choice that asks the attacking player per blocker for a legal block, and a bot/legal-actions projection so the defender is not asked. Done when the three cards bind, the chooser's block is validated like a normal declaration, and the defender sees the result.
 
 ## PLR — Player management
 
@@ -126,6 +125,7 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## VIS — Visuals
 
+- **VIS-27 · Block chooser panel for several defenders (RULE 509.1).** With Odric, Master Tactician / Brutal Hordechief / Invasion Plans a seat receives `declare_blockers` offers whose `player_id` is another (defending) player. `gameBoardView.js` `blockerPanelHtml` / `submitBlocks` render all offers in one panel and post without `player_id`, which only works with a single defender (the session falls back to the first defender). Needed: group the offers by `player_id` ("Blocker für <Spieler> festlegen"), submit one declaration per defender with its `player_id`, and word the hint for a chooser who is the attacker. Verify in a real browser: Solo 1v1 with a human chooser (expected to work already, unverified) and 3-player multiplayer.
 - **VIS-15 · Deck building tool.** Add a dedicated navigation section for creating and editing
   Commander decks with card search/filtering, commander selection, card quantities, live deck
   metrics, server-authoritative legality feedback and saved drafts/decks for analysis and play;
@@ -166,6 +166,7 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
+- **BUG-99 · A turn-long group combat restriction misses creatures that arrive later (RULE 611.2c).** `combat_restriction_this_turn` with a `selector` (group form) stamps the restriction on the creatures on the battlefield at resolution. RULE 611.2c: an effect from a resolving ability that does not change characteristics or control (a block/attack requirement or restriction) also affects objects that weren't there when it began. Reproduction: activate Brutal Hordechief, then flash in an opposing creature; it is not required to block. The same group form serves parsed "creatures your opponents control can't block this turn" cards. Done when a group restriction installed this turn applies to a creature that enters later that turn (and to none after cleanup), with the affected cards sized and tested.
 ## REL — Release & deployment
 
 - **REL-1 · Hash-pinned dependency lock.** `requirements.txt` has only `>=` bounds;

@@ -582,6 +582,10 @@ COMBAT_RESTRICTIONS: frozenset[str] = frozenset(
         # absent = every attacker), RULE 509.1b the blocker mirror (``max_blockers_total``).
         "max_attackers",
         "max_blockers_total",
+        # MEC-182 / RULE 509.1: "The attacking player chooses how each creature blocks each combat." (Invasion Plans) --
+        # a standing, global "who declares" modifier read off the source permanent by `GameEngine.block_declaration_chooser`;
+        # it narrows nothing about *which* blocks are legal (509.1a-c still apply to the chosen declaration).
+        "attacking_player_chooses_blocks",
         "cant_be_attacked",  # RULE 508.1c / 506.2: "~ can't be attacked" (The Aetherspark; gated by the static's ``active_if``)
         "cant_attack_owner",  # RULE 508.1c: "~ can't attack its owner" (Alexios) -- the player only, not their planeswalkers
         "cant_attack_attacked_player",  # RULE 508.1c: "~ can't attack a player it has already attacked this turn" (Port Razer)

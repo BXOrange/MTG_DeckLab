@@ -4,6 +4,7 @@ from . import obstinate_baloth  # noqa: F401
 from . import obzedat_ghost_council  # noqa: F401
 from . import occult_epiphany  # noqa: F401
 from . import octomancer  # noqa: F401
+from . import odric_master_tactician  # noqa: F401
 from . import of_herbs_and_stewed_rabbit  # noqa: F401
 from . import oft_nabbed_goat  # noqa: F401
 from . import ojer_axonil_deepest_might_temple_of_power  # noqa: F401

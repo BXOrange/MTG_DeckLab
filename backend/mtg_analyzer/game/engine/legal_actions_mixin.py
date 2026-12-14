@@ -1458,6 +1458,73 @@ class LegalActionsMixin:
         ):
             actions.append(self._cast_action(player, obj, pay_additional=True))
 
+    def _block_declaration_offers(self, player: Player) -> list[dict[str, Any]]:
+        """RULE 509.1a: the declare-blockers offers for defending ``player`` -- one entry per creature they could block with,
+        carrying the attackers it may legally be assigned to (`can_block` covers evasion, protection and the RULE 508/509
+        restriction family). Each names ``player_id`` (the defender), which differs from the asking seat when someone else
+        makes the declaration (MEC-182). A creature already blocking is left out -- `declare_blockers` is additive, but
+        re-offering it would let the UI double-assign it."""
+        actions: list[dict[str, Any]] = []
+        # RULE 509.1a, the mirror of the attack offers above: one entry
+        # per creature this *defending* player could block with, carrying
+        # the attackers it may legally be assigned to (`can_block` covers
+        # evasion, protection and the RULE 508/509 restriction family).
+        # A creature already blocking is left out — `declare_blockers` is
+        # additive, but re-offering it would let the UI double-assign it.
+        attackers = [o for o in self.state.battlefield if o.attacking]
+        if self.state.pile_blocks_this_turn:
+            # PAR-330 (Camouflage): block piles replace the declaration. Offered whenever this player is defending.
+            pile_count = sum(1 for a in attackers if self._attacker_attacks_player(a, player))
+            if pile_count:
+                actions.append({
+                    "type": "declare_block_piles", "player_id": player.id, "pile_count": pile_count,
+                    "creatures": [{"instance_id": o.instance_id, "name": o.name,
+                                   "max_piles": combat.max_blocks_for(o)}
+                                  for o in self.state.permanents_controlled_by(player.id) if o.is_creature],
+                })
+                # A client that cannot build piles (the board UI) is offered the empty declaration only: one blocker
+                # row with no attackers, whose "no block" answer is accepted as zero creatures in the piles.
+                first = next((o for o in self.state.permanents_controlled_by(player.id) if o.is_creature), None)
+                if first is not None:
+                    actions.append({"type": "declare_blockers", "block_tax_amount": 0, "instance_id": first.instance_id,
+                                    "name": first.name, "player_id": player.id, "legal_attackers": []})
+            attackers = []
+        block_caps = [entry for source in self.state.battlefield
+                      for entry in combat.combat_restrictions(source, "max_blockers_total")]
+        blocking_now = sum(1 for o in self.state.battlefield if combat.blocking_attacker_ids(o)) if block_caps else 0
+        for obj in self.state.permanents_controlled_by(player.id):
+            if combat.blocking_attacker_ids(obj):
+                continue
+            # RULE 509.1b: a full "no more than N creatures can block" cap leaves no further blocker to offer.
+            if any(blocking_now >= int(entry.get("count", 1)) for entry in block_caps):
+                continue
+            blockable = [a for a in attackers if self.can_block(player, obj, a)]
+            if not blockable:
+                continue
+            actions.append(
+                {
+                    "type": "declare_blockers",
+                    "block_tax_amount": continuous.block_tax_per_creature(self.state)
+                    + max((combat.block_cost_for(self.state, obj, a) for a in blockable), default=0),
+                    "instance_id": obj.instance_id,
+                    "name": obj.name,
+                    "player_id": player.id,
+                    # RULE 509.1b: how many more creatures a "no more than N can block" cap lets block.
+                    **({"block_headroom": max(0, min(int(e.get("count", 1)) for e in block_caps) - blocking_now)}
+                       if block_caps else {}),
+                    # The UI collects a whole block (every blocker for
+                    # every attacker) and submits it as one action, so
+                    # RULE 702.111b menace and its "…except by N or more
+                    # creatures" siblings — validated across the complete
+                    # assignment in `declare_blockers` — can be satisfied.
+                    "legal_attackers": [
+                        {"instance_id": a.instance_id, "name": a.name,
+                         "life_cost": combat.block_life_cost_for(self.state, obj, a)} for a in blockable
+                    ],
+                }
+            )
+        return actions
+
     def mana_actions(self, player: Player) -> list[dict[str, Any]]:
         """Mana abilities available to a player, including during a RULE 608.2g payment."""
         actions: list[dict[str, Any]] = []
@@ -1908,77 +1975,17 @@ class LegalActionsMixin:
                         }
                     )
 
-        if (
-            player is not self.state.active_player
-            and self.state.current_step == "declare_blockers"
-            # RULE 509.1a: "declares no blocks" is itself a complete,
-            # already-submitted answer — a player who assigned zero blockers
-            # leaves no `blocking` flag behind for the per-object check just
-            # below to catch, so without this a defender with no legal block
-            # left (or one who simply chose none) would see the very same
-            # "declare blocks" offer forever (mirrors the `obj.attacking`
-            # drop-out on the attack side above; see `GameState.
-            # declared_blockers_this_combat`'s own docstring).
-            and player.id not in self.state.declared_blockers_this_combat
-        ):
-            # RULE 509.1a, the mirror of the attack offers above: one entry
-            # per creature this *defending* player could block with, carrying
-            # the attackers it may legally be assigned to (`can_block` covers
-            # evasion, protection and the RULE 508/509 restriction family).
-            # A creature already blocking is left out — `declare_blockers` is
-            # additive, but re-offering it would let the UI double-assign it.
-            attackers = [o for o in self.state.battlefield if o.attacking]
-            if self.state.pile_blocks_this_turn:
-                # PAR-330 (Camouflage): block piles replace the declaration. Offered whenever this player is defending.
-                pile_count = sum(1 for a in attackers if self._attacker_attacks_player(a, player))
-                if pile_count:
-                    actions.append({
-                        "type": "declare_block_piles", "player_id": player.id, "pile_count": pile_count,
-                        "creatures": [{"instance_id": o.instance_id, "name": o.name,
-                                       "max_piles": combat.max_blocks_for(o)}
-                                      for o in self.state.permanents_controlled_by(player.id) if o.is_creature],
-                    })
-                    # A client that cannot build piles (the board UI) is offered the empty declaration only: one blocker
-                    # row with no attackers, whose "no block" answer is accepted as zero creatures in the piles.
-                    first = next((o for o in self.state.permanents_controlled_by(player.id) if o.is_creature), None)
-                    if first is not None:
-                        actions.append({"type": "declare_blockers", "block_tax_amount": 0, "instance_id": first.instance_id,
-                                        "name": first.name, "player_id": player.id, "legal_attackers": []})
-                attackers = []
-            block_caps = [entry for source in self.state.battlefield
-                          for entry in combat.combat_restrictions(source, "max_blockers_total")]
-            blocking_now = sum(1 for o in self.state.battlefield if combat.blocking_attacker_ids(o)) if block_caps else 0
-            for obj in self.state.permanents_controlled_by(player.id):
-                if combat.blocking_attacker_ids(obj):
-                    continue
-                # RULE 509.1b: a full "no more than N creatures can block" cap leaves no further blocker to offer.
-                if any(blocking_now >= int(entry.get("count", 1)) for entry in block_caps):
-                    continue
-                blockable = [a for a in attackers if self.can_block(player, obj, a)]
-                if not blockable:
-                    continue
-                actions.append(
-                    {
-                        "type": "declare_blockers",
-                        "block_tax_amount": continuous.block_tax_per_creature(self.state)
-                        + max((combat.block_cost_for(self.state, obj, a) for a in blockable), default=0),
-                        "instance_id": obj.instance_id,
-                        "name": obj.name,
-                        "player_id": player.id,
-                        # RULE 509.1b: how many more creatures a "no more than N can block" cap lets block.
-                        **({"block_headroom": max(0, min(int(e.get("count", 1)) for e in block_caps) - blocking_now)}
-                           if block_caps else {}),
-                        # The UI collects a whole block (every blocker for
-                        # every attacker) and submits it as one action, so
-                        # RULE 702.111b menace and its "…except by N or more
-                        # creatures" siblings — validated across the complete
-                        # assignment in `declare_blockers` — can be satisfied.
-                        "legal_attackers": [
-                            {"instance_id": a.instance_id, "name": a.name,
-                             "life_cost": combat.block_life_cost_for(self.state, obj, a)} for a in blockable
-                        ],
-                    }
-                )
+        if self.state.current_step == "declare_blockers":
+            # MEC-182 (RULE 509.1): a player is offered the declaration of every defending player whose block they make --
+            # themselves normally, another seat's when `block_declaration_chooser` says so (Odric, Invasion Plans).
+            for defender in self.state.non_active_players():
+                if (
+                    # RULE 509.1a: "declares no blocks" is itself a complete,
+                    # already-submitted answer (see `GameState.declared_blockers_this_combat`).
+                    defender.id not in self.state.declared_blockers_this_combat
+                    and self.block_declaration_chooser(defender) is player
+                ):
+                    actions.extend(self._block_declaration_offers(defender))
 
         # RULE 702.49a/c Ninjutsu: an activated ability, usable by any player
         # with priority who controls an unblocked attacker, from the declare

@@ -1361,6 +1361,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'cheat_creature_from_hand': ('max_total_pt', 'subtypes'),
     'choice_of_damnations': ('number', 'player_id', 'sacrifice'),
     'choose_basic_land_type_on_enter': (),
+    'choose_blocks_this_turn': (),
     'choose_card_name_on_enter': ('card_filter', 'look_at_opponent_hand'),
     'choose_card_type_on_enter': (),
     'choose_color_on_enter': ('count',),
