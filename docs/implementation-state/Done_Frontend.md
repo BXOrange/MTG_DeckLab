@@ -84,6 +84,20 @@ or interaction redesign has been delivered.
   sources and lethal damage. Existing menu, damage display and attack-line checks
   also pass, including the life-total endpoint after moving the banner.
 
+## Block declarations made by a chooser (VIS-27)
+
+- RULE 509.1 with MEC-182's block chooser (Odric, Master Tactician; Brutal Hordechief; Invasion Plans): the board's
+  block panel (`gameBoardView.js` `blockOfferGroups` / `blockerSectionHtml` / `submitBlocks`) groups the
+  `declare_blockers` offers by `player_id` into one section with its own confirm and reset buttons per defender, and
+  sends one declaration per defender with that `player_id`. Block tax and life costs are summed per declaration. A
+  section disappears once its declaration is accepted, while the other defenders' draft picks are kept.
+- The heading names the defender ("Blocker für {name} festlegen") when the seat declares for someone else or for several
+  defenders, with a chooser hint (`bd.block.declareHeadingFor`, `bd.block.hintChooser`, de/en). The ordinary
+  single-defender panel is unchanged. The draft stays keyed by blocker instance id, which is unique across defenders.
+- Verified in headless Chromium against a real engine and `GameSession` (3-player chooser for two defenders, 1v1
+  attacker as chooser, defender with no panel); tests in `frontend/tests/test_board_smoke.py` (4 new). Not driven
+  through a live server with the Solo bot loop. Left open: the row label "blockt" is hard-coded German.
+
 ## Card context menus and combat connections (VIS-16)
 
 - Shared Goldfish, Solo, Multiplayer and Replay board: right-click a card to

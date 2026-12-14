@@ -377,6 +377,8 @@ export default {
   'bd.ctrl.passResolveStack': "Pass priority (resolve stack)",
   'bd.ctrl.advance': "Next step →",
   'bd.block.declareHeading': "🛡️ Declare blockers",
+  'bd.block.declareHeadingFor': "🛡️ Choose blockers for {name}",
+  'bd.block.hintChooser': "You choose how {name}'s creatures block (RULE 509.1). Assign them and confirm – the whole block is declared at once. Confirming with no assignment means no block.",
   'bd.block.hint': "{name} is attacking. Assign your creatures and confirm – the whole block is declared at once (needed for Menace & co., RULE 702.111b). \"Does not block\" is a valid choice: just confirm with no assignment to skip blocking entirely.",
   'bd.hand.showOppShort': "show face-down cards",
   'bd.reorder.hintEffects': "Drag & drop into the desired order — the topmost effect is applied first.",

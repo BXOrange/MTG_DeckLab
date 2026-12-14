@@ -1105,12 +1105,34 @@ export function createGameBoardView(opts = {}) {
 
   // RULE 509.1a: the defending player assigns blockers. Each offer from
   // `legal_actions` is one creature that could block, with the attackers it
-  // may legally be assigned to; the whole block is submitted at once (see
-  // `blockDraft`). Only ever non-empty for a player who isn't the attacker.
+  // may legally be assigned to; one defender's whole block is submitted at
+  // once (see `blockDraft`). MEC-182 (RULE 509.1): a seat is offered every
+  // defender whose block it makes (Odric, Invasion Plans: the attacker), so the
+  // offers are grouped by `player_id` into one section + confirm button per
+  // defender. `blockDraft` stays keyed by blocker `instance_id`, which is unique
+  // across defenders, so each section reads only its own creatures' entries.
+  function blockOfferGroups(actions) {
+    const groups = new Map();
+    for (const offer of actions.filter((a) => a.type === 'declare_blockers')) {
+      const key = offer.player_id ?? null;
+      if (!groups.has(key)) groups.set(key, { playerId: key, offers: [] });
+      groups.get(key).offers.push(offer);
+    }
+    return [...groups.values()];
+  }
+
+  function blockGroupDraft(group) {
+    return group.offers.filter((o) => blockDraft.has(o.instance_id));
+  }
+
   function blockerPanelHtml(actions, s) {
-    const offers = actions.filter((a) => a.type === 'declare_blockers');
-    if (!offers.length) return '';
-    const rows = offers
+    const groups = blockOfferGroups(actions);
+    if (!groups.length) return '';
+    return groups.map((group) => blockerSectionHtml(group, groups.length, s)).join('');
+  }
+
+  function blockerSectionHtml(group, groupCount, s) {
+    const rows = group.offers
       .map((offer) => {
         const chosen = blockDraft.get(offer.instance_id);
         const options = [
@@ -1128,34 +1150,61 @@ export function createGameBoardView(opts = {}) {
           </div>`;
       })
       .join('');
-    const count = blockDraft.size;
+    const count = blockGroupDraft(group).length;
+    // The seat declares for someone else's creatures (the chooser is the attacker) or for several defenders at once:
+    // name the defender. The ordinary single-defender case keeps the unchanged heading and hint.
+    const foreign = group.playerId != null && view.perspective && group.playerId !== view.perspective;
+    const named = group.playerId != null && (foreign || groupCount > 1);
+    const heading = named
+      ? t('bd.block.declareHeadingFor', { name: playerName(group.playerId) })
+      : t('bd.block.declareHeading');
+    const hint = foreign
+      ? t('bd.block.hintChooser', { name: playerName(group.playerId) })
+      : t('bd.block.hint', { name: playerName(s.active_player_id) });
+    const key = escapeAttr(String(group.playerId ?? ''));
     return `
-      <section class="gf-block-panel">
-        <h4>${t('bd.block.declareHeading')}</h4>
-        <p class="hint">${escapeHtml(t('bd.block.hint', { name: playerName(s.active_player_id) }))}</p>
+      <section class="gf-block-panel" data-block-defender="${key}">
+        <h4>${escapeHtml(heading)}</h4>
+        <p class="hint">${escapeHtml(hint)}</p>
         ${rows}
         <div class="gf-controls">
-          <button id="gf-submit-blocks" type="button" class="primary" ${busy ? 'disabled' : ''}>
+          <button ${groupCount === 1 ? 'id="gf-submit-blocks" ' : ''}data-submit-blocks="${key}" type="button" class="primary" ${busy ? 'disabled' : ''}>
             ${count ? escapeHtml(t('bd.block.confirm', { count })) : t('bd.block.confirmNone')}
           </button>
-          <button id="gf-clear-blocks" type="button" ${busy || !count ? 'disabled' : ''}>${t('bd.block.reset')}</button>
+          <button ${groupCount === 1 ? 'id="gf-clear-blocks" ' : ''}data-clear-blocks="${key}" type="button" ${busy || !count ? 'disabled' : ''}>${t('bd.block.reset')}</button>
         </div>
       </section>`;
   }
 
-  async function submitBlocks() {
+  // One `declare_blockers` action per defender, named by `player_id` (the server reads it as the declaring-for seat and
+  // lets only the block chooser submit it). Each declaration is independent: once accepted, that defender's offers leave
+  // `legal_actions` and its section disappears while the others stay.
+  async function submitBlocks(playerKey) {
     // An empty assignment list is a legal, complete answer (RULE 509.1a —
     // "declare no blocks" is a real turn-based action, not the absence of
-    // one), so this must not be guarded on `blockDraft.size`.
-    const assignments = Array.from(blockDraft, ([blocker, attacker]) => ({ blocker, attacker }));
-    const offers = (view?.legal_actions || []).filter((a) => a.type === 'declare_blockers');
-    const tax = assignments.reduce((sum, { blocker }) =>
-      sum + (offers.find((a) => a.instance_id === blocker)?.block_tax_amount || 0), 0);
-    const life = assignments.reduce((sum, { blocker, attacker }) => sum + (offers
-      .find(a => a.instance_id === blocker)?.legal_attackers.find(a => a.instance_id === attacker)?.life_cost || 0), 0);
+    // one), so this must not be guarded on the draft being non-empty.
+    const group = blockOfferGroups(view?.legal_actions || []).find((g) => String(g.playerId ?? '') === playerKey);
+    if (!group) return;
+    const assignments = blockGroupDraft(group).map((o) => ({ blocker: o.instance_id, attacker: blockDraft.get(o.instance_id) }));
+    // Block tax and life costs are paid by this declaration alone, so they are summed per submitted declaration.
+    const tax = group.offers.filter((o) => blockDraft.has(o.instance_id))
+      .reduce((sum, o) => sum + (o.block_tax_amount || 0), 0);
+    const life = group.offers.reduce((sum, o) => sum + (o.legal_attackers
+      .find((a) => a.instance_id === blockDraft.get(o.instance_id))?.life_cost || 0), 0);
     const cost = [tax && `{${tax}}`, life && t('bd.combatCost.life', { count: life })].filter(Boolean).join(' + ');
     if (cost && !window.confirm(t('bd.blockTax.confirm', { cost }))) return;
-    await act({ type: 'declare_blockers', assignments, pay_block_tax: true });
+    // A new committed move wipes the whole draft (`applyView`); keep the other defenders' picks across it.
+    const others = [...blockDraft].filter(([blocker]) => !group.offers.some((o) => o.instance_id === blocker));
+    await act({
+      type: 'declare_blockers', assignments, pay_block_tax: true,
+      ...(group.playerId != null ? { player_id: group.playerId } : {}),
+    });
+    const stillOffered = new Set((view?.legal_actions || []).filter((a) => a.type === 'declare_blockers').map((a) => a.instance_id));
+    let restored = false;
+    for (const [blocker, attacker] of others) {
+      if (stillOffered.has(blocker) && !blockDraft.has(blocker)) { blockDraft.set(blocker, attacker); restored = true; }
+    }
+    if (restored) { persistBlockDraft(); render(); }
   }
 
   // The top card of a library is normally face-down (`library_count` is
@@ -1356,11 +1405,16 @@ export function createGameBoardView(opts = {}) {
         render();
       });
     });
-    root.querySelector('#gf-submit-blocks')?.addEventListener('click', submitBlocks);
-    root.querySelector('#gf-clear-blocks')?.addEventListener('click', () => {
-      blockDraft = new Map();
-      persistBlockDraft();
-      render();
+    root.querySelectorAll('[data-submit-blocks]').forEach((el) => {
+      el.addEventListener('click', () => submitBlocks(el.dataset.submitBlocks));
+    });
+    root.querySelectorAll('[data-clear-blocks]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const group = blockOfferGroups(view?.legal_actions || []).find((g) => String(g.playerId ?? '') === el.dataset.clearBlocks);
+        for (const o of group?.offers || []) blockDraft.delete(o.instance_id);
+        persistBlockDraft();
+        render();
+      });
     });
 
     root.querySelectorAll('[data-extra]').forEach((el) => {

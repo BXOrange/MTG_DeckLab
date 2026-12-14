@@ -377,6 +377,8 @@ export default {
   'bd.ctrl.passResolveStack': "Priorität abgeben (Stack auflösen)",
   'bd.ctrl.advance': "Nächster Schritt →",
   'bd.block.declareHeading': "🛡️ Blocker deklarieren",
+  'bd.block.declareHeadingFor': "🛡️ Blocker für {name} festlegen",
+  'bd.block.hintChooser': "Du legst fest, wie die Kreaturen von {name} blocken (Regel 509.1). Weise sie zu und bestätige – der ganze Block wird auf einmal deklariert. Ohne Zuweisung bestätigen heißt: kein Block.",
   'bd.block.hint': "{name} greift an. Weise deine Kreaturen zu und bestätige – der ganze Block wird auf einmal deklariert (nötig für Bedrohlich &amp; Co., Regel 702.111b). \"Blockt nicht\" ist eine gültige Entscheidung: bestätige einfach ohne Zuweisung, um komplett auf den Block zu verzichten.",
   'bd.hand.showOppShort': "verdeckte Karten zeigen",
   'bd.reorder.hintEffects': "Per Drag &amp; Drop in die gewünschte Reihenfolge bringen — der oberste Effekt wird zuerst angewendet.",

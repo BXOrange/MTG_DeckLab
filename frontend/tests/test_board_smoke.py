@@ -204,6 +204,89 @@ class BoardSmokeTest(unittest.TestCase):
         self.assertEqual(sent['assignments'], [{'blocker': bear.instance_id, 'attacker': attacker.instance_id}])
         self.assertEqual(self.errors, [])
 
+    def chooser_position(self):
+        """MEC-182: three players, p1 attacks p2 and p3 and chooses both defenders' blocks (the Odric / Invasion Plans shape)."""
+        forest = Card(id='forest', name='Forest', type_line='Basic Land — Forest', is_land=True)
+        engine = GameEngine.new_game([(f'p{n}', f'Seat{n}', [forest] * 10) for n in (1, 2, 3)], starting_hand=0)
+        engine.begin_turn()
+
+        def creature(name, owner):
+            obj = GameObject(Card(id=name, name=name, type_line='Creature — Bear', is_creature=True, power=2, toughness=2),
+                             owner_id=owner, zone=Zone.BATTLEFIELD)
+            engine.state.add_to_battlefield(obj)
+            obj.summoning_sick = False
+            return obj
+        raiders = {'p2': creature('Raider A', 'p1'), 'p3': creature('Raider B', 'p1')}
+        walls = {'p2': creature('Wall Two', 'p2'), 'p3': creature('Wall Three', 'p3')}
+        engine.state.current_phase, engine.state.current_step = 'combat', 'declare_attackers'
+        engine.declare_attackers(engine.state.active_player, [
+            {'attacker': raiders[d], 'defender': engine.state.player_by_id(d)} for d in raiders])
+        engine.state.current_step = 'declare_blockers'
+        engine.state.block_choosers_this_turn.update({'p2': 'p1', 'p3': 'p1'})
+        engine.recompute_continuous_effects()
+        session = GameSession(engine, mode='multiplayer', require_setup=False)
+        session._setup_pending = set()
+        return session, raiders, walls
+
+    def test_chooser_declares_one_block_per_defender(self):
+        session, raiders, walls = self.chooser_position()
+        page = self.open_board(session)
+        sections = page.locator('.gf-block-panel')
+        self.assertEqual(sections.count(), 2)
+        self.assertIn('Seat2', sections.nth(0).locator('h4').inner_text())
+        self.assertIn('Seat3', sections.nth(1).locator('h4').inner_text())
+        # The two defenders' drafts do not collide: each section holds only its own creatures.
+        self.assertEqual(sections.nth(0).locator('[data-block-blocker]').count(), 1)
+        page.select_option(f'[data-block-blocker="{walls["p2"].instance_id}"]', str(raiders['p2'].instance_id))
+        page.select_option(f'[data-block-blocker="{walls["p3"].instance_id}"]', str(raiders['p3'].instance_id))
+        page.locator('[data-submit-blocks="p2"]').click()
+        page.wait_for_function('window.lastResult != null')
+        sent = page.evaluate('actions')
+        self.assertEqual(sent, [{'type': 'declare_blockers', 'player_id': 'p2', 'pay_block_tax': True,
+                                 'assignments': [{'blocker': walls['p2'].instance_id, 'attacker': raiders['p2'].instance_id}]}])
+        # Seat2's section is gone; Seat3's stays, with its pick preserved across the repaint.
+        page.wait_for_function('document.querySelectorAll(".gf-block-panel").length === 1')
+        self.assertEqual(page.locator(f'[data-block-blocker="{walls["p3"].instance_id}"]').input_value(),
+                         str(raiders['p3'].instance_id))
+        page.evaluate('window.lastResult = null')
+        page.locator('[data-submit-blocks="p3"]').click()
+        page.wait_for_function('window.lastResult != null')
+        self.assertEqual(page.evaluate('actions')[1]['player_id'], 'p3')
+        self.assertEqual(page.locator('.gf-block-panel').count(), 0)
+        state = session.engine.state
+        self.assertEqual(state.find_object(walls['p2'].instance_id).blocking, raiders['p2'].instance_id)
+        self.assertEqual(state.find_object(walls['p3'].instance_id).blocking, raiders['p3'].instance_id)
+        self.assertEqual(self.errors, [])
+
+    def test_chooser_who_is_the_attacker_gets_a_named_section_and_hint(self):
+        session, raiders, walls = self.chooser_position()
+        engine = session.engine
+        # One defender only (1v1 shape): the chooser still sees whose blocks these are, with the attacker-chooser hint.
+        engine.state.player_by_id('p3').lost = True
+        engine.state.block_choosers_this_turn.pop('p3')
+        page = self.open_board(session)
+        self.assertEqual(page.locator('.gf-block-panel').count(), 1)
+        self.assertIn('Seat2', page.locator('.gf-block-panel h4').inner_text())
+        self.assertIn('Seat2', page.locator('.gf-block-panel .hint').inner_text())
+        self.assertNotIn('greift an', page.locator('.gf-block-panel .hint').inner_text())
+
+    def test_defender_whose_block_is_chosen_by_the_attacker_sees_no_panel(self):
+        session, _, _ = self.chooser_position()
+        view = session.view(perspective='p2')
+        view['legal_actions'] = session.legal_actions('p2')
+        page = self.open_recording_board(view)
+        self.assertEqual(page.locator('.gf-block-panel').count(), 0)
+
+    def test_ordinary_single_defender_keeps_the_plain_heading(self):
+        session, _, _ = self.chooser_position()
+        session.engine.state.block_choosers_this_turn.clear()
+        session.engine.state.player_by_id('p3').lost = True
+        view = session.view(perspective='p2')
+        view['legal_actions'] = session.legal_actions('p2')
+        page = self.open_recording_board(view)
+        self.assertEqual(page.locator('.gf-block-panel').count(), 1)
+        self.assertNotIn('Seat', page.locator('.gf-block-panel h4').inner_text())
+
     def test_right_click_opens_the_card_menu(self):
         session, _, bear = position()
         page = self.open_recording_board(session.view(perspective='p1'))
