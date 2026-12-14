@@ -39,6 +39,7 @@ from . import tevesh_szat_doom_of_fools  # noqa: F401
 from . import tezzeret_the_seeker  # noqa: F401
 from . import thalisse_reverent_medium  # noqa: F401
 from . import thassa_s_oracle  # noqa: F401
+from . import the_aetherspark  # noqa: F401
 from . import the_battle_of_bywater  # noqa: F401
 from . import the_elder_dragon_war  # noqa: F401
 from . import the_goose_mother  # noqa: F401

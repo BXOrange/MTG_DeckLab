@@ -175,6 +175,7 @@ class CombatMixin:
             self._attack_conditions_ok(obj, player, defender)
             and not self._attack_tax_for(obj, spec)
             and not continuous.defender_attack_prohibited(self.state, obj, defender.id, kind)
+            and not self._creature_defender_barred(obj, defender, kind)
             and (not combat.has_defender(obj) or self._defender_attack_permission(obj, player, defender, kind))
         )
 
@@ -266,6 +267,70 @@ class CombatMixin:
                     f"{obj.name} is goaded and must attack a player other than "
                     f"{attacked.name} if able"
                 )
+    def _attack_caps(self) -> list[tuple[GameObject, dict[str, Any]]]:
+        """Every standing "no more than N creatures can attack [you] each combat" (RULE 508.1c), as ``(source, entry)``.
+        The restriction rides its source permanent (``affects="self"``) but binds every declaration, whoever controls
+        the attackers, so the whole battlefield is read rather than the attacking player's side."""
+        return [(source, entry) for source in self.state.battlefield
+                for entry in combat.combat_restrictions(source, "max_attackers")]
+
+    @staticmethod
+    def _attack_cap_covers(source: GameObject, entry: dict[str, Any], spec: Optional[dict[str, Any]]) -> bool:
+        """Whether an attacker aimed at ``spec`` counts toward ``entry``'s cap. RULE 506.2 / 508.1b: Crawlspace
+        ("attack you") counts the attackers aimed at its controller *as a player* and not at their planeswalkers (its
+        ruling), The Eternal Wanderer counts only those aimed at herself; no ``defender_kind`` counts everything."""
+        scope = entry.get("defender_kind")
+        if scope is None:
+            return True
+        if spec is None:
+            return False
+        if scope == "player":
+            return spec.get("kind") == "player" and spec.get("id") == source.controller_id
+        return spec.get("kind") == "planeswalker" and spec.get("instance_id") == source.instance_id
+
+    def _declared_attack_pairs(self, excluding: set[int] = frozenset()) -> list[tuple[GameObject, Optional[dict[str, Any]]]]:
+        """``(attacker, defender spec)`` for every creature already declared this combat (RULE 508.1), skipping
+        ``excluding`` and a creature put onto the battlefield attacking (RULE 508.4, never declared)."""
+        return [(o, o.combat_defender) for o in self.state.battlefield
+                if o.attacking and o.attacked_this_turn and o.instance_id not in excluding]
+
+    def _attack_cap_exceeded(self, projected: list[tuple[GameObject, Optional[dict[str, Any]]]]) -> Optional[GameObject]:
+        """The source of the first cap that ``projected`` (the declared-plus-new attackers) exceeds, else None."""
+        for source, entry in self._attack_caps():
+            covered = sum(1 for _, spec in projected if self._attack_cap_covers(source, entry, spec))
+            if covered > int(entry.get("count", 1)):
+                return source
+        return None
+
+    def _attack_headroom(self, spec: Optional[dict[str, Any]]) -> Optional[int]:
+        """How many more creatures a declaration can aim at ``spec`` before a count cap (RULE 508.1c) is exceeded,
+        or None when no cap covers that defender. Published on the attack offer so a bot that swings with everything
+        can trim its declaration instead of submitting an illegal one."""
+        room = [int(entry.get("count", 1)) - sum(1 for _, other in self._declared_attack_pairs()
+                                                 if self._attack_cap_covers(source, entry, other))
+                for source, entry in self._attack_caps() if self._attack_cap_covers(source, entry, spec)]
+        return max(0, min(room)) if room else None
+
+    def _attack_declaration_barred(self, obj: GameObject, spec: Optional[dict[str, Any]]) -> bool:
+        """Offer-time form of the MEC-181 declaration bars for one attacker against one defender: a count cap
+        already full for that defender (RULE 508.1c), or this creature's own defender bar."""
+        defender = self._defending_player(spec)
+        if self._creature_defender_barred(obj, defender, (spec or {}).get("kind", "player")):
+            return True
+        if not self._attack_caps():
+            return False
+        return self._attack_cap_exceeded(self._declared_attack_pairs({obj.instance_id}) + [(obj, spec)]) is not None
+
+    def _creature_defender_barred(self, obj: GameObject, defender: Optional[Player], defender_kind: str) -> bool:
+        """RULE 508.1c: a per-creature bar on whom it may attack. Both name a *player*, so neither bars an attack on
+        that player's planeswalker or battle (the cards' rulings)."""
+        if defender is None or defender_kind != "player":
+            return False
+        if combat.combat_restrictions(obj, "cant_attack_owner") and defender.id == obj.owner_id:
+            return True
+        return bool(combat.combat_restrictions(obj, "cant_attack_attacked_player")
+                    and defender.id in self.state.players_attacked_by_this_turn(obj))
+
     def _enforce_attack_alone_restrictions(self) -> None:
         """RULE 508.1a: "~ can't attack alone." — a restriction on the *whole*
         declared attack, not on one creature in isolation, so like
@@ -802,6 +867,12 @@ class CombatMixin:
             resolved.append((obj, assigned, exert))
 
         attacker_ids = {obj.instance_id for obj, _, _ in resolved}
+        # RULE 508.1c: a per-combat count cap bounds the declaration from above, so it holds over the creatures
+        # already declared plus this call's (declaring is additive) and is checked before anything is paid.
+        capped_by = self._attack_cap_exceeded(
+            self._declared_attack_pairs(attacker_ids) + [(obj, defender) for obj, defender, _ in resolved])
+        if capped_by is not None:
+            raise ValueError(f"{capped_by.name} limits how many creatures can attack each combat")
         enlisted_ids = {obj.instance_id for _, obj in enlistments}
         if len(attacker_ids) != len(resolved):
             raise ValueError("duplicate attacker")
@@ -1144,6 +1215,8 @@ class CombatMixin:
                     self.state, obj, defending_player.id, defender_kind
                 )
             )
+            # MEC-181 (RULE 508.1c): "can't attack its owner" / "can't attack a player it has already attacked".
+            and not self._creature_defender_barred(obj, defending_player, defender_kind)
         )
     def _defender_attack_permission(self, obj, player, defending_player, defender_kind):
         candidates = [defending_player] if defending_player is not None else [p for p in self.state.living_players() if p.id != player.id]
@@ -1406,6 +1479,16 @@ class CombatMixin:
             lone = self.state.find_object(next(iter(projected_blockers)))
             if lone is not None and combat.combat_restrictions(lone, "cant_block_alone"):
                 raise ValueError(f"{lone.name} can't block alone")
+
+        # RULE 509.1b: "No more than N creatures can block each combat." (Silent Arbiter) bounds every blocker declared
+        # this combat across all defending players; additive like the declaration itself.
+        block_caps = [entry for source in self.state.battlefield
+                      for entry in combat.combat_restrictions(source, "max_blockers_total")]
+        if block_caps:
+            declared = {o.instance_id for o in self.state.battlefield if combat.blocking_attacker_ids(o)}
+            declared |= {b.instance_id for b, _ in resolved}
+            if any(len(declared) > int(entry.get("count", 1)) for entry in block_caps):
+                raise ValueError("too many creatures would block this combat")
 
         # RULE 509.1c block tax ("creatures can't block unless their controller
         # pays {1} for each of those creatures" — Archangel of Tithes): paid

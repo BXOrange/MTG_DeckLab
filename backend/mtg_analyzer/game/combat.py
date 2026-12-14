@@ -575,6 +575,16 @@ COMBAT_RESTRICTIONS: frozenset[str] = frozenset(
         "companion_block",
         "cant_attack_alone",  # needs a fellow attacker
         "cant_block_alone",  # needs a fellow blocker
+        # MEC-181 -- per-combat count caps and defender bars, read off the *source* permanent by `GameEngine`'s
+        # declaration checks (the restriction rides its source via ``affects="self"``, whoever the attackers are):
+        # RULE 508.1c "no more than N creatures can attack each combat" (+ ``count``; ``defender_kind`` "player" =
+        # only attackers aimed at the source's controller, "planeswalker" = only those aimed at the source itself,
+        # absent = every attacker), RULE 509.1b the blocker mirror (``max_blockers_total``).
+        "max_attackers",
+        "max_blockers_total",
+        "cant_be_attacked",  # RULE 508.1c / 506.2: "~ can't be attacked" (The Aetherspark; gated by the static's ``active_if``)
+        "cant_attack_owner",  # RULE 508.1c: "~ can't attack its owner" (Alexios) -- the player only, not their planeswalkers
+        "cant_attack_attacked_player",  # RULE 508.1c: "~ can't attack a player it has already attacked this turn" (Port Razer)
         # RULE 509.1b multi-block *permissions* — the mirror image of a
         # restriction (they widen what's legal rather than narrow it), but
         # ride the same param-dict/`combat_restriction` static plumbing since

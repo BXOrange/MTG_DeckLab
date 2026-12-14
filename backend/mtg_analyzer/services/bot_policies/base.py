@@ -105,7 +105,7 @@ class Bot:
         if offers:
             assignments = self.blocks(view, offers)
             if assignments:
-                return {"type": "declare_blockers", "assignments": assignments}
+                return {"type": "declare_blockers", "assignments": self._trim_blocks(assignments, offers)}
         if any(a["type"] == "declare_block_piles" for a in actions):
             return {"type": "declare_block_piles", "piles": []}  # PAR-330 (Camouflage): every pile empty, no block
         if failed_blocks:
@@ -120,9 +120,46 @@ class Bot:
         if self.wants_own_turn_stops(view):
             return {"type": "set_stops", "own": list(BOT_OWN_STOPS), "opponent": list(ALL_STEPS)}
         action = self.play(view, [a for a in actions if a["type"] not in ("declare_blockers", "declare_block_piles")])
+        if action is not None and action.get("type") == "attack":
+            action = self._trim_attack(action, actions)
         if action is None and self.wants_end_step_yield(view, actions):
             return {"type": "set_yield", "mode": "end_step"}
         return action
+
+    @staticmethod
+    def _trim_attack(action: dict[str, Any], actions: list[dict[str, Any]]) -> dict[str, Any]:
+        """RULE 508.1c: keep a swing within the count cap the engine published on each offer (``attack_headroom``,
+        per legal defender). The policies choose *which* creatures go; this only drops the surplus, so every policy
+        stays legal under "no more than N creatures can attack each combat"."""
+        offers = {a["instance_id"]: a for a in actions if a["type"] == "attack"}
+        defender = action.get("defender")
+        room = None
+        for offer in offers.values():
+            defenders = offer.get("legal_defenders") or []
+            headroom = offer.get("attack_headroom") or []
+            if defender in defenders and defenders.index(defender) < len(headroom):
+                value = headroom[defenders.index(defender)]
+                if value is not None:
+                    room = value if room is None else min(room, value)
+        ids = action.get("instance_ids")
+        if room is None or ids is None or len(ids) <= room:
+            return action
+        return {**action, "instance_ids": list(ids)[:room]}
+
+    @staticmethod
+    def _trim_blocks(assignments: list[dict[str, Any]], offers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """RULE 509.1b: keep a block within the "no more than N creatures can block" headroom on the offers."""
+        room = min((o["block_headroom"] for o in offers if o.get("block_headroom") is not None), default=None)
+        if room is None:
+            return assignments
+        kept: list[Any] = []
+        for entry in assignments:
+            blocker = entry["blocker"] if isinstance(entry, dict) else entry[0]
+            if blocker not in kept and len(kept) >= room:
+                continue
+            if blocker not in kept:
+                kept.append(blocker)
+        return [e for e in assignments if (e["blocker"] if isinstance(e, dict) else e[0]) in kept]
 
     def _offered_choice(self, view, answers, answer):
         """Keep policy decisions inside the server's current choice contract."""

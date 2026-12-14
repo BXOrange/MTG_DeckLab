@@ -7942,6 +7942,16 @@ def _describe_combat_restriction(entry: dict[str, Any]) -> str:
         return "can't attack alone"
     if kind == "cant_block_alone":
         return "can't block alone"
+    if kind == "max_attackers":
+        return f"no more than {entry.get('count', 1)} creature(s) can attack each combat"
+    if kind == "max_blockers_total":
+        return f"no more than {entry.get('count', 1)} creature(s) can block each combat"
+    if kind == "cant_be_attacked":
+        return "can't be attacked"
+    if kind == "cant_attack_owner":
+        return "can't attack its owner"
+    if kind == "cant_attack_attacked_player":
+        return "can't attack a player it has already attacked this turn"
     if kind == "cant_be_blocked_unless":
         return "can't be blocked unless " + _describe_condition(entry.get("condition"))
     if kind in ("cant_attack_unless", "cant_block_unless"):

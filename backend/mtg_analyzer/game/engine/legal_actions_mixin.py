@@ -130,7 +130,9 @@ class LegalActionsMixin:
                 continue
             defenders.append({"kind": "player", "id": other.id, "label": other.name})
         for obj in self.state.battlefield:
-            if obj.controller_id != player.id and obj.is_planeswalker and not self._planeswalker_attack_barred(player, obj):
+            if (obj.controller_id != player.id and obj.is_planeswalker and not self._planeswalker_attack_barred(player, obj)
+                    # RULE 508.1c: "~ can't be attacked" (The Aetherspark, gated by its own static condition).
+                    and not combat.combat_restrictions(obj, "cant_be_attacked")):
                 defenders.append(
                     {"kind": "planeswalker", "instance_id": obj.instance_id, "label": obj.name}
                 )
@@ -1843,6 +1845,12 @@ class LegalActionsMixin:
                         allowed = [index for index, defender in enumerate(defenders)
                                    if self._can_attack(player, obj, self._defending_player(defender),
                                                        defender_kind=defender.get("kind", "player"))]
+                    # MEC-181 (RULE 508.1c): drop the defenders this creature's own bar or a full count cap rules out.
+                    allowed = [i for i in allowed if not self._attack_declaration_barred(obj, defenders[i])]
+                    if defenders and not allowed:
+                        continue
+                    if not defenders and self._attack_declaration_barred(obj, None):
+                        continue
                     forced = getattr(obj, "must_attack_player_id", None)
                     if forced is not None:
                         allowed = [i for i in allowed if defenders[i].get("kind") == "player"
@@ -1877,6 +1885,9 @@ class LegalActionsMixin:
                             # declaration (`GameEngine.declare_attackers`'s
                             # own ``exert`` flag).
                             "can_exert": combat.has(obj, "exert"),
+                            # MEC-181 (RULE 508.1c): per allowed defender, how many more creatures a count cap lets
+                            # the declaration aim there (None = uncapped); a swing-with-everything bot trims to it.
+                            "attack_headroom": [self._attack_headroom(defenders[index]) for index in allowed],
                             "enlist_count": combat.keyword_instances(obj, "enlist"),
                             "enlist_options": [
                                 {"instance_id": candidate.instance_id, "name": candidate.name}
@@ -1922,8 +1933,14 @@ class LegalActionsMixin:
                         actions.append({"type": "declare_blockers", "block_tax_amount": 0, "instance_id": first.instance_id,
                                         "name": first.name, "player_id": player.id, "legal_attackers": []})
                 attackers = []
+            block_caps = [entry for source in self.state.battlefield
+                          for entry in combat.combat_restrictions(source, "max_blockers_total")]
+            blocking_now = sum(1 for o in self.state.battlefield if combat.blocking_attacker_ids(o)) if block_caps else 0
             for obj in self.state.permanents_controlled_by(player.id):
                 if combat.blocking_attacker_ids(obj):
+                    continue
+                # RULE 509.1b: a full "no more than N creatures can block" cap leaves no further blocker to offer.
+                if any(blocking_now >= int(entry.get("count", 1)) for entry in block_caps):
                     continue
                 blockable = [a for a in attackers if self.can_block(player, obj, a)]
                 if not blockable:
@@ -1936,6 +1953,9 @@ class LegalActionsMixin:
                         "instance_id": obj.instance_id,
                         "name": obj.name,
                         "player_id": player.id,
+                        # RULE 509.1b: how many more creatures a "no more than N can block" cap lets block.
+                        **({"block_headroom": max(0, min(int(e.get("count", 1)) for e in block_caps) - blocking_now)}
+                           if block_caps else {}),
                         # The UI collects a whole block (every blocker for
                         # every attacker) and submits it as one action, so
                         # RULE 702.111b menace and its "…except by N or more

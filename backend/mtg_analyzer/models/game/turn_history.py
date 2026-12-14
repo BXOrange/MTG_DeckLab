@@ -367,6 +367,17 @@ def players_attacked(events: Events) -> "set[str]":
             if e.type == EventType.ATTACKS and e.get("declared") and e.get("player_id") is not None}
 
 
+def players_attacked_by(events: Events, instance_id: str, zone_incarnation: "Optional[int]") -> "set[str]":
+    """Players one creature declared an attack against this turn (RULE 508.1c; Port Razer). Only an attack on the
+    player counts: RULE 506.2 distinguishes attacking a player from attacking their planeswalker or battle, and the
+    card's ruling lets it keep attacking those. Keyed by the object's zone incarnation (RULE 400.7), so a creature
+    that left and returned is a new object with no memory."""
+    return {e.get("defending_player_id") for e in events
+            if e.type == EventType.ATTACKS and e.get("declared") and e.get("instance_id") == instance_id
+            and e.get("zone_incarnation") == zone_incarnation and e.get("defender_kind", "player") == "player"
+            and e.get("defending_player_id") is not None}
+
+
 def attackers_declared(events: Events, player_id: str) -> "dict[int, tuple[Optional[int], bool]]":
     """Creatures ``player_id`` declared as attackers this turn (RULE 508.1a): instance id -> (zone incarnation,
     whether it is a token). Keyed by object, so a creature attacking in two combats counts once; a creature put onto

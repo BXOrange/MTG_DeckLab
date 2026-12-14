@@ -136,6 +136,9 @@ hexproof_ignored
 block_shadow
 attack_tax
 cant_attack_you
+combat_count_cap
+self_defender_bar
+cant_be_attacked
 attached_activation_ban
 cant_cast_spell_type
 cant_play_lands

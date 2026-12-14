@@ -58,6 +58,51 @@ def static_cant_attack_you(ctx: StaticContext) -> StaticResult:
     return [EffectSpec("cant_attack_defender", {"defender_scope": scope, "attacker_filter": attacker_filter})]
 
 
+_COMBAT_COUNT_CAP_RE = re.compile(
+    r"no more than (?P<n>\d+) creatures? can (?:(?P<block>block)|attack(?: (?P<who>you|~))?) each combat"
+)
+
+
+def static_combat_count_cap(ctx: StaticContext) -> StaticResult:
+    """RULE 508.1c / 509.1b: "No more than one creature can attack each combat." (Silent Arbiter, global), "...can
+    attack you each combat." (Crawlspace, attackers aimed at its controller) / "...attack ~ each combat." (The Eternal
+    Wanderer, attackers aimed at the permanent itself), and the blocker mirror. The numeric grammar has already folded
+    the spelled number to a digit; the cap rides the source permanent as a ``combat_restriction``."""
+    m = _COMBAT_COUNT_CAP_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    params: dict = {"affects": "self", "count": int(m.group("n"))}
+    if m.group("block"):
+        params["kind"] = "max_blockers_total"
+    else:
+        params["kind"] = "max_attackers"
+        if m.group("who"):
+            params["defender_kind"] = "player" if m.group("who") == "you" else "planeswalker"
+    return [EffectSpec("combat_restriction", params)]
+
+
+#: RULE 508.1c per-creature defender bars: "~ can't attack its owner." (Alexios, Deimos of Kosmos) and "~ can't attack a
+#: player it has already attacked this turn." (Port Razer).
+_SELF_DEFENDER_BAR_RE = re.compile(
+    r"~ can'?t attack (?:(?P<owner>its owner)|a player it has already attacked this turn)")
+
+
+def static_cant_be_attacked(ctx: StaticContext) -> StaticResult:
+    """RULE 508.1c / 506.2: "~ can't be attacked." (The Aetherspark, behind its "as long as ~ is attached to a creature"
+    gate): a planeswalker no creature may be declared as attacking."""
+    if re.fullmatch(r"~ can'?t be attacked", ctx.text):
+        return [EffectSpec("combat_restriction", {"kind": "cant_be_attacked", "affects": "self"})]
+    return None
+
+
+def static_self_defender_bar(ctx: StaticContext) -> StaticResult:
+    m = _SELF_DEFENDER_BAR_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    kind = "cant_attack_owner" if m.group("owner") else "cant_attack_attacked_player"
+    return [EffectSpec("combat_restriction", {"kind": kind, "affects": "self"})]
+
+
 _ACTIVATION_BAN_RE = re.compile(
     rf"(?P<subject>{ATTACHED_SUBJECT_PATTERN})(?P<head>.*?)(?:'s|,? and its) activated abilities can'?t be activated"
     r"(?P<mana> unless they'?re mana abilities)?"

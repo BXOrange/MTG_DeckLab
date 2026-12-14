@@ -54,7 +54,8 @@ EFFECT_TYPE_CEILING = 807
 #: `separate_piles` rows (Whims of the Fates' three random piles, Stand or Fall's blockers, Fight or Flight's attackers).
 HANDLER_ROW_CEILING = 1081
 #: PAR-330 raised it 780 -> 782: `piles` (the number of piles a `separate_piles` builds) and `from_zone` (an existing declared `source_zone` key that no MODELED effect emitted before; the three `face_down_pile` cards).
-PARAM_KEY_CEILING = 782
+#: MEC-181 raised it 782 -> 783: `defender_kind` (a declared `combat_restriction` frame key that no MODELED spec emitted before; the "attack you" / "attack ~" count caps).
+PARAM_KEY_CEILING = 783
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
 #: History entries up to and including this version predate the count suffix and are not rewritten.
