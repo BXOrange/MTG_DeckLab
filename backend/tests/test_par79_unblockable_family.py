@@ -397,7 +397,7 @@ def test_mass_form_executes():
         [EffectSpec("unblockable", {"selector": {"zone": "battlefield", "of": "you", "filter": {"card_type": "creature"}}})],
         source,
     )[0].apply(eng.rules.context, [])
-    assert a.temp_unblockable is True
+    assert any(r["kind"] == "cant_be_blocked_by" for r in a.combat_restrictions)  # BUG-99: a live group restriction
 
 
 # ---------------------------------------------------------------------------

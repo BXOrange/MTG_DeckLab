@@ -17,9 +17,9 @@ def _legion_loyalist() -> list[AbilitySpec]:
     both resolve against the same set of creatures: Blossoming Bogbeast's
     keyword-only group `pump`, and `combat_restriction_this_turn`'s
     ``selector`` form carrying a `cant_be_blocked_by` restriction filtered
-    to tokens (`combat.matches_object_filter`'s ``token`` key). Both act
-    when the trigger resolves (RULE 611.2c: the set is fixed then), so a
-    creature that enters afterwards gets neither.
+    to tokens (`combat.matches_object_filter`'s ``token`` key). First strike and trample change characteristics, so
+    their set is fixed when the trigger resolves (RULE 611.2c); the token bar does not, so it also covers a creature
+    that enters afterwards (BUG-99).
     """
     return [
         AbilitySpec(

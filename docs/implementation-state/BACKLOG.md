@@ -166,7 +166,7 @@ Operation families (no single-axis repair; sub-cluster by slot before building):
 
 ## BUG — Bugs
 
-- **BUG-99 · A turn-long group combat restriction misses creatures that arrive later (RULE 611.2c).** `combat_restriction_this_turn` with a `selector` (group form) stamps the restriction on the creatures on the battlefield at resolution. RULE 611.2c: an effect from a resolving ability that does not change characteristics or control (a block/attack requirement or restriction) also affects objects that weren't there when it began. Reproduction: activate Brutal Hordechief, then flash in an opposing creature; it is not required to block. The same group form serves parsed "creatures your opponents control can't block this turn" cards. Done when a group restriction installed this turn applies to a creature that enters later that turn (and to none after cleanup), with the affected cards sized and tested.
+- **BUG-100 · Group "attack/block this turn if able" pumps miss later arrivals (RULE 611.2c).** Group `pump` grants of requirement flags (`attacks_if_able`, `must_be_blocked`, …) go through per-object `temp_keywords`, so a creature that enters after resolution is not bound, the flaw BUG-99 fixed for `combat_restriction_this_turn` / `cant_block_this_turn` / `unblockable`. Reuse `install_turn_group_restriction` (`game/effects/attachments_transforms.py`) for the requirement half only, keeping characteristic grants in the same pump locked. Done when the affected parsed and authored cards are sized and a later arrival is bound for the turn, with tests.
 ## REL — Release & deployment
 
 - **REL-1 · Hash-pinned dependency lock.** `requirements.txt` has only `>=` bounds;

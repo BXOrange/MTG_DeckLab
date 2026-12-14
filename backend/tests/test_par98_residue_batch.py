@@ -231,7 +231,7 @@ def test_veiling_oddity_trigger_fires_only_when_the_last_counter_comes_off():
     assert eng.state.pending_choice["kind"] == "play_during_resolution"
     eng.resolve_pending_choice("decline")
     eng.resolve_until_stable()
-    assert mine.temp_unblockable and theirs.temp_unblockable
+    assert any(r["kind"] == "cant_be_blocked_by" for r in mine.combat_restrictions)  # BUG-99: a live group restriction and any(r["kind"] == "cant_be_blocked_by" for r in theirs.combat_restrictions)  # BUG-99: a live group restriction
 
 
 def test_veiling_oddity_trigger_through_the_real_upkeep_removal():
@@ -244,7 +244,7 @@ def test_veiling_oddity_trigger_through_the_real_upkeep_removal():
     assert eng.state.pending_choice["kind"] == "play_during_resolution"
     eng.resolve_pending_choice("decline")
     eng.resolve_until_stable()
-    assert mine.temp_unblockable
+    assert any(r["kind"] == "cant_be_blocked_by" for r in mine.combat_restrictions)  # BUG-99: a live group restriction
 
 
 def test_riftmarked_knight_makes_a_knight_with_protection_from_white_when_suspend_ends():

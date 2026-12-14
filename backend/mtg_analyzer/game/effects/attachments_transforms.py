@@ -453,6 +453,44 @@ class SkipNextUntapEffect(GameEffect):
 _PREVIOUS_SELECTOR_EFFECT_TYPES: tuple[type, ...] = (TapEffect, PumpEffect, GrantUntilEffect)
 
 
+#: RULE 611.2c: a group selector scoped to these players is a *description* ("creatures your opponents control") that
+#: stays live for the turn. The other scopes (``chosen``, ``attached_controller``, ``defending``) read their source's
+#: state at the time they are asked, so they keep the resolution-time stamp.
+_OPEN_ENDED_GROUP_SCOPES = frozenset({"you", "opponents", "any"})
+
+
+def _described_group(selector: Any) -> bool:
+    """Whether ``selector`` is a group selected by a description of the battlefield (RULE 611.2c)."""
+    return (
+        isinstance(selector, dict)
+        and selector.get("zone", "battlefield") == "battlefield"
+        and selector.get("of", "you") in _OPEN_ENDED_GROUP_SCOPES
+    )
+
+
+def install_turn_group_restriction(
+    context: GameContext, source: Optional["GameObject"], selector: dict[str, Any], restriction: dict[str, Any],
+) -> None:
+    """RULE 611.2c: "creatures your opponents control can't block this turn" and its siblings change neither
+    characteristics nor control, so the effect also applies to a creature that arrives later in the turn.
+
+    The group is therefore not stamped onto the objects present now: the restriction becomes a floating
+    ``combat_restriction`` static on `GameState.floating_statics` whose ``affects`` is the description, re-derived by
+    every `continuous.recompute` pass and swept at cleanup (RULE 514.2). "You" is frozen to the resolving controller
+    (RULE 611.2b), and clone/undo carry the list like every other floating static.
+    """
+    from .. import durations
+
+    ability = EffectRegistry.create("combat_restriction", dict(restriction))
+    ability.affects = dict(selector)
+    ability.timestamp = context.state.next_timestamp()
+    durations.stamp(ability, context, source, "end_of_turn")
+    context.state.floating_statics.append(ability)
+    from ..continuous import recompute  # the group is live at once, not at the next pass
+
+    recompute(context.state)
+
+
 class UnblockableEffect(GameEffect):
     """"Target creature can't be blocked this turn" (Rogue's Passage) — sets
     `GameObject.temp_unblockable`, read directly by `GameEngine.can_block`
@@ -519,6 +557,11 @@ class UnblockableEffect(GameEffect):
         if self.selector:
             from ..continuous import group_selector_objects  # avoid the continuous<->effects cycle
 
+            if _described_group(self.selector) and not self.opponents_only:
+                # RULE 611.2c: "creatures you control can't be blocked this turn" also covers a later arrival.
+                install_turn_group_restriction(
+                    context, self.source, self.selector, {"kind": "cant_be_blocked_by"})
+                return
             controller_id = getattr(self.source, "controller_id", None)
             for obj in group_selector_objects(
                 context.state, controller_id, self.selector, src=self.source
@@ -693,6 +736,13 @@ class CantBlockEffect(GameEffect):
             from .. import combat
             from ..continuous import group_selector_objects  # avoid the continuous↔effects cycle
 
+            if _described_group(self.selector):
+                # RULE 611.2c: the blocker-side bar is a `cant_block_filtered` restriction on the whole description;
+                # ``filter`` narrows the group by the blocker's own characteristics.
+                group = dict(self.selector)
+                group["filter"] = {**dict(group.get("filter") or {}), **self.filter, "card_type": "creature"}
+                install_turn_group_restriction(context, self.source, group, {"kind": "cant_block_filtered"})
+                return
             controller_id = getattr(self.source, "controller_id", None)
             for obj in group_selector_objects(
                 context.state, controller_id, self.selector, src=self.source
@@ -775,6 +825,9 @@ class GrantCombatRestrictionEffect(GameEffect):
         if self.selector:
             from ..continuous import group_selector_objects
             if not self.restriction.get("kind"):
+                return
+            if _described_group(self.selector):
+                install_turn_group_restriction(context, self.source, self.selector, self.restriction)
                 return
             for obj in group_selector_objects(
                 context.state, getattr(self.source, "controller_id", None), self.selector,

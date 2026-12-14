@@ -563,8 +563,12 @@ def test_mass_cant_block_this_turn_honours_its_filter():
     effect.source = source
     effect.apply(eng.rules, None)
 
-    assert grounded.temp_cant_block is True
-    assert flier.temp_cant_block is False
+    # BUG-99 / RULE 611.2c: the group is a live floating restriction, so it also covers a later arrival.
+    late = _put(state, _creature("Late"), controller="p2")
+    continuous.recompute(state)
+    bar = lambda o: any(r["kind"] == "cant_block_filtered" for r in o.combat_restrictions)
+    assert bar(grounded) and bar(late)
+    assert not bar(flier)
 
 
 def test_up_to_two_target_creatures_cant_block_this_turn_parses_as_multi():
