@@ -47,3 +47,15 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## BUG-99 · A turn-long group combat restriction misses creatures that arrive later
+
+- **Started / last update:** 2026-12-14 / 2026-12-14 22:00
+- **Goal of this run:** The whole ticket: `combat_restriction_this_turn` group form (and any sibling turn-long group grant of a requirement/restriction that changes neither characteristics nor control) applies to creatures that enter later that turn (RULE 611.2c), none after cleanup; size and test the affected cards.
+- **Done:** —
+- **In progress:** —
+- **Next step:** Read `GrantCombatRestrictionEffect` (selector path) and how per-object turn restrictions are stamped/cleared; size the parsed cards that emit the group form (`parser_probe.py` / `engine_bench.py`); then switch the group form to a turn-scoped rule-level restriction evaluated live, with a Brutal Hordechief + flash-creature reproduction test.
+- **Decisions:** Selected as a wrong-but-MODELED BUG (selection rule 1; owner asked 2026-12-14 to prioritize MEC/ENG/BUG). Filed while closing MEC-182.
+- **Baselines / artefacts:** PARSER_VERSION 1192; counts 1,081 rows / 808 types / 783 parser keys.
+- **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing config.json, pre-existing).
+- **Residue:** —
