@@ -103,6 +103,87 @@ def static_self_defender_bar(ctx: StaticContext) -> StaticResult:
     return [EffectSpec("combat_restriction", {"kind": kind, "affects": "self"})]
 
 
+#: RULE 701.21a / 101.2: "can't be sacrificed" -- the subject is the source ("~"), its host ("equipped creature"), or a
+#: group "<phrase> you control [but don't own]"; the group may be granted in quotes ("warrior tokens you control have
+#: "~ can't be sacrificed.""), and "during your end step, " gates it to the controller's own end step.
+_SACRIFICE_BAR = r"can'?t be sacrificed"
+_SACRIFICE_BAR_GRANT_RE = re.compile(
+    rf"(?:(?P<end>during your end step), )?(?P<group>.+? you control(?: but don'?t own)?) have \"~ {_SACRIFICE_BAR}\.?\""
+)
+_SACRIFICE_BAR_PLAIN_RE = re.compile(rf"(?:(?P<end>during your end step), )?(?P<subject>.+?) {_SACRIFICE_BAR}")
+#: A "can't be sacrificed" item inside a list of predicates ("gets +2/+2 and can't be sacrificed", "attacks each combat
+#: if able, can't be sacrificed, and can't attack its owner"): removing it leaves the other predicates for their own rows.
+_SACRIFICE_BAR_ITEM_RES = (
+    (re.compile(rf",? and {_SACRIFICE_BAR}$"), ""),
+    (re.compile(rf", {_SACRIFICE_BAR}, and "), " and "),
+    (re.compile(rf", {_SACRIFICE_BAR}, "), ", "),
+)
+_SACRIFICE_BAR_SUBJECT_RE = re.compile(r"(?P<subject>.+?) (?:gets?|has|have|attacks?) ")
+_END_STEP_GATE = {
+    # RULE 513.1: "during your end step" is the controller's own end step -- their turn and the end step.
+    "kind": "all", "conditions": [{"kind": "your_turn"}, {"kind": "during_step", "step": "end"}],
+}
+
+
+def _sacrifice_bar_scope(subject: str) -> Optional[object]:
+    """The `affects` selector for the printed subject of a sacrifice bar, or ``None`` (fail closed)."""
+    if subject == "~":
+        return "self"
+    if re.fullmatch(ATTACHED_SUBJECT_PATTERN, subject):
+        return "attached_permanent"
+    m = re.fullmatch(r"(?P<phrase>.+?) you control(?P<foreign> but don'?t own)?", subject)
+    if m is None:
+        return None
+    filt = object_filter(m.group("phrase"))
+    if filt is None:
+        return None
+    if m.group("foreign"):
+        filt = {**filt, "controlled_not_owned": True}  # RULE 108.3 / 110.2: controller is not the owner
+    return scoped_group_selector("you", filt)
+
+
+def static_cant_be_sacrificed(ctx: StaticContext) -> StaticResult:
+    """RULE 701.21a / 101.2: "~ can't be sacrificed." (Hithlain Rope), "Equipped creature ... and can't be sacrificed."
+    (Assault Suit), "Creatures you control but don't own get +2/+2 and can't be sacrificed." (Garland), "During your end
+    step, Warrior tokens you control have "~ can't be sacrificed."" (Zurgo). One `sacrifice_prohibition` stamped on every
+    permanent the subject selects (`GameObject.cant_be_sacrificed_this_turn`, which every sacrifice cost and effect reads);
+    the other predicates of a compound sentence are handed back to the static table, and fail the whole clause if unread."""
+    text = ctx.text
+    gate = None
+    m = _SACRIFICE_BAR_GRANT_RE.fullmatch(text)
+    if m is not None:
+        scope, rest = _sacrifice_bar_scope(m.group("group")), ""
+        gate = _END_STEP_GATE if m.group("end") else None
+    else:
+        rest = text
+        for pattern, replacement in _SACRIFICE_BAR_ITEM_RES:
+            rest, count = pattern.subn(replacement, rest, count=1)
+            if count:
+                break
+        else:
+            m = _SACRIFICE_BAR_PLAIN_RE.fullmatch(text)
+            if m is None:
+                return None
+            scope, rest = _sacrifice_bar_scope(m.group("subject")), ""
+            gate = _END_STEP_GATE if m.group("end") else None
+        if rest:
+            head = _SACRIFICE_BAR_SUBJECT_RE.match(rest)
+            if head is None:
+                return None
+            scope = _sacrifice_bar_scope(head.group("subject"))
+    if scope is None:
+        return None
+    params: dict = {"affects": scope}
+    if gate is not None:
+        params["active_if"] = gate
+    specs: list[EffectSpec] = []
+    if rest:
+        specs = static_effect_specs(rest) or []
+        if not specs:
+            return None
+    return [*specs, EffectSpec("sacrifice_prohibition", params)]
+
+
 _ACTIVATION_BAN_RE = re.compile(
     rf"(?P<subject>{ATTACHED_SUBJECT_PATTERN})(?P<head>.*?)(?:'s|,? and its) activated abilities can'?t be activated"
     r"(?P<mana> unless they'?re mana abilities)?"

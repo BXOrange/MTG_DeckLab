@@ -1,6 +1,6 @@
 # Singleton queue
 
-**Re-sorted by EDHREC rank on 2026-12-07 (PAR-335, PARSER_VERSION 1175); updated 2026-12-11 (singleton batch after PAR-330, PARSER_VERSION 1188: 12 rows authored).** 648 verified rows (109 in the EDHREC top 5,000), 26 rows awaiting shape verification, 1,019 package-residue rows awaiting routing. Rows are cards or card groups sharing one row; the rank is the best EDHREC rank among the cards of the row (`edhrec_rank` from the raw store; – = unranked). Counts are rows, not a distinct-card coverage count.
+**Re-sorted by EDHREC rank on 2026-12-07 (PAR-335, PARSER_VERSION 1175); updated 2026-12-11 (singleton batch after PAR-330, PARSER_VERSION 1188: 12 rows authored).** 643 verified rows (104 in the EDHREC top 5,000), 26 rows awaiting shape verification, 1,019 package-residue rows awaiting routing. Rows are cards or card groups sharing one row; the rank is the best EDHREC rank among the cards of the row (`edhrec_rank` from the raw store; – = unranked). Counts are rows, not a distinct-card coverage count.
 
 ## Admission rule
 
@@ -18,14 +18,12 @@ This file holds **verified single-card shapes only**: each card was checked with
 | 1,100 | Ugin, the Ineffable | +1: a lasting watch on the token the ability created; when it leaves, the face-down exiled card goes to hand | shape shared with Mechtitan Core; also carried by MEC-184 | PAR-336 v1187 |
 | 1,119 | The Darkness Crystal | "instead exile it and you gain 2 life" replacement rider (the `die_to_exile` replacement carries a token rider but no life rider) and "put target creature card exiled with it onto the battlefield tapped with two additional +1/+1 counters". | Shares with Gisa, Glorious Resurrector the missing exiled-with tracking on `die_to_exile` (and needs an exiled-with-source target relation); promote the pair if both stay open. | PAR-336 v1187 |
 | 1,127 | Skrelv, Defector Mite | `Choose a color. Another target creature you control gains toxic 1 and hexproof from that color until end of turn. It can't be blocked by creatures of that color this turn.` | the chosen colour must bind into the hexproof-from quality and the `cant_be_blocked_by` blocker filter; both seams exist | PAR-336 v1187 |
-| 1,174 | Silent Arbiter | no more than one creature can attack, and no more than one can block, each combat | shape shared; also carried by MEC-181 | PAR-336 v1187 |
 | 1,187 | The Black Gate | "choose a player with the most life or tied" binding into the temporary `cant_be_blocked_by` filter (the restriction and its blocker filter exist). |  | PAR-336 v1187 |
 | 1,215 | Forge Anew, Thick-Skinned Goblin | "rather than pay <kind> cost" for echo / instant-speed equip | cost kinds outside the v1125 zero-cost reduction | PAR-299 v1126 |
 | 1,302 | Anrakyr the Traveller, Bismuth Mindrender, Eye of Duskmantle, Gwenom, Remorseless, Primal Prayers, Valgavoth, Terror Eater | life-payment cast rider on another window | each window is different (surveilled this turn, opponent's library, ...) | PAR-299 v1126 |
-| 1,305 | Alexios, Deimos of Kosmos | "can't be sacrificed" plus "can't attack its owner" | shapes shared; also carried by MEC-183 and MEC-181 | PAR-336 v1187 |
+| 1,305 | Alexios, Deimos of Kosmos | "at the beginning of each player's upkeep, that player gains control of ~, untaps it, and puts a +1/+1 counter on it" (sacrifice and attack bars shipped in MEC-183 / MEC-181) | control hand-off shape shared with Assault Suit (upkeep) and Hithlain Rope (activated); route via `singleton-sweeper` | MEC-183 v1191 |
 | 1,382 | All Will Be One | "whenever you put one or more counters on a permanent or player" with a that-much damage payoff; the "or player" half has no counter-placed-on-player event. |  | PAR-336 v1187 |
 | 1,397 | Show of Confidence, Storm of Forms, Thousand-Year Storm | storm-shaped copy counts | spells cast before this one this turn | PAR-297 v1122 |
-| 1,407 | Crawlspace | no more than two creatures can attack you each combat | shape shared; also carried by MEC-181 | PAR-336 v1187 |
 | 1,454 | Comet Storm | multikicker with X targets chosen per kick (kicker count must size the target list). |  | PAR-336 v1187 |
 | 1,497 | Odric, Lunarch Marshal | at each combat, creatures you control gain each listed keyword that a creature you control has ("The same is true for ...") | keyword-sharing shape also printed by Concerted Effort, Majestic Myriarch and Soulflayer-style cards; promote to a ticket before authoring | PAR-336 v1187 |
 | 1,516 | Mandate of Abaddon, Fell the Mighty | `destroy all creatures with power less than that creature's power.` / `...greater than target creature's power.` | a *group* filter compared with an announced target's stat (a `group` selector whose `stat_count_bound` reads that target); `GROUP_REFERENCES` only knows `trigger_subject`, and Mandate's "choose target creature you control" pre-sentence is its own shape. Two cards | MEC-172 v1066 |
@@ -41,13 +39,10 @@ This file holds **verified single-card shapes only**: each card was checked with
 | 1,766 | Seize the Spotlight | each opponent makes an individual closed choice, then a per-player tally (`ask_player` keeps one note). |  | PAR-336 v1187 |
 | 1,781 | Season of Gathering | pawprint-budget modes (choose up to five {P} worth, repeats allowed) | six Season / Arcanum cards share it; also carried by MEC-185 | PAR-336 v1187 |
 | 1,799 | Call Forth the Tempest | damage to each opponent and their creatures where X is a spell-count tally at resolution. |  | PAR-336 v1187 |
-| 1,802 | The Aetherspark | "can't be attacked" while attached to a creature | shape shared; also carried by MEC-181 | PAR-336 v1187 |
-| 1,806 | The Eternal Wanderer | no more than one creature can attack her each combat | shape shared; also carried by MEC-181 | PAR-336 v1187 |
 | 1,921 | Norn's Annex | "creatures can't attack you or planeswalkers you control unless their controller pays {W/P} for each of those creatures" | Phyrexian-mana tax amount | PAR-290 v1009 |
 | 1,921 | Norn's Annex | Phyrexian-mana attack tax (`attack_tax` takes a generic amount only; {W/P} payable with life). |  | PAR-336 v1187 |
 | 1,937 | The Last Agni Kai | a fight that reports excess damage (`excess_damage_this_way` exists for fights) to add that much {R}, plus a turn-long mana keep grant (`ManaPool.kept`). |  | PAR-336 v1187 |
 | 1,962 | Witness Protection, Honest Work | Aura: loses all abilities and becomes a named creature with a quoted ability | needs a name-setting static | PAR-293 v1101 |
-| 1,980 | Port Razer | can't attack a player it has already attacked this turn | shape shared; also carried by MEC-181 | PAR-336 v1187 |
 | 2,015 | Chainer's Torment, Murgish Cemetery, Ooze Flux, Profane Transfusion, Quartzwood Crasher, Reign of the Pit, Rootwire Amalgam, Stitcher Geralf, Wurmquake | X/X token whose X definition is not read | half a life total, random 2-6, damage dealt, sacrificed power ... | PAR-297 v1122 |
 | 2,269 | Pact of the Serpent | `choose a creature type. target player draws x cards and loses x life, where x is the number of creatures they control of the chosen type.` | PAR-284 close (v968): the chosen-type tail after `they control` is not in `_RELATIVE_PLAYER_COUNT_RE`, and a "choose a creature type" producer is not a `choose_targets` referent. 19 cards print `of the chosen type`, so check the chosen-type count family before hand-authoring. | PAR-284 v968 |
 | 2,425 | Ringsight | "shares a color with a legendary creature you control" search criterion |  | PAR-292 v1054 |
