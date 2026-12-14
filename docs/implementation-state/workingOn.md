@@ -59,3 +59,15 @@ Block template (do not change this, copy below the line, fill in there):
 - **Baselines / artefacts:** PARSER_VERSION 1192; counts 1,081 rows / 808 types / 783 parser keys.
 - **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing config.json, pre-existing).
 - **Residue:** —
+
+## ANA-7 · Commander Brackets beta update (2026-12-14)
+
+- **Started / last update:** 2026-12-15 / 2026-12-15
+- **Goal of this run:** The whole ticket.
+- **Done:** Ticket filed; source read (magic.wizards.com, commander-brackets-beta-update-december-14-2026).
+- **In progress:** `frontend/src/js/deckAnalysis.js` (GAME_CHANGERS, fast-mana set, `suggestBracket`, combo impact), `analyzeView.js`, locales.
+- **Next step:** Implement the rules, verify in the browser, update docs.
+- **Decisions:** The verdict stays a minimum bracket (lower bound); the combo turn estimate stays as information but no longer affects the bracket.
+- **Baselines / artefacts:** none.
+- **Known failures:** none.
+- **Residue:** none.
