@@ -171,18 +171,6 @@ def spell_type_cast_counts(events: Events) -> "defaultdict[str, dict[str, int]]"
             counts[card_type] = counts.get(card_type, 0) + 1
         if _is_instant_or_sorcery(event):
             counts["instant_or_sorcery"] = counts.get("instant_or_sorcery", 0) + 1
-        words = event.get("object_types") or []
-        if "legendary" in words and "creature" in words:
-            # "The first legendary creature spell you cast each turn…" (Serah Farron)
-            counts["legendary_creature"] = counts.get("legendary_creature", 0) + 1
-    return out
-
-
-def creature_type_spells_cast(events: Events) -> "defaultdict[str, set[str]]":
-    """The subtypes of the spells each player cast (creature types, but any subtype word)."""
-    out: "defaultdict[str, set[str]]" = defaultdict(set)
-    for event in _casts(events):
-        out[event.get("player_id")].update(event.get("subtypes") or [])
     return out
 
 

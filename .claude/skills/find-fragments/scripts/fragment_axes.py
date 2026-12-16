@@ -204,6 +204,109 @@ FAMILY_PATTERNS = [
 ]
 _FAMILY_RES = [(name, re.compile(pattern)) for name, pattern in FAMILY_PATTERNS]
 
+#: Package -> the one open `BACKLOG.md` ticket that carries it (re-cut of 2026-12-16). Goal: every Commander-legal card
+#: covered, so no package may be without an owner. `tests/test_par_package_owners.py` fails when a package has no owner
+#: or an owner is no longer open; on closing a ticket, give its packages to another one or delete the emptied package.
+PACKAGE_OWNERS: dict[str, str] = {
+    FAMILY_TICKET_PREFIX + "Kostenmodifikatoren und Zusatzkosten": "PAR-339",
+    FAMILY_TICKET_PREFIX + "Optionale Zahlung (you may pay/if you do)": "PAR-339",
+    TICKET_AMOUNTS: "PAR-340",
+    TICKET_REFERENTS: "PAR-340",
+    FAMILY_TICKET_PREFIX + "Zähl- und Prozessanweisungen": "PAR-340",
+    TICKET_CONDITIONS: "PAR-341",
+    FAMILY_TICKET_PREFIX + "Ersatzeffekte (would/instead)": "PAR-341",
+    FAMILY_TICKET_PREFIX + "Bedingte Anweisungen (if/otherwise/when)": "PAR-341",
+    FAMILY_TICKET_PREFIX + "Statische Dauereffekte (as long as/has/gets)": "PAR-342",
+    FAMILY_TICKET_PREFIX + "P/T und Keyword-Vergabe": "PAR-342",
+    FAMILY_TICKET_PREFIX + "Charakteristik (ist/wird/Basis-P/T)": "PAR-342",
+    FAMILY_TICKET_PREFIX + "Textänderung": "PAR-342",
+    TICKET_FILTERS: "PAR-343",
+    FAMILY_TICKET_PREFIX + "Opfern/Zerstören": "PAR-343",
+    FAMILY_TICKET_PREFIX + "Einschränkungen (can't/must/only)": "PAR-344",
+    FAMILY_TICKET_PREFIX + "Kampf": "PAR-344",
+    FAMILY_TICKET_PREFIX + "Tappen/Enttappen": "PAR-344",
+    FAMILY_TICKET_PREFIX + "Zug und Phase": "PAR-344",
+    FAMILY_TICKET_PREFIX + "Phasing": "PAR-344",
+    FAMILY_TICKET_PREFIX + "Zauber-Erlaubnis und Alternativkosten": "PAR-345",
+    FAMILY_TICKET_PREFIX + "Exil und Bezug auf exilierte Karten": "PAR-345",
+    FAMILY_TICKET_PREFIX + "Mana und Energie": "PAR-346",
+    FAMILY_TICKET_PREFIX + "Spielerbezogene Aktionen": "PAR-347",
+    FAMILY_TICKET_PREFIX + "Wahl (choose/vote/random/benennen)": "PAR-347",
+    FAMILY_TICKET_PREFIX + "Bibliothek (ansehen/aufdecken/suchen/millen)": "PAR-348",
+    FAMILY_TICKET_PREFIX + "Friedhof (zurückbringen/reanimieren)": "PAR-348",
+    FAMILY_TICKET_PREFIX + "Zonenwechsel (return/put)": "PAR-348",
+    FAMILY_TICKET_PREFIX + "Ziehen/Abwerfen": "PAR-348",
+    TICKET_HEADS: "PAR-349",
+    FAMILY_TICKET_PREFIX + "As-enters und Enters-with": "PAR-349",
+    FAMILY_TICKET_PREFIX + "Face-down/Transform": "PAR-349",
+    FAMILY_TICKET_PREFIX + "Spielsteine": "PAR-350",
+    FAMILY_TICKET_PREFIX + "Marken": "PAR-350",
+    FAMILY_TICKET_PREFIX + "Kopie": "PAR-350",
+    FAMILY_TICKET_PREFIX + "Anlegen (Aura/Ausrüstung)": "PAR-350",
+    FAMILY_TICKET_PREFIX + "Kontrolle und Tausch": "PAR-350",
+    FAMILY_TICKET_PREFIX + "Schaden": "PAR-351",
+    FAMILY_TICKET_PREFIX + "Leben": "PAR-351",
+    FAMILY_TICKET_PREFIX + "Stapel: Neutralisieren und Ziele ändern": "PAR-352",
+    FAMILY_TICKET_PREFIX + "Würfel und Münze": "PAR-352",
+    FAMILY_TICKET_PREFIX + "Keyword-Aktionen (investigate/discover/goad …)": "PAR-352",
+    FAMILY_TICKET_PREFIX + "Spielausgang und Sonderregeln": "PAR-352",
+    FAMILY_TICKET_PREFIX + "Tabellen- und Variantenzeilen": "PAR-352",
+    FAMILY_TICKET_PREFIX + "Normalisierungs-Artefakte (Kartenname/Satzgrenze)": "PAR-352",
+    TICKET_SMALL_MODIFIERS: "PAR-352",
+    TICKET_REMEASURE: "PAR-352",
+    TICKET_SINGLETON_REVIEW: "PAR-353",
+}
+#: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
+PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})
+
+
+#: The last ranked popularity bucket: cards people play, reported apart because they are worked first.
+TOP_RANK = popularity.RANK_BUCKETS[-1][0]
+
+
+def all_packages() -> set[str]:
+    """Every package `classify` can assign, parked ones excluded."""
+    modifier_packages = {_AXIS_TICKETS.get(axis, TICKET_SMALL_MODIFIERS) for axis in MODIFIER_AXES}
+    return (modifier_packages | {TICKET_HEADS, TICKET_REFERENTS, TICKET_SINGLETON_REVIEW, TICKET_REMEASURE}
+            | {FAMILY_TICKET_PREFIX + name for name, _ in FAMILY_PATTERNS})
+
+
+def closing_ticket(packages: set[str]) -> str | None:
+    """The one ticket that finishes a card: the last to be worked of the owners its open sentences need.
+
+    Tickets are numbered in working order, so the highest owner is where the card's last gap closes."""
+    owners = {PACKAGE_OWNERS[package] for package in packages if package in PACKAGE_OWNERS}
+    return max(owners, default=None)
+
+
+def owner_table(assignments: list[dict], remeasure: list[str], ranks: dict[str, int] | None) -> list[str]:
+    """Markdown rows: per ticket its cards, split by "closes the card" and "only this ticket is needed"."""
+    card_packages: dict[str, set[str]] = defaultdict(set)
+    for a in assignments:
+        card_packages[a["card"]] |= {a["ticket"], *a["also"]}
+    for name in remeasure:
+        card_packages[name].add(TICKET_REMEASURE)
+    touched, closes, only = Counter(), Counter(), Counter()
+    closes_top: Counter = Counter()
+    for card, packages in card_packages.items():
+        owners = {PACKAGE_OWNERS[package] for package in packages if package in PACKAGE_OWNERS}
+        touched.update(owners)
+        last = closing_ticket(packages)
+        if last is None:
+            continue
+        closes[last] += 1
+        if (ranks or {}).get(card, TOP_RANK + 1) <= TOP_RANK:
+            closes_top[last] += 1
+        if len(owners) == 1:
+            only[last] += 1
+    lines = ["## Tickets", "",
+             "Jede offene Karte hat genau ein abschließendes Ticket (`schließt ab`): das letzte der Tickets, die ihre "
+             "Sätze brauchen. `nur` = Karten, die kein anderes Ticket brauchen.", "",
+             f"| Ticket | berührt | schließt ab | davon Top {TOP_RANK:,} | nur |",
+             "| --- | ---: | ---: | ---: | ---: |"]
+    lines += [f"| {t} | {touched[t]} | {closes[t]} | {closes_top[t]} | {only[t]} |" for t in sorted(touched)]
+    return lines + [f"| Summe | | {sum(closes.values())} | {sum(closes_top.values())} | |"]
+
 
 def split_body(row: dict) -> tuple[str, str]:
     """(body, probe prefix) of one fragment row: the effect text behind a trigger or cost head."""
@@ -354,13 +457,14 @@ def write_axes(assignments: list[dict], remeasure: list[str], totals: dict, out_
     only = Counter(next(iter(t)) for t in card_tickets.values() if len(t) == 1)
     pairs = Counter(tuple(sorted(t)) for t in card_tickets.values() if len(t) == 2)
 
+    owners = owner_table(assignments, remeasure, ranks)
     lines = [f"# Achsen und Ticket-Zuordnung — {stem} ({scope})", "",
              f"Pool {totals.get('pool')} | abgedeckt {totals.get('covered')} | permanent ausgeschlossen "
              f"{totals.get('never_supported')} | offen {totals.get('open')}. Zugeordnet: "
              f"{len(card_tickets)} Karten, {len(assignments)} Sätze.", "",
              "`nur` = Karten, deren sämtliche offenen Sätze in diesem Paket liegen (Obergrenze der "
              "Freischaltung). `berührt` zählt auch Karten, die weitere Pakete brauchen.", "",
-             "## Pakete", "", "| Paket | Sätze | berührt | nur |", "| --- | ---: | ---: | ---: |"]
+             *owners, "", "## Pakete", "", "| Paket | Sätze | berührt | nur |", "| --- | ---: | ---: | ---: |"]
     for ticket in sorted(touched, key=lambda t: (-only[t], t)):
         lines.append(f"| {ticket} | {sentences[ticket]} | {len(touched[ticket])} | {only[ticket]} |")
 

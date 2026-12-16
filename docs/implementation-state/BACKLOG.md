@@ -13,7 +13,7 @@
 **Closing a ticket = deleting it here** and filing its narrative in the matching `Done_*.md`
 section — no `[x]`, "shipped" note or "moved to Done" pointer. A partly done ticket keeps only its
 terse open point (id, title, one clause) here; residue goes in its `workingOn.md` block. Ticket ids
-are stable; reuse a retired id only for the same subject. Sequencing: the priority directive below, while it
+are stable; reuse a retired id only for the same subject. Sequencing: a priority directive here, while one
 exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked tickets and permanent non-goals live in
 [DEFERRED.md](DEFERRED.md) (promote by moving the block back here).
 
@@ -35,85 +35,86 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
 
 ## PAR — Parser
 
-Fragment-axis tickets carry `touched` / `only` counts from a `find-fragments`
-discovery: cards containing the family / cards whose every open sentence belongs to
-it; overlapping upper bounds, not guaranteed unlocks. Before implementation,
-re-scan and verify subfamilies and remaining blockers with `parser_probe blocked`;
-before closure, diff full-pool specs for zero losses, execute newly claimed cards,
-run the backend suite including full-cache, and re-scan with `find-fragments`.
+**Goal: 100 % of the Commander-legal pool.** Done means zero open Commander-legal cards, except the permanent
+`NEVER_SUPPORTED` verdicts ([DEFERRED.md](DEFERRED.md)). No card is parked because it is unpopular; popularity only
+orders the work. Cards that are not Commander-legal (Un-sets, the Horde deck, banned and special printings) are no goal
+of these tickets; they stay counted in the parked packages.
 
-**Completeness rule.** The PAR family tickets together cover the whole open card cache, not only
-Commander. `find_fragments.py --all-cards --axes` writes the card → sentence → package table and fails if
-any open card is unassigned; re-run it after every closed ticket and after pool updates, and move newly open
-cards into a package at once. The full-cache scan of 2026-12-07 at PARSER_VERSION 1175 has 6,433 open cards
-and 10,342 open sentences of 35,493 (27,714 covered, 1,346 permanently unsupported), each card assigned to
-a package; the ticket counts below are `sentences / touched / only` from that scan, followed by how many of
-the `only` cards are in the EDHREC top 5,000. Counts and the package scores are those of the latest
-`offene-fragmente-*-vollpool-achsen.md` report. The rule has four parts:
+Scan at PARSER_VERSION 1193 (2026-12-16): **5,055 open Commander-legal cards**, 485 of them in the EDHREC top 5,000.
 
-1. **Assignment.** Every open card stays assigned to exactly one package (the quoted package name is the key
-   in the assignment table). This is bookkeeping: it does not order the work. Packages parked in
-   `DEFERRED.md` are listed by the scan as `GEPARKT …`; `NEVER_SUPPORTED` cards are not open.
-2. **Priority follows the weighted rank.** A package is ranked by the
-   popularity-weighted whole-card unlock per effort that the `--axes` report prints (`Score`; weights and
-   buckets in `backend/scripts/popularity.py`: EDHREC top 500 / 1,000 / 2,000 / 5,000 / rest / unranked).
-   A package that unlocks three top-1,000 staples comes before one that unlocks twenty unranked cards.
-   Raw `touched` / `only` counts are upper bounds, not the ranking.
-3. **Closing a family ticket.** A family ticket closes once its EDHREC top-5,000 cards are done (MODELED,
-   AUTHORED, or parked with a reason) and the rest is routed: cards ranked below 5,000 or unranked stay
-   assigned to their package for a later family ticket or `DEFERRED.md`; they do not hold the ticket open.
-   Before closing, the bucket report of the re-scan shows zero open cards of the ticket's package in the
-   top 5,000.
-4. **Residue.** A group under 3 cards after two passes is checked once with `parser_probe.py blocked`; only a
-   card that comes back solo with no sibling shape enters `singletons.md` (verified single-card shapes only,
-   sorted by rank). Package residue of a closed ticket goes back to a family ticket and its package in the
-   assignment table, never into the queue. A family ticket files its own MEC ticket when a grep and
-   `engine_bench.py` confirm a missing primitive.
+1. **One owner per package.** The scan files every open sentence in one package; `PACKAGE_OWNERS` in
+   `.claude/skills/find-fragments/scripts/fragment_axes.py` names the one open ticket of each package, and
+   `backend/tests/test_par_package_owners.py` fails when a package has no open ticket. The card table with ticket and
+   sentences comes from `find_fragments.py --axes` (the "Tickets" section and the `-zuordnung.jsonl` file).
+2. **One closing ticket per card.** A card closes in the highest-numbered ticket its sentences need, so the *closes*
+   counts add up to the open pool. *touched* also counts cards that need a later ticket; *only* needs no other ticket.
+3. **Order.** Next work is the group with the highest popularity-weighted unlock per effort over all tickets
+   (`Score`; weights in `backend/scripts/popularity.py`): shared slots first, then per-card work by rank.
+   Ticket numbers are not a work order between families.
+4. **Closing a ticket.** The re-scan shows zero open Commander-legal cards that close in it. A clause shape that still
+   has fewer than 3 cards after the shared slots are built is hand-authored inside the ticket, not routed on. A missing
+   primitive becomes a `MEC` ticket only after a grep and `engine_bench.py` confirm it.
+5. **Evidence.** Before closing: full-pool spec diff without losses, newly claimed cards executed, backend suite with
+   `--full-cache`, smoke run over the changed cards. Growth of rows, types or keys pays its way
+   (`tests/test_eng73_growth_gate.py`: at least 3 cards per unit, or a recorded reason).
 
-Done means zero open cards in the EDHREC top 5,000 except `NEVER_SUPPORTED` and parked packages; below
-that, every open card is still assigned and counted.
+Counts below: closes / touched / only, then how many of the closing cards are in the top 5,000.
 
-**Packages without a family ticket.** PAR-293 – PAR-299 closed under the earlier rule and left 1,019 open cards (115 in the EDHREC top 5,000) in 14 packages that no open ticket carries; the largest are `P2 P/T und Keyword-Vergabe` (240, 27 in the top 5,000), `P2 Ersatzeffekte (would/instead)` (177, 17), `P2 Friedhof (zurückbringen/reanimieren)` (134, 13), `P2 Schaden` (132, 11) and `P2 Spielsteine` (109, 15). They stay assigned in the scan and are listed per card under "Package residue awaiting routing" in [singletons.md](singletons.md). Opening family tickets for them is an owner decision; their top-2,000 cards were covered or queued by PAR-336.
-
-- **PAR-337 · Protection from qualities the engine cannot judge.** BUG-92 (v1166) made a protection quality
-  outside the judged vocabulary (`subtype_forms.protection_quality_ok`) fail closed and withdrew 14 cards
-  whose protection matched nothing. Build each quality as a predicate in `combat.protection_qualities_cover`
-  plus its vocabulary entry, by EDHREC rank: spells / colored spells / instant spells and permanents cast
-  this turn (Emrakul, the World Anew 2,417; Emrakul, the Aeons Torn; Devoted Caretaker), mana value N or
-  less / greater (Reaver Titan 3,117; Mistmeadow Skulk), permanents with a counter kind (Geyadrone Dihada),
-  a supertype or type-qualified creature quality (Sigrid, God-Favored: God creatures; Tsabo Tavoc: legendary
-  creatures; Harbinger of Spring: non-Spirit creatures; Ronom Hulk: snow), Frenemy of the Guildpact
-  (enemy-colored multicolored). Un-set qualities (Frazzled Editor, Knight of the Kitchen Sink, Louvaq, the
-  Aberrant, Proper Laboratory Attire) only if they fall out of a shared predicate. Qualities are values of the
-  existing `protections` key; no new key.
-- **PAR-338 · Base P/T and a keyword until end of turn in one trigger.** "~ has base power and toughness N/M
-  until end of turn and gains <keyword> until end of turn" files the keyword with its duration glued on
-  (`pump{keywords: ["first strike until end of turn"]}`), which ENG-70 (v1170) rejects. Battlegate,
-  Nightsky, Shorecrasher and Woodlurker Mimic (EDHREC 26,645–31,043) were withdrawn. Find the claiming row
-  and split the duration off the keyword list with existing keys; Riverfall Mimic is the working sibling to
-  compare against.
-
-Single-axis packages (one missing building block; the rest of the sentence already claims):
-
-
-Operation families (no single-axis repair; sub-cluster by slot before building):
-
-- **PAR-327 · Edict variants.** `<player> sacrifices <quality> of their choice` beyond the plain edict (23 cards only blocked here at v1164; the measured regex has 49 solo-blocked): several types at once (Catch // Release, Perilous Predicament, Structural Collapse, Undercity Plague, Rite of Ruin), per-count scaling (Din of the Fireherd, Legate Lanius, Phyrexian Obliterator, Nicol Bolas Planeswalker, Tectonic Hellion), `unless` / `or` alternatives (Demanding Dragon, Indulgent Tormentor, Tomb Blade, Unnatural Hunger), event-scoped pools (Witch-king of Angmar, Keldon Twilight), the trigger's type as pool (Nature's Wrath, World Queller, Feast of Worms, Sporogenic Infection), pick one of two chosen (Incriminate), secret simultaneous choice (Malik, Grim Manipulator), opponent picks from a graveyard (Visions of Dread).
-- **PAR-328 · Modal variants.** `choose up to X` / `choose any number` / `the same mode more than once` / `choose 1 that hasn't been chosen this turn` / activated and chapter `choose 1 -` without a spell's modal header: Doomsday Confluence, Moment of Reckoning, Riku of Many Paths, Rankle Master of Pranks, The Ruinous Wrecking Crew, The Fantastic Four, Life of Toshiro Umezawa // Memory of Toshiro, Skinshifter, Triassic Egg.
-- **PAR-329 · Random picks from a group.** `destroy 1 of them at random` after a chosen or per-opponent group (Capricious Efreet, Chaos Defiler, Haphazard Bombardment; `destroy{at_random}` exists), random graveyard returns with riders (Fossil Find, Reap the Past, Tomb Tyrant, Sinister Waltz), `chosen at random` as a pool for fight / control (Scab-Clan Giant, Witch Hunt), `choose 1 at random` modes (Cult of Skaro). Also blocked elsewhere: Kheru Lich Lord, Tariel Reckoner of Souls.
-- **PAR-331 · Bidding.** One turn-order bidding primitive (`each player may top the high bid`): Illicit Auction, Mages' Contest, Pain's Reward.
-- **PAR-332 · Chosen-quality grants.** `protection from the card type / color of your choice` for a player or creature (Seht's Tiger, Pippin Guard of the Citadel), `hexproof from that color` (Mondo Gecko), `basic land type of your choice in addition` (Navigator's Compass), `creatures of the creature type of your choice attack` (Walking Desecration), cast-time targeted inline type choice (Aphetto Dredging, Selective Snare), `you may have ~ become the color or colors of your choice` (Shyft: the `becomes` row's `may` form reads `$chosen_colors` before any choice; fix the order first).
-- **PAR-333 · Divided-damage amounts and counts.** Divided damage exists; open are `x plus 1` (Meteor Shower), `x target creatures and/or planeswalkers` (Meteor Swarm), `damage equal to its power` as the total (Orca, Siege Demon), an unattached Equipment's mana value (Captain America, First Avenger), the power-up activation (Iron Fist, Hero for Hire).
-- **PAR-334 · Another player chooses.** `that player / that creature's controller may <act on> target X of their choice`, the chooser being the event player: Curse of Inertia, Death Match, Pandemonium, Ley Line.
-- **PAR-301 · Cost modifiers and payments.** `P2 Kostenmodifikatoren und Zusatzkosten` 299 / 284 / 179 (top 5,000: 27); `P2 Optionale Zahlung` 85 / 84 / 16 (top 5,000: 0). PAR-284 residue: scaled payments: `sacrifice ~ unless you pay {1} for each <count>` (Extravagant Spirit, Megatherium, Phantasmal Sphere, Cyclone), `equip - pay 1 life for each card in your hand` (Hand of Vecna); reflexive `when you do` after an optional payment feeding a count (Invisible Woman). PAR-300 close: `<source> deals N damage to that player unless they put a -1/-1 counter on a creature they control`, with the head `whenever a player puts a <land type> onto the battlefield` (Thelon's Chant, Tourach's Chant). PAR-298 close (non-controller payer, part 2): Mind Whip, Umbilicus, Horn of Plenty, Emberwilde Djinn, Fraying Line, Pillar Tombs of Aku, Cheering Crowd, Web of Inertia, Gravestorm, Tidal Flats, Arcum's Whistle, Charismatic Conqueror, Miss Highwater, Overencumbered, Apathy (the payoff mixes controller and payer effects, a delayed draw, a non-mana cost, per-creature payments; `payer_may_pay` covers only lose / discard / draw / gain).
-- **PAR-302 · As-enters and enters-with.** `P2 As-enters und Enters-with` 282 / 262 / 111 (top 5,000: 8). PAR-314 residue: "As ~ enters, <action>" (119 cards, 32 solo at v937, e.g. Urborg Lhurgoyf's "mill 3 cards for each time it was kicked", Heightened Awareness's "discard your hand") needs an as-enters action form that applies as a replacement (RULE 614.1c), never via the stack; amounts like `source_kicker_count` already bind. PAR-324 close: "if it was kicked, it enters with ..." riders (Dralnu's Pet, Duskwalker, Myriad Construct, Prison Barricade, Ravaging Riftwurm, Voidpouncer).
-- **PAR-303 · Exile linkage.** `P2 Exil und Bezug auf exilierte Karten` 364 / 339 / 124 (top 5,000: 11). "Exile all [quality] cards from <hand/graveyard>" needs a new zone-exile effect (17 cards, e.g. Identity Crisis, Serum Powder, Hex Magic). PAR-285 close: Ashiok Nightmare Weaver, Bottled Cloister, Duplicity, Epochrasite, Evelyn the Covetous, Haunting Echoes, Ice Cauldron, Identity Crisis, Idol of Endurance, Ignorant Bliss, Leonardo da Vinci, Moonring Mirror, Power Pack, Saprazzan Bailiff, Semblance Anvil, The Animus ("becomes a copy of a card in exile"), Thought Distortion, Tinybones Bauble Burglar, Ultimate Nullification, Wizard's Spellbook, Worldfire, Wormfang Behemoth. PAR-324 close: Waste Management (kicked "exile target player's graveyard" must feed "for each creature card exiled this way").
-- **PAR-304 · Attachment and control.** `P2 Anlegen` 178 / 166 / 113 (top 5,000: 8); `P2 Kontrolle und Tausch` 88 / 87 / 26 (top 5,000: 1). Package residue routed here: Mjölnir, Hammer of Thor (top 5,000). PAR-284 residue: Coveted Falcon: `for each 1 they gained control of this way` tally after the control-exchange clause. PAR-298 close: Captive Audience (`enters under the control of an opponent of your choice`), Kudzu (`attach ~ to a land of their choice`), Stardew Valley (`another player of your choice may gain control`).
-- **PAR-305 · Combat.** `P2 Kampf` 185 / 175 / 97 (top 5,000: 4). PAR-298 close: combat damage `divided as you choose among defending player and/or creatures` (Butcher Orgg).
-- **PAR-306 · Life, draw and discard.** `P2 Leben` 153 / 144 / 66 (top 5,000: 4); `P2 Ziehen/Abwerfen` 120 / 118 / 42 (top 5,000: 7). PAR-284 residue: discard producers that feed a `this way` tally: `discard your hand` (Balin, Loremaster) and `discard any number of cards` (Rites of Refusal `{3} for each card discarded this way`). PAR-284 close: windowed `drawn this way` pool for a draw producer (Ancient Excavation, Read the Runes; 5 more wait on other clauses). PAR-298 close: random discard with riders and `choose X cards, discard the rest`: Rag Man (`discards a creature card at random`), Flay (`another at random unless they pay {1}`), Rush of Inspiration // Crackling Falls (`unless you pay {E}{E}`), Skull Rend (`those players each discard 2 at random`), Breakthrough, Decoy Gambit (`unless its controller has you draw`). Compound random reveal / discard, also blocked elsewhere: Wand of Ith, Friendly Fire, Planeswalker's Mischief, Wild Evocation, Skullknocker Ogre, Urgoros the Empty One (`if it's a <type> card, <effect>`, `if the player does / can't`).
-- **PAR-307 · Mana and energy.** `P2 Mana und Energie` 253 / 232 / 96 (top 5,000: 20). PAR-284 residue: `add X mana of any 1 color / any combination of colors / {R} and/or {G}, where X is <count>` host (Klauth, Sanctum of Fruitful Harvest, Xenagos the Reveler, Plasm Capture delayed, Metamorphosis): the amount phrases parse, the `add_mana` any-colour host does not bind a where-X. PAR-298 close: `choose a player. that player adds <mana>` (Spectral Searchlight, Stadium Vendors, Victory Chimes): mana for another player's pool. PAR-298 close: Pyromancer's Goggles, Primal Amulet (copy row parses; the `when that mana is spent` head on a mana ability blocks).
-- **PAR-308 · Stack interaction and text changes.** `P2 Stapel` 85 / 85 / 61 (top 5,000: 8); `P2 Textänderung` 14 / 13 / 10 (top 5,000: 0). PAR-284 residue: `counter all spells` producers that feed `for each spell (and ability) countered this way` (Glen Elendra's Answer, Swift Silence). PAR-285 close: Ayesha Tanaka, Frontline Medic, Louisoix's Sacrifice, Mindreaver, Nimble Obstructionist, Ouphe Vandals, The Peregrine Dynamo (counter target ability / spell variants). PAR-298 close: payer-then-copy riders (Chain of Acid, Chain of Silence, Malicious Affliction), `you may choose a new target for the copy` (Ancestral Communion), `choose new targets for any number of other spells and/or abilities` (Boltbender), random target reselection (Grip of Chaos), coin-flip counter-or-copy whose `that spell` is its own target (Odds // Ends). Also: Speedball (disguise `choose new targets for any number of other spells and/or abilities`), Chain Stasis, Chain of Plasma, String of Disappearances (payer-then-copy).
-- **PAR-309 · Small families.** `P2 Opfern/Zerstören` 123 / 118 / 55 (top 5,000: 4); `P2 Zug und Phase` 36 / 36 / 23 (top 5,000: 2); `P2 Keyword-Aktionen` 52 / 50 / 26 (top 5,000: 5); `P2 Face-down/Transform` 33 / 31 / 16 (top 5,000: 1); `P2 Spielausgang und Sonderregeln` 55 / 55 / 15 (top 5,000: 2); `P2 Tappen/Enttappen` 45 / 42 / 11 (top 5,000: 0); `P2 Phasing` 9 / 9 / 4 (top 5,000: 0); `P2 Würfel und Münze` 21 / 17 / 4 (top 5,000: 0); `P2 Zähl- und Prozessanweisungen` 21 / 21 / 5 (top 5,000: 1); `P2 Bedingte Anweisungen` 27 / 27 / 3 (top 5,000: 0); `P2 Tabellen- und Variantenzeilen` 31 / 13 / 3 (top 5,000: 0). PAR-284 residue: dice / coin tallies: `roll a d20 for each player being attacked, ignore all but the highest` (Iron Mastiff), `take an extra turn for each coin that comes up heads` (Ral Zarek). PAR-284 close: Out of Time (phased-out-this-way pool; check the phasing event first), Reign of Terror (destroy-all-X-or-all-Y producer, then died this way). PAR-300 close: `put a +1/+1 counter on X or X gains <keyword list>` with a lasting keyword grant (Flowstone Sculpture, Nature's Blessing); granting quoted untap-lock and counter-removal abilities to the previous creature (Mindbender Spores, Glyph of Delusion).
+- **PAR-339 · Cost modifiers, additional costs, optional payment, granted spell keywords.** **103 / 214 / 103, top
+  8.** ENG-76 built the shared "class of spells" reader (`spell_phrase.parse_spell_class`); extend it instead of
+  adding rows. Open slots: statics over a class that end ("until your next turn, ...", "this turn"); gates on the
+  spell's own state ("if it's bargained", "if it targets a <card in a graveyard>"); coloured reduction per count
+  (Khalni Hydra, Demilich, Eluge); "as an additional cost you may ... costs {2} less for each ... this way" (the March
+  cycle, Gorex); taxes on activations that target a group (Kopala); plot, forecast and ninjutsu costs (Doc Aurlock).
+  Granted spell keywords (convoke, cascade, affinity, improvise, demonstrate for a class of spells) read the same
+  phrase but need one engine hook for "spells you cast have <keyword>". Payments by another player or scaled by a
+  count: Mind Whip, Umbilicus, Thelon's Chant, Extravagant Spirit.
+- **PAR-340 · "This way" tallies, referents and amounts.** **85 / 365 / 84, top 10.** One tally mechanism: every
+  producer (discard, mill, exile, sacrifice, counter, tap, phase out, dice, coins) records what it moved, and "for
+  each ... this way", "that many" and "where X is ..." read the record. Missing producers: discard your hand (Balin),
+  any number of cards (Rites of Refusal), drawn this way (Read the Runes), countered this way (Swift Silence), phased
+  out this way. Amount phrases per `P1-B` vocabulary.
+- **PAR-341 · Replacements, conditional "instead" and conditions.** **428 / 782 / 382, top 36.** "If <condition>,
+  <effect> instead" as one wrapper over any claimed effect, "would" replacements by event, "as long as / if / unless"
+  vocabulary in `static_condition` (one function for statics, triggers and cost gates).
+- **PAR-342 · Static and quoted grants, P/T and keywords, characteristics, text changes.** **511 / 791 / 472, top
+  53.** Quoted ability grants to any group (the body goes through the normal parser), "has all activated abilities
+  of", keyword sharing (Odric), base P/T plus keyword in one sentence (the Mimic cycle: the duration must not stay
+  glued to the keyword), colour/type/text changes, protection from a chosen quality.
+- **PAR-343 · Object filters, mass effects with exceptions, sacrifice and destroy.** **111 / 191 / 98, top 15.**
+  "Except for", "other than", "that isn't ...", shared-quality filters; edicts with several types, scaling or
+  alternatives (Witch-king of Angmar); protection qualities the engine cannot judge yet
+  (`combat.protection_qualities_cover`: spells and permanents cast this turn, mana value bounds, counter kinds;
+  Emrakul, Reaver Titan).
+- **PAR-344 · Restrictions, combat, tapping, turn structure, phasing.** **387 / 555 / 326, top 33.** "Can't / must /
+  only" over a group and a window, attack and block requirements, divided combat damage, extra steps and phases, end
+  the turn (Sundial of the Infinite, Discontinuity), untap locks, phasing groups.
+- **PAR-345 · Cast permissions, alternative costs, exile linkage.** **392 / 646 / 260, top 43.** "You may cast / play
+  <class> from <zone> <window> <price>" as one permission frame, cards exiled with a source (Mimic Vat, The Darkness
+  Crystal), exile all from a zone (Identity Crisis), copies of exiled cards.
+- **PAR-346 · Mana and energy.** **120 / 183 / 79, top 25.** Where-X amounts on any-colour hosts (Klauth, Sanctum of
+  Fruitful Harvest), mana for another player, "when that mana is spent" (Pyromancer's Goggles), mana that stays in the
+  pool, spend restrictions as a spell class.
+- **PAR-347 · Player actions and choices.** **547 / 881 / 319, top 47.** Another player chooses or acts; modal
+  variants ("choose up to X", "a mode that hasn't been chosen", modes on activated and chapter abilities), votes,
+  piles, secret choices, random picks from a group, chosen qualities, bidding in turn order.
+- **PAR-348 · Library, graveyard, zone changes, draw and discard.** **729 / 835 / 377, top 57.** Look / reveal /
+  put-the-rest frames, searches with a relation, mass and delayed returns, random discard with riders.
+- **PAR-349 · Trigger and cost heads, as-enters, face-down and transform.** **497 / 610 / 210, top 40.** Missing
+  trigger heads over the shared event vocabulary, multi-event heads, "as ~ enters, <action>" as a replacement (RULE
+  614.1c), enters-with riders (kicked, per count), face-down groups and transform conditions.
+- **PAR-350 · Tokens, counters, copies, attachments, control.** **590 / 612 / 296, top 71.** Token characteristics
+  from referents, several counter kinds in one instruction, counter moves, copy exceptions, attach to another object,
+  control exchanges and "under an opponent's control".
+- **PAR-351 · Damage and life.** **339 / 347 / 201, top 22.** Divided totals ("X plus 1", power as the total), excess
+  damage, damage redirection and prevention shapes, life exchanges and life set to a number.
+- **PAR-352 · Stack interaction and small families.** **196 / 197 / 108, top 23.** Counter / change target variants,
+  keyword actions with a rider, dice and coins, game-end and special rules, table rows, small modifiers, wrapper-only
+  re-measure cards and normalisation artefacts.
+- **PAR-353 · Hand-authoring queue.** **20 / 20 / 1, top 2.** The verified single-card shapes of
+  [singletons.md](singletons.md) plus sentences without a family, worked by EDHREC rank as a standing track beside the
+  family tickets: a batch per session, each card with its test. A shape that turns out to have siblings moves to its
+  family ticket. Closes with the last open Commander-legal card.
 
 ## MEC — Game mechanic
 

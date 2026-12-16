@@ -37,9 +37,8 @@ PROBE=../.claude/skills/extend-parser/scripts/parser_probe.py
   `edhrec_rank` offline from the raw store: `rank` prints the rank-bucket histogram of
   the open cards and, with `--weighted`, ranks templates by weighted SOLO unlock;
   `blocked` prints the buckets of its SOLO and also-blocked cards and lists the most
-  popular cards first. Weights: `backend/scripts/popularity.py`. Prefer clusters with
-  EDHREC top-5,000 cards. A template that unlocks 20 unranked cards is worth less than one that
-  unlocks three staples.
+  popular cards first. Weights: `backend/scripts/popularity.py`. Popularity orders the work;
+  the goal is every Commander-legal card, so nothing is dropped for a low rank.
 
 ## The loop
 

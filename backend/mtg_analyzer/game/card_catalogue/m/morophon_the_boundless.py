@@ -11,7 +11,7 @@ def _morophon_the_boundless() -> list[AbilitySpec]:
     Other creatures you control of the chosen type get +1/+1.
 
     -- PAR-336. The choice and the anthem are the parser's own claims. The discount is `cost_reduction` over
-    the controller's spells of the chosen type (`spell_subtype_from_source`, read fresh at each cast) with the
+    the controller's spells of the chosen type (`spell_filter: subtype_from_source`, read fresh at each cast) with the
     coloured channel `continuous.cost_reduction_for` returns (RULE 601.2f): one pip of each colour comes off and
     the generic part is untouched ("reduces only the amount of colored mana you pay"), so ``generic`` stays 0.
     """
@@ -22,7 +22,7 @@ def _morophon_the_boundless() -> list[AbilitySpec]:
             raw_text="as ~ enters, choose a creature type.",
         ),
         AbilitySpec("static", [EffectSpec("cost_reduction", {
-            "affects": "your_spells", "generic": 0, "spell_subtype_from_source": True,
+            "affects": "your_spells", "generic": 0, "spell_filter": {"subtype_from_source": True},
             "colored": {"W": 1, "U": 1, "B": 1, "R": 1, "G": 1},
         })]),
         AbilitySpec(

@@ -67,8 +67,9 @@ touches another state document.
   names every new effect type, param key and target kind with its reason, and
   the model counts against the baseline in
   [14_PARSER_GRAMMAR_DESIGN.md §9](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules).
-- Route a closed family ticket's residue to an open family ticket and order it
-  by popularity (§9 rule 7). Only `singleton-sweeper`-verified single-card
+- A parser family ticket closes only at zero open Commander-legal cards that close in it; its last shapes are
+  hand-authored inside the ticket (closing rules: PAR section of `BACKLOG.md`). On closing, remove its packages from
+  `PACKAGE_OWNERS` (`.claude/skills/find-fragments/scripts/fragment_axes.py`) or hand them to another open ticket. Only `singleton-sweeper`-verified single-card
   shapes go to `singletons.md`.
 
 ## Guardrails

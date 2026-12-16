@@ -2230,10 +2230,6 @@ class GameState:
         return turn_history.spell_type_cast_counts(self.events_this_turn())
 
     @property
-    def creature_type_spells_cast_this_turn(self) -> dict[str, set[str]]:
-        return turn_history.creature_type_spells_cast(self.events_this_turn())
-
-    @property
     def cast_x_spell_this_turn(self) -> set[str]:
         return turn_history.cast_x_spell(self.events_this_turn())
 

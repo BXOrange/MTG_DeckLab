@@ -34,8 +34,8 @@ AUTHOR=../.claude/skills/hand-author-card/scripts/author_card.py
 `docs/implementation-state/BACKLOG.md` and by
 [§9 rule 7](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules):
 popular cards (EDHREC rank from the raw store, `inspect-db` skill) before the
-long tail. While the directive is active, only EDHREC top-5,000 singletons are
-authored.
+long tail. Hand-authoring is a standing track (PAR-353), not a last resort after the
+parser work: the goal is every Commander-legal card.
 
 Per the guide's §1: only when `parse_oracle` can't fully claim the card, the
 ability is a **replacement effect** (no parser grammar yet at all), it needs

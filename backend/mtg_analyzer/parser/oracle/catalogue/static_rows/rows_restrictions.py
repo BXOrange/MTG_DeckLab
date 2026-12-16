@@ -24,7 +24,6 @@ from typing import Optional
 
 from ...spec import EffectSpec
 from ..clause_hooks import static_effect_specs
-from ..subtype_vocabulary import SUBTYPES
 from .combat_restrictions import ATTACHED_SUBJECT_PATTERN
 from .matcher_types import StaticContext, StaticResult
 from .object_scope import object_filter, scoped_group_selector
@@ -279,34 +278,6 @@ def static_cant_lose_and_opponents_cant_win(ctx: StaticContext) -> StaticResult:
     """RULE 104.3b: Platinum Angel's pair, the same two markers Herald of Eternal Dawn is authored with."""
     if _CANT_LOSE_WIN_RE.fullmatch(ctx.text):
         return [EffectSpec("cant_lose_game", {}), EffectSpec("opponents_cant_win", {})]
-    return None
-
-
-_SPELLS_CANT_BE_COUNTERED_RE = re.compile(
-    r"(?:(?P<creature>creature)|(?P<subtype>[a-z]+)) spells can'?t be countered"
-)
-
-
-def static_spells_cant_be_countered(ctx: StaticContext) -> StaticResult:
-    """RULE 101.2: "Creature spells can't be countered." (Gaea's Herald) / "Sliver spells can't be countered." (Root
-    Sliver) — every player's matching spell, unlike the "you control" grant the older row reads."""
-    m = _SPELLS_CANT_BE_COUNTERED_RE.fullmatch(ctx.text)
-    if m is None:
-        return None
-    if m.group("creature"):
-        return [EffectSpec("grant_cant_be_countered", {"scope": "creature_spells"})]
-    word = m.group("subtype")
-    if word not in SUBTYPES:  # RULE 205.3: a subtype word only; any other adjective keeps its own scope or stays open
-        return None
-    return [EffectSpec("grant_cant_be_countered", {"scope": "subtype_spells", "subtype": word})]
-
-
-_INSTANT_SORCERY_UNCOUNTERABLE_RE = re.compile(r"instant and sorcery spells you control can'?t be countered")
-
-
-def static_instant_sorcery_cant_be_countered(ctx: StaticContext) -> StaticResult:
-    if _INSTANT_SORCERY_UNCOUNTERABLE_RE.fullmatch(ctx.text):
-        return [EffectSpec("grant_cant_be_countered", {"scope": "instant_sorcery_spells_you_control"})]
     return None
 
 

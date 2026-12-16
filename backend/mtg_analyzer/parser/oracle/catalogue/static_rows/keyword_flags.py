@@ -61,13 +61,6 @@ def flash_permission_filter(text: Optional[str]) -> Optional[dict[str, Any]]:
         return None
     return {"type_filter": words}
 
-#: "Spells you control can't be countered." / "Creature spells you control
-#: can't be countered." (Hexing Squelcher/Rionya, Sky Coyote-shaped) —
-#: `GrantCantBeCounteredEffect`'s own two printed scopes.
-GRANT_CANT_BE_COUNTERED_RE = re.compile(
-    r"^(?:(?P<creature>creature )|(?P<subtype>[a-z]+) )?spells you control can'?t be countered$", re.IGNORECASE
-)
-
 #: "Your opponents can't search libraries." (Stranglehold-shaped).
 GRANT_SEARCH_PROHIBITED_RE = re.compile(
     r"^your opponents can'?t search libraries$", re.IGNORECASE

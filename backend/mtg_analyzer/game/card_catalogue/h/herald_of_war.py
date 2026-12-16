@@ -11,7 +11,7 @@ def _herald_of_war() -> list[AbilitySpec]:
     Angel spells and Human spells you cast cost {1} less to cast for each +1/+1 counter on this creature.
 
     — PLAY-ALL (Calling All Angels). The attack trigger is the parser's. The discount is a `cost_reduction` over
-    ``your_spells`` with a ``spell_subtype`` list (Angel or Human) and the per-count ``per`` selector
+    ``your_spells`` with a ``spell_filter`` list (Angel or Human) and the per-count ``per`` selector
     ``plus_one_counters_on_source`` (the static's own permanent).
     """
     return [
@@ -22,7 +22,7 @@ def _herald_of_war() -> list[AbilitySpec]:
         ),
         AbilitySpec("static", [EffectSpec("cost_reduction", {
             "affects": "your_spells", "generic": 1, "per": "plus_one_counters_on_source",
-            "spell_subtype": ["Angel", "Human"],
+            "spell_filter": {"subtype_any": ["angel", "human"]},
         })]),
     ]
 

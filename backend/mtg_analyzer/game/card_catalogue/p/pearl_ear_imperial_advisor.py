@@ -9,7 +9,7 @@ from ...card_registry.core import register
 # Pearl-Ear, Imperial Advisor (affinity for Auras + aura-cast
 # draw) — PAR-60
 # ===========================================================================
-# Reuse of `cost_reduction` (``spell_type`` + ``per`` count_selector) for
+# Reuse of `cost_reduction` (``spell_filter`` + ``per`` count_selector) for
 # "affinity for Auras" and Kor Spiritdancer's own "whenever you cast an Aura
 # spell" group trigger for the draw. Documented simplification: the draw's
 # "that targets a modified permanent you control" narrowing is dropped.
@@ -26,7 +26,7 @@ def _pearl_ear_imperial_advisor() -> list[AbilitySpec]:
             "static",
             [EffectSpec("cost_reduction", {
                 "affects": "your_spells", "generic": 1,
-                "spell_type": "enchantment", "per": "auras_you_control",
+                "spell_filter": {"card_type": "enchantment"}, "per": "auras_you_control",
             })],
         ),
         AbilitySpec(

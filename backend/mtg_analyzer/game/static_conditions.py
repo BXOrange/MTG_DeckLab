@@ -335,17 +335,7 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         # "…if a counter was put on ~ this turn" (Wakka, Devoted Guardian) — a positive `COUNTER` event whose recipient is the
         # ability's own source, from the turn's event history.
         "counter_put_on_source_this_turn",
-        # MEC-60 (Acolyte of Bahamut): "The first `<subtype>` spell you cast
-        # each turn costs `{N}` less to cast." + ``subtype`` — a
-        # `cost_reduction` ``active_if`` gate, true only while `controller_
-        # id` hasn't yet cast a spell of that creature subtype this turn
-        # (`GameState.creature_type_spells_cast_this_turn`).
-        "first_subtype_spell_this_turn",
-        # "The first legendary creature spell you cast each turn costs {2} less to cast." (Serah Farron) —
-        # true until the controller has cast a legendary creature spell this turn, read at cost time
-        # (before the spell being priced is recorded), like `first_subtype_spell_this_turn`.
-        "first_legendary_creature_spell_this_turn",
-        "first_creature_spell_this_turn",  # PAR-226 (The Blue Spirit): same read, over every creature spell
+        "first_creature_spell_this_turn",  # PAR-226 (The Blue Spirit): no creature spell cast yet
         # -- The controller's designations (RULE 726/727/702.131c) — MEC-12.
         # No ``of`` subject: "you" in "as long as you're the monarch" always
         # means the static's controller, the same read `your_turn` already
@@ -1426,12 +1416,13 @@ def condition_holds(
         if not selector or controller_id is None:
             return False
         mine = count_selector(state, controller_id, _selector_arg(selector), source=source)
+        margin = int(condition.get("margin", 1) or 1)  # "at least N more creatures than you" (Avatar of Might)
         # "at the beginning of each opponent's end step, if that player controls more creatures than you" (Keeper of the
         # Accord): ``of_player: active_player`` compares only the player whose step it is, not "an opponent" (RULE 102.2).
         only_active = condition.get("of_player") == "active_player"
         active_id = getattr(getattr(state, "active_player", None), "id", None)
         return any(
-            count_selector(state, other.id, _selector_arg(selector), source=source) > mine
+            count_selector(state, other.id, _selector_arg(selector), source=source) >= mine + margin
             for other in getattr(state, "players", [])
             if other.id != controller_id and (not only_active or other.id == active_id)
         )
@@ -1694,20 +1685,6 @@ def condition_holds(
     if kind == "first_creature_spell_this_turn":
         counts = getattr(state, "spell_type_cast_counts_this_turn", None) or {}
         return (counts.get(controller_id, {}) or {}).get("creature", 0) == 0
-    if kind == "first_legendary_creature_spell_this_turn":
-        counts = getattr(state, "spell_type_cast_counts_this_turn", None) or {}
-        return (counts.get(controller_id, {}) or {}).get("legendary_creature", 0) == 0
-    if kind == "first_subtype_spell_this_turn":
-        # MEC-60 (Acolyte of Bahamut): "The first Dragon spell you cast each
-        # turn costs {2} less to cast." True until `controller_id` has cast
-        # a spell carrying this subtype this turn — checked at cost-
-        # computation time, before the spell being priced is itself
-        # recorded (`RulesEngine._track_spell_cast` only tallies a cast
-        # *after* it commits), so the spell that actually earns the
-        # discount is always "the first" by construction.
-        seen = getattr(state, "creature_type_spells_cast_this_turn", None) or {}
-        subtype = str(condition.get("subtype", "")).lower()
-        return subtype not in seen.get(controller_id, set())
     if kind == "subtype_in_graveyard":
         # PAR-30: "as long as there's a `<subtype>` card in your graveyard."
         # A live scan of the controller's graveyard for a card whose type

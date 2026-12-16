@@ -18,7 +18,7 @@ def _sarkhan_soul_aflame() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_subtype": "dragon"})],
+            [EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_filter": {"subtype": "dragon"}})],
         ),
         AbilitySpec(
             "triggered",

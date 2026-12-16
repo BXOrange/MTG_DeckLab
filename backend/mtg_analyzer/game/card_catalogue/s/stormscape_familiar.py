@@ -9,7 +9,7 @@ def _stormscape_familiar() -> list[AbilitySpec]:
     White spells and black spells you cast cost {1} less to cast.
 
     — PLAY-ALL Step 2 (yshtola). "White spells and black spells" is two
-    independent discounts, not one: `cost_reduction`'s ``spell_color`` is a
+    independent discounts, not one: `cost_reduction`'s ``spell_filter`` is a
     single colour (plain AND with the other filters), so each colour gets
     its own static. A spell that is both white and black gets both — which
     is what the printed text means too, the two reductions being separate
@@ -19,11 +19,11 @@ def _stormscape_familiar() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 1, "spell_color": "W"})],
+            [EffectSpec("cost_reduction", {"generic": 1, "spell_filter": {"color": "W"}})],
         ),
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 1, "spell_color": "B"})],
+            [EffectSpec("cost_reduction", {"generic": 1, "spell_filter": {"color": "B"}})],
         ),
     ]
 

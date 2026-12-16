@@ -19,9 +19,8 @@ Weight formula (`rank_weight`)
                          lowest weight; still positive so a package of only
                          unranked cards keeps a defined, last place)
 
-  Why buckets, not a smooth curve: the buckets are the project's decision
-  thresholds (a family ticket closes once its top-5,000 cards are done), so
-  the weight steps exactly where the policy steps. Each step halves the value
+  Why buckets, not a smooth curve: the buckets are the project's
+  reporting thresholds, so the weight steps where the reports step. Each step halves the value
   of a card, which tracks the roughly Zipf-shaped drop of deck inclusion with
   rank: 32 cards beyond rank 5,000 are worth one top-500 staple, and a
   cluster of 20 unranked cards (10) loses against three top-1,000 staples
@@ -38,7 +37,7 @@ from typing import Iterable, Mapping
 
 #: Upper rank bound (inclusive) of each ranked bucket, in order, with its
 #: label and weight. The thresholds are the ones the BACKLOG completeness
-#: rule and PAR-336 use; the weights are explained in the module docstring.
+#: rule reports; the weights are explained in the module docstring.
 RANK_BUCKETS: tuple[tuple[int, str, float], ...] = (
     (500, "top 500", 32.0),
     (1000, "top 1,000", 16.0),

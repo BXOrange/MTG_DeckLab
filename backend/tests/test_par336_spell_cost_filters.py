@@ -28,15 +28,15 @@ def _spec(text: str) -> dict:
 
 @pytest.mark.parametrize("text,expected", [
     ("White creature spells you cast cost {1} less to cast.",
-     {"generic": 1, "increase": False, "spell_color": "W", "spell_type": "creature"}),
+     {"generic": 1, "increase": False, "spell_filter": {"color": "W", "card_type": "creature"}}),
     ("Each spell you cast that's red or green costs {1} less to cast.",
-     {"generic": 1, "increase": False, "spell_color": ["R", "G"]}),
+     {"generic": 1, "increase": False, "spell_filter": {"color_any": ["R", "G"]}}),
     ("Blue spells and red spells you cast cost {1} less to cast.",
-     {"generic": 1, "increase": False, "spell_color": ["U", "R"]}),
+     {"generic": 1, "increase": False, "spell_filter": {"color_any": ["U", "R"]}}),
     ("Historic spells you cast cost {1} less to cast.",
-     {"generic": 1, "increase": False, "spell_type": "historic"}),
+     {"generic": 1, "increase": False, "spell_filter": {"any_of": [{"card_type": "artifact"}, {"legendary": True}, {"subtype": "saga"}]}}),
 ])
-def test_filtered_spell_discounts_parse_to_the_existing_filters(text, expected):
+def test_filtered_spell_discounts_parse_to_the_cast_triggers_filters(text, expected):
     assert _spec(text) == expected
 
 

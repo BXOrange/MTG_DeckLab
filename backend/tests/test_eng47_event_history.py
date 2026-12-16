@@ -303,7 +303,6 @@ def test_a_cast_spell_carries_what_the_history_reads():
     assert state.spells_cast_this_turn["p1"] == 1
     assert state.noncreature_spells_cast_this_turn["p1"] == 0
     assert state.nonartifact_spells_cast_this_turn["p1"] == 1
-    assert "dragon" in state.creature_type_spells_cast_this_turn["p1"]
     assert state.cast_x_spell_this_turn == {"p1"}
     assert state.spell_type_cast_counts_this_turn["p1"].get("creature") == 1
 

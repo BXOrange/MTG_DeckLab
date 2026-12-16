@@ -17,7 +17,7 @@ def _aven_interrupter() -> list[AbilitySpec]:
 
     Flash and Flying come from the keyword catalogue. The ETB is `exile_target_spell_and_plot` (RULE 702.170, new
     plotted designation). The tax is the `cost_reduction` static's ``increase`` form scoped to
-    ``opponents_spells`` with the new ``from_graveyard_or_exile`` zone test (RULE 601.2f).
+    ``opponents_spells`` with the new ``spell_cast_from`` zone test (RULE 601.2f).
     """
     return [
         AbilitySpec(
@@ -26,7 +26,7 @@ def _aven_interrupter() -> list[AbilitySpec]:
             trigger={"event": EventType.ENTERS_BATTLEFIELD, "condition": {"subject": "self"}},
         ),
         AbilitySpec("static", [EffectSpec("cost_reduction", {
-            "affects": "opponents_spells", "generic": _SURCHARGE, "increase": True, "from_graveyard_or_exile": True,
+            "affects": "opponents_spells", "generic": _SURCHARGE, "increase": True, "spell_cast_from": ["graveyard", "exile"],
         })]),
     ]
 

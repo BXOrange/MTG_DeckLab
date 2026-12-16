@@ -56,11 +56,11 @@ def test_exception_wins_then_ok_when_exercises_disagree():
 def test_only_ok_writes_executed(outcome):
     card = _bolt()
     with cov.CoverageDatabase(":memory:") as db:
-        db.set_evidence(card.name, cov.content_hash(card), cov.EVIDENCE_BOUND)
+        db.set_evidence(card.name, cov.evidence_hash(card), cov.EVIDENCE_BOUND)
         assert sm.record(db, card, sm.SmokeResult(outcome)) is False
-        assert db.get_evidence(card.name, cov.content_hash(card)) == (cov.EVIDENCE_BOUND, "")
+        assert db.get_evidence(card.name, cov.evidence_hash(card)) == (cov.EVIDENCE_BOUND, "")
         assert sm.record(db, card, sm.SmokeResult(sm.OK)) is True
-        assert db.get_evidence(card.name, cov.content_hash(card))[0] == cov.EVIDENCE_EXECUTED
+        assert db.get_evidence(card.name, cov.evidence_hash(card))[0] == cov.EVIDENCE_EXECUTED
 
 
 #: One real card per driven kind and the outcome the standard board must give it.

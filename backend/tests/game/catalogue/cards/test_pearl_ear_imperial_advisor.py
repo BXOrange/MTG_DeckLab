@@ -24,7 +24,7 @@ def test_registered_and_binds():
     assert len(specs) == 2
     static, trig = specs
     assert static.effects[0].type == "cost_reduction"
-    assert static.effects[0].params["spell_type"] == "enchantment"
+    assert static.effects[0].params["spell_filter"] == {"card_type": "enchantment"}
     assert static.effects[0].params["per"] == "auras_you_control"
     assert trig.trigger["event"] == "SPELL_CAST"
     assert trig.trigger["condition"]["subtypes"] == ["aura"]

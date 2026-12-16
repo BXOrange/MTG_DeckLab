@@ -10,11 +10,11 @@ def _hazoret_s_monument() -> list[AbilitySpec]:
     Whenever you cast a creature spell, you may discard a card. If you do, draw a card.
 
     — Reign of Dragons deck batch. The loot trigger is the parser's own claim; the discount is the
-    Rhonas's Monument shape (`cost_reduction` over creature spells narrowed by ``spell_color``).
+    Rhonas's Monument shape (`cost_reduction` over creature spells narrowed by ``spell_filter``).
     """
     return [
         AbilitySpec("static", [EffectSpec("cost_reduction", {
-            "affects": "your_spells", "generic": 1, "spell_type": "creature", "spell_color": "R",
+            "affects": "your_spells", "generic": 1, "spell_filter": {"color": "R", "card_type": "creature"},
         })]),
         AbilitySpec(
             "triggered",

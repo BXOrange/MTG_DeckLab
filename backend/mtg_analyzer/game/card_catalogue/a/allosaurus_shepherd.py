@@ -29,7 +29,7 @@ def _allosaurus_shepherd() -> list[AbilitySpec]:
         ),
         AbilitySpec(
             "static",
-            [EffectSpec("grant_cant_be_countered", {"scope": "color_spells_you_control", "color": "G"})],
+            [EffectSpec("grant_cant_be_countered", {"spell_filter": {"color": "G"}})],
         ),
         AbilitySpec(
             "activated",

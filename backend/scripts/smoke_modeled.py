@@ -544,7 +544,7 @@ def record(ledger: "cov.CoverageDatabase", card: Card, result: SmokeResult) -> b
     reported). Returns whether a row was written."""
     if result.outcome != OK:
         return False
-    ledger.set_evidence(card.name, cov.content_hash(card), cov.EVIDENCE_EXECUTED, "")
+    ledger.set_evidence(card.name, cov.evidence_hash(card), cov.EVIDENCE_EXECUTED, "")
     return True
 
 

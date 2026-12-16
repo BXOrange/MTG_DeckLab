@@ -47,3 +47,19 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## PAR-339 · Cost modifiers, additional costs, optional payment, granted spell keywords
+
+- **Started / last update:** 2026-12-16 / 2026-12-16
+- **Goal of this run:** first batch on the spell-class reader of ENG-76, then stop.
+- **Done:** "this spell costs ... <gate>" (`static_self_cost_gated`), its conditions and per-counts (PARSER_VERSION 1193).
+- **Next step:** re-scan (`find_fragments.py --axes`), list the cards that close in PAR-339, and start with granted spell
+  keywords: one engine hook "spells you cast of <class> have <keyword>", judged by `game/spell_class.py`.
+- **Decisions:** a class of spells is always `spell_phrase.parse_spell_class` → `spell_filter`; no new `spell_*` key.
+- **Residue:**
+  - Coloured reduction per count: Khalni Hydra, Demilich, Eluge.
+  - "If it's bargained" and other gates on the spell's own cast state.
+  - Optional additional cost that discounts per object: the March cycle, Gorex.
+  - Taxes on activations that target a group: Kopala.
+  - Plot, forecast and ninjutsu costs: Doc Aurlock.
+  - Payments by another player or scaled by a count: Mind Whip, Umbilicus, Thelon's Chant, Extravagant Spirit.

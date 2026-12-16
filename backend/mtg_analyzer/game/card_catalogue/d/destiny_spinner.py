@@ -11,8 +11,7 @@ def _destiny_spinner() -> list[AbilitySpec]:
     enchantments you control. It's still a land.
 
     — MEC-43. Only the first clause is authored here (`GrantCantBeCountered
-    Effect`'s new ``"creature_or_enchantment_spells_you_control"`` scope,
-    the two-type union sibling of the existing creature-only one); the
+    Effect` with a two-type ``spell_filter``); the
     land-animation activated ability is the recurring "animate a
     noncreature permanent into an X/Y creature" gap `BACKLOG.md` already
     tracks as its own open item, deliberately left unbound rather than
@@ -21,7 +20,7 @@ def _destiny_spinner() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("grant_cant_be_countered", {"scope": "creature_or_enchantment_spells_you_control"})],
+            [EffectSpec("grant_cant_be_countered", {"spell_filter": {"card_type_any": ["creature", "enchantment"]}})],
         ),
     ]
 

@@ -41,12 +41,11 @@ from mtg_analyzer.services import coverage_db as cov  # noqa: E402
 from mtg_analyzer.services.raw_card_store import RawCardStore  # noqa: E402
 
 
-def measure(cards, cov_db, use_ledger=True, status=None, hashes=None):
+def measure(cards, cov_db, use_ledger=True, status=None):
     """Return (total, covered, never_supported, template_counter). Reuses ledger rows when fresh.
 
     `status`, when a dict, is filled with card name -> "covered" / "open" /
-    "never_supported" for the popularity bucket report (PAR-335); `hashes` likewise gets name -> content hash
-    (the key of a behaviour-evidence row, ENG-74)."""
+    "never_supported" for the popularity bucket report (PAR-335)."""
     total = covered = never_supported = 0
     template_cards: Counter[str] = Counter()
     reused = parsed = 0
@@ -59,8 +58,6 @@ def measure(cards, cov_db, use_ledger=True, status=None, hashes=None):
             total += 1
         chash = cov.content_hash(card)
         row = cov_db.get(chash) if (cov_db and use_ledger) else None
-        if hashes is not None:
-            hashes[getattr(card, "name", "") or ""] = chash
 
         if row is not None:
             reused += 1
@@ -131,13 +128,12 @@ def main() -> None:
 
     cov_db = None if args.no_db else cov.CoverageDatabase(args.coverage_db)
     status: dict[str, str] = {}
-    hashes: dict[str, str] = {}
     total, covered, never_supported, template_cards, reused, parsed = measure(
-        cards, cov_db, status=status, hashes=hashes)
+        cards, cov_db, status=status)
     ranks = popularity.load_ranks()
     by_name = {getattr(card, "name", "") or "": card for card in cards}
     evidence, bind_failures = behaviour_evidence.measure_evidence(
-        ((name, hashes[name], by_name[name]) for name, state in status.items() if state == "covered"),
+        ((name, cov.evidence_hash(by_name[name]), by_name[name]) for name, state in status.items() if state == "covered"),
         cov_db, run_bound=args.evidence)
     evidence_buckets = {level: dict(popularity.bucket_histogram(
         [name for name, (got, _) in evidence.items() if got == level], ranks))

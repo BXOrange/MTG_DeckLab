@@ -77,7 +77,7 @@ def test_total_power_or_less():
 
 
 def test_an_unrelated_phrase_fails_closed():
-    assert static_condition("creatures you control have total toughness 8 or greater") is None
+    assert static_condition("creatures you control have total loyalty 8 or greater") is None
 
 
 def test_activation_condition_surface_reads_the_same_condition():

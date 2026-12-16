@@ -34,6 +34,8 @@ that module's conditional/graveyard shapes (Gemstone Caverns/Buried Ogre).
 from __future__ import annotations
 
 import copy
+import inspect
+from pathlib import Path
 from typing import Any, Callable, Optional
 
 from ...models.game.events import EventType
@@ -176,6 +178,20 @@ def is_registered(name: str) -> bool:
     if lowered in _REGISTRY:
         return True
     return "//" in lowered and lowered.split("//")[0].strip() in _REGISTRY
+
+
+def authored_source_files(name: str) -> list[Path]:
+    """The source files behind a registered card name (same "//" front-face fallback as `is_registered`), sorted: the
+    module that defines its factory plus that module's ``*_runtime`` sibling. Empty for an unregistered card."""
+    lowered = name.strip().lower()
+    factory = _REGISTRY.get(lowered) or (_REGISTRY.get(lowered.split("//")[0].strip()) if "//" in lowered else None)
+    if factory is None:
+        return []
+    code = getattr(inspect.unwrap(getattr(factory, "func", factory)), "__code__", None)
+    if code is None:
+        return []
+    path = Path(code.co_filename)
+    return sorted(p for p in (path, path.with_name(f"{path.stem}_runtime.py")) if p.is_file())
 
 
 def suppressed_keywords_for(card: Any) -> frozenset[str]:

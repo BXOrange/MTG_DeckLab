@@ -13,14 +13,14 @@ def _herald_s_horn() -> list[AbilitySpec]:
 
     — Reign of Dragons deck batch. The choice is the parser's own claim (`choose_creature_type_on_enter`,
     stamping `GameObject.chosen_type`). The discount is `cost_reduction` with the new
-    ``spell_subtype_from_source``; the upkeep trigger is the PAR-144 dig `inspect_top_choose` over one
+    ``spell_filter: subtype_from_source``; the upkeep trigger is the PAR-144 dig `inspect_top_choose` over one
     card with a ``chosen_type`` criteria sentinel (a creature card of the chosen type), an optional pick
     to hand, the rest staying put (``decline_leaves_untouched``).
     """
     return [
         AbilitySpec("enter_replacement", [EffectSpec("choose_creature_type_on_enter", {})]),
         AbilitySpec("static", [EffectSpec("cost_reduction", {
-            "affects": "your_spells", "generic": 1, "spell_type": "creature", "spell_subtype_from_source": True,
+            "affects": "your_spells", "generic": 1, "spell_filter": {"card_type": "creature", "subtype_from_source": True},
         })]),
         AbilitySpec(
             "triggered",

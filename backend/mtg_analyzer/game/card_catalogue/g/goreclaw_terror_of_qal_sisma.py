@@ -10,14 +10,14 @@ def _goreclaw_terror_of_qal_sisma() -> list[AbilitySpec]:
     Whenever Goreclaw attacks, each creature you control with power 4 or greater gets +1/+1 and
     gains trample until end of turn.
 
-    — Animated Army deck batch. The discount is `cost_reduction` with the new ``spell_min_power``
+    — Animated Army deck batch. The discount is `cost_reduction` with the new ``spell_filter``
     filter (printed power of the spell being cast). The attack trigger is a group `pump` over the
     ``creatures you control with power ≥ 4`` selector, the Inspiring Call selector shape.
     """
     big = {"zone": "battlefield", "of": "you", "filter": {"card_type": "creature", "min_power": 4}}
     return [
         AbilitySpec("static", [EffectSpec("cost_reduction", {
-            "affects": "your_spells", "generic": 2, "spell_type": "creature", "spell_min_power": 4,
+            "affects": "your_spells", "generic": 2, "spell_filter": {"card_type": "creature", "min_power": 4},
         })]),
         AbilitySpec(
             "triggered",

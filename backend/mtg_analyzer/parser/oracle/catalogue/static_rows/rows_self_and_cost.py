@@ -6,7 +6,6 @@ import re
 from ...spec import EffectSpec
 from ..subgrammars import CANT_BE_COUNTERED_RE
 from ..clause_hooks import static_effect_specs, trigger_condition_dict
-from ..subtype_vocabulary import SUBTYPES
 from ..trigger_doubler import parse_trigger_doubler
 from .anthem_patterns import (
     PT_CDA_RE,
@@ -20,7 +19,6 @@ from .object_scope import scoped_group_selector
 from .keyword_flags import (
     BASIC_LAND_TYPE_LIST,
     FLASH_PERMISSION_RE,
-    GRANT_CANT_BE_COUNTERED_RE,
     GRANT_SEARCH_PROHIBITED_RE,
     GRANT_SKIP_EXTRA_TURNS_RE,
     LANDS_EVERY_BASIC_TYPE_RE,
@@ -111,7 +109,7 @@ def static_pip_life_option(ctx: StaticContext) -> StaticResult:
         letter = _COLOR_LETTERS[defiler.group("c")]
         if defiler.group("pip") == "{" + letter.lower() + "}":
             return [EffectSpec("pip_life_option", {
-                "color": letter, "pips": 1, "spell_color": letter, "spell_type": list(_PERMANENT_SPELL_TYPES),
+                "color": letter, "pips": 1, "spell_filter": {"color": letter, "card_type_any": list(_PERMANENT_SPELL_TYPES)},
             })]
     return None
 
@@ -481,26 +479,6 @@ def static_cant_be_countered_self(ctx: StaticContext) -> StaticResult:
     text = ctx.text
     if CANT_BE_COUNTERED_RE.fullmatch(text):
         return [EffectSpec("cant_be_countered", {})]
-    return None
-
-
-# "Spells you control can't be countered." / "Creature spells you
-# control can't be countered." (Hexing Squelcher/Rionya-shaped) — a
-# standing grant, not the spell's own bare flag `CANT_BE_COUNTERED_RE`
-# claims above.
-def static_grant_cant_be_countered(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = GRANT_CANT_BE_COUNTERED_RE.fullmatch(text)
-    if m is not None:
-        if m.group("subtype"):
-            # RULE 205.3: "Human spells you control can't be countered." (Goldbug, Scrappy Scout) -- a subtype word
-            # only; any other adjective (a colour, a card type) keeps its own scope or stays unclaimed.
-            word = m.group("subtype").lower()
-            if word not in SUBTYPES:
-                return None
-            return [EffectSpec("grant_cant_be_countered", {"scope": "subtype_spells_you_control", "subtype": word})]
-        scope = "creature_spells_you_control" if m.group("creature") else "you"
-        return [EffectSpec("grant_cant_be_countered", {"scope": scope})]
     return None
 
 

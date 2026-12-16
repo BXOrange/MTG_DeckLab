@@ -119,10 +119,8 @@ PLAYER_SCOPES: frozenset[str] = frozenset({
     "enchanted", "host", "chosen", "chosen_player", "attached_permanent", "event_controller",
     "attacked_by_source_this_turn",
     # Non-player words of the shared `scope` / `relation` keys.
-    "activation", "keyword_cost", "combat", "turn", "token", "creature", "permanent", "source", "creature_spells",
-    "creature_spells_you_control", "subtype_spells", "subtype_spells_you_control", "instant_sorcery_spells_you_control", "more", "fewer",
-    "all_spells", "artifacts_and_creatures_you_control", "color_spells_you_control",
-    "creature_or_enchantment_spells_you_control", "noncreature_spells_you_control",
+    "activation", "keyword_cost", "combat", "turn", "token", "creature", "permanent", "source", "more", "fewer",
+    "artifacts_and_creatures_you_control",
     # PAR-336 M3: `graveyard_redirect` scope, a card of another owner that the redirecting permanent's controller did not control.
     "opponent_uncontrolled",
 })
@@ -264,7 +262,7 @@ CARD_TYPE_KEYS: frozenset[str] = frozenset({
 TYPE_LINE_KEYS: frozenset[str] = frozenset({"types", "card_types", "keep_types", "spell_type", "spell_types", "without_type"})
 COLOR_KEYS: frozenset[str] = frozenset({
     "colors", "color", "color_any", "without_color", "set_colors", "cast_of_all_colors", "resolve_if_color",
-    "any_color_choices", "non_color", "exile_hand_card_color", "add_colors", "spell_color", "spell_colors",
+    "any_color_choices", "non_color", "exile_hand_card_color", "add_colors",
 })
 KEYWORD_KEYS: frozenset[str] = frozenset({
     "keywords", "keyword", "without_keyword", "removed_keywords", "keyword_options", "has_keyword", "add_keywords",
@@ -343,15 +341,11 @@ PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
     "pool_player_selector": frozenset({"all", "chooser", "defending_player"}),
     "recipient_relation": frozenset({"opponent", "you"}),
     "relation": frozenset({"fewer", "more", "opponent", "you"}),
-    # scope: the many per-type consumers; `grant_cant_be_countered` reads the spell scopes (`stack_interaction_mixin._is_cant_be_countered`)
+    # scope: the many per-type consumers
     "scope": frozenset({
-        "activation", "active_player", "all", "all_spells", "any", "artifacts_and_creatures_you_control",
-        "color_spells_you_control", "combat", "controller", "creature",
-        "creature_or_enchantment_spells_you_control", "creature_spells", "creature_spells_you_control",
-        "each_opponent", "each_player", "enchanted", "event_player", "instant_sorcery_spells_you_control",
-        "keyword_cost", "noncreature_spells_you_control", "not_you", "opponent", "opponent_uncontrolled", "opponents",
-        "permanent",
-        "self", "source", "starting_with_you", "subtype_spells", "subtype_spells_you_control", "target",
+        "activation", "active_player", "all", "any", "artifacts_and_creatures_you_control", "combat", "controller",
+        "creature", "each_opponent", "each_player", "enchanted", "event_player", "keyword_cost", "not_you", "opponent",
+        "opponent_uncontrolled", "opponents", "permanent", "self", "source", "starting_with_you", "target",
         "target_opponent", "token", "turn", "you"
     }),
     "separator": frozenset({"opponent", "owner", "you"}),

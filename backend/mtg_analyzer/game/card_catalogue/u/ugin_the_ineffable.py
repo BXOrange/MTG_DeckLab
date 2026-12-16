@@ -20,7 +20,7 @@ def _ugin_the_ineffable() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 2, "increase": False, "spell_color": "C"})],
+            [EffectSpec("cost_reduction", {"generic": 2, "increase": False, "spell_filter": {"colorless": True}})],
             raw_text="colorless spells you cast cost {2} less to cast.",
         ),
         AbilitySpec(

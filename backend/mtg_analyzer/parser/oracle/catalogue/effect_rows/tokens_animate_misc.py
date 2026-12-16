@@ -15,6 +15,7 @@ from ..emblem_bodies import emblem_body_spec
 from ..named_groups import OF_YOU, battlefield_group
 from .reveal_until_other import parse_reveal_until_other
 from ..emblem_statics import emblem_static_effect_specs
+from ..spell_phrase import parse_spell_class
 from ..static_handlers import static_effect_specs, type_addition_params, quoted_ability_grant_effects_list, flag_keywords_and_ward
 from ..subgrammars import (
     COLOR_LETTERS,
@@ -1193,11 +1194,9 @@ def _manifest_dread_then_attach(m: re.Match[str]) -> list[EffectSpec]:
 #: black and/or red cost {X} less to cast, where X is …" (Rowan/Will, Scion
 #: of …) and "the next instant or sorcery spell you cast this turn costs {1}
 #: less to cast" (Hardened Berserker, Kaza, Spellbinding Soprano).
-_REDUCE_COSTS_COLORS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 _REDUCE_COSTS_THIS_TURN_RE = compile_clause(
-    r"(?P<next>the next )?(?P<types>instant or sorcery |instant and sorcery |face-down |)"
-    r"spells? you cast this turn(?: that (?:is|are) (?P<c1>white|blue|black|red|green)"
-    r"(?: and/or (?P<c2>white|blue|black|red|green))?)? costs? \{(?P<n>\d+|x)\} (?P<direction>less|more) to cast"
+    r"(?P<next>the next )?(?P<before>[^.]*?\bspells? )(?P<you>you cast )?(?P<mid>[^.]*?)this turn(?P<after> that (?:is|are) [^.]+?)?"
+    r" costs? \{(?P<n>\d+|x)\} (?P<direction>less|more) to cast"
     r"(?:, where x is (?P<x>.+?)(?: as this ability resolves)?)?"
 )
 
@@ -1207,14 +1206,13 @@ def _reduce_costs_this_turn(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     params: dict[str, Any] = {"next_only": bool(m.group("next"))}
     if m.group("direction") == "more":
         params["increase"] = True
-    types = m.group("types").strip()
-    if types == "face-down":
-        params["face_down"] = True
-    elif types:
-        params["spell_type"] = ["instant", "sorcery"]
-    colors = [_REDUCE_COSTS_COLORS[c] for c in (m.group("c1"), m.group("c2")) if c]
-    if colors:
-        params["spell_colors"] = colors
+    # The class of spells is the statics' own phrase ("the next face-down creature spell you cast"), ENG-76.
+    phrase = f"{m.group('before')}you cast {m.group('mid')}".strip() + (m.group("after") or "").replace(" and/or ", " or ")
+    spells = parse_spell_class(phrase) if m.group("you") else None
+    if spells is None or spells.has_cast_context:
+        return None  # the discount is stored on the player and judged by the spell alone
+    if spells.spell_filter:
+        params["spell_filter"] = spells.spell_filter
     if m.group("n") != "x":
         if m.group("x"):
             return None

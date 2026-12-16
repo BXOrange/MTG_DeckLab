@@ -168,9 +168,7 @@ def _choose_cast_pip_life_payment(cast):
             card = self._face_card(obj, face)
             if card is None:
                 raise ValueError("Ungültige Zauberseite")
-            probe = copy.copy(obj)
-            probe.card = card
-            probe.reset_derived()
+            probe = self._spell_as(obj, card)
         limits = {}
         if face != "face_down":
             for color, count in continuous.pip_life_options_for(self.state, player, probe):
@@ -1144,20 +1142,9 @@ class CastingMixin:
         if allowed_types and self._has_resolution_play_permission(player, obj) and not any(
                 word.lower() in card.type_line.lower().split("—")[0].split() for word in allowed_types):
             return False
-        # RULE 601-area: "Each player can't cast more than N spells each
-        # turn." (Eidolon of Rhetoric/Rule of Law/Archon of Emeria) — a flat
-        # cap tracked per player, reset each turn (`state.spells_cast_this_
-        # turn`, already maintained by `RulesEngine._track_spell_cast`).
-        max_spells = continuous.max_spells_per_turn(self.state)
-        if max_spells is not None and self.state.spells_cast_this_turn.get(player.id, 0) >= max_spells:
+        # RULE 601.3a: "Each player can't cast more than N [<class>] spells each turn." (Rule of Law, Deafening Silence)
+        if continuous.cast_limit_reached(self.state, player, obj, card):
             return False
-        if not card.is_creature:
-            max_noncreature = continuous.max_noncreature_spells_per_turn(self.state)
-            if (
-                max_noncreature is not None
-                and self.state.noncreature_spells_cast_this_turn.get(player.id, 0) >= max_noncreature
-            ):
-                return False
         # RULE 601.3a: a *conditional* prohibition on this specific spell,
         # rather than a flat per-turn count — a standing static (Lavinia,
         # Azorius Renegade's "each opponent can't cast noncreature spells
@@ -2033,7 +2020,7 @@ class CastingMixin:
             x_color = getattr(obj, "x_spend_color_restriction", None)
             cost = cost.with_x_colored(x, x_color) if x_color else cost.with_x(x)
         if blitz is None:
-            cost = self._adjust_cost(cost, player, obj, targets=targets, extra_reduction=harmonize_reduction)
+            cost = self._adjust_cost(cost, player, obj, targets=targets, extra_reduction=harmonize_reduction, card=card)
         tax = self.commander_tax(player, obj)
         if tax:
             cost = cost.increase_generic(tax)
@@ -2120,7 +2107,7 @@ class CastingMixin:
             # Combine Henzie with ordinary increases before reducing.
             cost = self._adjust_cost(
                 cost, player, obj, targets=targets,
-                extra_reduction=blitz_mechanic.reduction_for(self.state, player),
+                extra_reduction=blitz_mechanic.reduction_for(self.state, player), card=card,
             )
         return self._undaunted_cost(cost, player, obj, card)
 
@@ -2145,11 +2132,22 @@ class CastingMixin:
         if obj.is_commander and obj in player.command:
             return 2 * player.commander_casts.get(obj.instance_id, 0)
         return 0
+    @staticmethod
+    def _spell_as(obj: GameObject, card: Card) -> GameObject:
+        """A stand-in for ``obj`` as the spell it becomes when cast with the face ``card``: a second face has only its own
+        characteristics (RULE 715.3a, 712.6b) and a face-down spell is a nameless 2/2 (RULE 708.4)."""
+        spell = copy.copy(obj)
+        spell.card = card
+        spell.face_down = card.id == face_down.FACE_DOWN_CARD_ID
+        spell.reset_derived()
+        return spell
+
     def _adjust_cost(
         self, cost: "ManaCost", player: Player, obj: Optional[GameObject] = None,
         targets: Optional[list[Any]] = None,
         extra_reduction: int = 0,
         offering_reduction=(),
+        card: Optional[Card] = None,
     ) -> "ManaCost":
         """Apply the net static generic adjustment (reduce or increase).
 
@@ -2159,13 +2157,15 @@ class CastingMixin:
         ``targets`` (the caster's already-chosen targets, RULE 601.2c
         precedes 601.2f) lets a "costs {N} less if it targets a `<criteria>`"
         static resolve; ``None`` at every offer-time caller (best case).
+        ``card`` is the face being cast when it isn't the one ``obj`` shows yet.
         """
         # RULE 702.47a / 702.56a / 601.2f: add Splice and Replicate before reductions/floors.
         for name in ("_splice_cost", "_replicate_cost"):
             added = getattr(obj, name, None)
             if added is not None:
                 cost = cost.add(added)
-        reduction, static_contributors = continuous.cost_reduction_for(self.state, player, obj, targets=targets)
+        spell = obj if obj is None or card is None or card is obj.card else self._spell_as(obj, card)
+        reduction, static_contributors = continuous.cost_reduction_for(self.state, player, spell, targets=targets)
         reduction += extra_reduction
         self_contributors: list = []
         if obj is not None:
@@ -2181,6 +2181,9 @@ class CastingMixin:
         for contributor in (*static_contributors, *self_contributors):
             for color, amount in contributor.get("colored", {}).items():
                 cost = cost.reduce_colored(color, amount)
+            added = contributor.get("colored_increase")
+            if added:
+                cost = cost.add(ManaCost.parse("".join(f"{{{color}}}" * amount for color, amount in added.items())))
         if offering_reduction:
             from ..offering import reduce
 

@@ -31,7 +31,7 @@ def _spec(**params) -> AbilitySpec:
     ("card_type", "creature"), ("card_type", "Legendary"), ("card_type", "nonland_permanent"),
     ("card_type_any", ["instant", "sorcery"]), ("without_card_type", "noncreature"), ("add_types", "Artifact"),
     ("spell_type", "instant_or_sorcery"), ("types", "dragon"), ("keep_types", ["plains", "creature"]),
-    ("colors", ["W", "any", "$chosen_color"]), ("color", "colorless"), ("spell_colors", ["B", "R"]),
+    ("colors", ["W", "any", "$chosen_color"]), ("color", "colorless"),
     ("keywords", ["flying", "first_strike", "First Strike", "forestwalk", "cant_block", "protection from instants"]),
     ("keyword", "unlock"), ("add_keywords", "Crew 3"), ("removed_keywords", ["first_strike_or_swampwalk"]),
     ("zone", "graveyard"), ("from_zone", "battlefield"), ("zones", ["hand", "library"]),

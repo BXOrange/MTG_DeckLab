@@ -1051,7 +1051,7 @@ EffectRegistry.register("cant_be_copied", lambda p: CantBeCopiedEffect())
 EffectRegistry.register("cant_be_countered", lambda p: CantBeCounteredEffect())
 EffectRegistry.register(
     "grant_cant_be_countered",
-    lambda p: GrantCantBeCounteredEffect(scope=p.get("scope", "you"), color=p.get("color"), subtype=p.get("subtype")),
+    lambda p: GrantCantBeCounteredEffect(scope=p.get("scope", "you"), spell_filter=p.get("spell_filter")),
 )
 EffectRegistry.register(
     "demonstrate_copy",  # RULE 702.144a — the body of a Demonstrate cast trigger
@@ -5116,8 +5116,7 @@ EffectRegistry.register(
         "pip_life_option", affects="self",
         params={
             "color": str(p.get("color", "G")), "pips": int(p.get("pips", 1)),
-            **({"spell_color": p["spell_color"]} if p.get("spell_color") else {}),
-            **({"spell_type": p["spell_type"]} if p.get("spell_type") else {}),
+            **({"spell_filter": dict(p["spell_filter"])} if p.get("spell_filter") else {}),
         },
     ),
 )
@@ -5173,9 +5172,7 @@ EffectRegistry.register(
     "reduce_spell_costs_this_turn",
     lambda p: ReduceSpellCostsThisTurnEffect(
         amount=p.get("amount", 0),
-        spell_type=p.get("spell_type"),
-        spell_colors=p.get("spell_colors"),
-        face_down=bool(p.get("face_down", False)),
+        spell_filter=p.get("spell_filter"),
         next_only=bool(p.get("next_only", False)),
         increase=bool(p.get("increase", False)),
     ),
@@ -5201,32 +5198,17 @@ EffectRegistry.register(
             # (`affects="self"`, printed on the spell itself) — see
             # `continuous._cost_static_amount`/`self_cost_reduction_for`.
             **({"per": p["per"]} if p.get("per") else {}),
-            # A card-type filter on the spell *being cast* ("noncreature
-            # spells…") — `continuous._spell_type_matches`; distinct from
-            # `card_type` (a *permanent*-selector filter the other static
-            # families above use) since this checks the object on the stack,
-            # not a battlefield selector.
-            **({"spell_type": p["spell_type"]} if p.get("spell_type") else {}),
-            # Emet-Selch: only a spell cast from the caster's graveyard.
-            **({"from_graveyard": True} if p.get("from_graveyard") else {}),
-            # Aven Interrupter: a spell cast from a graveyard or from exile.
-            **({"from_graveyard_or_exile": True} if p.get("from_graveyard_or_exile") else {}),
+            # The class of spells the static names (ENG-76, `game/spell_class.py`): the cast triggers' ``spell_filter``,
+            # the zone the spell is cast from (Emet-Selch, Aven Interrupter) and "spells you cast but don't own".
+            **({"spell_filter": dict(p["spell_filter"])} if p.get("spell_filter") else {}),
+            **({"spell_cast_from": list(p["spell_cast_from"])} if p.get("spell_cast_from") else {}),
+            **({"spell_not_owned": True} if p.get("spell_not_owned") else {}),
             # The Ur-Sphinx's Eminence: functions from the command zone too (`continuous._battlefield_static_abilities`),
             # and "other" spells excludes the source itself.
             **({"from_command_zone": True} if p.get("from_command_zone") else {}),
             **({"other_spells": True} if p.get("other_spells") else {}),
             # Cloud Key: the type is the one chosen as the source entered (`chosen_mode`).
             **({"spell_type_from_source_mode": True} if p.get("spell_type_from_source_mode") else {}),
-            # "Red spells you cast cost {1} less to cast." (the Medallion
-            # cycle) — `continuous.cost_reduction_for`'s own colour filter,
-            # orthogonal to `spell_type`. ``"colorless"`` is its own special
-            # value (Eye of Ugin), an empty-identity check rather than a
-            # membership one.
-            **({"spell_color": p["spell_color"]} if p.get("spell_color") else {}),
-            # "Colorless Eldrazi spells you cast cost {2} less to cast."
-            # (Eye of Ugin) — a creature-subtype filter, orthogonal to both
-            # `spell_type` (main card types only) and `spell_color` above.
-            **({"spell_subtype": p["spell_subtype"]} if p.get("spell_subtype") else {}),
             # ``scope="activation"`` (Power Artifact-shaped "Enchanted
             # artifact's activated abilities cost {2} less to activate.") —
             # a *different* cost this same "cost" layer/StaticAbility shape
@@ -5280,17 +5262,6 @@ EffectRegistry.register(
             # ``affects="self"``.
             **({"reduce_if_targets": p["reduce_if_targets"]} if p.get("reduce_if_targets") else {}),
             **({"per_target": True} if p.get("per_target") else {}),
-            # "…of the chosen type cost {1} less" (Herald's Horn).
-            **({"spell_subtype_from_source": True} if p.get("spell_subtype_from_source") else {}),
-            # "Legendary spells you cast cost {1} less to cast." (Kethis, the Hidden Hand)
-            **({"spell_legendary": True} if p.get("spell_legendary") else {}),
-            # "Commander spells you cast cost {1} less to cast." (Sagrada Familiar), RULE 903.3
-            **({"spell_is_commander": True} if p.get("spell_is_commander") else {}),
-            # "Creature spells you cast with power 4 or greater cost {2} less to cast." (Goreclaw)
-            **({"spell_min_power": int(p["spell_min_power"])} if p.get("spell_min_power") is not None else {}),
-            # "Spells you cast with mana value 5 or greater cost {1} less to cast." (Spectacle Mage)
-            **({"spell_min_mana_value": int(p["spell_min_mana_value"])} if p.get("spell_min_mana_value") is not None else {}),
-            **({"spell_max_mana_value": int(p["spell_max_mana_value"])} if p.get("spell_max_mana_value") is not None else {}),
             # "Spells your opponents cast **that target ~** cost {N} more to
             # cast." (Icefall Regent / Boreal Elemental / Charix / Elderwood
             # Scion / Pursued Whale) — a battlefield permanent taxing spells
@@ -5446,16 +5417,15 @@ EffectRegistry.register(
     # "Each player can't cast more than N spells each turn." (RULE 601-area,
     # Eidolon of Rhetoric/Rule of Law/Archon of Emeria) — a flat, global cap,
     # not scoped to any particular player's spells; consulted by
-    # `continuous.max_spells_per_turn` (`GameEngine.can_cast`).
+    # `continuous.cast_limit_reached` (`GameEngine.can_cast`).
     "cast_limit",
     lambda p: StaticAbility(
         "cast_limit",
         affects="all",
         params={
-            "max_per_turn": p.get("max_per_turn", 1),
-            # "…more than N **noncreature** spells…" (Deafening Silence) —
-            # `continuous.max_noncreature_spells_per_turn`'s own scope flag.
-            "noncreature": bool(p.get("noncreature", False)),
+            "max_per_turn": int(p.get("max_per_turn", 1)),
+            "scope": p.get("scope", "all"),  # "each player" / "you" / "each opponent"
+            **({"spell_filter": dict(p["spell_filter"])} if p.get("spell_filter") else {}),
         },
     ),
 )

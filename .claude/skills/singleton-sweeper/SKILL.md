@@ -73,13 +73,12 @@ one grammar shape.
 ## Queue admission and order
 
 - **Admission:** a row enters `singletons.md` only after this sweep shows a
-  genuine single-card shape. The residue of a closed family ticket is not
-  admitted wholesale: it returns to a family ticket
+  genuine single-card shape. A family ticket hand-authors its own leftovers
+  before it closes, so there is no residue to admit
   ([§9 rule 7](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)).
   Record the card's EDHREC rank (raw store, `inspect-db`) in its row.
-- **Order:** sweep and author by EDHREC rank, best first. While the priority
-  directive at the top of `BACKLOG.md` is active, only EDHREC top-5,000 cards
-  are authored; the rest stay queued.
+- **Order:** sweep and author by EDHREC rank, best first. The queue is worked
+  to the end (PAR-353); only cards that are not Commander-legal are skipped.
 
 The ticket and queue follow the repository's state rules in
 [`ticket-management`](../ticket-management/SKILL.md): backlog entries are

@@ -11,11 +11,11 @@ def _rhonas_s_monument() -> list[AbilitySpec]:
     end of turn.
 
     — Tramplesaurus Rex deck batch. The trigger is the parser's own claim; the discount is
-    `cost_reduction` over creature spells narrowed by ``spell_color`` (the Medallion cycle's filter).
+    `cost_reduction` over creature spells narrowed by ``spell_filter`` (the Medallion cycle's filter).
     """
     return [
         AbilitySpec("static", [EffectSpec("cost_reduction", {
-            "affects": "your_spells", "generic": 1, "spell_type": "creature", "spell_color": "G",
+            "affects": "your_spells", "generic": 1, "spell_filter": {"color": "G", "card_type": "creature"},
         })]),
         AbilitySpec(
             "triggered",

@@ -23,7 +23,7 @@ def _specs() -> list[AbilitySpec]:
                         'affects': 'all_spells',
                         'generic': 1,
                         'increase': True,
-                        'spell_type': 'noncreature',
+                        'spell_filter': {'without_card_type': 'creature'},
                     },
                 ),
             ],

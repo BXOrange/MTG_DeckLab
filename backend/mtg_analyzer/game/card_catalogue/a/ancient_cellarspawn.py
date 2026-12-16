@@ -16,7 +16,7 @@ def _ancient_cellarspawn() -> list[AbilitySpec]:
         AbilitySpec(
             "static",
             [EffectSpec("cost_reduction", {
-                "generic": 1, "increase": False, "spell_subtype": ["demon", "horror", "nightmare"],
+                "generic": 1, "increase": False, "spell_filter": {"subtype_any": ["demon", "horror", "nightmare"]},
             })],
         ),
         AbilitySpec(

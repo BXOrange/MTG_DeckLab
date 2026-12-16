@@ -129,12 +129,12 @@ def test_group_pump_accepts_an_attacking_union_and_comma_lists():
 def test_cost_reduction_over_a_type_union(text):
     (effect,) = _effects(_parse(text))
     assert effect.type == "cost_reduction"
-    assert effect.params["spell_subtype"] == ["klingon", "warrior"] and effect.params["generic"] == 1
+    assert effect.params["spell_filter"] == {"subtype_any": ["klingon", "warrior"]} and effect.params["generic"] == 1
 
 
 def test_main_type_spell_pairs_keep_their_old_reading():
     (effect,) = _effects(_parse("Instant and sorcery spells you cast cost {1} less to cast."))
-    assert effect.params["spell_type"] == ["instant", "sorcery"] and "spell_subtype" not in effect.params
+    assert effect.params["spell_filter"] == {"card_type_any": ["instant", "sorcery"]}
 
 
 def test_range_target_over_a_type_union():

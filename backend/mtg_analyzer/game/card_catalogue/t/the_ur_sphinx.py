@@ -14,14 +14,14 @@ def _the_ur_sphinx() -> list[AbilitySpec]:
 
     — PLAY-ALL (Multiverse Reforged). Flying is the keyword's. Eminence is a ``cost_reduction`` carrying ``from_command_zone``
     (`continuous._battlefield_static_abilities` collects the marked ability from the command zone, RULE 112.6) and
-    ``other_spells``, filtered by ``spell_subtype``. The attack trigger is `ATTACKERS_DECLARED` with a Sphinx attacker filter
+    ``other_spells``, filtered by ``spell_filter``. The attack trigger is `ATTACKERS_DECLARED` with a Sphinx attacker filter
     (Prodigy's Prototype's head) over `mill_attackers_each_player_cast_free`.
     """
     return [
         AbilitySpec(
             "static",
             [EffectSpec("cost_reduction", {
-                "generic": 1, "spell_subtype": "sphinx", "from_command_zone": True, "other_spells": True,
+                "generic": 1, "spell_filter": {"subtype": "sphinx"}, "from_command_zone": True, "other_spells": True,
             })],
         ),
         AbilitySpec(

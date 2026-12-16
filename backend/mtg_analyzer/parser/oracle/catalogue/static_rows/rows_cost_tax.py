@@ -9,7 +9,7 @@ from ...spec import EffectSpec
 from ..subgrammars import count_of
 from ..count_phrase import parse_amount_phrase, parse_count_phrase
 from ..subtype_vocabulary import SUBTYPES
-from .anthem_patterns import CARD_TYPE_WORDS, COLOR_WORDS
+from .anthem_patterns import CARD_TYPE_WORDS
 from .object_scope import group_selector, scoped_group_selector, singularize
 from .cost_patterns import (
     ACTIVATION_COST_REDUCTION_TYPE_RE,
@@ -19,31 +19,15 @@ from .cost_patterns import (
     CANT_CAST_DEFENDING_PLAYER_RE,
     CANT_CAST_OPPONENTS_YOUR_TURN_RE,
     CANT_CAST_OR_ACTIVATE_OPPONENTS_RE,
-    CAST_LIMIT_NONCREATURE_RE,
-    CAST_LIMIT_RE,
     EQUIP_ACTIVATION_DISCOUNT_RE,
     EQUIP_SELF_DISCOUNT_RE,
     EXTRA_LAND_DROP_RE,
-    SECOND_SPELL_COST_REDUCTION_RE,
-    SELF_COST_REDUCTION_COLORED_RE,
+    COST_GATE_WINDOWS,
+    SELF_COST_GATED_RE,
     SELF_COST_REDUCTION_FOR_EACH_RE,
-    SELF_COST_REDUCTION_IF_RE,
     SELF_COST_REDUCTION_WHERE_X_RE,
-    SPELL_COST_SUBTYPE_UNION_RE,
-    SPELL_COST_SUBTYPE_WORDS,
-    SPELL_COST_TAX_COLOR_RE,
-    SPELL_COST_TAX_COLOR_TYPE_RE,
-    SPELL_COST_TAX_COLOR_UNION_RE,
-    SPELL_COST_TAX_COMMANDER_RE,
-    SPELL_COST_TAX_OPPONENTS_RE,
-    SPELL_COST_TAX_RE,
-    SPELL_COST_TAX_THAT_TARGET_RE,
-    SPELL_COST_TAX_YOU_CAST_RE,
-    SPELL_TYPE_WORDS,
-    SPELL_UNION_SPLIT_RE,
     self_cost_per,
     targets_reduction_criteria,
-    tax_target_alternatives,
     type_word_list,
 )
 from .static_conditions import static_condition
@@ -114,166 +98,6 @@ def static_activation_prohibition(ctx: StaticContext) -> StaticResult:
         if card_type not in CARD_TYPE_WORDS:
             return DECLINE  # fail-closed — an unrecognised type-scope
         return [EffectSpec("activation_prohibition", {"affects": group_selector(False, {"card_type": card_type})})]
-    return None
-
-
-def static_spell_cost_tax(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = SPELL_COST_TAX_RE.fullmatch(text)
-    if m is not None:
-        word = (m.group("word") or "").lower()
-        # A bare "spells cost {N} more/less to cast" (no type word — Sphere of
-        # Resistance) taxes *every* spell: a falsy ``spell_type`` means "no
-        # type filter" in `continuous.cost_reduction_for`. A typed variant
-        # must name a recognised card type (fail-closed).
-        if word and word not in SPELL_TYPE_WORDS:
-            return DECLINE
-        params: dict = {
-            "affects": "all_spells",
-            "generic": int(m.group("n")),
-            "increase": m.group("dir") == "more",
-        }
-        if word:
-            params["spell_type"] = word
-        return [EffectSpec("cost_reduction", params)]
-    return None
-
-
-def _spell_mana_value_bound(m: "re.Match[str]") -> dict:
-    """RULE 202.3: "with mana value N or greater/less" on a cost-modified spell -> the spell's own mana-value bound."""
-    if m.group("mv") is None:
-        return {}
-    return {"spell_min_mana_value" if m.group("mvdir").lower() == "greater" else "spell_max_mana_value": int(m.group("mv"))}
-
-
-def static_spell_cost_tax_color(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = SPELL_COST_TAX_COLOR_RE.fullmatch(text)
-    if m is not None:
-        params = {
-            "generic": int(m.group("n")),
-            "increase": m.group("dir") == "more",
-            "spell_color": COLOR_WORDS[m.group("color").lower()],
-            **_spell_mana_value_bound(m),
-        }
-        return [EffectSpec("cost_reduction", params)]
-    return None
-
-
-def static_spell_cost_tax_color_type(ctx: StaticContext) -> StaticResult:
-    """PAR-336: "<Color> <type> spells you cast cost {N} less" -- a colour AND a main spell type (Oketra's Monument)."""
-    m = SPELL_COST_TAX_COLOR_TYPE_RE.fullmatch(ctx.text)
-    if m is None:
-        return None
-    spell_type = m.group("type").lower()
-    if spell_type not in SPELL_TYPE_WORDS:
-        return DECLINE  # fail-closed: a subtype or an unknown word
-    return [EffectSpec("cost_reduction", {
-        "generic": int(m.group("n")), "increase": m.group("dir") == "more",
-        "spell_color": COLOR_WORDS[m.group("color").lower()], "spell_type": spell_type,
-    })]
-
-
-def static_spell_cost_tax_color_union(ctx: StaticContext) -> StaticResult:
-    """PAR-336: "each spell you cast that's red or green costs {N} less" / "blue spells and red spells you cast cost
-    {N} less" -- a spell of either colour (`spell_color` as a list, ORed by `continuous.cost_reduction_for`)."""
-    m = SPELL_COST_TAX_COLOR_UNION_RE.fullmatch(ctx.text)
-    if m is None:
-        return None
-    first, second = (m.group("c1"), m.group("c2")) if m.group("c1") else (m.group("d1"), m.group("d2"))
-    return [EffectSpec("cost_reduction", {
-        "generic": int(m.group("n")), "increase": m.group("dir") == "more",
-        "spell_color": [COLOR_WORDS[first.lower()], COLOR_WORDS[second.lower()]],
-    })]
-
-
-def static_spell_cost_tax_commander(ctx: StaticContext) -> StaticResult:
-    m = SPELL_COST_TAX_COMMANDER_RE.fullmatch(ctx.text)
-    if m is None:
-        return None
-    return [EffectSpec("cost_reduction", {
-        "generic": int(m.group("n")), "increase": m.group("dir") == "more", "spell_is_commander": True,
-    })]
-
-
-def static_spell_cost_tax_that_target(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = SPELL_COST_TAX_THAT_TARGET_RE.fullmatch(text)
-    if m is not None:
-        params = {}
-        if m.group("who").lower() != "you":
-            params["affects"] = "opponents_spells"
-        if m.group("life"):
-            params.update({"generic": 0, "life": int(m.group("life")), "increase": True})
-        else:
-            params.update({"generic": int(m.group("n")), "increase": m.group("dir") == "more"})
-        if m.group("target").strip() == "~":
-            params["targets_source"] = True
-        else:
-            alternatives = tax_target_alternatives(m.group("target"))
-            if alternatives is None:
-                return DECLINE
-            params["if_targets"] = alternatives
-        return [EffectSpec("cost_reduction", params)]
-    return None
-
-
-def static_spell_cost_tax_opponents(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = SPELL_COST_TAX_OPPONENTS_RE.fullmatch(text)
-    if m is not None:
-        params = {
-            "affects": "opponents_spells",
-            "generic": int(m.group("n")),
-            "increase": m.group("dir") == "more",
-        }
-        return [EffectSpec("cost_reduction", params)]
-    return None
-
-
-def _spell_subtype_union(subjects: str) -> Optional[list[str]]:
-    """The creature types of a "<A> spells and <B> spells" / "<A> and <B>" subject list, or ``None`` when any member
-    is not a known subtype (a main spell type, a colour, "historic"...)."""
-    words = [w.removesuffix(" spells") for w in SPELL_UNION_SPLIT_RE.split(subjects.lower())]
-    if len(words) < 2 or any(w not in SUBTYPES or w in SPELL_TYPE_WORDS for w in words):
-        return None
-    return words
-
-
-def static_spell_cost_tax_you_cast(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    union = SPELL_COST_SUBTYPE_UNION_RE.fullmatch(text)
-    if union is not None:
-        subtypes = _spell_subtype_union(union.group("subjects"))
-        if subtypes is not None:
-            return [EffectSpec("cost_reduction", {
-                "generic": int(union.group("n")), "increase": union.group("dir") == "more",
-                **_spell_mana_value_bound(union), "spell_subtype": subtypes,
-            })]
-        # Not a tribe list (Baral's "instant and sorcery"): fall through to the main-type pair below.
-    m = SPELL_COST_TAX_YOU_CAST_RE.fullmatch(text)
-    if m is not None:
-        words = [w.lower() for w in (m.group("word1"), m.group("word2")) if w]
-        params = {
-            "generic": int(m.group("n")),
-            "increase": m.group("dir") == "more",
-            **_spell_mana_value_bound(m),
-        }
-        # A single subtype word ("Aura/Dragon/Equipment spells you cast cost
-        # {1} less…" — the Banneret/Warchief tribal-discount cycle) routes to
-        # ``spell_subtype`` instead; the two-word "and" compound only ever
-        # names main types (Baral). Anything else (colour → its own regex
-        # below; "historic"/"commander") stays fail-closed.
-        if len(words) == 1 and words[0] in SPELL_COST_SUBTYPE_WORDS:
-            params["spell_subtype"] = words[0]
-            return [EffectSpec("cost_reduction", params)]
-        if any(w not in SPELL_TYPE_WORDS for w in words):
-            return DECLINE  # fail-closed — colour/subtype-scoped, not a main type
-        if len(words) == 1:
-            params["spell_type"] = words[0]
-        elif len(words) == 2:
-            params["spell_type"] = words
-        return [EffectSpec("cost_reduction", params)]
     return None
 
 
@@ -575,75 +399,37 @@ def static_self_cost_reduction_for_each(ctx: StaticContext) -> StaticResult:
     return None
 
 
-def static_second_spell_cost_reduction(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = SECOND_SPELL_COST_REDUCTION_RE.fullmatch(text)
-    if m is not None:
-        return [EffectSpec("cost_reduction", {
-            "affects": "your_spells", "generic": int(m.group("n")),
-            "active_if": {"kind": "spells_cast_this_turn", "min": 1, "max": 1},
-        })]
-    return None
+def _cost_gate(text: str) -> "Optional[dict[str, Any]]":
+    """"if <condition>" / "during <window>" of a self cost modifier → its params, or ``None`` (fail closed)."""
+    word, _, rest = text.strip().partition(" ")
+    if word.lower() == "during":
+        window = COST_GATE_WINDOWS.get(rest.strip().lower())
+        return None if window is None else {"active_if": window}
+    rest = re.sub(r"^long as ", "", rest, flags=re.I)  # "as long as"
+    criteria = targets_reduction_criteria(rest)
+    if criteria is not None:
+        return {"reduce_if_targets": criteria}
+    condition = static_condition(rest)
+    return None if condition is None else {"active_if": condition}
 
 
-def static_self_cost_reduction_colored(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = SELF_COST_REDUCTION_COLORED_RE.fullmatch(text)
-    if m is not None:
-        condition = static_condition(m.group("cond"))
-        if condition is None:
-            return DECLINE
-        symbols = re.findall(r"\{([WUBRG])\}", m.group("symbols"), re.I)
-        colors = {symbol.upper() for symbol in symbols}
-        if len(colors) != 1:
-            return DECLINE
-        return [EffectSpec("cost_reduction", {
-            "affects": "self", "generic": 0,
-            "colored": {colors.pop(): len(symbols)}, "active_if": condition,
-        })]
-    return None
-
-
-def static_self_cost_reduction_if(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = SELF_COST_REDUCTION_IF_RE.fullmatch(text)
-    if m is not None:
-        cond_text = m.group("cond")
-        target_crit = targets_reduction_criteria(cond_text)
-        if target_crit is not None:
-            return [
-                EffectSpec(
-                    "cost_reduction",
-                    {"affects": "self", "generic": int(m.group("n")),
-                     "reduce_if_targets": target_crit},
-                )
-            ]
-        condition = static_condition(cond_text)
-        if condition is None:
-            return DECLINE  # fail-closed — an unrecognised condition clause
-        return [
-            EffectSpec(
-                "cost_reduction",
-                {"affects": "self", "generic": int(m.group("n")), "active_if": condition},
-            )
-        ]
-    return None
-
-
-def static_cast_limit_noncreature(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = CAST_LIMIT_NONCREATURE_RE.fullmatch(text)
-    if m is not None:
-        return [EffectSpec("cast_limit", {"max_per_turn": int(m.group("n")), "noncreature": True})]
-    return None
-
-
-def static_cast_limit(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = CAST_LIMIT_RE.fullmatch(text)
-    if m is not None:
-        return [EffectSpec("cast_limit", {"max_per_turn": int(m.group("n"))})]
-    return None
+def static_self_cost_gated(ctx: StaticContext) -> StaticResult:
+    """RULE 601.2f: "This spell costs <amount> less / more to cast <gate>", the gate before or after the amount."""
+    m = SELF_COST_GATED_RE.fullmatch(ctx.text)
+    if m is None or bool(m.group("lead")) == bool(m.group("tail")) or not (m.group("n") or m.group("symbols")):
+        return None
+    gate = _cost_gate(m.group("lead") or m.group("tail"))
+    if gate is None:
+        return DECLINE  # an unrecognised condition must not discount unconditionally
+    params: dict[str, Any] = {"affects": "self", "generic": int(m.group("n") or 0)}
+    symbols = re.findall(r"[WUBRG]", m.group("symbols").upper())
+    if symbols:
+        if len(set(symbols)) != 1 or m.group("dir").lower() == "more":
+            return DECLINE  # `colored` on a self static is one colour, and only a discount
+        params["colored"] = {symbols[0]: len(symbols)}
+    if m.group("dir").lower() == "more":
+        params["increase"] = True
+    return [EffectSpec("cost_reduction", {**params, **gate})]
 
 
 def static_extra_land_drop(ctx: StaticContext) -> StaticResult:

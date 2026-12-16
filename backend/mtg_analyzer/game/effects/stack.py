@@ -1102,24 +1102,16 @@ class GrantCantBeCounteredEffect(GameEffect):
     `static_effects` marker on the granting permanent itself, scanned by
     `RulesEngine._is_cant_be_countered` for every spell as it's cast
     (never expires while the permanent is in play). ``scope`` is
-    ``"you"`` (every spell), ``"noncreature_spells_you_control"`` or ``"creature_spells_you_control"`` (RULE
-    502-area creature-only grants — Rionya/Sarkhan Unbroken-shaped).
+    ``"you"`` (spells the permanent's controller controls) or ``"all"`` (every player's); ``spell_filter`` narrows it
+    to a class of spells ("creature spells", "green spells", "Sliver spells"), a `combat.matches_object_filter` dict.
     """
 
     def __init__(
-        self, scope: str = "you", color: Optional[str] = None,
-        source: Optional["GameObject"] = None, subtype: Optional[str] = None,
+        self, scope: str = "you", spell_filter: Optional[dict[str, Any]] = None, source: Optional["GameObject"] = None,
     ) -> None:
         super().__init__(source)
         self.scope = scope
-        #: "**Human** spells you control can't be countered." (Goldbug, Scrappy Scout, MEC-137) —
-        #: ``scope="subtype_spells_you_control"``'s own subtype, read off the spell's characteristics.
-        self.subtype = str(subtype).capitalize() if subtype else None
-        #: "**Green** spells you control can't be countered." (Allosaurus
-        #: Shepherd, MEC-40) — ``scope="color_spells_you_control"``'s own
-        #: colour, checked against `GameObject.colors` at `RulesEngine.
-        #: _is_cant_be_countered`'s existing scan point.
-        self.color = str(color).upper() if color else None
+        self.spell_filter = dict(spell_filter or {})
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         return None

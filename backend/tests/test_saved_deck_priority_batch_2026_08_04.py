@@ -12,7 +12,7 @@ install's saved decks, not just cache-wide count:
   with ``"all_lands"``, the one selector real cards need that didn't exist.
 * **"[<Type> [and <type>]] spells you cast cost {N} less/more to cast."**
   (RULE 601.2f, Baral/Archmage of Runes/Bureau Headmaster-shaped) — the
-  `cost_reduction` static's ``spell_type`` filter and ``affects="your_spells"``
+  `cost_reduction` static's ``spell_filter`` and ``affects="your_spells"``
   default already existed; only the "you cast" oracle-text phrasing was
   unrecognized (`static_handlers.py`'s ``_SPELL_COST_TAX_YOU_CAST_RE``).
   Widens `continuous._spell_type_matches` to OR a list of types (the
@@ -180,7 +180,7 @@ def test_bare_spells_you_cast_cost_less_parses():
 
 def test_typed_spells_you_cast_cost_less_parses():
     assert static_effect_specs("creature spells you cast cost {1} less to cast") == [
-        EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_type": "creature"})
+        EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_filter": {"card_type": "creature"}})
     ]
 
 
@@ -188,17 +188,16 @@ def test_two_type_spells_you_cast_cost_less_parses_as_a_list():
     assert static_effect_specs("instant and sorcery spells you cast cost {1} less to cast") == [
         EffectSpec(
             "cost_reduction",
-            {"generic": 1, "increase": False, "spell_type": ["instant", "sorcery"]},
+            {"generic": 1, "increase": False, "spell_filter": {"card_type_any": ["instant", "sorcery"]}},
         )
     ]
 
 
 def test_color_scoped_variant_parses():
     # MEC-12: the Medallion cycle/Grand Arbiter Augustin IV's colour filter
-    # — `continuous.cost_reduction_for`'s own `spell_color` param, now
-    # reachable from oracle text via `_SPELL_COST_TAX_COLOR_RE`.
+    # (ENG-76: the cast triggers' ``spell_filter``).
     assert static_effect_specs("white spells you cast cost {1} less to cast") == [
-        EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_color": "W"})
+        EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_filter": {"color": "W"}})
     ]
 
 
@@ -206,18 +205,15 @@ def test_subtype_scoped_variant_parses():
     # PAR-60 wave 13: a curated creature/Aura/Equipment/Arcane subtype
     # qualifier (Banneret/Warchief cycle, Bureau Headmaster's "Equipment
     # spells…", Transcendent Envoy's "Aura spells…") now routes to
-    # ``spell_subtype`` (`continuous.cost_reduction_for` resolves it via
-    # `has_subtype`). Groupings that `has_subtype` can't check stay
-    # fail-closed.
+    # the ``spell_filter`` subtype.
     assert static_effect_specs("equipment spells you cast cost {1} less to cast") == [
-        EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_subtype": "equipment"})
+        EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_filter": {"subtype": "equipment"}})
     ]
-    # PAR-336: "historic" (RULE 700.6) is judged as a spell type by `continuous._spell_type_matches`; a grouping
-    # `cost_reduction_for` cannot check ("multicolored") stays fail-closed.
+    # "Historic" (RULE 700.6) is the union it names; an unknown word stays fail-closed.
     assert static_effect_specs("historic spells you cast cost {1} less to cast") == [
-        EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_type": "historic"})
+        EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_filter": {"any_of": [{"card_type": "artifact"}, {"legendary": True}, {"subtype": "saga"}]}})
     ]
-    assert static_effect_specs("multicolored spells you cast cost {1} less to cast") is None
+    assert static_effect_specs("sparkly spells you cast cost {1} less to cast") is None
 
 
 def test_baral_full_card_is_modeled():

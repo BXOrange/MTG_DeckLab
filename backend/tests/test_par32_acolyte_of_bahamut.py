@@ -6,10 +6,8 @@ reduction:
 
 Hand-authored (`card_registry.special_mechanics._acolyte_of_bahamut`): a
 granted `cost_reduction` static (MEC-55's `grant_static_ability`
-`static_specs`, already-existing `spell_subtype`/`active_if` params) gated
-by a new `static_conditions` kind `first_subtype_spell_this_turn`, reading
-a new `GameState.creature_type_spells_cast_this_turn` tracker populated by
-`RulesEngine._track_spell_cast` off each cast object's live subtypes.
+`static_specs`) over one `spell_filter`, limited by `first_each_turn`, which
+`game/spell_class.py` judges against the casts already made this turn.
 """
 
 from __future__ import annotations
@@ -37,8 +35,8 @@ def test_acolyte_of_bahamut_registered_with_gated_cost_reduction():
     assert inner["type"] == "cost_reduction"
     p = inner["params"]
     assert p["generic"] == 2
-    assert p["spell_subtype"] == "Dragon"
-    assert p["active_if"] == {"kind": "first_subtype_spell_this_turn", "subtype": "Dragon"}
+    assert p["spell_filter"] == {"subtype": "dragon"}
+    assert p["first_each_turn"] is True
 
 
 def _engine():
@@ -120,9 +118,8 @@ def test_second_dragon_spell_this_turn_gets_no_discount():
     # real choke point every cast path funnels SPELL_CAST through).
     st.fire_event(GameEvent(
         EventType.SPELL_CAST, player_id="p1", instance_id=first_dragon.instance_id,
-        object_types=sorted(first_dragon.type_words), subtypes=["dragon"],
+        object_types=sorted(first_dragon.type_words), subtypes=["dragon"], cast_card=first_dragon.card,
     ))
-    assert "dragon" in st.creature_type_spells_cast_this_turn.get("p1", set())
 
     second_dragon = _dragon_spell("d2")
     net, _ = continuous.cost_reduction_for(st, p1, second_dragon)

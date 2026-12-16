@@ -23,7 +23,7 @@ def _defiler_of_dreams() -> list[AbilitySpec]:
         AbilitySpec(
             "static",
             [EffectSpec("pip_life_option", {
-                "color": "U", "pips": 1, "spell_color": "U", "spell_type": list(_PERMANENT_TYPES),
+                "color": "U", "pips": 1, "spell_filter": {"color": "U", "card_type_any": list(_PERMANENT_TYPES)},
             })],
         ),
         AbilitySpec(

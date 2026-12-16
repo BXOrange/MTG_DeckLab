@@ -7,7 +7,7 @@ Two small parser widenings (PARSER_VERSION 288 -> 289):
   out the redundant subject folds to the same self `scry` EffectSpec.
 * **"<subtype> spells you cast cost {N} less/more to cast"** — the
   `_SPELL_COST_TAX_YOU_CAST_RE` handler routes a single curated
-  creature/Aura/Equipment/Arcane subtype word to ``spell_subtype`` (already
+  creature/Aura/Equipment/Arcane subtype word to ``spell_filter`` (already
   resolved by `continuous.cost_reduction_for` via `has_subtype`), staying
   fail-closed on groupings it cannot check ("multicolored"; "historic" is a spell type since PAR-336).
 """
@@ -67,28 +67,35 @@ def test_subtype_cost_reduction_claimed(clause, sub):
     specs = static_effect_specs(clause)
     assert specs is not None
     assert specs[0].type == "cost_reduction"
-    assert specs[0].params["spell_subtype"] == sub
+    assert specs[0].params["spell_filter"] == {"subtype": sub}
     assert specs[0].params["generic"] in (1, 2)
 
 
+def test_multicolored_is_the_color_count_filter():
+    # RULE 105.2b, read by `matches_object_filter` since ENG-76
+    (spec,) = static_effect_specs("multicolored spells you cast cost {1} less to cast")
+    assert spec.params["spell_filter"] == {"multicolored": True}
+
+
 @pytest.mark.parametrize("clause", [
-    "multicolored spells you cast cost {1} less to cast",
+    "sparkly spells you cast cost {1} less to cast",
+    "kicked spells you cast cost {1} less to cast",
 ])
-def test_grouping_words_stay_fail_closed(clause):
+def test_unknown_or_stack_only_words_stay_fail_closed(clause):
     assert static_effect_specs(clause) is None
 
 
 def test_commander_designation_is_its_own_filter():
-    # PAR-284 / RULE 903.3: "commander" is a designation, read as `spell_is_commander`, never a subtype
+    # PAR-284 / RULE 903.3: "commander" is a designation, read as `is_commander`, never a subtype
     specs = static_effect_specs("commander spells you cast cost {1} less to cast")
-    assert specs[0].params == {"generic": 1, "increase": False, "spell_is_commander": True}
+    assert specs[0].params == {"generic": 1, "increase": False, "spell_filter": {"is_commander": True}}
 
 
 def test_main_type_and_compound_unchanged():
     assert static_effect_specs("noncreature spells you cast cost {1} more to cast")[0] \
-        .params["spell_type"] == "noncreature"
+        .params["spell_filter"] == {"without_card_type": "creature"}
     assert static_effect_specs("instant and sorcery spells you cast cost {1} less to cast")[0] \
-        .params["spell_type"] == ["instant", "sorcery"]
+        .params["spell_filter"] == {"card_type_any": ["instant", "sorcery"]}
 
 
 def test_transcendent_envoy_modeled():

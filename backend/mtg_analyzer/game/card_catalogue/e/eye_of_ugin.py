@@ -16,8 +16,7 @@ def _eye_of_ugin() -> list[AbilitySpec]:
     combined colour-emptiness-**and**-creature-subtype cost filter
     ("Colorless Eldrazi spells", as opposed to a bare colour or a bare
     main-card-type filter) is this pass's own new primitive
-    (`continuous.cost_reduction_for`'s `spell_color="colorless"` +
-    `spell_subtype="Eldrazi"`, composed by plain AND) with no other real
+    (`cost_reduction`'s ``spell_filter``) with no other real
     card on this exact combined shape yet — not worth a general "<colour-
     or-colorless> <optional creature subtype> spells [you cast] cost {N}
     less" grammar until a second one does. Both abilities are hand-
@@ -31,8 +30,7 @@ def _eye_of_ugin() -> list[AbilitySpec]:
         AbilitySpec(
             "static",
             [EffectSpec("cost_reduction", {
-                "affects": "self", "generic": 2,
-                "spell_color": "colorless", "spell_subtype": "Eldrazi",
+                "generic": 2, "spell_filter": {"colorless": True, "subtype": "eldrazi"},
             })],
         ),
         AbilitySpec(

@@ -5,9 +5,10 @@ from __future__ import annotations
 import re
 from typing import Optional
 from ..subgrammars import COLOR_LETTERS, COUNT
-from ..count_phrase import parse_count_phrase
+from ..count_phrase import parse_amount_phrase, parse_count_phrase
 from .anthem_patterns import CARD_TYPE_WORDS
 from ...subtype_forms import singular_subtype
+from ..subtype_vocabulary import SUBTYPES
 from .object_scope import singularize
 
 # "Activated abilities of <type>[s] can't be activated."  (RULE 602 prohibition,
@@ -85,135 +86,6 @@ def type_word_list(text: str) -> Optional[list[str]]:
     return result
 
 
-# "<Type> spells cost {N} more/less to cast."  (RULE 601.2f tax/discount,
-# Thalia/Thorn of Amethyst/Vryn Wingmare-shaped) — the bare "<type> spells
-# cost …" phrasing with no "you cast"/"your opponents cast" qualifier taxes
-# *everyone*, the caster's own controller included; see
-# `SPELL_COST_TAX_YOU_CAST_RE` below for the self-scoped "you cast" sibling.
-#: RULE 700.6: "historic" (an artifact, a legendary or a Saga) is a spell class `continuous._spell_type_matches` judges
-#: like a type word (Jhoira's Familiar).
-SPELL_TYPE_WORDS: frozenset[str] = frozenset(
-    {"noncreature", "creature", "artifact", "instant", "sorcery", "enchantment", "planeswalker", "historic"}
-)
-#: Printed *subtype* words a "<subtype> spells you cast cost {N} less" static
-#: may name (RULE 205.3 — Banneret/Warchief tribal-discount cycle, plus the
-#: Aura/Equipment/Arcane discounters). Emitted as ``spell_subtype``, which
-#: `continuous.cost_reduction_for` already resolves through
-#: `continuous.has_subtype` (a substring match on the stack object's printed
-#: type line). Kept explicit for the same reason `CONDITION_SUBTYPE_WORDS`
-#: is: an open subtype vocabulary would claim clauses whose word ("historic",
-#: "commander", "colorless") is really a grouping or designation, not a
-#: subtype `has_subtype` can check.
-SPELL_COST_SUBTYPE_WORDS: frozenset[str] = frozenset({
-    "aura", "equipment", "arcane",
-    "dragon", "dinosaur", "goblin", "soldier", "angel", "hydra", "demon",
-    "giant", "elf", "zombie", "human", "wizard", "merfolk", "vampire",
-    "spirit", "knight", "warrior", "elemental", "dwarf", "faerie", "sliver",
-    "rogue", "cleric", "shaman", "druid", "beast", "bird", "cat", "snake",
-    "kavu", "ally", "rebel", "ninja", "samurai",
-})
-SPELL_COST_TAX_RE = re.compile(
-    r"(?:(?P<word>[a-z]+) )?spells cost \{(?P<n>\d+)\} (?P<dir>more|less) to cast", re.IGNORECASE
-)
-
-# "[<Type> [and <type>]] spells you cast cost {N} more/less to cast."  (RULE
-# 601.2f self-scoped discount/tax, Baral/Archmage of Runes/Pearl Medallion-
-# adjacent — the "you cast" sibling of `SPELL_COST_TAX_RE`: unlike that
-# unscoped tax, this only ever discounts/taxes *this permanent's own
-# controller*'s spells (`continuous.cost_reduction_for`'s ownership check,
-# ``affects="your_spells"`` — the `cost_reduction` registry's own default,
-# so the emitted spec omits ``affects`` entirely). The two-type "instant and
-# sorcery spells you cast …" compound (Baral, Chief of Compliance-shaped)
-# passes both words through as a list — `continuous._spell_type_matches`
-# ORs them. Colour-scoped variants ("White spells you cast cost {1} less…",
-# the Medallion cycle) are now claimed too, by `SPELL_COST_TAX_COLOR_RE`
-# below — not this regex's own ``word1``, since `_spell_type_matches` only
-# reads `Card`'s main-type flags, not colour. Creature-subtype-scoped
-# variants ("Equipment spells…", the Banneret cycle) remain a genuinely
-# different filter kind, still deliberately left unclaimed rather than
-# silently ignoring the qualifier.
-SPELL_COST_TAX_YOU_CAST_RE = re.compile(
-    r"(?:(?P<word1>[a-z]+)(?: and (?P<word2>[a-z]+))? )?spells you cast"
-    # PAR-215: "…with mana value 5 or greater cost {1} less" (Spectacle Mage, Krosan Drover) -- the spell's own mana value.
-    r"(?: with mana value (?P<mv>\d+) or (?P<mvdir>greater|less))? cost "
-    r"\{(?P<n>\d+)\} (?P<dir>more|less) to cast",
-    re.IGNORECASE,
-)
-
-# PAR-270 (RULE 205.3m / 601.2f): "<A> spells and <B> spells you cast cost {N} less" / "<A> and <B> spells you cast
-# ..." -- a union of creature types, `continuous.cost_reduction_for` ORs a ``spell_subtype`` list. Each member must be a
-# known subtype (`SUBTYPES`) that is not a main spell type, so "creature and artifact spells" (Baral's type pair)
-# never reads as a tribe.
-SPELL_COST_SUBTYPE_UNION_RE = re.compile(
-    r"(?P<subjects>[a-z]+(?: spells)?(?:(?:, (?:and |or )?| and/or | and | or )[a-z]+(?: spells)?)+) spells you cast"
-    r"(?: with mana value (?P<mv>\d+) or (?P<mvdir>greater|less))? cost "
-    r"\{(?P<n>\d+)\} (?P<dir>more|less) to cast",
-    re.IGNORECASE,
-)
-SPELL_UNION_SPLIT_RE = re.compile(r"(?: spells)?(?:, (?:and |or )?| and/or | and | or )")
-
-# "<Color> spells you cast cost {N} more/less to cast."  (the Medallion
-# cycle/Grand Arbiter Augustin IV-shaped colour filter `_SPELL_COST_TAX_YOU_
-# CAST_RE`'s own docstring flagged as unbuilt — `continuous.cost_reduction_
-# for`'s ``spell_color`` param already reads it, only the parser recognizer
-# was missing.) Checked ahead of `SPELL_COST_TAX_YOU_CAST_RE` in dispatch
-# order: that regex's own ``word1`` group also matches a colour word, and
-# its handler fails closed (returns ``None``, claiming nothing) on a word
-# outside `SPELL_TYPE_WORDS` rather than falling through to try this one.
-SPELL_COST_TAX_COLOR_RE = re.compile(
-    r"(?P<color>white|blue|black|red|green|colorless) spells you cast"
-    r"(?: with mana value (?P<mv>\d+) or (?P<mvdir>greater|less))? cost "
-    r"\{(?P<n>\d+)\} (?P<dir>more|less) to cast",
-    re.IGNORECASE,
-)
-
-# PAR-336 (RULE 601.2f + 105.1): the colour axes `SPELL_COST_TAX_COLOR_RE` cannot say. "<Color> <type> spells you cast
-# cost {N} less" (Oketra's Monument: a colour AND a main type), and a colour union -- "each spell you cast that's red or
-# green costs {1} less" (Goblin Anarchomancer) / "<Color> spells and <color> spells you cast cost {1} less"
-# (Nightscape Familiar). Both ride the `spell_color` / `spell_type` filters of `continuous.cost_reduction_for`.
-_SPELL_COLOR_WORD = r"white|blue|black|red|green"
-SPELL_COST_TAX_COLOR_TYPE_RE = re.compile(
-    rf"(?P<color>{_SPELL_COLOR_WORD}) (?P<type>[a-z]+) spells you cast cost "
-    r"\{(?P<n>\d+)\} (?P<dir>more|less) to cast",
-    re.IGNORECASE,
-)
-SPELL_COST_TAX_COLOR_UNION_RE = re.compile(
-    rf"(?:each spell you cast that'?s (?P<c1>{_SPELL_COLOR_WORD}) or (?P<c2>{_SPELL_COLOR_WORD})"
-    rf"|(?P<d1>{_SPELL_COLOR_WORD}) spells and (?P<d2>{_SPELL_COLOR_WORD}) spells you cast) costs? "
-    r"\{(?P<n>\d+)\} (?P<dir>more|less) to cast",
-    re.IGNORECASE,
-)
-
-#: RULE 903.3 / 601.2f: "Commander spells you cast cost {1} less to cast." (Sagrada Familiar) -- the cast spell is a
-#: commander (`GameObject.is_commander`), orthogonal to the card-type, color and subtype filters.
-SPELL_COST_TAX_COMMANDER_RE = re.compile(
-    r"commander spells you cast cost \{(?P<n>\d+)\} (?P<dir>more|less) to cast", re.IGNORECASE,
-)
-
-# "Spells your opponents cast cost {N} more/less to cast."  (Grand Arbiter
-# Augustin IV's third line) — the tax-only mirror of
-# `SPELL_COST_TAX_YOU_CAST_RE`'s ``"your_spells"`` default: `continuous.
-# cost_reduction_for`'s ``affects="opponents_spells"`` branch applies to
-# every player except the permanent's own controller.
-SPELL_COST_TAX_OPPONENTS_RE = re.compile(
-    r"spells your opponents cast cost \{(?P<n>\d+)\} (?P<dir>more|less) to cast",
-    re.IGNORECASE,
-)
-
-# "Spells `<who>` cast that target `<X>` cost {N} more/less to cast." /
-# "…cost an additional N life to cast."  (Icefall Regent / Boreal Elemental /
-# Charix / Pursued Whale / Elderwood Scion; Kasmina, Esior, Monastery Siege,
-# Terror of the Peaks) — the "that target `<X>`" narrowing on the
-# you/opponents spell tax. `continuous.cost_reduction_for` checks the caster's
-# chosen targets against this static (RULE 601.2c precedes 601.2f): ``~`` is
-# the ``targets_source`` param, anything else an ``if_targets`` OR-list
-# (`tax_target_alternatives`). Tried before the plain opponents row (whose
-# regex would leave the "that target …" clause unconsumed and fail).
-SPELL_COST_TAX_THAT_TARGET_RE = re.compile(
-    r"spells (?P<who>you|your opponents) cast that target (?P<target>.+?) cost "
-    r"(?:\{(?P<n>\d+)\} (?P<dir>more|less)|an additional (?P<life>\d+) life) to cast",
-    re.IGNORECASE,
-)
 #: Plural spellings of the `CARD_TYPE_WORDS` a tax's target may name.
 _TAX_TARGET_CONTROLLED_SUFFIX = " you control"
 _TAX_TARGET_COUNT_PREFIX = "1 or more "
@@ -222,7 +94,7 @@ _TAX_TARGET_COUNT_PREFIX = "1 or more "
 def tax_target_alternatives(target: str) -> "Optional[list[dict]]":
     """What a "spells … that target `<X>`" tax's ``<X>`` may be → a
     `continuous._spell_targets_hit` OR-list, or ``None`` (fail-closed for any
-    word outside the vocabulary: ``you``, a card type, ``commander``).
+    word outside the vocabulary: ``you``, a card type, a subtype, ``commander``).
 
     "you or a permanent you control" → the controller as a player, or one of
     their permanents; a trailing "you control" scopes every *permanent*
@@ -246,6 +118,8 @@ def tax_target_alternatives(target: str) -> "Optional[list[dict]]":
         elif word in CARD_TYPE_WORDS:
             if word != "permanent":
                 crit["card_type"] = word
+        elif word in SUBTYPES:
+            crit["subtype"] = word
         else:
             return None
         if controlled:
@@ -322,6 +196,9 @@ _SELF_COST_PER_PHRASES: dict[str, str] = {
     "attacking creature you control": "attacking_creatures_you_control",
     # RULE 506.2: the attackers declared against the caster (Sentry Bot).
     "creature attacking you": "creatures_attacking_you",
+    "creature you attacked with this turn": "creatures_you_attacked_with_this_turn",
+    "instant and sorcery spell you've cast this turn": "instant_and_sorcery_spells_cast_this_turn",
+    "1 life your opponents have lost this turn": "opponents_life_lost_this_turn",
     # RULE 508.1a: declared attackers this turn, not the live attacking set.
     "creature that attacked this turn": "creatures_attacked_this_turn",
     "creature that died this turn": "creatures_died_this_turn",
@@ -334,6 +211,10 @@ _SELF_COST_PER_PHRASES: dict[str, str] = {
 }
 
 
+#: The counted noun of a "for each" phrase the amount grammar spells in the plural.
+_PER_HEAD_NOUN_RE = re.compile(r"\b(counter|color|mana value|creature type|card type|card)\b")
+
+
 def self_cost_per(phrase: str) -> "Optional[str | dict]":
     """`<X>` of "costs {N} less to cast for each `<X>`" → a `continuous.
     count_selector` argument, or ``None`` (fail-closed)."""
@@ -341,30 +222,30 @@ def self_cost_per(phrase: str) -> "Optional[str | dict]":
     phrase = phrase.strip().lower()
     if phrase in _SELF_COST_PER_PHRASES:
         return _SELF_COST_PER_PHRASES[phrase]
-    return parse_count_phrase(phrase)
+    selector = parse_count_phrase(phrase)
+    if selector is None:
+        # "for each +1/+1 counter on ~", "each color among permanents you control" is "the number of <plural> ...".
+        selector = parse_amount_phrase("the number of " + _PER_HEAD_NOUN_RE.sub(r"\1s", phrase, count=1))
+    return selector
 
 
-SECOND_SPELL_COST_REDUCTION_RE = re.compile(
-    r"the second spell you cast each turn costs \{(?P<n>\d+)\} less to cast",
-    re.IGNORECASE,
-)
 SELF_GRAVEYARD_SHUFFLE_RE = re.compile(
     r"if ~ would be put into a graveyard from anywhere, reveal ~ and shuffle it into its owner'?s library instead",
     re.IGNORECASE,
 )
-# "This spell costs {N} less to cast if `<condition>`." (RULE 601.2f,
-# Ghostfire Slice-shaped) — the self cost-reduction sibling of the above,
-# gated by RULE 613.6's own "as long as `<condition>`" whitelist
-# (`static_condition`) instead of a `per`-scaled count, so it reuses that
-# same evaluator rather than growing a second one.
-SELF_COST_REDUCTION_IF_RE = re.compile(
-    r"this spell costs \{(?P<n>\d+)\} less to cast (?:if|as long as) (?P<cond>.+)",
+# "This spell costs {N} less to cast if `<condition>`." / "If `<condition>`, this spell costs ..." / "During your turn,
+# this spell costs ..." (RULE 601.2f, Ghostfire Slice, the Avatar cycle, Discontinuity): the self cost modifier gated by
+# the "as long as `<condition>`" whitelist (`static_condition`). The amount is generic and / or one colour's symbols.
+SELF_COST_GATED_RE = re.compile(
+    r"(?:(?P<lead>if .+?|during [^,]+), )?this spell costs (?:\{(?P<n>\d+)\})?(?P<symbols>(?:\{[WUBRG]\})*) "
+    r"(?P<dir>less|more) to cast(?: (?P<tail>(?:if|as long as|during) .+))?",
     re.IGNORECASE,
 )
-SELF_COST_REDUCTION_COLORED_RE = re.compile(
-    r"this spell costs (?P<symbols>(?:\{[WUBRG]\})+) less to cast if (?P<cond>.+)",
-    re.IGNORECASE,
-)
+#: The turn / step phrases a "during ..." gate prints, as the conditions `static_condition` reads.
+COST_GATE_WINDOWS = {
+    "your turn": {"kind": "your_turn"}, "turns other than yours": {"kind": "not_your_turn"},
+    "your end step": {"kind": "all", "conditions": [{"kind": "your_turn"}, {"kind": "during_step", "step": "end"}]},
+}
 
 
 #: "…if it targets a `<criteria>`." (Ajani's Response / Knockout Blow /
@@ -464,25 +345,11 @@ def targets_reduction_criteria(cond: str) -> "dict | None":
     return crit or None
 
 
-# "Each player can't cast more than N spell(s) each turn."  (RULE 601-area
-# prohibition, Eidolon of Rhetoric/Rule of Law/Archon of Emeria) — a flat,
-# unscoped per-player-per-turn cast cap; ``normalize`` already folds a
-# spelled-out "one" to "1" before this ever runs.
-CAST_LIMIT_RE = re.compile(
-    r"each player can'?t cast more than (?P<n>\d+) spells? each turn", re.IGNORECASE
-)
-
 #: "Your opponents can't cast spells from anywhere other than their
 #: hands." (Drannith Magistrate) — `continuous.cast_prohibited`'s new
 #: ``hand_only`` zone check.
 CANT_CAST_OPPONENTS_HAND_ONLY_RE = re.compile(
     r"your opponents can'?t cast spells from anywhere other than their hands", re.IGNORECASE
-)
-
-#: The **noncreature**-scoped sibling (Deafening Silence) — `continuous.
-#: max_noncreature_spells_per_turn`'s own ``noncreature`` flag.
-CAST_LIMIT_NONCREATURE_RE = re.compile(
-    r"each player can'?t cast more than (?P<n>\d+) noncreature spells? each turn", re.IGNORECASE
 )
 
 # "You may play [an|N] additional land[s] on/during each of your/their

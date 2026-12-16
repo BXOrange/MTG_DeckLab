@@ -9,13 +9,13 @@ def _cid_freeflier_pilot() -> list[AbilitySpec]:
     Jump — During your turn, Cid has flying.
     {2}, {T}: Return target Equipment or Vehicle card from your graveyard to your hand.
 
-    — PLAY-ALL (Limit Break). Jump is the parser's claim (a self flying grant gated on your turn). The discount is `cost_reduction` with a ``spell_subtype`` list (OR) of
+    — PLAY-ALL (Limit Break). Jump is the parser's claim (a self flying grant gated on your turn). The discount is `cost_reduction` with a ``spell_filter`` list (OR) of
     Equipment and Vehicle. The activation is `return_from_graveyard` over the new ``graveyard_equipment_or_vehicle`` kind.
     """
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 1, "spell_subtype": ["equipment", "vehicle"]})],
+            [EffectSpec("cost_reduction", {"generic": 1, "spell_filter": {"subtype_any": ["equipment", "vehicle"]}})],
         ),
         AbilitySpec(
             "static",

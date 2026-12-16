@@ -14,11 +14,11 @@ layer engine doesn't cover on its own:
    (`continuous.activation_prohibited`).
 2. "<Type> spells cost {N} more/less to cast." — extends the existing
    `cost_reduction` static with an `affects="all_spells"` (unscoped by
-   ownership) shape and a `spell_type` filter
+   ownership) shape and a `spell_filter`
    (`continuous.cost_reduction_for`'s new ``obj`` parameter).
 3. "Each player can't cast more than N spells each turn." — a flat,
    per-turn cap read off `GameState.spells_cast_this_turn`
-   (`continuous.max_spells_per_turn`, `GameEngine.can_cast`).
+   (`continuous.cast_limit_reached`, `GameEngine.can_cast`).
 4. "This <type> doesn't untap during your untap step." — a self-scoped
    restriction consulted by `GameEngine._step_untap`
    (`continuous.has_no_untap_static`).

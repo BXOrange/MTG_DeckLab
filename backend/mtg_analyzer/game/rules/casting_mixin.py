@@ -1245,6 +1245,9 @@ class CastingResolutionMixin:
                 EventType.SPELL_CAST, player_id=player.id, card_id=obj.card.id, spell=obj.name,
                 printed_rules_lines=physical_lines,
                 instance_id=obj.instance_id, object_types=sorted(obj.type_words),
+                # The face and status the spell was cast with (RULE 608.2h), for "the first <class> spell you cast each
+                # turn" and cast limits (`game/spell_class.py`); the immutable `Card` is shared, not copied.
+                cast_card=obj.card, cast_face_down=bool(getattr(obj, "face_down", False)),
                 # "…for each other instant and sorcery spell you've cast before it this turn" (Thousand-Year Storm): the
                 # tally *before* this cast, since the trigger resolves after later casts too (RULE 601.2, 707.10).
                 prior_instant_sorcery_casts=sum(

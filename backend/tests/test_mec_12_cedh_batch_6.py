@@ -34,10 +34,8 @@ items were at exactly that point, so this pass closes every one of them:
   membership check -- kept local to the search vocabulary rather than
   widened into the shared WUBRG-only `resolve_color_word`, since "target
   colorless creature" isn't a valid substitute for any of *that*
-  vocabulary's other consumers); `continuous.cost_reduction_for` gained a
-  `spell_subtype` filter (creature subtype, e.g. "Eldrazi" -- orthogonal to
-  the existing main-card-type-only `spell_type`) composed by plain AND
-  with `spell_color="colorless"`. Hand-authored (both halves reach real
+  vocabulary's other consumers); `continuous.cost_reduction_for` reads a
+  `spell_filter` of "colorless" and the creature subtype Eldrazi. Hand-authored (both halves reach real
   primitives, but the combined shape is a singleton).
 * **Stonehewer Giant / Quest for the Holy Relic** -- `SearchLibraryEffect`
   gained `attach_to_creature_you_control` (applied right after

@@ -5,7 +5,7 @@ The single, dependency-ordered plan for finishing the implementation. It
 here is a ticket id in [`BACKLOG.md`](BACKLOG.md) — read that file for what
 the work actually is.
 
-Last re-evaluated against the code: **2026-12-07** (PARSER_VERSION 1175, PAR-335).
+Last re-evaluated against the code: **2026-12-16** (PARSER_VERSION 1193, re-cut of the parser tickets).
 
 > **Ordering.** The 2026-12-07 priority directive put correctness and the IR
 > metamodel (S0b) before coverage. It was removed when its tickets closed (ENG-73,
@@ -31,8 +31,8 @@ Last re-evaluated against the code: **2026-12-07** (PARSER_VERSION 1175, PAR-335
 
 ## Where we are
 
-The **rules engine is built and green** (29,889 backend tests passed, 14 skipped, in the
-`--full-cache` run at PARSER_VERSION 1175):
+The **rules engine is built and green** (30,556 backend tests passed, 21 skipped, in the
+`--full-cache` run at PARSER_VERSION 1193):
 the full turn/stack/priority/SBA loop, London mulligan, targeting, the whole
 mana model (including RULE 605.3a spend restrictions and triggered mana
 abilities), the RULE 613 layer system, the complete RULE 508/509 combat
@@ -54,10 +54,10 @@ seat-filling bots that act only through the client surface.
 yet fully become behaviour.** A spell or ability does something only if its
 card is hand-authored in `game/card_catalogue/` **or** the oracle-text
 parser recognizes every one of its clauses as `MODELED` (fail-closed —
-never half-resolved). That is **78.2% of the Oracle universe: 27,714 of 35,444
-cards, PARSER_VERSION 1175** (Commander-legal: 27,156 / 32,595 = 83.3%), and by
-popularity **99.4%** of the EDHREC top 500, 96.4% of the top 1,000, 89.4% of the top
-2,000 and 83.3% of the top 5,000 (`scripts/coverage_report.py`; current state and
+never half-resolved). That is **84.1% of the Commander-legal pool: 27,420 of 32,595
+cards, PARSER_VERSION 1193** (whole cache: 27,980 / 35,444 = 78.9%), with 5,055
+Commander-legal cards open. By popularity band: **99.8%** of ranks 1–500, 100% of 501–1,000, 98.3%
+of 1,001–2,000 and 84.4% of 2,001–5,000 (`scripts/coverage_report.py`; current state and
 open-card scan in [`PARSER_LONG_TAIL.md`](PARSER_LONG_TAIL.md)). Re-measure before
 trusting the figure.
 
@@ -74,13 +74,13 @@ accounts).
 | --- | --- | --- |
 | 100–123 Game concepts | ✅ | mana, life, damage, counters, targets, costs, timing, tokens, Emblems (114), energy/experience (122). Stickers (123) are a **permanent non-goal, never to be implemented** — the parser classifies any mentioning card `NEVER_SUPPORTED`, kept out of both the coverage count and the backlog ranking. |
 | 200–213 Parts of a card | ✅ | Card model complete; loyalty and defense (210) both tracked and playable. |
-| 300–315 Card types | ✅ | Every type modeled — Aura/Equip/Fortify/Reconfigure attachment, Adventure, Split/Fuse, Saga, DFC/MDFC, Class/Leveler, Battles (310), **Dungeons (309)** and face-down permanent states (morph/megamorph/disguise/manifest/cloak, RULE 708). What's left is card *text*, not card types: some dungeon rooms' effects, [PAR-13]. |
+| 300–315 Card types | ✅ | Every type modeled — Aura/Equip/Fortify/Reconfigure attachment, Adventure, Split/Fuse, Saga, DFC/MDFC, Class/Leveler, Battles (310), **Dungeons (309)** and face-down permanent states (morph/megamorph/disguise/manifest/cloak, RULE 708). What's left is card *text*, not card types: some dungeon rooms' effects, part of the M1 tail. |
 | 400–408 Zones | ✅ | all seven zones, incl. RULE 400.2 per-perspective redaction and RULE 400.7 new-object identity on zone change. |
 | 500–514 Turn structure | ✅ | complete, walked from a sequence with skip effects. |
 | 600–616 Spells/abilities/effects | ✅ | casting/activated/triggered/static/mana/replacement/loyalty/layers (613) all complete; the former `ENG-3`–`ENG-14` residue is closed. |
 | 700–734 Additional | ◐ | SBAs (704) complete; the RULE 702 keyword catalogue is recognized *and* bound; keyword *actions* (701) partial — the named gaps are the `MEC` tickets. Copying (707) is now a true layer-1 continuous effect. Monarch (726)/Initiative (727)/The Ring (701.51)/Rad counters (729) done, including all three of RULE 727.2's inherent abilities now that venturing (701.49) exists. Face-down objects (708) and manifest/cloak (701.40/701.58) done. |
-| 800–811 Multiplayer | ◐ | A table of **two to four** plays for real: APNAP priority all the way round, per-opponent attack declaration (508.1a), concede (104.3a), the RULE 800.4a deferred board cleanup. Range-of-influence and attack-multiple-players variants are unmodeled, and the **team** variants (809/810/811 — shared turns and life totals) are a turn-loop project, [PLR-14]. Bots in a pod pick their opponent by list order rather than judgement, [PLR-8]. |
-| 900–905 Casual variants | ✅ | Commander (903) — damage, command zone, tax (903.8); **Planechase (901)** — planar deck, planar die, chaos, planeswalking, phenomena; **Vanguard (902)** — avatar plus hand/life modifiers; **Archenemy (904)** — scheme deck, set in motion, ongoing schemes. Formats are a record now (`models/game_format.py`), not scattered ints. Their *card texts* are long-tail parser work, [PAR-13] — and no UI ever passes a `game_format`, so they are reachable only from Python, [PLR-13]. |
+| 800–811 Multiplayer | ◐ | A table of **two to four** plays for real: APNAP priority all the way round, per-opponent attack declaration (508.1a), concede (104.3a), the RULE 800.4a deferred board cleanup. Range-of-influence and attack-multiple-players variants are unmodeled, and the **team** variants (809/810/811 — shared turns and life totals) are a turn-loop project, parked as PLR-14 in [DEFERRED.md](DEFERRED.md). |
+| 900–905 Casual variants | ✅ | Commander (903) — damage, command zone, tax (903.8); **Planechase (901)** — planar deck, planar die, chaos, planeswalking, phenomena; **Vanguard (902)** — avatar plus hand/life modifiers; **Archenemy (904)** — scheme deck, set in motion, ongoing schemes. Formats are a record now (`models/game_format.py`), not scattered ints. Their *card texts* are not Commander-legal and lie outside the M1 goal. |
 
 ---
 
@@ -101,35 +101,29 @@ milestone and can proceed in parallel once the backend seam exists.
 - **M5 — interactive priority & multiplayer** (shipped 2026-07-22, bots
   2026-07-27). Note the legacy `POST /api/game/multiplayer` is *still* a 501
   and that is **correct, not a gap** — it is the superseded seat-less entry
-  point; the live surface is `/api/multiplayer/*` plus `/ws/lobby`. Residue,
-  all narrow: [PLR-8] (bots in a pod), [PLR-3], [PLR-5],
-  [PLR-6], [PLR-7]. Subset attacker
+  point; the live surface is `/api/multiplayer/*` plus `/ws/lobby`. No open residue
+  (bots in a pod, timers and the smart bot are closed). Subset attacker
   declaration (ENG-15/VIS-3) turned out to already be shipped — closed,
   `Done_Backend.md`/`Done_Frontend.md`.
 
-### M1 — Oracle-effect parser (keystone; a standing program, not a finite batch)
+### M1 — Oracle-effect parser and card authoring (keystone)
 
-**Goal:** arbitrary `oracle_text` → `AbilitySpec` IR → `GameEffect`, so a
-spell resolves without a hand-authored catalogue entry. Design:
-[`09_ORACLE_EFFECT_PARSER.md`](../concepts/09_ORACLE_EFFECT_PARSER.md).
+**Goal:** every Commander-legal card is executable (`MODELED` or `AUTHORED`), except the permanent
+`NEVER_SUPPORTED` verdicts. Design: [`09_ORACLE_EFFECT_PARSER.md`](../concepts/09_ORACLE_EFFECT_PARSER.md),
+[`14_PARSER_GRAMMAR_DESIGN.md`](../concepts/14_PARSER_GRAMMAR_DESIGN.md).
 
-This is the critical path and the only open item with no end state. Work it
-two ways, in this order of preference:
+The re-cut of 2026-12-16 gives every open card exactly one closing ticket (PAR-339 – PAR-353; rules at the top
+of the PAR section of `BACKLOG.md`). The order of work:
 
-1. **Named parser gaps** — the open `PAR` tickets, each a concrete
-   recognition shape blocking an identified cluster.
-2. **Mechanics with no engine primitive at all** — the `MEC` tickets.
-   Only a primitive verified absent (grep first) is a `MEC` ticket; the rest is parser work.
-   Size a candidate against the real cache before trusting its ticket's
-   own estimate — MEC-2's "~63 cards", MEC-3's "one blocked real card" and
-   MEC-12(a)'s "one card" were all wrong, in both directions
-   (`engine_bench.py cards '<mechanic>'`).
-3. **The indefinite tail** — the family tickets of the completeness rule in `BACKLOG.md`, whose method, recurring lessons and
-   worked samples live in [`PARSER_LONG_TAIL.md`](PARSER_LONG_TAIL.md).
+1. **Shared slots** — one grammar slot that many sentences need (a class of spells, "this way" tallies, quoted
+   grants, conditional "instead", mass effects with exceptions). Each lands in the ticket that owns the slot.
+2. **Family tickets** — the remaining shapes of a package, by popularity-weighted unlock per effort. Shapes with
+   fewer than 3 cards are hand-authored inside the ticket.
+3. **Hand-authoring** (PAR-353) — a standing track in parallel, by EDHREC rank, not a leftover at the end.
+4. **Missing primitives** — a `MEC` ticket only after a grep and `engine_bench.py` confirm the gap.
 
-Rank candidates by popularity-weighted whole-card unlock per effort
-(`find_fragments.py --axes`, `parser_probe.py rank --weighted`) rather than by
-intuition or raw card counts, and bump `PARSER_VERSION` in the same session you add a handler.
+Measure with `coverage_report.py --commander-legal-only --no-db` and `find_fragments.py --axes`; bump
+`PARSER_VERSION` in the same session you add a handler.
 
 **Unblocks:** everything meant by "most decks are playable".
 
@@ -143,14 +137,9 @@ intuition or raw card counts, and bump `PARSER_VERSION` in the same session you 
   RULE 603.1/500.7 **trigger-condition vocabulary**, and the RULE 9 casual
   variants **Planechase (901)/Vanguard (902)/Archenemy (904)** behind a
   `GameFormat` record.
-- **Open:** nothing structural — no card type is left to model, and the
-  `TYP` category is retired. The residue moved to the sections it actually
-  belongs to: card *text* on the new pools is parser work ([PAR-13] dungeon
-  rooms + plane/scheme bodies, an enumerable corner of the parser tail),
-  and *reaching* the RULE 9 variants at all is a lobby gap ([PLR-13] — the
-  engine takes a `game_format`, no UI passes one). The RULE 809/810/811
-  **team** variants are likewise a seats-and-turn-loop project, [PLR-14],
-  wanting [PLR-13] first.
+- **Open:** nothing structural. Dungeon rooms that Commander-legal cards reach belong to the M1 tail; plane and
+  scheme texts do not. The RULE 809/810/811 **team** variants are parked as PLR-14 in
+  [DEFERRED.md](DEFERRED.md).
 - **Permanent non-goals, not gaps:** Stickers (123) and Attractions (718) —
   neither will be implemented; stickers are enforced at the parser level as
   a `NEVER_SUPPORTED` verdict distinct from `UNMODELED`. Vanguard (902)
@@ -165,23 +154,18 @@ intuition or raw card counts, and bump `PARSER_VERSION` in the same session you 
 - **Deck analysis (UC2):** the static/heuristic half ships client-side
   (mana curve, types, land archetypes, Command Zone categories, a
   Commander-Brackets heuristic).
-- **Auth & persistence:** [PLR-9] accounts (saved decks are unscoped until
-  this exists) → [PLR-10] game history.
-- **Bot AI (UC5):** seats are filled and playing; what's open is judgment —
-  [PLR-7] a bot that weighs lines rather than taking the first legal offer.
+- **Auth & persistence:** accounts with per-player decks and assets are shipped.
+- **Bot AI (UC5):** the smart bot is shipped ([SMART_BOT.md](../Reference/SMART_BOT.md)).
+- **Open:** the product tickets in [`BACKLOG.md`](BACKLOG.md) (`VIS`, `ANA`, `REL`).
 
 ---
 
 ## Suggested sequencing
 
 ```code
-M1 (parser gaps → mechanics → tail)  ── standing; the ONLY path to "most decks playable"
-M6 residue ([PAR-13] card text → folds into M1's tail; [PLR-13] format switch → [PLR-14] teams)
-M5 residue ([PLR-8] bots in a pod)                              ── independent
-M7 ([PLR-9] → [PLR-10])                           ── independent
-M2 / M3 / M4 ── closed, no open residue
+M1 (shared slots → families; hand-authoring in parallel)  ── the path to 100 % Commander-legal
+Product tickets (VIS / ANA / REL)                         ── independent
+M2 – M6 ── closed, no open residue
 ```
 
-**Critical path to "most decks are playable":** M1, alone. Two-player play
-already works at two seats. Everything in M6/M7 is additive and can be taken
-in any order, by anyone, at any time.
+**Critical path:** M1, alone. Everything else is additive and can be taken in any order.

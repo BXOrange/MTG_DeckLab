@@ -27,7 +27,7 @@ def _defiler_of_vigor() -> list[AbilitySpec]:
         AbilitySpec(
             "static",
             [EffectSpec("pip_life_option", {
-                "color": "G", "pips": 1, "spell_color": "G", "spell_type": _PERMANENT_TYPES,
+                "color": "G", "pips": 1, "spell_filter": {"color": "G", "card_type_any": list(_PERMANENT_TYPES)},
             })],
         ),
         AbilitySpec(

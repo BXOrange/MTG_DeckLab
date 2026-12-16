@@ -19,10 +19,12 @@ anywhere fail the whole phrase closed. Pure — no `game/` imports.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from .characteristic_phrase import (
     CARD_TYPES,
+    COLOR_LETTERS,
     KEYWORD_WORDS,
     parse_characteristic_phrase,
     parse_qualifier,
@@ -82,6 +84,8 @@ SPELL_TARGET_CLAUSE_KEY = "spell_target_clause"
 #: Cast-*context* tails (no captures): text → the trigger keys it sets. Zones are
 #: `Zone` values — the `from_zone` `SPELL_CAST` stamps (RULE 601.2a).
 _CONTEXT_TAILS: list[tuple[str, dict[str, Any]]] = [
+    ("from your graveyard or from exile", {"spell_cast_from": ["graveyard", "exile"]}),
+    ("from graveyards or from exile", {"spell_cast_from": ["graveyard", "exile"]}),
     ("from your graveyard", {"spell_cast_from": ["graveyard"]}),
     ("from a graveyard", {"spell_cast_from": ["graveyard"]}),
     ("from exile", {"spell_cast_from": ["exile"]}),
@@ -283,3 +287,108 @@ def parse_spell_phrase(phrase: str) -> Optional[dict[str, Any]]:
     if obj_filter:
         keys["spell_filter"] = obj_filter
     return keys
+
+
+@dataclass(frozen=True)
+class SpellClass:
+    """The class of spells a *static* ability names (ENG-76): who casts them, what they are, and how they are cast."""
+
+    caster: str  # "you", "opponents" or "all"
+    spell_filter: dict[str, Any] = field(default_factory=dict)
+    cast_from: tuple[str, ...] = ()
+    not_from_hand: bool = False
+    not_owned: bool = False
+    ordinal: Optional[int] = None  # "the first / second <class> spell you cast each turn"
+    your_turns_only: bool = False
+
+    @property
+    def narrowed(self) -> bool:
+        return bool(self.spell_filter or self.cast_from or self.not_from_hand or self.not_owned)
+
+    @property
+    def has_cast_context(self) -> bool:
+        """Whether the class depends on how or when the spell is cast, not only on the spell itself."""
+        return bool(self.cast_from or self.not_from_hand or self.not_owned or self.ordinal is not None)
+
+
+#: Who casts (or controls) the spells. A spell's controller is its caster unless an effect changed that (RULE 112.2).
+_CLASS_CASTER = re.compile(r" (?:(?P<you>you (?:cast|control))|(?P<opponents>your opponents (?:cast|control)))\b")
+_CLASS_ORDINAL = re.compile(
+    r"^the (?P<n>first|second) (?P<rest>.+?)(?: each turn|(?P<your> during each of your turns))$")
+#: "<a> spells and <b> spells": each side is a whole spell phrase ("red creature spells and green creature spells").
+_CLASS_SIDES = re.compile(r" spells(?:, and |, | and/or | and | or )(?=[a-z' -]+ spells\b)")
+#: A plural "and" names every spell that is either ("instant and sorcery spells"), the triggers' singular "or".
+_CLASS_AND = re.compile(r"(?:, and/or |, and | and/or | and )")
+#: Relative clauses in the plural a static prints, and the singular wording the cast-trigger grammar reads.
+_CLASS_REWORDINGS = (
+    (" that have an adventure", " that has an adventure"), (" that have ", " that has "),
+    (" from anywhere other than their hands", " from anywhere other than their hand"),
+    (" but don't own", " you don't own"),
+)
+#: Filter keys that read the spell as an object on the stack; a cost or a limit is judged before it is there.
+_STACK_ONLY_KEYS = frozenset({"kicked"})
+_THATS_COLOR = re.compile(r"^(?P<head>.*spell) that(?:'s|s| is| are) (?P<colors>[a-z]+(?: or [a-z]+)*)$")
+
+
+def _class_member(text: str) -> Optional[dict[str, Any]]:
+    """One "<words> spell(s) <tails>" → the cast-trigger keys of "a <words> spell <tails>"."""
+    head, found, tail = re.sub(r"\bspells\b", "spell", text, count=1).partition("spell")
+    if not found:
+        return None
+    phrase = f"a {_CLASS_AND.sub(', or ' if ',' in head else ' or ', head)}spell{tail}"
+    color = _THATS_COLOR.match(phrase)
+    if color is not None and all(word in COLOR_LETTERS for word in color.group("colors").split(" or ")):
+        # "each spell you cast that's red or green" (RULE 105.2): the colours as a relative clause.
+        phrase = color.group("head").replace("a ", f"a {color.group('colors')} ", 1)
+    return parse_spell_phrase(phrase)
+
+
+def parse_spell_class(text: str) -> Optional[SpellClass]:
+    """The spells a static ability covers, read with the cast triggers' own phrase grammar, or ``None``.
+
+    Accepts the plural and the "each" / "the first ... each turn" forms, with "you cast" / "your opponents cast" /
+    neither (every player's spells) anywhere in the phrase. Any unknown word fails the whole phrase."""
+    text = text.strip().lower()
+    ordinal, your_turns = None, False
+    numbered = _CLASS_ORDINAL.match(text)
+    if numbered is not None:
+        ordinal, your_turns, text = _ORDINALS[numbered.group("n")], bool(numbered.group("your")), numbered.group("rest")
+    text = re.sub(r"^each ", "", text)
+    casters = list(_CLASS_CASTER.finditer(text))
+    if len(casters) > 1:
+        return None
+    caster = "all"
+    if casters:
+        caster = "you" if casters[0].group("you") else "opponents"
+        text = text[:casters[0].start()] + text[casters[0].end():]
+    for old, new in _CLASS_REWORDINGS:
+        text = text.replace(old, new)
+    sides = _CLASS_SIDES.split(text)
+    members = [_class_member(side if re.search(r"\bspells?\b", side) else f"{side} spells") for side in sides]
+    if any(member is None for member in members):
+        return None
+    if len(members) > 1:
+        if any(set(member) != {"spell_filter"} for member in members):
+            return None
+        filters = [member["spell_filter"] for member in members]
+        keys: dict[str, Any] = {"spell_filter": _merge_alternatives(filters)}
+    else:
+        keys = dict(members[0])
+    spell_filter = keys.pop("spell_filter", {})
+    cast_from = tuple(keys.pop("spell_cast_from", ()))
+    not_from_hand, not_owned = keys.pop("spell_not_cast_from_hand", False), keys.pop("spell_not_owned", False)
+    if keys or _STACK_ONLY_KEYS & set(spell_filter):
+        return None  # an ordinal, target or {X} key only a SPELL_CAST event can answer
+    return SpellClass(caster, spell_filter, cast_from, not_from_hand, not_owned, ordinal, your_turns)
+
+
+#: A filter of one word in one dimension, and the list key that ORs several of them.
+_ALTERNATIVE_KEYS = {"subtype": "subtype_any", "color": "color_any", "card_type": "card_type_any"}
+
+
+def _merge_alternatives(filters: list[dict[str, Any]]) -> dict[str, Any]:
+    """The union of several filters: the flat "any" key of one shared dimension, else ``any_of``."""
+    for key, merged in _ALTERNATIVE_KEYS.items():
+        if all(set(filt) == {key} for filt in filters):
+            return {merged: [filt[key] for filt in filters]}
+    return {"any_of": filters}

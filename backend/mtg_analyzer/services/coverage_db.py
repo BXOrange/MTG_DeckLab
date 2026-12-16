@@ -30,6 +30,8 @@ nothing in `parser/oracle` imports it (the front-end security boundary holds).
 
 from __future__ import annotations
 
+import dataclasses
+import functools
 import hashlib
 import json
 import sqlite3
@@ -77,6 +79,16 @@ def evidence_rank(level: str) -> int:
     return EVIDENCE_LEVELS.index(level)
 
 
+#: Generation of the engine the evidence was recorded against (ENG-78). `evidence_hash` sees a change of a card's own
+#: specs, not a change of the shared engine code that runs them. Raise this when an engine change may alter how already
+#: played cards behave broadly (stack, layers, combat, choice plumbing), or to force a periodic full smoke run; every
+#: `card_evidence` row then expires at once.
+EVIDENCE_EPOCH = 1
+#: `AbilitySpec` / `EffectSpec` fields that do not reach the bound behaviour: the printed wording and the provenance
+#: stamp, which embeds PARSER_VERSION.
+_NON_BEHAVIOUR_FIELDS = frozenset({"raw_text", "parser"})
+
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS card_coverage (
     name           TEXT PRIMARY KEY COLLATE NOCASE,
@@ -93,7 +105,7 @@ CREATE INDEX IF NOT EXISTS idx_card_coverage_covered ON card_coverage (covered);
 
 -- Behaviour evidence per covered card (ENG-74). Additive and separate from card_coverage, whose INSERT OR REPLACE
 -- upsert would reset these columns. A row counts only while its content_hash equals the card's current
--- `content_hash`, which embeds PARSER_VERSION: a parser bump or a text change invalidates it like a coverage row.
+-- `evidence_hash` (ENG-78): what the engine binds for the card, not PARSER_VERSION.
 CREATE TABLE IF NOT EXISTS card_evidence (
     name         TEXT PRIMARY KEY COLLATE NOCASE,
     content_hash TEXT NOT NULL,
@@ -149,6 +161,60 @@ def content_hash(card: object, parser_version: str = PARSER_VERSION) -> str:
     authored += "1" if back is not None and is_registered(back.name) else "0"
     key = (parser_version, authored) + tuple(str(part) for part in _parse_cache_key(card))
     return hashlib.sha1("␟".join(key).encode("utf-8")).hexdigest()
+
+
+def _canonical(value: object) -> object:
+    """``value`` as JSON-ready data with a stable order: dataclasses by field (minus `_NON_BEHAVIOUR_FIELDS`), sets
+    sorted, and any other object by its type name, never by a ``repr`` that could hold a memory address."""
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {f.name: _canonical(getattr(value, f.name)) for f in dataclasses.fields(value)
+                if f.name not in _NON_BEHAVIOUR_FIELDS}
+    if isinstance(value, dict):
+        return {str(k): _canonical(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_canonical(v) for v in value]
+    if isinstance(value, (set, frozenset)):
+        return sorted(json.dumps(_canonical(v), sort_keys=True) for v in value)
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return f"{type(value).__module__}.{type(value).__qualname__}"
+
+
+@functools.lru_cache(maxsize=None)
+def _catalogue_source(name: str) -> str:
+    """Digest of the hand-authored module(s) behind a registered card name: the card file and its ``*_runtime``
+    siblings. An authored card's behaviour may live in runtime code its specs only name."""
+    from ..game.card_registry.core import authored_source_files  # function-scoped: import cycle
+
+    digest = hashlib.sha1()
+    for path in authored_source_files(name):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def evidence_hash(card: object) -> str:
+    """Key of a behaviour-evidence row (ENG-78): what the engine binds for ``card``.
+
+    `content_hash` embeds PARSER_VERSION, so one parser bump expired the evidence of every card although almost none
+    changed. This key covers the printed characteristics the engine reads, the canonical specs of each face it binds,
+    the source of the card's hand-authored module if it has one, and `EVIDENCE_EPOCH`. A parser change that leaves a
+    card's specs alone keeps its evidence; a change of its specs, text-derived data or authored code expires it."""
+    from ..game.card_registry import specs_for  # function-scoped: import cycle
+    from ..parser.oracle.gate import castable_back_half
+
+    faces = []
+    for face in (card, castable_back_half(card)):
+        if face is None:
+            continue
+        name = getattr(face, "name", "") or ""
+        faces.append([
+            name, getattr(face, "type_line", "") or "", getattr(face, "mana_cost_string", "") or "",
+            getattr(face, "layout", "") or "", sorted(getattr(face, "keywords", None) or ()),
+            [str(getattr(face, key, None)) for key in ("power", "toughness", "loyalty", "defense")],
+            [_canonical(spec) for spec in specs_for(face)], _catalogue_source(name),
+        ])
+    payload = json.dumps([EVIDENCE_EPOCH, faces], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha1(payload.encode("utf-8")).hexdigest()
 
 
 class CoverageRow:
@@ -305,7 +371,7 @@ class CoverageDatabase:
     # -- behaviour evidence (ENG-74) --------------------------------------
 
     def set_evidence(self, name: str, chash: str, level: str, detail: str = "") -> None:
-        """Record ``level`` for ``name`` as of content hash ``chash`` (replacing its row)."""
+        """Record ``level`` for ``name`` as of `evidence_hash` ``chash`` (replacing its row)."""
         evidence_rank(level)  # closed vocabulary: raises on an unknown level
         with self._lock:
             self._connection.execute(
@@ -390,7 +456,7 @@ def read_evidence_levels(db_path: Union[str, Path] = DEFAULT_COVERAGE_DB_PATH) -
     Opens the file with SQLite's ``mode=ro`` URI, so it never creates the ledger, its parent directory or a table
     (`CoverageDatabase.__init__` does all three). Returns ``None`` when the file or the table is missing or
     unreadable: callers show "unknown", not zero. The caller compares each hash with the card's current
-    `content_hash` (ENG-74: a stale row is no evidence).
+    `evidence_hash` (a stale row is no evidence).
     """
     path = Path(db_path)
     if not path.is_file():

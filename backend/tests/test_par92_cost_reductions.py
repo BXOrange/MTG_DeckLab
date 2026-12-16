@@ -18,7 +18,7 @@ def test_second_spell_reduction_is_active_only_after_one_cast():
     assert result.modeled
     static = next(spec for spec in result.specs if spec.ability_kind == "static")
     assert static.effects[0].params == {
-        "affects": "your_spells", "generic": 2,
+        "generic": 2, "increase": False,
         "active_if": {"kind": "spells_cast_this_turn", "min": 1, "max": 1},
     }
 

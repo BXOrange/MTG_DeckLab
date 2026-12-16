@@ -19,7 +19,7 @@ def _nogi_draco_zealot() -> list[AbilitySpec]:
         "zone": "battlefield", "of": "you", "filter": {"subtype": "dragon"},
     }}
     return [
-        AbilitySpec("static", [EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_subtype": "dragon"})]),
+        AbilitySpec("static", [EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_filter": {"subtype": "dragon"}})]),
         AbilitySpec(
             "triggered",
             [EffectSpec("grant_until", {

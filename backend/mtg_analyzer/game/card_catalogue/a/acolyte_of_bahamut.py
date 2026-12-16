@@ -10,14 +10,8 @@ def _acolyte_of_bahamut() -> list[AbilitySpec]:
 
     — PAR-32 / MEC-60. Hand-authored: the quoted body is a cost-reduction
     static (already MEC-55-grantable via `grant_static_ability`'s
-    ``static_specs``) whose ``active_if`` needs a "haven't cast one of
-    these yet this turn" gate no existing `static_conditions` kind
-    expressed. New `first_subtype_spell_this_turn` condition
-    (`GameState.creature_type_spells_cast_this_turn`, populated in
-    `RulesEngine._track_spell_cast` off each cast object's live subtypes)
-    combines with the pre-existing `cost_reduction` machinery's
-    ``spell_subtype``/``active_if`` params — no change needed to
-    `continuous.cost_reduction_for` itself, which already read both.
+    ``static_specs``) over one class of spells, limited to the first of that
+    class each turn (``first_each_turn``, `game/spell_class.py`).
     """
     return [
         AbilitySpec(
@@ -29,11 +23,8 @@ def _acolyte_of_bahamut() -> list[AbilitySpec]:
                         {"type": "cost_reduction", "params": {
                             "affects": "your_spells",
                             "generic": 2,
-                            "spell_subtype": "Dragon",
-                            "active_if": {
-                                "kind": "first_subtype_spell_this_turn",
-                                "subtype": "Dragon",
-                            },
+                            "spell_filter": {"subtype": "dragon"},
+                            "first_each_turn": True,
                         }},
                     ],
                 }),

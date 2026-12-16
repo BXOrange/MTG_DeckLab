@@ -1924,13 +1924,10 @@ class ReduceSpellCostsThisTurnEffect(GameEffect):
     tax (Academy Loremaster); both expire at cleanup and outlive their source."""
 
     def __init__(self, source: Optional["GameObject"] = None, amount: Any = 0,
-                 spell_type: Any = None, spell_colors: Optional[list[str]] = None,
-                 face_down: bool = False, next_only: bool = False, increase: bool = False) -> None:
+                 spell_filter: Optional[dict[str, Any]] = None, next_only: bool = False, increase: bool = False) -> None:
         super().__init__(source)
         self.amount = amount if isinstance(amount, int) and not isinstance(amount, bool) else 0
-        self.spell_type = spell_type
-        self.spell_colors = [str(c).upper() for c in (spell_colors or [])]
-        self.face_down = bool(face_down)
+        self.spell_filter = dict(spell_filter or {})
         self.next_only = bool(next_only)
         self.increase = bool(increase)
 
@@ -1944,12 +1941,8 @@ class ReduceSpellCostsThisTurnEffect(GameEffect):
         }
         if self.increase:
             entry["increase"] = True
-        if self.spell_type:
-            entry["spell_type"] = self.spell_type
-        if self.spell_colors:
-            entry["spell_colors"] = self.spell_colors
-        if self.face_down:
-            entry["face_down"] = True
+        if self.spell_filter:
+            entry["spell_filter"] = self.spell_filter
         context.state.turn_cost_reductions.append(entry)
 
 

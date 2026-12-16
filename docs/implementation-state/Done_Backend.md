@@ -8167,7 +8167,7 @@ Not ticketed (PLAY-ALL Step 1). The plan called it "cycles through `register_fam
 - **What:** the 127 EDHREC top-2,000 cards open at v1175 (3 in the top 500, 18 more in the top 1,000) were worked
   in nine milestones (M1–M9, PARSER_VERSION 1181–1187). 102 are now MODELED or hand-AUTHORED. The other 25 went
   to the [singletons.md](singletons.md) queue table at close, by the owner's decision of 2026-12-08; ten of them
-  are also carried by an open ticket. The top 1,000 has no open card left, and the top 500 has only Akroma's Will (PAR-337).
+  are also carried by an open ticket. The top 1,000 has no open card left, and the top 500 has only Akroma's Will (now PAR-343).
 - **Shared parser axes:**
   - **v1181:** spell-cost discounts by colour pair, colour plus type, and "historic" (RULE 700.6); `cost_reduction`'s
     `spell_color` ORs over a list. "You don't lose unspent <colour> mana" emits `retain_mana` (RULE 500.4, 106.4).
@@ -8259,6 +8259,60 @@ Not ticketed (PLAY-ALL Step 1). The plan called it "cycles through `register_fam
   - `test_par336_spell_cost_filters.py`, `test_par336_stack_copy_counter_grants.py` and `test_par336_cast_exiled_chosen_reanimate.py`.
   - `test_par336_singletons_m4.py` and `test_par336_singletons_m5.py`.
   - `test_par336_m6.py`, `test_par336_m7.py`, `test_par336_m8.py` and `test_par336_m9.py`.
+
+### A class of spells is one filter (ENG-76, PARSER_VERSION 1193)
+
+"Creature spells you cast", "the first artifact spell each turn", "spells with mana value 5 or greater" were read by
+twelve static rows, each with its own `spell_*` keys, and judged in several places of the engine.
+- **One reader:** `parser/oracle/catalogue/spell_phrase.py` (`parse_spell_class`) turns the printed class into one
+  `spell_filter` (the object-filter vocabulary of `combat.matches_object_filter`) plus the facts about the cast:
+  `spell_cast_from`, `not_from_hand`, `spell_not_owned`, `first_each_turn`. A word it cannot read fails closed.
+- **One judge:** `game/spell_class.py`. Cost changes, "can't be countered" (`GrantCantBeCounteredEffect`) and the
+  turn-scoped discounts all ask it.
+- **Retired params:** `from_graveyard_or_exile`, `spell_color`, `spell_colors`, `spell_is_commander`,
+  `spell_legendary`, `spell_max_mana_value`, `spell_min_mana_value`, `spell_min_power`, `spell_subtype`,
+  `spell_subtype_from_source`, `spell_type` (still a condition key). New: `spell_not_owned`. Retired condition kinds:
+  `first_subtype_spell_this_turn`, `first_legendary_creature_spell_this_turn`. About 38 authored cards moved to the filter.
+- **Engine fixes found on the way:**
+  - A discount is judged on the face being cast (`casting_mixin._spell_as`), so second faces and face-down casts are
+    priced correctly when offered (Kadena, Dream Chisel).
+  - "Not from your hand" also covers the library and the command zone (`NON_HAND_CAST_ZONES`).
+- **Measured:** static rows 200 → 188, param keys 783 → 780. Full-pool spec diff together with the PAR-339 batch below: 78 cards gained,
+  none lost, 159 changed specs, each compared old against new.
+- **Tests:** `tests/test_eng76_spell_class.py`.
+
+### Cost gates of a spell's own discount (PAR-339, first batch, PARSER_VERSION 1193)
+
+- "This spell costs {N} less to cast if <condition>" is one row (`static_self_cost_gated`) for generic and coloured
+  amounts, with the gate before or after the discount; the condition goes through the shared `static_condition` table.
+- New condition wordings: a group controlled by an opponent, "an opponent has N or more ... than you"
+  (`opponent_has_more` with `margin`), and conditions joined by "and".
+- More "for each" counts of a self discount. The open rest is in the PAR-339 block of `workingOn.md`.
+
+### The growth gate sees every grammar table (ENG-77)
+
+The ENG-73 gate counted effect handlers only; static rows had grown from 193 to 200 unseen.
+- `scripts/model_counts.py` and `tests/test_eng73_growth_gate.py` now also count static rows and whole-line rows.
+- A count that rises between two version-history entries needs a `Growth:` line that brings at least 3 cards per added
+  unit (`MIN_CARDS_PER_GROWTH_UNIT`). Below that, the card is hand-authored.
+
+### Evidence survives a parser bump (ENG-78)
+
+`card_evidence` rows were keyed by `content_hash`, which embeds PARSER_VERSION, so every bump expired the evidence of
+all cards.
+- The key is now `coverage_db.evidence_hash`: the printed characteristics, the specs of each bound face and the source
+  of the card's authored module.
+- `EVIDENCE_EPOCH` expires everything at once; raise it after a broad engine change, or to force the periodic full smoke run.
+- The change itself expires all rows once, so the ledger needs one full `smoke_modeled.py --write` run.
+
+### One closing ticket per open card (re-cut of 2026-12-16)
+
+The family tickets overlapped, and cards below EDHREC rank 5,000 belonged to no ticket. The goal is now 100 % of the
+Commander-legal pool.
+- PAR-301 – 309, 327 – 329, 331 – 334, 337 and 338 were replaced by PAR-339 – 353.
+- `PACKAGE_OWNERS` in the find-fragments skill (`fragment_axes.py`) gives every scan package one ticket, and the
+  highest-numbered ticket a card needs closes it. `tests/test_par_package_owners.py` fails when a package has no open ticket.
+- The 1,019 unrouted package-residue rows left `singletons.md`; the scan names each card's ticket.
 
 ### Coverage history before PAR-335
 

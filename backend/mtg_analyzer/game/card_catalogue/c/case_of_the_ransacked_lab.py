@@ -22,7 +22,7 @@ def _case_of_the_ransacked_lab() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_type": ["instant", "sorcery"]})],
+            [EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_filter": {"card_type_any": ["instant", "sorcery"]}})],
         ),
         AbilitySpec(
             "triggered",

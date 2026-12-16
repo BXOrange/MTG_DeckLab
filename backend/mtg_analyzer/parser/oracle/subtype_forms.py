@@ -114,7 +114,7 @@ SUBTYPE_PARAM_KEYS: frozenset[str] = frozenset({
     "subtype_any", "without_subtype", "add_subtypes", "source_has_subtype",
     # ENG-70: the remaining keys the inventory found carrying only subtype words (a generic-named key such as
     # `qualifier`, `other_than` or a free phrase such as `reveal_from_hand` is left out: it is not subtype-only).
-    "set_creature_types", "set_subtypes", "set_land_types", "subtypes_any", "spell_subtype", "spell_subtype_any",
+    "set_creature_types", "set_subtypes", "set_land_types", "subtypes_any",
     "excluded_subtypes", "controls_none_of_type", "behold", "behold_exile", "cycling_type",
     "previous_target_has_subtype", "only_token", "from_token",
 })

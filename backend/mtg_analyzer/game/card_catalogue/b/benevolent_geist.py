@@ -13,7 +13,7 @@ def _benevolent_geist() -> list[AbilitySpec]:
     """
     return [
         AbilitySpec("keyword", keyword={"name": "flying"}),
-        AbilitySpec("static", [EffectSpec("grant_cant_be_countered", {"scope": "noncreature_spells_you_control"})]),
+        AbilitySpec("static", [EffectSpec("grant_cant_be_countered", {"spell_filter": {"without_card_type": "creature"}})]),
         AbilitySpec("static", [EffectSpec("graveyard_redirect", {"scope": "self"})]),
     ]
 

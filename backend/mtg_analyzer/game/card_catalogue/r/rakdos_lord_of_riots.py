@@ -18,7 +18,7 @@ def _rakdos_lord_of_riots() -> list[AbilitySpec]:
         AbilitySpec(
             "static",
             [EffectSpec("cost_reduction", {
-                "affects": "your_spells", "generic": 1, "spell_type": "creature", "per": "opponents_life_lost_this_turn",
+                "affects": "your_spells", "generic": 1, "spell_filter": {"card_type": "creature"}, "per": "opponents_life_lost_this_turn",
             })],
         ),
     ]

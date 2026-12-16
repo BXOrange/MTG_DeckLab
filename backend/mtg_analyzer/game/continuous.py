@@ -76,7 +76,7 @@ import copy
 import re
 from typing import TYPE_CHECKING, Any, Optional, Union
 
-from . import durations, static_conditions, variants
+from . import durations, spell_class, static_conditions, variants
 from .costs import parse_activation_cost
 from .granted_equip import grant_crew_abilities, grant_equip_abilities, locked_group_objects, record_locked_group
 from ..parser.oracle.catalogue.sacrifice_clause import (
@@ -4609,39 +4609,15 @@ def _spell_type_matches(obj: "GameObject", spell_type: Union[str, list]) -> bool
     return _has_card_type(obj, spell_type)
 
 
-def _spell_mana_value_in_bounds(params: dict[str, Any], obj: Optional["GameObject"]) -> bool:
-    """Whether ``obj``'s mana value satisfies a cost static's ``spell_min_mana_value`` / ``spell_max_mana_value``
-    (RULE 202.3). With no bound it always holds; with a bound and no spell (offer-time probe) it does not."""
-    low, high = params.get("spell_min_mana_value"), params.get("spell_max_mana_value")
-    if low is None and high is None:
-        return True
-    if obj is None:
-        return False
-    value = obj.mana_value
-    return (low is None or value >= int(low)) and (high is None or value <= int(high))
-
-
-def turn_cost_reduction_applies(entry: dict[str, Any], obj: Optional["GameObject"]) -> bool:
+def turn_cost_reduction_applies(entry: dict[str, Any], obj: Optional["GameObject"], state: "GameState") -> bool:
     """Whether a `GameState.turn_cost_reductions` entry discounts ``obj``.
 
     A filtered entry needs the spell itself; with ``obj=None`` (an offer-time
     probe) only an unfiltered one applies, like the static filters below.
     """
-    filtered = (
-        entry.get("spell_type") or entry.get("spell_colors") or entry.get("face_down") or entry.get("object_ids")
-    )
-    if obj is None:
-        return not filtered
-    if entry.get("object_ids") and obj.instance_id not in entry["object_ids"]:
+    if entry.get("object_ids") and (obj is None or obj.instance_id not in entry["object_ids"]):
         return False  # "spells you cast this way" — only the cards this grant named (Urianger Augurelt)
-    if entry.get("spell_type") and not _spell_type_matches(obj, entry["spell_type"]):
-        return False
-    colors = entry.get("spell_colors")
-    if colors and not set(colors) & set(obj.colors or set()):
-        return False  # "that are black and/or red": either colour is enough
-    if entry.get("face_down") and not getattr(obj, "face_down", False):
-        return False
-    return True
+    return spell_class.matches_filter(obj, entry.get("spell_filter"), state)
 
 
 def consume_next_spell_cost_reductions(
@@ -4651,7 +4627,7 @@ def consume_next_spell_cost_reductions(
     state.turn_cost_reductions = [
         entry for entry in getattr(state, "turn_cost_reductions", None) or []
         if not (entry.get("next_only") and entry.get("player_id") == player_id
-                and turn_cost_reduction_applies(entry, obj))
+                and turn_cost_reduction_applies(entry, obj, state))
     ]
 
 
@@ -4732,44 +4708,25 @@ def cost_reduction_for(
             chosen = getattr(ability.source, "chosen_card_name", None)
             if not chosen or obj is None or not name_matches(obj.card.name, chosen):
                 continue
-        spell_type = ability.params.get("spell_type")
+        # RULE 601.2f: the class of spells the static names -- the cast triggers' ``spell_filter``, the zone the spell is
+        # cast from, its owner and "the first ... each turn" (ENG-76).
+        if not spell_class.covers(ability.params, obj, state, player.id, ability.source):
+            continue
         if ability.params.get("spell_type_from_source_mode"):
             # Cloud Key's "spells you cast of the chosen type": the card type picked as it entered
             # (`ChooseNamedModeReplacement` -> `GameObject.chosen_mode`, read live like
             # `cast_prohibited`'s ``type_from_source_mode``). Nothing chosen yet discounts nothing.
-            spell_type = getattr(ability.source, "chosen_mode", None) or "none_chosen"
-        if spell_type and (obj is None or not _spell_type_matches(obj, spell_type)):
-            continue
-        # "Creature spells you cast with power 4 or greater cost {2} less to cast." (Goreclaw) — the
-        # spell's printed power (RULE 208: a spell off the battlefield has only its printed value).
-        spell_min_power = ability.params.get("spell_min_power")
-        if spell_min_power is not None:
-            printed = getattr(getattr(obj, "card", None), "power", None)
-            if not isinstance(printed, int) or printed < int(spell_min_power):
+            chosen_type = getattr(ability.source, "chosen_mode", None)
+            if not chosen_type or obj is None or not _spell_type_matches(obj, chosen_type):
                 continue
-        # "Spells you cast with mana value 5 or greater cost {1} less to cast." (Spectacle Mage, PAR-215) -- RULE 202.3:
-        # the spell's own mana value (X counted only on the stack, RULE 202.3e); an offer-time probe without a spell
-        # leaves the discount off so affordability is not overstated.
-        if not _spell_mana_value_in_bounds(ability.params, obj):
-            continue
         # "Spells you cast from anywhere other than your hand cost {N} less."
         # (Advanced Reconstruction level 3, PAR-60) — the spell's own
         # cast-origin flags; ``obj is None`` (offer-time probe) leaves the
         # discount available so affordability isn't understated.
-        # "Spells you cast from your graveyard cost {2} less to cast." (Emet-Selch): the card is still in the
-        # graveyard while its cost is computed (the offer-time probe included).
-        if ability.params.get("from_graveyard") and (
-            obj is None or getattr(getattr(obj, "zone", None), "value", None) != "graveyard"
-        ):
-            continue
-        # "Spells your opponents cast from graveyards or from exile cost {2} more to cast." (Aven Interrupter): the card is
-        # still in its origin zone while its cost is computed (RULE 601.2f), so the zone itself is the test.
-        if ability.params.get("from_graveyard_or_exile") and (
-            obj is None or getattr(getattr(obj, "zone", None), "value", None) not in ("graveyard", "exile")
-        ):
-            continue
         if ability.params.get("not_from_hand") and obj is not None and not (
-            getattr(obj, "cast_from_exile", False)
+            # The card is still in its origin zone while its cost is computed (RULE 601.2f), the command zone included.
+            getattr(getattr(obj, "zone", None), "value", None) in spell_class.NON_HAND_CAST_ZONES
+            or getattr(obj, "cast_from_exile", False)
             or getattr(obj, "cast_via_flashback", False)
             or getattr(obj, "cast_via_escape", False)
         ):
@@ -4795,53 +4752,18 @@ def cost_reduction_for(
         # targets matched `reduce_if_targets` instead of applying it once. At
         # the offer-time probe (``targets is None``) the count is unknown, so
         # it counts as one, like the other target-gated discounts above.
-        per_target = bool(ability.params.get("per_target")) and reduce_if_targets
-        # "Red spells you cast cost {1} less to cast." (the Medallion
-        # cycle) — a colour filter, orthogonal to `spell_type`'s card-type
-        # one; `GameObject.colors` reads the layer-5 derived colour, same
-        # as every other colour-scoped consumer in this file. ``"colorless"``
-        # (Eye of Ugin's "Colorless Eldrazi spells…") is the empty-set check
-        # instead of a membership one, mirroring `card_query`'s own
-        # ``color``-key special case.
-        spell_color = ability.params.get("spell_color")
-        if spell_color:
-            if obj is None:
+        per_target = bool(ability.params.get("per_target"))
+        if per_target and not reduce_if_targets:
+            # "... for each target" (Hinata, Dawn-Crowned): every distinct object or player the spell targets. Before
+            # the targets are chosen a discount is shown for one and a tax for none, like the gates above.
+            if targets is None:
+                matching_targets = 0 if ability.params.get("increase") else 1
+            else:
+                matching_targets = len({getattr(t, "instance_id", None) or getattr(t, "id", t) for t in targets})
+            if not matching_targets:
                 continue
-            # RULE 105.2c: the parser spells "colorless" as the symbol ``C`` (Herald of Kozilek, It That Heralds the
-            # End); a colorless spell has no colours, so ``C`` can never be a member of ``obj.colors``.
-            # RULE 105.1: a list ORs its colours ("that's red or green", Goblin Anarchomancer).
-            wanted_colors = spell_color if isinstance(spell_color, (list, tuple)) else [spell_color]
-            if not any(
-                (not obj.colors) if str(c).lower() in ("colorless", "c") else str(c).upper() in (obj.colors or set())
-                for c in wanted_colors
-            ):
-                continue
-        # "Colorless Eldrazi spells you cast cost {2} less to cast." (Eye of
-        # Ugin) — a creature-*subtype* filter, orthogonal to both of the
-        # above (`spell_type` only ever checks a main card type). Combines
-        # with ``spell_color="colorless"`` above via plain AND (both keys
-        # present, both must hold) rather than a new combined key, since
-        # every other cost-reduction filter here already composes the same
-        # way.
-        spell_subtype = ability.params.get("spell_subtype")
-        if ability.params.get("spell_subtype_from_source"):
-            # "Creature spells you cast of the chosen type cost {1} less to cast." (Herald's Horn) — the type
-            # picked as the source entered (`GameObject.chosen_type`); nothing chosen discounts nothing.
-            spell_subtype = getattr(ability.source, "chosen_type", None) or "none_chosen"
-        if spell_subtype:
-            # A list ORs its subtypes ("Angel spells and Human spells you cast…", Herald of War).
-            wanted = spell_subtype if isinstance(spell_subtype, (list, tuple)) else [spell_subtype]
-            if obj is None or not any(has_subtype(obj, str(w)) for w in wanted):
-                continue
-        # RULE 903.3 / 601.2f: "Commander spells you cast cost {1} less to cast." (Sagrada Familiar) -- only a
-        # spell that is a commander (`GameObject.is_commander`); the offer-time probe with no object discounts nothing.
-        if ability.params.get("spell_is_commander") and (obj is None or not obj.is_commander):
-            continue
         # "**Other** Sphinx spells you cast cost {1} less to cast." (The Ur-Sphinx) — never the ability's own source.
-        if ability.params.get("other_spells") and obj is not None and obj is ability.source:
-            continue
-        # "Legendary spells you cast cost {1} less to cast." (Kethis, the Hidden Hand) — RULE 205.4.
-        if ability.params.get("spell_legendary") and (obj is None or not getattr(obj.card, "is_legendary", False)):
+        if ability.params.get("other_spells") and obj is not None and obj.instance_id == ability.source.instance_id:
             continue
         # RULE 613.6's ordinary ability-source-relative gate ("During your
         # turn, spells your opponents cast cost {1} more…" — Tithe Taker) —
@@ -4867,20 +4789,23 @@ def cost_reduction_for(
         # coloured channel beside the generic one: each listed colour removes that many pips of exactly that colour
         # and leaves the generic part untouched (applied by `GameEngine._adjust_cost`, as for a spell's own
         # coloured discount). Increases never carry it.
-        colored = None if ability.params.get("increase") else ability.params.get("colored")
+        # "White spells you cast cost {W} more to cast." (Alabaster Leech) adds the symbols instead.
+        colored = ability.params.get("colored")
+        colored_key = "colored_increase" if ability.params.get("increase") else "colored"
         contributors.append(
             {
                 "source": _source_name(ability),
                 "amount": signed,
-                **({"colored": colored} if colored else {}),
+                **({colored_key: colored} if colored else {}),
                 "description": (
-                    "Spells cost " + "".join(f"{{{c}}}" * n for c, n in colored.items()) + " less"
+                    "Spells cost " + "".join(f"{{{c}}}" * n for c, n in colored.items())
+                    + (" more" if ability.params.get("increase") else " less")
                     if colored else f"Spells cost {{{abs(signed)}}} {'more' if signed < 0 else 'less'}"
                 ),
             }
         )
     for entry in getattr(state, "turn_cost_reductions", None) or []:
-        if entry.get("player_id") != player.id or not turn_cost_reduction_applies(entry, obj):
+        if entry.get("player_id") != player.id or not turn_cost_reduction_applies(entry, obj, state):
             continue
         amount = max(0, int(entry.get("amount", 0) or 0))
         signed = -amount if entry.get("increase") else amount
@@ -5722,7 +5647,8 @@ def self_cost_reduction_for(
                 "amount": signed,
                 **({"colored": colored} if colored else {}),
                 "description": (
-                    "Costs " + "".join(f"{{{c}}}" * n for c, n in colored.items()) + " less to cast"
+                    "Costs " + (f"{{{signed}}}" if signed else "") + "".join(f"{{{c}}}" * n for c, n in colored.items())
+                    + " less to cast"
                     if colored else f"Costs {{{abs(signed)}}} {'more' if signed < 0 else 'less'} to cast"
                 ),
             }
@@ -6262,39 +6188,11 @@ def uncast_creature_entry_exiled(state: "GameState", card: Any) -> bool:
     return False
 
 
-def max_spells_per_turn(state: "GameState") -> Optional[int]:
-    """The most restrictive "Each player can't cast more than N spells each
-    turn." cap in play (RULE 601-area — Eidolon of Rhetoric/Rule of Law/
-    Archon of Emeria), or ``None`` if no such static applies.
-
-    Global and player-agnostic by construction (all three seed cards say
-    "each player", not "each opponent"/"you") — every player is held to the
-    same, most-restrictive cap; `GameEngine.can_cast` compares it against
-    `GameState.spells_cast_this_turn`.
-    """
-    limits = [
-        ab.params.get("max_per_turn")
-        for ab in _battlefield_static_abilities(state)
-        if ab.layer == "cast_limit" and ab.params.get("max_per_turn") is not None
-        and not ab.params.get("noncreature")
-    ]
-    return min(limits) if limits else None
-
-
-def max_noncreature_spells_per_turn(state: "GameState") -> Optional[int]:
-    """`max_spells_per_turn`'s noncreature-only sibling — "Each player
-    can't cast more than N **noncreature** spells each turn." (Deafening
-    Silence) — checked by `GameEngine.can_cast` against `GameState.
-    noncreature_spells_cast_this_turn` only when the card being cast is
-    itself noncreature; a creature spell is never capped by this static.
-    """
-    limits = [
-        ab.params.get("max_per_turn")
-        for ab in _battlefield_static_abilities(state)
-        if ab.layer == "cast_limit" and ab.params.get("max_per_turn") is not None
-        and ab.params.get("noncreature")
-    ]
-    return min(limits) if limits else None
+def cast_limit_reached(state: "GameState", player: "Player", obj: "GameObject", card: Any) -> bool:
+    """RULE 601.3a: "Each player can't cast more than N [<class>] spells each turn." (Rule of Law, Deafening Silence) --
+    whether any `cast_limit` static stops ``player`` from casting ``obj`` with the face ``card`` right now."""
+    limits = [ab for ab in _battlefield_static_abilities(state) if ab.layer == "cast_limit"]
+    return bool(limits) and spell_class.cast_limit_reached(state, player.id, obj, card, limits)
 
 
 #: `cast_prohibition` / `land_play_prohibition` ``scope`` value meaning "only this static's own controller" (the printed
@@ -7609,8 +7507,7 @@ def pip_life_options_for(
     additional cost to cast green permanent spells, you may pay 2 life. Those spells cost {G} less to cast
     if you paid life this way. This effect reduces only the amount of green mana you pay." (Defiler of
     Vigor). Net effect: one ``{G}`` of a green permanent spell becomes ``{G/P}`` (see
-    `ManaCost.with_phyrexian_pips`). ``spell_type`` is a `_spell_type_matches` word/list and ``spell_color``
-    a WUBRG letter, both read off the spell being cast; with no spell (an offer-time probe) nothing
+    `ManaCost.with_phyrexian_pips`). ``spell_filter`` reads the spell being cast; with no spell (an offer-time probe) nothing
     applies. Read off the standing ``pip_life_option`` static, outside the layer engine."""
     if obj is None or cost_restricted(state, "pay_life"):
         return []
@@ -7620,11 +7517,7 @@ def pip_life_options_for(
             continue
         if getattr(ability.source, "controller_id", None) != player.id:
             continue
-        spell_color = ability.params.get("spell_color")
-        if spell_color and spell_color not in (obj.colors or ()):
-            continue
-        spell_type = ability.params.get("spell_type")
-        if spell_type and not _spell_type_matches(obj, spell_type):
+        if not spell_class.matches_filter(obj, ability.params.get("spell_filter"), state, ability.source):
             continue
         options.append((str(ability.params.get("color", "G")), int(ability.params.get("pips", 1))))
     return options
@@ -8088,7 +7981,7 @@ def _describe_ability(ability: StaticAbility) -> str:
     if ability.layer == "text":
         return "rewrites text: " + ", ".join(f"{k}→{v}" for k, v in (p.get("replace") or {}).items())
     if ability.layer == "cost":
-        prefix = f"{p['spell_type']} spells" if p.get("spell_type") else "spells"
+        prefix = "matching spells" if p.get("spell_filter") else "spells"
         return f"{prefix} cost {{{p.get('generic', 0)}}} {'more' if p.get('increase') else 'less'}"
     if ability.layer == "activation_prohibition":
         card_type = p.get("card_type") or (
@@ -8099,7 +7992,9 @@ def _describe_ability(ability: StaticAbility) -> str:
     if ability.layer == "combat_restriction":
         return _describe_combat_restriction(p)
     if ability.layer == "cast_limit":
-        return f"each player can't cast more than {p.get('max_per_turn', 1)} spell(s) each turn"
+        kind = "matching spell(s)" if p.get("spell_filter") else "spell(s)"
+        who = {"you": "its controller", "opponents": "each opponent"}.get(p.get("scope"), "each player")
+        return f"{who} can't cast more than {p.get('max_per_turn', 1)} {kind} each turn"
     if ability.layer == "draw_limit":
         return f"each player can't draw more than {p.get('max_per_turn', 1)} card(s) each turn"
     if ability.layer == "no_untap":

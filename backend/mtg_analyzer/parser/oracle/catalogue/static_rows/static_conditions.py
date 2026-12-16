@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Optional
 from ...spec import EffectSpec
-from ..count_phrase import NUMBER_WORD_PATTERN, number_value, parse_count_condition, parse_count_phrase
+from ..count_phrase import NUMBER_WORD_PATTERN, number_value, parse_amount_phrase, parse_count_condition, parse_count_phrase
 from ..subgrammars import CARD_TYPE_WORD_ALT, COLOR_LETTERS, DEVOTION, devotion_selector
 from ..characteristic_phrase import KEYWORD_WORDS, parse_object_phrase, parse_stat_relation
 from ..history_phrase import parse_history_condition
@@ -1010,6 +1010,26 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     # PAR-176 (Tectonic Edge): a per-opponent land count.
     (re.compile(r"an opponent controls (?P<n>\d+) or more lands", re.I),
      lambda m: {"kind": "opponent_controls_at_least", "min": int(m.group("n")), "filter": {"card_type": "land"}}),
+    # PAR-339: the cost gates of "this spell costs ..." (RULE 601.2f), each on an existing kind.
+    (re.compile(r"your life total is (?P<n>\d+) or less", re.I),
+     lambda m: {"kind": "life_at_most", "amount": int(m.group("n"))}),
+    (re.compile(r"an opponent has no cards in hand", re.I),
+     lambda m: {"kind": "opponent_count", "selector": "cards_in_your_hand", "max": 0}),
+    (re.compile(r"your opponents control (?P<n>\d+) or more (?P<what>.+)", re.I),
+     lambda m: _opponents_group_condition(m.group("what"), int(m.group("n")))),
+    (re.compile(r"creatures you control have total toughness (?P<n>\d+) or greater", re.I),
+     lambda m: {"kind": "control_count", "selector": parse_amount_phrase("the total toughness of creatures you control"),
+                "min": int(m.group("n"))}),
+    (re.compile(r"there are (?P<n>\d+) or more (?P<what>.+ cards) total in all graveyards", re.I),
+     lambda m: static_condition(f"there are {m.group('n')} or more {m.group('what')} in all graveyards")),
+    (re.compile(r"you have (?P<n>\d+) or more (?P<what>.+ cards) in your graveyard", re.I),
+     lambda m: static_condition(f"there are {m.group('n')} or more {m.group('what')} in your graveyard")),
+    (re.compile(r"a creature is attacking you", re.I),
+     lambda m: {"kind": "control_count", "selector": "creatures_attacking_you", "min": 1}),
+    (re.compile(r"you control (?P<a>an? [a-z-]+ creature) and (?P<b>an? [a-z-]+ creature)", re.I),
+     lambda m: _all_of([f"you control {m.group('a')}", f"you control {m.group('b')}"])),
+    (re.compile(r"an opponent controls at least (?P<n>\d+) more (?P<what>(?!lands)[a-z ]+) than you", re.I),
+     lambda m: _opponent_margin_condition(m.group("what"), int(m.group("n")))),
     # PAR-176 (Isolated Watchtower): `opponent_controls_more_lands` with the required margin.
     (re.compile(r"an opponent controls at least (?P<n>\d+) more lands than you", re.I),
      lambda m: {"kind": "opponent_controls_more_lands", "margin": int(m.group("n"))}),
@@ -1481,6 +1501,23 @@ def _opponent_control_condition(what: str) -> Optional[dict]:
     return None if selector is None else {
         "kind": "opponent_count", "selector": selector, "min": 1
     }
+
+
+def _opponents_group_condition(what: str, minimum: int) -> Optional[dict]:
+    """"Your opponents control N or more <objects>": all opponents' objects counted together (RULE 102.2)."""
+    selector = parse_amount_phrase(f"the number of {what.strip()} your opponents control")
+    return None if selector is None else {"kind": "control_count", "selector": selector, "min": minimum}
+
+
+def _opponent_margin_condition(what: str, margin: int) -> Optional[dict]:
+    """"An opponent controls at least N more <objects> than you": some one opponent's count beats yours by N."""
+    selector = parse_amount_phrase(f"the number of {what.strip()} you control")
+    return None if selector is None else {"kind": "opponent_has_more", "selector": selector, "margin": margin}
+
+
+def _all_of(phrases: list[str]) -> Optional[dict]:
+    conditions = [static_condition(phrase) for phrase in phrases]
+    return None if None in conditions else {"kind": "all", "conditions": conditions}
 
 
 def _any_player_control_condition(what: str) -> Optional[dict]:

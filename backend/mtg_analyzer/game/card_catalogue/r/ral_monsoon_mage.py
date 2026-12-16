@@ -27,7 +27,7 @@ def _ral_monsoon_mage() -> list[AbilitySpec]:
         AbilitySpec(
             "static",
             [EffectSpec("cost_reduction", {
-                "generic": 1, "increase": False, "spell_type": ["instant", "sorcery"],
+                "generic": 1, "increase": False, "spell_filter": {"card_type_any": ["instant", "sorcery"]},
             })],
         ),
         AbilitySpec(

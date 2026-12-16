@@ -22,7 +22,7 @@ def _emet_selch_of_the_third_seat() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 2, "from_graveyard": True})],
+            [EffectSpec("cost_reduction", {"generic": 2, "spell_cast_from": ["graveyard"]})],
         ),
         AbilitySpec(
             "triggered",

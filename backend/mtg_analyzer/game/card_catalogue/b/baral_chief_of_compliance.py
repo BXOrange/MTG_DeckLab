@@ -11,7 +11,7 @@ def _baral_chief_of_compliance() -> list[AbilitySpec]:
     card. If you do, discard a card.
 
     — PLAY-ALL Step 2 (yshtola). The discount is the parser's own claim
-    (`cost_reduction` over an instant/sorcery ``spell_type`` list). The trigger
+    (`cost_reduction` over an instant/sorcery ``spell_filter`` list). The trigger
     is the new `SPELL_COUNTERED` event (RULE 701.5a, fired by `RulesEngine.
     counter_spell`; ``player_id`` = the controller of the spell or ability that
     countered it, read off the counterspell's source) with the subject
@@ -23,7 +23,7 @@ def _baral_chief_of_compliance() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_type": ["instant", "sorcery"]})],
+            [EffectSpec("cost_reduction", {"generic": 1, "increase": False, "spell_filter": {"card_type_any": ["instant", "sorcery"]}})],
         ),
         AbilitySpec(
             "triggered",

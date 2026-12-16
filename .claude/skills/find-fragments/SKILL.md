@@ -116,9 +116,10 @@ The priority directive at the top of `BACKLOG.md` overrides any ranking while it
   card belongs, not when it is worked. A package's `nur` count over the whole pool
   is dominated by cards nobody plays: since v912 the median EDHREC rank of
   unlocked cards was about 16,000.
-- A closed ticket's residue goes back to a family ticket. Only a verified
-  single-card shape (`singleton-sweeper`) enters `singletons.md`; a package
-  leftover does not.
+- Every package has one open ticket (`PACKAGE_OWNERS` in `fragment_axes.py`, checked by
+  `backend/tests/test_par_package_owners.py`). The "Tickets" table of `…-achsen.md` gives each card its one
+  closing ticket. A ticket hand-authors its last shapes; only a verified single-card shape
+  (`singleton-sweeper`) enters `singletons.md`.
 
 - A MODELED verdict is not runtime proof: execute newly unlocked cards
   (`engine_bench.py`); wrong-but-MODELED keeps turning up.

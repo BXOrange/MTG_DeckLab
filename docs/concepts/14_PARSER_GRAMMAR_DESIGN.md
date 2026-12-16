@@ -12,18 +12,16 @@ a canonical frame — so the programme continues rather than being abandoned
 here. See `Done_Backend.md` "Instruction-Set Architecture (ISA) &
 Composition" for what landed and what the classification found.
 
-> **Re-evaluated 2026-12-07 (PARSER_VERSION 1164): S0b is only half built.**
-> ENG-34 delivered the checkpoint and the target-side decomposition table
-> (`targeting.TARGET_FRAMES`, 101 of 125 hand-named kinds), not S0b's exit.
-> Effect parameters never received frames: `isa.ROLES` declares six roles and no
-> param key is mapped to one. MODELED specs carry 788 distinct param keys (210
-> used by a single card), about 112 of which spell agent or patient. Categorical
-> values are unchecked, so about 35 MODELED cards filter on subtypes that do
-> not exist (BUG-92). `TargetSpec.kind` is still the interface (1,572 kinds,
-> 1,447 of them generated graveyard unions). Against §6's standing gate,
-> registered effect types grew from 457 to 807 and handler rows from 783
-> (2026-10-27) to 1,081. The remaining work is ENG-70 – ENG-74, and §9 holds
-> the rules that keep the drift from recurring.
+> **S0b is built (ENG-70 – ENG-75, closed 2026-12-07 – 2026-12-09).** Values are checked against
+> closed vocabularies (ENG-70), every effect type has a declared parameter frame
+> (`parser/oracle/frames.py`, ENG-71), targets are structured frames instead of
+> kind strings (ENG-72), effect types are instructions or declared aliases and
+> their growth is gated (ENG-73, ENG-75), and claims carry behaviour evidence
+> (ENG-74). ENG-76 – ENG-78 (2026-12-16) closed what the re-assessment found on
+> top: statics that name a class of spells share the cast triggers' filter, the
+> gate also counts static and line rows, and evidence survives a parser bump.
+> §9 holds the standing rules.
+
 **Follows:** [13_ORACLE_PARSER_GRAMMAR_REVIEW.md](13_ORACLE_PARSER_GRAMMAR_REVIEW.md)
 (the evidence) and [09_ORACLE_EFFECT_PARSER.md](09_ORACLE_EFFECT_PARSER.md)
 (the current design).
@@ -497,8 +495,7 @@ the same ground truth it has to read anyway.
 Binding for parser, engine and catalogue work since 2026-12-07. The project skills
 (`extend-parser`, `game-engine`, `hand-author-card`, `find-fragments`,
 `singleton-sweeper`, `ticket-management`) and the ticket agents link here instead of
-restating the rules. Where a rule names a mechanism that an open ticket still has to
-build, check it by hand until that ticket lands; afterwards the ticket enforces it.
+restating the rules. The tests and checks named in each rule enforce it.
 
 1. **Operation first (axis 1).** A new registered effect type needs an `isa.py`
    classification as an instruction or as an alias of a named instruction. It also needs
@@ -506,31 +503,31 @@ build, check it by hand until that ticket lands; afterwards the ticket enforces 
    (`seq`, `if_else`, `optional`, `for_each`, `bind`) can express it.
    Card-specific runtime behaviour is a `game/card_catalogue/` module that composes
    existing types, never a new module under `game/effects/`. Fusions stay retired.
-   ENG-73 enforces this.
+   `tests/test_eng73_growth_gate.py` enforces this.
 2. **Frames (axis 2).** Every effect param key belongs to its type's declared frame:
    either an `isa.ROLES` role or a declared modifier class (filter, condition,
    selector, rider, presentation), each with a value domain. Before adding a key,
    search the existing keys for one with the same meaning; the agent/patient group
    alone already has about 112 spellings. A key the effect does not read is a bug,
-   not a harmless extra. ENG-71 enforces this in `validate()`; until then, check by
-   hand and do not let the key count grow.
+   not a harmless extra. `validate()` enforces this through the generated frames;
+   regenerate them with `scripts/build_param_frames.py`.
 3. **Closed vocabularies.** Subtypes, card types, supertypes, colors, keywords,
    counter kinds, zones and player scopes come from the shared CR vocabularies.
    Inflected forms resolve through the vocabulary, never by suffix stripping
    ("mice" → Mouse, "allies" → Ally). A value outside the vocabulary fails closed
    (UNMODELED). A word that is not a subtype ("both", "you", "it", "outlaw",
-   "blocking") marks a grammar slot, not a filter value. BUG-92 enforces this for
-   subtypes; ENG-70 extends it to every category.
+   "blocking") marks a grammar slot, not a filter value. `parser/oracle/vocabulary.py` enforces it.
 4. **Targets as structure.** A new target is expressed as a frame: object class or
-   card types, zone, controller or owner scope, qualifiers. Until ENG-72 lands, a new
-   `TargetSpec.kind` string needs a `target_frames.KIND_FRAMES` row; afterwards no new kind
-   strings are added.
+   card types, zone, controller or owner scope, qualifiers. No new `TargetSpec.kind`
+   strings are added. The same holds for a class of spells: it is one `spell_filter`
+   read by `spell_phrase` and judged by `game/spell_class.py`, never a key per quality.
 5. **Rows.** Widen a shared axis before adding a handler row (the `extend-parser`
    handler recipe, "Decompose into atomic grammar units"). Every
-   `PARSER_VERSION_HISTORY.md` entry records handler rows, registered effect types
-   and distinct param keys before and after; any growth needs a one-line reason.
-   ENG-73 enforces it: an entry after v1176 ends with the `Model counts:` suffix printed by
-   `backend/scripts/model_counts.py [--keys]`, and `tests/test_eng73_growth_gate.py` holds rows, types and keys
+   `PARSER_VERSION_HISTORY.md` entry records handler rows, static rows, line rows,
+   registered effect types and distinct param keys. Growth of a measure by N needs a
+   line `Growth: <measure> +N for M cards (<reason>).` with M at least 3 N, or
+   shrinkage elsewhere in the same entry. An entry ends with the `Model counts:` suffix printed by
+   `backend/scripts/model_counts.py [--keys]`, and `tests/test_eng73_growth_gate.py` holds all five
    under recorded ceilings (edit a ceiling in the same change as a justified rise), rejects an unclassified type or an
    alias without a frame, and pins the one-card specials still registered under `game/effects/` in a shrinking list.
    Coverage bought with one-card rows makes the ratio worse (§6).
@@ -540,17 +537,23 @@ build, check it by hand until that ticket lands; afterwards the ticket enforces 
    anything is a bug, not coverage: `parser/oracle/satisfiability.py` judges every
    filter dict and target frame (a word set no object can hold together fails closed through
    `AbilitySpec.vocabulary_violations`), and `parser/oracle/type_key_words.py` narrows a key's
-   words to the ones the consumer of that effect type (or parent param) reads. ENG-74 adds
-   evidence levels to the ledger.
+   words to the ones the consumer of that effect type (or parent param) reads. The
+   ledger records evidence levels per card, keyed to the card's own specs
+   (`coverage_db.evidence_hash`), so a parser bump keeps the evidence of unchanged cards.
+   Run `scripts/smoke_modeled.py` over the changed cards before closing a ticket and
+   over the full pool at least once per ten parser versions.
 7. **Priority.** Parser and authoring work is ordered by popularity-weighted
-   whole-card unlocks (EDHREC rank from `RawCardStore`, offline; PAR-335 builds the
-   tooling). Until PAR-335 sets the threshold, cards in the EDHREC top 5,000 come
-   first. The full-pool completeness assignment says where a card belongs, not when
-   it is worked. Residue of a closed ticket returns to a family ticket; only verified
-   single-card shapes enter `singletons.md`.
+   whole-card unlocks (EDHREC rank from `RawCardStore`, offline). Popularity orders
+   the work; it does not end it: the goal is every Commander-legal card, so a family
+   ticket closes at zero open Commander-legal cards and hand-authors its own leftovers.
+   Every scan package has one open owner ticket (`PACKAGE_OWNERS`, `BACKLOG.md`).
+   Only verified single-card shapes enter `singletons.md`.
 8. **Measure the model, not only coverage.** After every closed parser or engine
    ticket, re-run `scripts/isa_report.py --registry` and compare against the
    baseline below. A rising count needs the reasons from rules 1, 2 and 5.
+
+Gate counts at PARSER_VERSION 1193 (2026-12-16, `scripts/model_counts.py --keys`): handler rows 1,081, static rows
+188, line rows 81, effect types 808, param keys 780. Their ceilings are in `tests/test_eng73_growth_gate.py`.
 
 Baseline at PARSER_VERSION 1164 (2026-12-07):
 

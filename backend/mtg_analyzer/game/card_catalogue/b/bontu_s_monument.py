@@ -22,11 +22,8 @@ def _bontus_monument() -> list[AbilitySpec]:
     gain 1 life.
 
     — MEC-43 round 4B. The cast trigger already parses on its own —
-    reproduced verbatim. The cost reduction is `cost_reduction`'s existing
-    `spell_type`/`spell_color` combination — Ruby Medallion's own
-    `spell_color` filter plus the ordinary `spell_type="creature"` one,
-    which already compose via plain AND in `continuous.cost_reduction_for`
-    but had never been exercised together by a real card before this one.
+    reproduced verbatim. The cost reduction is `cost_reduction` with a
+    colour and a card type in one ``spell_filter``.
     """
     return [
         AbilitySpec(
@@ -43,7 +40,7 @@ def _bontus_monument() -> list[AbilitySpec]:
         ),
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 1, "spell_type": "creature", "spell_color": "B"})],
+            [EffectSpec("cost_reduction", {"generic": 1, "spell_filter": {"color": "B", "card_type": "creature"}})],
         ),
     ]
 

@@ -1,7 +1,7 @@
 # Oracle parser: long-tail strategy
 
-Goal: maximize correctly executable supported cards. Standing backlog entry:
-PAR-12. Parser recognition alone is not proof of gameplay support.
+Goal: every Commander-legal card executable, except the permanent exclusions. Open work: the PAR
+tickets of [BACKLOG.md](BACKLOG.md), one closing ticket per open card. Parser recognition alone is not proof of gameplay support.
 
 ## Sources of truth
 
@@ -14,21 +14,18 @@ PAR-12. Parser recognition alone is not proof of gameplay support.
 
 ## Where coverage stands
 
-Measured on 2026-12-08 at PARSER_VERSION 1187 (`coverage_report.py --no-db`, PAR-336 close; counts include
-hand-authored cards and exclude sticker sheets from the denominator):
+Measured on 2026-12-16 at PARSER_VERSION 1193 (`coverage_report.py --no-db`; counts include hand-authored cards and
+exclude sticker sheets from the denominator):
 
-- Cache coverage **27,854 / 35,444 (78.6%)**, 1,346 permanently unsupported. Commander-legal coverage
-  (`coverage_report.py --commander-legal-only --no-db`) **27,296 / 32,595 (83.7%)**.
-- By EDHREC rank (the same command; covered / open, share covered): top 500 494 / 1 (99.8%), top 1,000 497 / 0
-  (100.0%), top 2,000 973 / 24 (97.6%), top 5,000 2,502 / 498 (83.4%), rest 22,823 / 4,742 (82.8%), unranked
-  565 / 1,028 (35.5%). The 25 open top-2,000 cards are rows of the [singletons.md](singletons.md) queue table.
-  Popularity is the ranking basis ([BACKLOG.md](BACKLOG.md) completeness rule); weights live in
-  `backend/scripts/popularity.py`.
-- Full-cache axis scan (`find_fragments.py --all-cards --axes`, same version): **6,293 open cards / 10,158 open
-  sentences** of 35,493, every open card assigned to a package. Sentence classes: 8,722 CORE (no single-axis
-  repair), 827 MOD, 296 HEAD, 186 REF, 127 BIND. The family tickets in [BACKLOG.md](BACKLOG.md) carry the packages
-  (their counts are from the v1175 scan). Parked packages: Un-Sets, the Horde challenge deck and non-Commander
-  special cards ([DEFERRED.md](DEFERRED.md)).
+- Commander-legal coverage (`coverage_report.py --commander-legal-only --no-db`) **27,420 / 32,595 (84.1%)**, 168
+  permanently unsupported, **5,055 open**. Whole cache **27,980 / 35,444 (78.9%)**, 1,346 permanently unsupported.
+- Commander-legal by EDHREC rank (covered / open, share covered): top 500 494 / 1 (99.8%), top 1,000 497 / 0 (100.0%),
+  top 2,000 980 / 17 (98.3%), top 5,000 2,533 / 467 (84.4%), rest 22,898 / 4,569 (83.4%), unranked 18 / 1 (94.7%).
+  Popularity orders the work; weights live in `backend/scripts/popularity.py`.
+- Axis scan (`find_fragments.py --axes`, Commander-legal): 7,722 open sentences on the 5,055 cards. Each card has one
+  closing ticket in [BACKLOG.md](BACKLOG.md). With `--all-cards`: 6,167 open cards, 9,932 sentences (8,511 CORE: no
+  single-axis repair; 820 MOD, 293 HEAD, 183 REF, 125 BIND). Un-sets, the Horde deck and other cards outside
+  Commander are parked ([DEFERRED.md](DEFERRED.md)).
 - Single-card shapes are in [singletons.md](singletons.md), sorted by EDHREC rank.
 
 How the number moved since the first measurement (2026-09-15, v393, 45.0%), the per-ticket coverage gains and the

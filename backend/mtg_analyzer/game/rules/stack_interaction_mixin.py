@@ -16,10 +16,6 @@ from .. import continuations
 COUNTERED_CAUSE = "countered"
 
 
-#: `GrantCantBeCounteredEffect` scopes that cover spells of every controller (not just the granting permanent's own).
-UNCOUNTERABLE_ANY_CONTROLLER_SCOPES = frozenset({"creature_spells", "subtype_spells"})
-
-
 class StackInteractionMixin:
     """Retarget, mutate, counter and move spells and abilities."""
     def _stack_item_for(self, target: Any) -> Optional[StackItem]:
@@ -362,52 +358,16 @@ class StackInteractionMixin:
             return True
         if self._covered_by_uncounterable_grant(obj):
             return True
-        is_creature = "creature" in (getattr(obj, "type_words", None) or set())
-        is_enchantment = "enchantment" in (getattr(obj, "type_words", None) or set())
+        from ..spell_class import matches_filter  # function-scoped: it reads combat, which imports the effects package
+
         for permanent in self.state.battlefield:
             for effect in getattr(permanent, "static_effects", None) or []:
-                if not isinstance(effect, GrantCantBeCounteredEffect):
-                    continue
-                if effect.scope == "all_spells":
-                    # "Spells can't be countered." (Lier, Disciple of the Drowned) — every
-                    # spell, whoever controls it or the permanent.
+                # RULE 101.2: every player's spells of the class ("Creature spells can't be countered.") or only those the
+                # permanent's controller controls ("Human spells you control ...").
+                if (isinstance(effect, GrantCantBeCounteredEffect)
+                        and (effect.scope == "all" or permanent.controller_id == obj.controller_id)
+                        and matches_filter(obj, effect.spell_filter, self.state, permanent)):
                     return True
-                if effect.scope in UNCOUNTERABLE_ANY_CONTROLLER_SCOPES:
-                    # PAR-290: "Creature spells can't be countered." (Gaea's Herald) / "Sliver spells can't be
-                    # countered." (Root Sliver) cover every player's matching spells, not only the permanent's
-                    # controller's (RULE 101.2).
-                    if effect.scope == "creature_spells" and is_creature:
-                        return True
-                    if effect.scope == "subtype_spells" and effect.subtype and obj.has_subtype(effect.subtype):
-                        return True
-                    continue
-                if permanent.controller_id != obj.controller_id:
-                    continue
-                if effect.scope == "instant_sorcery_spells_you_control" and not (
-                    "instant" in (getattr(obj, "type_words", None) or set())
-                    or "sorcery" in (getattr(obj, "type_words", None) or set())
-                ):
-                    continue
-                if effect.scope == "creature_spells_you_control" and not is_creature:
-                    continue
-                if effect.scope == "noncreature_spells_you_control" and is_creature:
-                    continue
-                if (
-                    effect.scope == "creature_or_enchantment_spells_you_control"
-                    and not (is_creature or is_enchantment)
-                ):
-                    # "Creature and enchantment spells you control can't be
-                    # countered." (Destiny Spinner, MEC-43) — the two-type
-                    # union sibling of the creature-only scope just above.
-                    continue
-                if effect.scope == "color_spells_you_control":
-                    if effect.color not in (getattr(obj, "colors", None) or set()):
-                        continue
-                if effect.scope == "subtype_spells_you_control":
-                    # RULE 205.3: a spell has the subtypes of its card (Goldbug's "Human spells you control").
-                    if effect.subtype is None or not obj.has_subtype(effect.subtype):
-                        continue
-                return True
         return False
     def counter_spell(
         self, target: Any, suspend_time_counters: Optional[int] = None, countered_by: Optional[str] = None,

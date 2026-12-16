@@ -1,13 +1,15 @@
-"""ENG-73 (section 9 rules 1, 5 and 8): the ISA growth gate.
+"""ENG-73 / ENG-77 (section 9 rules 1, 5 and 8): the ISA growth gate.
 
-Four checks keep the model from growing unexamined:
+Five checks keep the model from growing unexamined:
 
 * every registered effect type is classified in `game/isa.py` as a class the design keeps, and an alias
   has an ENG-71 frame;
 * a one-card special is not registered under `game/effects/` (it belongs behind `game/card_catalogue/`); the
   existing ones are pinned in a shrinking allowlist that ENG-73 M4 empties;
-* handler rows, effect types and parameter keys stay at or under a recorded ceiling (lower the ceiling when
-  the count falls; raising it needs a reason in the same change);
+* the rows of all three grammar tables (effect handlers, static rows, whole-line rows), effect types and parameter
+  keys stay at or under a recorded ceiling (lower the ceiling when the count falls);
+* a count that rises between two history entries carries a ``Growth:`` line whose card gain pays for it
+  (`MIN_CARDS_PER_GROWTH_UNIT`); otherwise the change must retire as much as it adds;
 * every `PARSER_VERSION_HISTORY.md` entry after the gate landed ends with `scripts/model_counts.py`'s suffix,
   and the newest one matches the live registries.
 """
@@ -55,13 +57,25 @@ EFFECT_TYPE_CEILING = 808
 #: PAR-330 raised it 1075 -> 1081: three `face_down_pile` rows (graveyard / source-and-top manifest, source-and-top put back) and three
 #: `separate_piles` rows (Whims of the Fates' three random piles, Stand or Fall's blockers, Fight or Flight's attackers).
 HANDLER_ROW_CEILING = 1081
+#: ENG-77: the two grammar tables the gate did not see (193 static rows at v1177 had become 200 at v1192).
+STATIC_ROW_CEILING = 188
+LINE_ROW_CEILING = 81
 #: PAR-330 raised it 780 -> 782: `piles` (the number of piles a `separate_piles` builds) and `from_zone` (an existing declared `source_zone` key that no MODELED effect emitted before; the three `face_down_pile` cards).
 #: MEC-181 raised it 782 -> 783: `defender_kind` (a declared `combat_restriction` frame key that no MODELED spec emitted before; the "attack you" / "attack ~" count caps).
-PARAM_KEY_CEILING = 783
+#: ENG-76 lowered it 783 -> 780: the `spell_*` keys of the cost statics became one `spell_filter`.
+PARAM_KEY_CEILING = 780
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
 #: History entries up to and including this version predate the count suffix and are not rewritten.
 LAST_UNCOUNTED_VERSION = 1176
+#: Entries up to and including this version record only handler rows, types and keys (ENG-77 added the other tables).
+LAST_PARTLY_COUNTED_VERSION = 1192
+#: Newly covered cards each added row, type or key must bring. Three is the backlog's own line between a shared shape
+#: and a single-card one; below it the card belongs in `game/card_catalogue/`.
+MIN_CARDS_PER_GROWTH_UNIT = 3
+#: Count group of the history suffix -> its name in a ``Growth:`` line.
+MEASURES = {"rows": "handler rows", "static": "static rows", "line": "line rows", "types": "effect types",
+            "keys": "param keys"}
 #: Package root of the runtime effect modules; a one-card special registered here is a placement violation.
 EFFECTS_PACKAGE = "mtg_analyzer.game.effects"
 #: Classes the design keeps. FUSION is retired (ENG-37) and no new fusion may appear.
@@ -189,6 +203,12 @@ def test_handler_rows_stay_under_their_ceiling():
     assert _scripts_model_counts().handler_row_count() <= HANDLER_ROW_CEILING
 
 
+def test_static_and_line_rows_stay_under_their_ceilings():
+    counts = _scripts_model_counts()
+    assert counts.static_row_count() <= STATIC_ROW_CEILING, counts.static_row_count()
+    assert counts.line_row_count() <= LINE_ROW_CEILING, counts.line_row_count()
+
+
 @pytest.mark.full_cache
 @pytest.mark.timeout(FULL_CACHE_SWEEP_TIMEOUT_SECONDS)
 def test_distinct_param_keys_stay_under_their_ceiling_and_match_the_newest_entry(full_cache_parse):
@@ -227,6 +247,43 @@ def test_every_history_entry_after_the_gate_records_the_counts():
         assert _number(recorded["keys"]) <= PARAM_KEY_CEILING, version
 
 
+def _unpaid_growth(entry: str, previous: str) -> list[str]:
+    """Every count that rises from ``previous`` to ``entry`` without a ``Growth:`` line that pays for it."""
+    counts = _scripts_model_counts()
+    old, new = (counts.SUFFIX_PATTERN.search(text).groupdict() for text in (previous, entry))
+    paid = {m["measure"]: (int(m["by"]), _number(m["cards"])) for m in counts.GROWTH_PATTERN.finditer(entry)}
+    problems = []
+    for group, name in MEASURES.items():
+        if old[group] is None or new[group] is None:
+            continue
+        rise = _number(new[group]) - _number(old[group])
+        if rise <= 0:
+            continue
+        by, cards = paid.get(name, (0, 0))
+        if by != rise:
+            problems.append(f"{name} +{rise} needs `Growth: {name} +{rise} for <cards> cards (<reason>).`")
+        elif cards < rise * MIN_CARDS_PER_GROWTH_UNIT:
+            problems.append(f"{name} +{rise} covers only {cards} cards; hand-author them or widen an existing row")
+    return problems
+
+
+def test_growth_between_history_entries_is_paid_for():
+    entries = _history_entries()
+    versions = sorted(v for v in entries if v >= LAST_PARTLY_COUNTED_VERSION)
+    for previous, version in zip(versions, versions[1:]):
+        assert not _unpaid_growth(entries[version], entries[previous]), version
+
+
+def test_the_growth_rule_refuses_unpaid_and_underpaid_growth():
+    counts = _scripts_model_counts()
+    before = "Old. " + counts.suffix(10, 5, 5, 5, 5)
+    after = counts.suffix(10, 7, 4, 5, 5)  # two static rows more; the dropped line row does not offset another table
+    assert _unpaid_growth("New. " + after, before)
+    assert _unpaid_growth(f"New. Growth: static rows +2 for 5 cards (x). {after}", before)
+    assert not _unpaid_growth(f"New. Growth: static rows +2 for 6 cards (x). {after}", before)
+    assert not _unpaid_growth("New. " + counts.suffix(10, 5, 4, 5, 5), before)
+
+
 def test_the_newest_history_entry_matches_the_live_registries():
     newest = max(_history_entries())
     if newest <= LAST_UNCOUNTED_VERSION:
@@ -235,9 +292,14 @@ def test_the_newest_history_entry_matches_the_live_registries():
     counts = _scripts_model_counts()
     assert _number(recorded["rows"]) == counts.handler_row_count()
     assert _number(recorded["types"]) == counts.effect_type_count()
+    if newest > LAST_PARTLY_COUNTED_VERSION:
+        assert recorded["static"] and recorded["line"], "use the suffix scripts/model_counts.py prints"
+        assert _number(recorded["static"]) == counts.static_row_count()
+        assert _number(recorded["line"]) == counts.line_row_count()
 
 
 def test_the_suffix_generator_round_trips_through_the_checker():
     counts = _scripts_model_counts()
-    match = counts.SUFFIX_PATTERN.search("An entry. " + counts.suffix(1081, 808, 782))
-    assert match and match.groupdict() == {"rows": "1,081", "types": "808", "keys": "782"}
+    match = counts.SUFFIX_PATTERN.search("An entry. " + counts.suffix(1081, 200, 81, 808, 782))
+    assert match and match.groupdict() == {
+        "rows": "1,081", "static": "200", "line": "81", "types": "808", "keys": "782"}

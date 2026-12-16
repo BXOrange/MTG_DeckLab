@@ -15,7 +15,7 @@ def _ezzaroot_channeler() -> list[AbilitySpec]:
         ),
         AbilitySpec(
             'static',
-            [EffectSpec('cost_reduction', {"affects": 'your_spells', "spell_type": 'creature', "generic": 1, "per": 'life_gained_this_turn'})],
+            [EffectSpec('cost_reduction', {"affects": 'your_spells', "spell_filter": {"card_type": 'creature'}, "generic": 1, "per": 'life_gained_this_turn'})],
             raw_text='',
         ),
     ]

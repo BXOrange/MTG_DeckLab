@@ -34,7 +34,7 @@ from mtg_analyzer.services.coverage_db import (
     DEFAULT_COVERAGE_DB_PATH,
     EVIDENCE_BOUND,
     EVIDENCE_EXECUTED,
-    content_hash,
+    evidence_hash,
     read_evidence_levels,
 )
 from mtg_analyzer.services.deck_database import DeckDatabase
@@ -327,7 +327,7 @@ def coverage_by_set(
     calls cheap) — just grouped by `Card.set_code` instead of listed per card.
 
     ENG-74 evidence: of the covered cards, `executed` counts those whose coverage-ledger evidence row is valid
-    (its hash equals the card's current `content_hash`) at level `executed`; `bound` those valid at `bound`. A
+    (its hash equals the card's current `evidence_hash`) at level `executed`; `bound` those valid at `bound`. A
     stale row, no row, or a `parsed` row counts as neither, so `executed + bound <= covered`. The ledger is
     read once, read-only; if it or its `card_evidence` table is absent both fields are `null` ("unknown").
     """
@@ -341,7 +341,7 @@ def coverage_by_set(
             continue
         bucket["covered"] += 1
         row = evidence.get(card.name.lower()) if evidence is not None else None
-        if row is not None and row[0] == content_hash(card):
+        if row is not None and row[0] == evidence_hash(card):
             if row[1] == EVIDENCE_EXECUTED:
                 bucket["executed"] += 1
             elif row[1] == EVIDENCE_BOUND:

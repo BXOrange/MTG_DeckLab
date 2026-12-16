@@ -13,7 +13,7 @@ def _dirgur_focusmage() -> list[AbilitySpec]:
         AbilitySpec(
             "static",
             [EffectSpec("cost_reduction", {
-                "affects": "your_spells", "generic": 1, "spell_type": ["instant", "sorcery"],
+                "affects": "your_spells", "generic": 1, "spell_filter": {"card_type_any": ["instant", "sorcery"]},
             })],
         ),
         AbilitySpec(

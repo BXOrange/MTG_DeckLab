@@ -11,7 +11,7 @@ def _kethis_the_hidden_hand() -> list[AbilitySpec]:
     graveyard."
 
     — PLAY-ALL Step 2 (SpongeBob). The discount is `cost_reduction` with the new
-    ``spell_legendary`` filter (`continuous.cost_reduction_for`, RULE 205.4).
+    ``spell_filter`` filter (`continuous.cost_reduction_for`, RULE 205.4).
     The ability's cost ("Exile two legendary cards from your graveyard") is the
     plain `ActivationCost.exile_from_graveyard` with a ``legendary`` filter. Its
     effect is Backdraft Hellkite's turn-scoped graveyard permission
@@ -23,7 +23,7 @@ def _kethis_the_hidden_hand() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "static",
-            [EffectSpec("cost_reduction", {"generic": 1, "spell_legendary": True})],
+            [EffectSpec("cost_reduction", {"generic": 1, "spell_filter": {"legendary": True}})],
         ),
         AbilitySpec(
             "activated",

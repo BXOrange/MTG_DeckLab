@@ -30,7 +30,7 @@ pt_cda
 pt_cda_that_number
 pt_cda_single
 cant_be_countered_self
-grant_cant_be_countered
+spell_class_cant_be_countered
 grant_search_prohibited
 grant_skip_extra_turns
 lands_every_basic_type
@@ -43,14 +43,7 @@ cant_cast_opponents_your_turn
 cant_cast_opponents_hand_only
 cant_cast_or_activate_opponents
 activation_prohibition
-spell_cost_tax
-spell_cost_tax_color
-spell_cost_tax_color_type
-spell_cost_tax_color_union
-spell_cost_tax_commander
-spell_cost_tax_that_target
-spell_cost_tax_opponents
-spell_cost_tax_you_cast
+spell_cost_modifier
 equip_activation_discount
 equip_self_discount
 activation_cost_reduction_type
@@ -60,11 +53,8 @@ keyword_cost_modifier
 additional_activation_cost
 self_cost_reduction_where_x
 self_cost_reduction_for_each
-second_spell_cost_reduction
-self_cost_reduction_colored
-self_cost_reduction_if
-cast_limit_noncreature
-cast_limit
+self_cost_gated
+spell_class_cast_limit
 extra_land_drop
 no_max_hand_size
 reveal_hands
@@ -144,8 +134,6 @@ attached_activation_ban
 cant_cast_spell_type
 cant_play_lands
 cant_lose_and_opponents_cant_win
-spells_cant_be_countered
-instant_sorcery_cant_be_countered
 cant_have_counters
 cant_attack_or_block_lock
 cant_attack_or_block

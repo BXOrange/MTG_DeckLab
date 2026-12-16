@@ -1,6 +1,6 @@
 """ENG-74 M4: GET /api/cards/coverage-by-set splits covered cards by valid behaviour evidence.
 
-A ledger row counts only while its content_hash equals the card's current `content_hash`; the endpoint reads the
+A ledger row counts only while its content_hash equals the card's current `evidence_hash`; the endpoint reads the
 ledger read-only and reports null (unknown) when the ledger is absent.
 """
 
@@ -15,7 +15,7 @@ from mtg_analyzer.services.coverage_db import (
     EVIDENCE_BOUND,
     EVIDENCE_EXECUTED,
     CoverageDatabase,
-    content_hash,
+    evidence_hash,
 )
 
 
@@ -54,10 +54,10 @@ class TestCoverageBySetEvidence:
     def test_valid_executed_and_bound_count_stale_and_missing_do_not(self, tmp_path):
         ledger = tmp_path / "coverage.db"
         with CoverageDatabase(ledger) as db:
-            db.set_evidence(EXECUTED_CARD.name, content_hash(EXECUTED_CARD), EVIDENCE_EXECUTED)
-            db.set_evidence(BOUND_CARD.name, content_hash(BOUND_CARD), EVIDENCE_BOUND)
+            db.set_evidence(EXECUTED_CARD.name, evidence_hash(EXECUTED_CARD), EVIDENCE_EXECUTED)
+            db.set_evidence(BOUND_CARD.name, evidence_hash(BOUND_CARD), EVIDENCE_BOUND)
             db.set_evidence(STALE_CARD.name, "stale-hash-from-an-older-parser", EVIDENCE_EXECUTED)
-            db.set_evidence(UNCOVERED_CARD.name, content_hash(UNCOVERED_CARD), EVIDENCE_EXECUTED)
+            db.set_evidence(UNCOVERED_CARD.name, evidence_hash(UNCOVERED_CARD), EVIDENCE_EXECUTED)
         app.dependency_overrides[get_coverage_ledger_path] = lambda: ledger
 
         rows = self.client.get("/api/cards/coverage-by-set").json()

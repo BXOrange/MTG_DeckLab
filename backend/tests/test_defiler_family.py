@@ -29,7 +29,7 @@ def test_each_defiler_parses_fully_to_a_pip_life_option(name, colour, letter):
     assert result.coverage == "MODELED" and not result.unclaimed
     static = next(s for s in result.specs if s.ability_kind == "static")
     assert static.effects[0].type == "pip_life_option"
-    assert static.effects[0].params["spell_color"] == letter and static.effects[0].params["color"] == letter
+    assert static.effects[0].params["spell_filter"]["color"] == letter and static.effects[0].params["color"] == letter
     trigger = next(s for s in result.specs if s.ability_kind == "triggered")
     # "permanent spell" is a spell of a permanent type, not just a coloured one — no instants or sorceries.
     assert set(trigger.trigger["spell_filter"]["card_type_any"]) >= {"creature", "land", "battle"}

@@ -106,7 +106,8 @@ def test_its_colors_without_a_referent_is_unclaimed():
 
 def test_commander_cost_reduction_spec():
     result = parse_oracle(_card("Familiar Probe", "Creature — Construct", "Commander spells you cast cost {1} less to cast."))
-    assert [s.effects[0].params for s in result.specs] == [{"generic": 1, "increase": False, "spell_is_commander": True}]
+    assert [s.effects[0].params for s in result.specs] == [
+        {"generic": 1, "increase": False, "spell_filter": {"is_commander": True}}]
 
 
 # -- engine --------------------------------------------------------------------------------------------------------

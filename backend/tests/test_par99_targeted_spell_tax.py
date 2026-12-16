@@ -62,7 +62,7 @@ def test_each_target_slot_parses_to_the_right_spec():
 
 @pytest.mark.parametrize("text", [
     # a target kind outside the vocabulary
-    "spells your opponents cast that target a merfolk you control cost {2} more to cast",
+    "spells your opponents cast that target a gizmo you control cost {2} more to cast",
     "spells your opponents cast that target enchanted creature cost {3} less to cast",
     # a bare "a permanent" names nothing in particular
     "spells your opponents cast that target a permanent cost {2} more to cast",
@@ -71,6 +71,11 @@ def test_each_target_slot_parses_to_the_right_spec():
 ])
 def test_unknown_target_slots_are_not_claimed(text):
     assert static_effect_specs(text) is None
+
+
+def test_a_subtype_is_a_target_slot():
+    (spec,) = static_effect_specs("spells your opponents cast that target a merfolk you control cost {2} more to cast")
+    assert spec.params["if_targets"] == [{"permanent": True, "subtype": "merfolk", "controller": "source_controller"}]
 
 
 @pytest.mark.parametrize("name, text", [
