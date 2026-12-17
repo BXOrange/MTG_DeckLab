@@ -380,13 +380,26 @@ class CastingMixin:
             and self.state.internal_turn.number > int(getattr(obj, "foretold_turn", -1) or -1)
         )
 
+    #: RULE 702.143a: the mana paid to exile a hand card face down as foretell's special action.
+    FORETELL_ACTION_COST = "{2}"
+
+    def _foretell_action_cost(self, player: Player, obj: GameObject) -> "ManaCost":
+        """The {2} of RULE 702.143a after "foretelling cards from your hand costs {1} less" statics (`keyword_cost_changes`)."""
+        return self._keyword_cost_adjusted(ManaCost.parse(self.FORETELL_ACTION_COST), "foretell", player, obj)
+
     def can_foretell(self, player: Player, obj: GameObject, *, assume_mana_available: bool = False) -> bool:
-        """RULE 702.143a's hand-zone special action, including its {2}."""
-        if obj not in player.hand or player is not self.state.active_player:
+        """RULE 702.143a's hand-zone special action, including its {2} (reduced by `_foretell_action_cost`)."""
+        if obj not in player.hand:
+            return False
+        if player is not self.state.active_player and not continuous.keyword_action_any_turn(
+            self.state, player.id, "foretell",
+        ):
             return False
         if self._foretell_cost(obj) is None:
             return False
-        return assume_mana_available or player.mana_pool.can_pay(ManaCost.parse("{2}"), life_available=player.life)
+        return assume_mana_available or player.mana_pool.can_pay(
+            self._foretell_action_cost(player, obj), life_available=player.life,
+        )
 
     @staticmethod
     def _suspend_params(obj: GameObject) -> Optional[dict[str, Any]]:
@@ -462,15 +475,16 @@ class CastingMixin:
 
     def foretell(self, player: Player, obj: GameObject) -> None:
         """Pay {2}, then exile a hand card face down (no stack involved)."""
+        cost = self._foretell_action_cost(player, obj)
         if not self.can_foretell(player, obj):
             if self.can_foretell(player, obj, assume_mana_available=True):
                 try:
-                    self.auto_tap_for(player, cost=ManaCost.parse("{2}"))
+                    self.auto_tap_for(player, cost=cost)
                 except ValueError:
                     pass
         if not self.can_foretell(player, obj):
             raise ValueError(f"{player.id} cannot foretell {obj.name} now")
-        player.mana_pool.pay(ManaCost.parse("{2}"), life_available=player.life)
+        player.mana_pool.pay(cost, life_available=player.life)
         self.rules.exile(obj)
         obj.face_down_in_exile = True
         obj.foretold = True
@@ -495,6 +509,10 @@ class CastingMixin:
         raw = obj.parametric_keywords.get("plot", {}).get("cost")
         return ManaCost.parse(raw) if raw else None
 
+    def _plot_action_cost(self, player: Player, obj: GameObject) -> Optional[ManaCost]:
+        """The plot cost after "plotting cards from your hand costs {2} less" statics (`keyword_cost_changes`, RULE 601.2f)."""
+        return self._keyword_cost_adjusted(self._plot_cost(obj), "plot", player, obj)
+
     def can_plot(self, player: Player, obj: GameObject, *, assume_mana_available: bool = False) -> bool:
         # RULE 702.170a / 116.2k: Plot is a special action at sorcery timing.
         if obj not in player.hand or not self._sorcery_speed_ok(player):
@@ -502,7 +520,7 @@ class CastingMixin:
         priority = self.state.priority_player_index
         if priority is not None and self.state.players[priority] is not player:
             return False
-        cost = self._plot_cost(obj)
+        cost = self._plot_action_cost(player, obj)
         return cost is not None and (
             assume_mana_available or player.mana_pool.can_pay(cost, life_available=player.life)
         )
@@ -512,7 +530,7 @@ class CastingMixin:
 
         if not self.can_plot(player, obj, assume_mana_available=True):
             raise ValueError(f"{player.id} cannot plot {obj.name} now")
-        cost = self._plot_cost(obj)
+        cost = self._plot_action_cost(player, obj)
         assert cost is not None
         if not player.mana_pool.can_pay(cost, life_available=player.life):
             self.auto_tap_for(player, cost=cost, reserved_ids=(obj.instance_id,))
@@ -1931,7 +1949,7 @@ class CastingMixin:
         """
         assist_payment = getattr(obj, "_assist_payment", None)
         if assist_payment is not None:
-            return assist_payment["cost"].reduce_generic_and_x(assist_payment["amount"])
+            return assist_payment["cost"].reduce_generic(assist_payment["amount"])
         harmonize_reduction = 0
         card = self._face_card(obj, face) or obj.card
         if face == "bestow":
@@ -2117,11 +2135,11 @@ class CastingMixin:
             # cast for each card exiled this way." — RULE 601.2b's
             # announced-and-then-paid shape, the same "compute the
             # adjusted cost before payment" treatment Kicker's own extra
-            # cost gets, just subtracted — `reduce_generic_and_x`, since
+            # cost gets, just subtracted — `reduce_generic`, since
             # this printed cost's only generic component is {X} itself.
             spec = continuous.exile_discount_spec_for(obj)
             if spec is not None:
-                cost = cost.reduce_generic_and_x(int(spec.get("generic_per_card", 2)) * exile_discount)
+                cost = cost.reduce_generic(int(spec.get("generic_per_card", 2)) * exile_discount)
         if help_pay and self._help_pay_keyword(obj) is not None:
             # RULE 702.51/702.66/702.126 (PAR-23): the offer-time upper
             # bound — the *real* cast consumes only the minimum
@@ -2145,8 +2163,8 @@ class CastingMixin:
             # tax, reduce only generic mana, then enforce a cost floor.
             cost = cost.reduce_generic(reduction)
             floor = continuous.cost_floor_for(self.state, player, obj)
-            if floor > cost.converted_mana_cost:
-                cost = cost.increase_generic(floor - cost.converted_mana_cost)
+            if floor > cost.resolved_value:
+                cost = cost.increase_generic(floor - cost.resolved_value)
         return cost
 
     @staticmethod
@@ -2227,12 +2245,13 @@ class CastingMixin:
                 if pip_color in undecided:
                     cost = cost.with_phyrexian_pips(pip_color, pips)
         floor = continuous.cost_floor_for(self.state, player, obj)
-        if floor > cost.converted_mana_cost:
+        if floor > cost.resolved_value:
             # RULE 601.2f's reminder text example is explicit: a {1}{B}
             # spell under a floor of 3 becomes {2}{B}, not {3}{B} — the
             # floor bounds the spell's *total* mana value, and only the
             # shortfall is added as generic, leaving colored pips alone.
-            cost = cost.increase_generic(floor - cost.converted_mana_cost)
+            # RULE 107.3f: an announced {X} counts toward that total (`resolved_value`).
+            cost = cost.increase_generic(floor - cost.resolved_value)
         return cost
     def max_affordable_x(self, player: Player, obj: GameObject, blitz: Optional[int] = None, warp: bool = False) -> int:
         """The highest X ``player`` could announce and still pay for ``obj``.
@@ -2252,6 +2271,11 @@ class CastingMixin:
         first payable value, 0 if even X=0 doesn't work.
         """
         bound = player.mana_pool.total() + mana_potential.max_potential_total(self, player)
+        if self.rules.mana_cost_of(obj.card).has_variable:
+            # RULE 601.2f / 107.3f: reductions apply to the announced X too, so an X beyond the mana at hand can
+            # be affordable. Probe the total at the mana bound: whatever it shed (best case) raises the bound.
+            probe = self.effective_cast_cost(player, obj, bound, blitz=blitz, warp=warp)
+            bound += max(0, self.rules.mana_cost_of(obj.card).with_x(bound).resolved_value - probe.resolved_value)
         additional = getattr(obj, "additional_cast_cost", None)
         if additional is not None and additional.sacrifice_count and additional.sacrifice_count[0] == SACRIFICE_COUNT_X:
             bound = max(bound, len(self._sacrifice_count_pool(player, additional.sacrifice_count[1], obj)))
@@ -2769,9 +2793,10 @@ class CastingMixin:
 
     @staticmethod
     def _generic_of(cost: "ManaCost") -> int:
-        from ...models.mana.mana_cost import GENERIC
+        from ...models.mana.mana_cost import GENERIC, VARIABLE
 
-        return sum(s.amount for s in cost.symbols if s.kind == GENERIC)
+        # RULE 107.3f / 601.2f: an announced {X} is generic mana of the total cost, so help pays it too.
+        return sum(s.amount for s in cost.symbols if s.kind in (GENERIC, VARIABLE))
 
     def _consume_cast_help(
         self, player: Player, obj: GameObject, cost: "ManaCost"

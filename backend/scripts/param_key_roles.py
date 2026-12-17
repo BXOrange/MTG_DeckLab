@@ -72,7 +72,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         max_per_turn max_picks max_picks_if_teamwork max_total max_total_pt maximum mill mill_random_max min
         min_amount min_count min_generic min_total min_turn_offset minimum minus modifier_amount multiplier n
         number opponent_count own_count owner_play_permission_tax pay_energy pay_life_equal_mv pay_life_x per
-        per_recipient_stat per_target_plus_one_counter per_turn_limit pips plus pool_fraction power power_count
+        per_recipient_stat per_target_value per_turn_limit pips plus pool_fraction power power_count
         power_if_bargained power_if_kicked pre_exile pt_amount pt_from_trigger_event quantity recipient_count
         recipient_count_max reduce_generic sacrifice_count sacrifice_fraction select_count self_multiplier
         self_multiplier_stat set_loyalty set_power set_toughness sides spell_discount suspend_instead
@@ -127,7 +127,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         without_card_types without_subtype x_color your_effects_only your_sources_only zone zones
     """.split()),
     "condition": frozenset("""
-        active_if add_keywords_if_target_lacks arrived_not_from_battlefield_this_turn artifact_mana_spent
+        active_if any_turn add_keywords_if_target_lacks arrived_not_from_battlefield_this_turn artifact_mana_spent
         attacked_player_has_lowest_life attacker_you_control blocked_by_self blocking_self check_control cmp
         condition controls_none_matching damaged_this_way destination_if double_if_bargained draw_if_missed
         draw_if_none during_resolution during_your_turn except_caster_own_turn except_first_in_draw_step

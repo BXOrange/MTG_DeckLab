@@ -359,12 +359,37 @@ def _exile_pick_reflexive_allocation(body: str) -> Optional[list[EffectSpec]]:
     })]
 
 
+#: "Sacrifice ~ unless you pay {10}. This cost is reduced by {2} for each basic land type among lands you control." (Draco):
+#: the second sentence is the first one's price, not a clause of its own (RULE 601.2f's reduction applied to the payment).
+_UNLESS_PAY_REDUCED_RE = re.compile(
+    r"^sacrifice (?:~|this [a-z]+) unless you pay (?P<cost>(?:\{\d+\})+)\. this cost is reduced by \{(?P<n>\d+)\} for each "
+    r"(?P<per>basic land types? among lands you control)\.?$"
+)
+#: The unit phrases of that reduction -> the `continuous.count_selector` name (RULE 702.42a Domain).
+_UNLESS_PAY_REDUCTION_UNITS = {
+    "basic land type among lands you control": "basic_land_types_among_lands_you_control",
+    "basic land types among lands you control": "basic_land_types_among_lands_you_control",
+}
+
+
+def _unless_pay_reduced_specs(body: str) -> Optional[list[EffectSpec]]:
+    m = _UNLESS_PAY_REDUCED_RE.fullmatch(body.strip())
+    if m is None:
+        return None
+    return [EffectSpec("sacrifice_unless_pay", {
+        "cost": m.group("cost"), "generic": int(m.group("n")), "per": _UNLESS_PAY_REDUCTION_UNITS[m.group("per")],
+    })]
+
+
 def _parse_effect_body_stamped(
     body: str, *, reading: ClauseReading = STANDALONE,
 ) -> Optional[list[EffectSpec]]:
     """`_parse_effect_body_unstamped`, then PAR-175's created-pronoun pass over the finished spec list (so a row that
     emits a whole multi-sentence sequence is covered exactly like the sentence-by-sentence loop)."""
     body = colour_adjective_target(name_counted_counters_referent(name_sacrificed_object_pronoun(body)))
+    unless_pay_reduced = _unless_pay_reduced_specs(body)
+    if unless_pay_reduced is not None:
+        return unless_pay_reduced
     linked_recipients = linked_counter_recipient_specs(body, lambda clause: match_clause(clause, reading=reading))
     if linked_recipients is not None:
         return linked_recipients

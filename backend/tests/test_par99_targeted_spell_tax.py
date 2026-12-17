@@ -63,7 +63,7 @@ def test_each_target_slot_parses_to_the_right_spec():
 @pytest.mark.parametrize("text", [
     # a target kind outside the vocabulary
     "spells your opponents cast that target a gizmo you control cost {2} more to cast",
-    "spells your opponents cast that target enchanted creature cost {3} less to cast",
+    "spells your opponents cast that target a flying gizmo cost {3} less to cast",
     # a bare "a permanent" names nothing in particular
     "spells your opponents cast that target a permanent cost {2} more to cast",
     # "target you" is only a player, never "a creature you"

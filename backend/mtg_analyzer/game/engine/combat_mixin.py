@@ -1026,6 +1026,8 @@ class CombatMixin:
                     player_id=player.id,  # RULE 508.1a: the attacker's controller
                     instance_id=obj.instance_id,
                     object_types=sorted(obj.type_words),
+                    # RULE 205.3: the subtypes it had as it was declared ("attacked with a Spacecraft this turn").
+                    subtypes=sorted(continuous.derived_subtype_words(obj)),
                     is_token=obj.is_token,  # "attacked with a token" history (Neyali)
                     # RULE 508.1a/Raid: only a *declared* attacker counts as "attacked this
                     # turn" (`GameState.players_attacked_this_turn`); an attacking

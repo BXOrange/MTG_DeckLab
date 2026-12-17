@@ -112,13 +112,18 @@ class ActivationMixin:
 
     def _activation_probe_targets(self, player, source, ability):
         """Possible targets for a target-dependent activation-cost probe."""
-        if not any(static.params.get("first_targeting_own_creature") or static.params.get("targets_source")
-                   or static.params.get("per_target_plus_one_counter")
-                   for static in continuous._battlefield_static_abilities(self.state)):
+        reduction = ability.cost.dynamic_reduction or {}
+        if not (reduction.get("if_targets") or reduction.get("per_target_value")) and not any(
+            static.params.get("first_targeting_own_creature") or static.params.get("targets_source")
+            or static.params.get("per_target_value") or static.params.get("if_targets")
+            for static in continuous._battlefield_static_abilities(self.state)
+        ):
             return []
-        return [self.state.find_object(option.get("instance_id"))
-                for spec in ability_target_specs(ability)
-                for option in legal_targets(self.state, player.id, spec, source=source)]
+        return continuous.TargetProbe(
+            self.state.find_object(option.get("instance_id"))
+            for spec in ability_target_specs(ability)
+            for option in legal_targets(self.state, player.id, spec, source=source)
+        )
 
     def can_activate(
         self,
@@ -453,7 +458,7 @@ class ActivationMixin:
                          if cost.exile_from_graveyard_single else len(pool))
             bound = available if bound is None else min(bound, available)
         if cost.mana.has_variable:
-            mana_bound = self._max_x_for_mana(player, source, cost.mana, cost.x_spend_color)
+            mana_bound = self._max_x_for_mana(player, source, cost.mana, cost.x_spend_color, cost=cost)
             bound = mana_bound if bound is None else min(bound, mana_bound)
         if cost.remove_counters is not None and cost.remove_counters[1] in (
             REMOVE_COUNTERS_X, REMOVE_COUNTERS_ANY,
@@ -492,16 +497,27 @@ class ActivationMixin:
 
     def _max_x_for_mana(
         self, player: Player, source: GameObject, mana: "ManaCost", x_color: Optional[str] = None,
+        cost: Optional["ActivationCost"] = None,
     ) -> int:
         bound = player.mana_pool.total()
+        if cost is not None:
+            # RULE 601.2f / 107.3f: the activation's own reductions and taxes apply to the total, X included, so a
+            # larger X can be affordable. Probe at the pool bound to see how much generic they remove (best case).
+            probe = self._activation_mana_with_x(cost, bound)
+            net = probe.resolved_value - self._reduced_activation_mana(
+                source, probe, cost, activating_player_id=player.id).resolved_value
+            bound += max(0, net)
         allows_restriction = restriction_predicate_for_activation(source, has_x=True)
         wildcard = continuous.any_color_for_activation(self.state, player, source)
         # MEC-43: K'rrik, Son of Yawgmoth's standing "pay 2 life instead of
         # a {B} pip" permission (`continuous.life_for_mana_pip_color`).
         extra_life_color = continuous.life_for_mana_pip_color(self.state, player)
         for x in range(bound, -1, -1):
+            candidate = mana.with_x_colored(x, x_color) if x_color else mana.with_x(x)
+            if cost is not None:
+                candidate = self._reduced_activation_mana(source, candidate, cost, activating_player_id=player.id)
             if player.mana_pool.can_pay(
-                mana.with_x_colored(x, x_color) if x_color else mana.with_x(x),
+                candidate,
                 life_available=player.life, allows_restriction=allows_restriction,
                 wildcard=wildcard, extra_life_color=extra_life_color,
             ):
@@ -573,28 +589,30 @@ class ActivationMixin:
             activating_player_id=activating_player_id, targets=targets,
         )
         colored_reduction: dict[str, int] = {}
-        if cost is not None and cost.dynamic_reduction:
-            active_if = cost.dynamic_reduction.get("active_if")
-            if not active_if or static_conditions.condition_holds(
-                active_if, self.state, source, source.controller_id
-            ):
-                colored_reduction = cost.dynamic_reduction.get("colored", {})
-                per = int(cost.dynamic_reduction.get("generic_per", 1))
-                selector = cost.dynamic_reduction.get("count_selector")
-                if selector:
-                    reduction += per * continuous.count_selector(
-                        self.state, source.controller_id, selector, source=source
-                    )
-                elif cost.dynamic_reduction.get("kind"):
-                    kind = cost.dynamic_reduction["kind"]
-                    try:
-                        player = self.state.player_by_id(source.controller_id)
-                    except (KeyError, ValueError):
-                        player = None
-                    if player is not None:
-                        reduction += per * player.counters.get(kind, 0)
-                else:
-                    reduction += per
+        if cost is not None and cost.dynamic_reduction and self._own_cost_change_applies(
+            source, cost.dynamic_reduction, targets,
+        ):
+            own = cost.dynamic_reduction
+            colored_reduction = own.get("colored", {})
+            per = int(own.get("generic_per", 1))
+            selector = own.get("count_selector")
+            if selector:
+                amount = per * continuous.count_selector(self.state, source.controller_id, selector, source=source)
+            elif own.get("kind"):
+                try:
+                    player = self.state.player_by_id(source.controller_id)
+                except (KeyError, ValueError):
+                    player = None
+                amount = per * player.counters.get(own["kind"], 0) if player is not None else 0
+            elif own.get("per_target_value"):
+                # "where X is the power of the creature it targets" (Belt of Giant Strength): RULE 601.2c before 601.2f.
+                amount = per * continuous._target_value(targets, str(own["per_target_value"]))
+            else:
+                amount = per
+            if own.get("increase"):
+                increase += amount  # "this ability costs {1} more to activate for each card in your hand" (Loreseeker's Stone)
+            else:
+                reduction += amount
         if (
             cost is not None
             and getattr(cost, "powerup_cost_reduction", False)
@@ -608,14 +626,32 @@ class ActivationMixin:
         # and colored requirements stay (reduce_generic only touches generic).
         if increase:
             mana = mana.increase_generic(increase)
-        floor_total = min(floor, mana.converted_mana_cost)  # a floor only bounds a reduction, it never adds mana
+        # RULE 107.3f: an announced {X} is part of the total a floor bounds (`resolved_value`).
+        floor_total = min(floor, mana.resolved_value)  # a floor only bounds a reduction, it never adds mana
         if reduction > 0:
             mana = mana.reduce_generic(reduction)
         for color, amount in colored_reduction.items():
             mana = mana.reduce_colored(color, amount)
-        if floor_total and mana.converted_mana_cost < floor_total:
-            mana = mana.increase_generic(floor_total - mana.converted_mana_cost)
+        if floor_total and mana.resolved_value < floor_total:
+            mana = mana.increase_generic(floor_total - mana.resolved_value)
         return mana
+    def _own_cost_change_applies(
+        self, source: GameObject, change: dict[str, Any], targets: Optional[list[Any]],
+    ) -> bool:
+        """Whether an ability's own "this ability costs {N} less/more to activate <gate>" (`ActivationCost.dynamic_reduction`)
+        holds now: its ``active_if`` condition, and "if it targets <X>" (``if_targets``: ``min_matching_targets`` chosen
+        targets that are such an object). RULE 602.2b with 601.2c/601.2f judges the targets once they
+        are chosen; an offer-time probe (``None`` or a `TargetProbe`) shows the discount's best case and no tax."""
+        active_if = change.get("active_if")
+        if active_if and not static_conditions.condition_holds(active_if, self.state, source, source.controller_id):
+            return False
+        alternatives = change.get("if_targets")
+        if not alternatives:
+            return True
+        if targets is None or (change.get("increase") and isinstance(targets, continuous.TargetProbe)):
+            return not change.get("increase")
+        matching = sum(1 for t in targets if continuous._spell_targets_hit([t], alternatives, self.state, source))
+        return matching >= int(change.get("min_matching_targets", 1))
     def _cost_with_additions(
         self, source: GameObject, cost: "ActivationCost", is_mana_ability: bool = False,
     ) -> "ActivationCost":
@@ -891,7 +927,7 @@ class ActivationMixin:
             return False
         # A minus loyalty ability can't be activated for more loyalty than the
         # planeswalker has (RULE 606.5c / 118.5).
-        loyalty_change = -x if cost.loyalty_is_x else cost.loyalty
+        loyalty_change = cost.loyalty - x if cost.loyalty_is_x else cost.loyalty  # [-X] carries 0 plus any added [+N]
         if loyalty_change is not None and loyalty_change < 0 and source.loyalty < -loyalty_change:
             return False
         return True
@@ -2382,7 +2418,7 @@ class ActivationMixin:
             # per turn per planeswalker (RULE 606.3). A ``[-X]`` cost
             # (Jeska, Thrice Reborn) removes the *announced* X rather than a
             # printed constant — see `ActivationCost.loyalty_is_x`.
-            self._pay_loyalty_cost(source, -x if cost.loyalty_is_x else cost.loyalty)
+            self._pay_loyalty_cost(source, cost.loyalty - x if cost.loyalty_is_x else cost.loyalty)
             source.activated_loyalty_this_turn = True
 
     def _pay_loyalty_cost(self, obj: GameObject, change: int) -> None:

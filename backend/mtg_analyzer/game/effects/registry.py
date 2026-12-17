@@ -1164,7 +1164,7 @@ EffectRegistry.register(
     # sacrifice. ``cost`` is the printed cost *text*, parsed to an
     # `ActivationCost` at resolution.
     "sacrifice_unless_pay",
-    lambda p: SacrificeUnlessPayEffect(cost=p.get("cost", "")),
+    lambda p: SacrificeUnlessPayEffect(cost=p.get("cost", ""), generic=p.get("generic", 0), per=p.get("per")),
 )
 EffectRegistry.register(
     # "Destroy ~ unless you pay <cost>." (The Tabernacle at Pendrell Vale's
@@ -5180,7 +5180,9 @@ EffectRegistry.register(
         # matching spells, its own controller's included.
         affects=p.get("affects", "your_spells"),
         params={
-            "generic": p.get("generic", 1),
+            # A pure floor (Trinisphere, ``min_generic``) carries no delta of its own: defaulting it to {1} less
+            # shaved a mana off every spell it was meant only to floor.
+            "generic": p.get("generic", 0 if p.get("min_generic") else 1),
             **({"set_codes": list(p["set_codes"])} if p.get("set_codes") else {}),
             **({"card_name_from_source": True} if p.get("card_name_from_source") else {}),
             **({"colored": p["colored"]} if p.get("colored") else {}),
@@ -5216,9 +5218,12 @@ EffectRegistry.register(
             **({"set_to_zero": True, "attach_kind": str(p.get("attach_kind", "equip"))} if p.get("set_to_zero") else {}),
             # RULE 702.6 "Equip abilities you activate …" (Bureau Headmaster, Dwarven Mauler) / an Equipment's own equip discount (Plate
             # Armor): ``attach_kind`` without ``set_to_zero`` is a plain generic reduction narrowed by ``self_only`` / ``other_equipment``
-            # / ``targets_source`` / ``per_target_plus_one_counter`` (`continuous.activation_cost_reduction_for`).
+            # / ``targets_source`` / ``per_target_value`` (`continuous.activation_cost_changes`).
             **({"attach_kind": str(p["attach_kind"])} if p.get("attach_kind") and not p.get("set_to_zero") else {}),
-            **{k: True for k in ("self_only", "other_equipment", "per_target_plus_one_counter") if p.get(k)},
+            **{k: True for k in ("self_only", "other_equipment") if p.get(k)},
+            # "for each +1/+1 counter on the creature it targets" (Warrior's Blades) / "where X is the power of the
+            # creature it targets" (Belt of Giant Strength): which `continuous._TARGET_VALUES` measure scales the amount.
+            **({"per_target_value": str(p["per_target_value"])} if p.get("per_target_value") else {}),
             # Professor Hojo: the first activation each turn that targets a creature you control (needs ``scope="activation"``).
             **({"first_targeting_own_creature": True} if p.get("first_targeting_own_creature") else {}),
             # "Activated abilities of Foods you control cost {1} less to
@@ -5305,6 +5310,9 @@ EffectRegistry.register(
             **({"keyword": str(p["keyword"])} if p.get("keyword") else {}),
             **({"payer": str(p["payer"])} if p.get("payer") else {}),
             **({"other": True} if p.get("other") else {}),
+            # "Foretelling cards from your hand costs {1} less and can be done on any player's turn." (Cosmos Charger): the
+            # same keyword-cost modifier also lifts foretell's own-turn restriction (`continuous.keyword_action_any_turn`).
+            **({"any_turn": True} if p.get("any_turn") else {}),
             # "…unless they're mana abilities." (MEC-12, Suppression Field/
             # Tithe Taker) — the ``scope="activation"`` cost-tax sibling of
             # `activation_prohibition`'s own identically-named rider; read by

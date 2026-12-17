@@ -710,6 +710,10 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
      lambda m: {"kind": "you_attacked_this_turn"}),
     (re.compile(r"you attacked with (?P<n>\d+) or more creatures this turn", re.I),
      lambda m: {"kind": "you_attacked_with_this_turn", "scope": "creature", "min": int(m.group("n"))}),
+    # RULE 508.1a: "you attacked with a Spacecraft this turn" (Thaumaton Torpedo): a declared attacker of that subtype or
+    # card type (the closed vocabularies, never a captured word), judged on what it was as it was declared.
+    (re.compile(r"you attacked with an? (?P<word>[a-z]+) this turn", re.I),
+     lambda m: _attacked_with_kind(m.group("word").lower())),
     # PAR-152 (Nemesis Phoenix): "you're attacking two or more opponents" — normalize has already made the number a digit.
     (re.compile(r"you(?:'re| are) attacking (?P<n>\d+) or more opponents", re.I),
      lambda m: {"kind": "attacking_opponents_at_least", "min": int(m.group("n"))}),
@@ -1597,6 +1601,15 @@ def defending_player_condition(text: str, *, combat_wide: bool = False) -> Optio
     if combat_wide:
         built["combat_wide"] = True
     return built
+
+
+def _attacked_with_kind(word: str) -> Optional[dict]:
+    """"you attacked with a <word> this turn" -> the condition, or ``None`` when ``word`` is neither a card type nor a subtype."""
+    if word in CARD_TYPE_WORDS and word != "permanent":
+        return {"kind": "you_attacked_with_this_turn", "card_type": word}
+    if word in SUBTYPES:
+        return {"kind": "you_attacked_with_this_turn", "subtype": word}
+    return None
 
 
 def static_condition(text: str) -> Optional[dict]:

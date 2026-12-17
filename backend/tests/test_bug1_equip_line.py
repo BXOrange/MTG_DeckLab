@@ -27,16 +27,19 @@ def test_discount_rows_parse():
         **BASE, "generic": 1, "other_equipment": True}
     assert _row("Equip abilities you activate that target ~ cost {2} less to activate.")[0].params == {
         **BASE, "generic": 2, "targets_source": True}
+    assert _row("Equip abilities you activate that target enchanted creature cost {3} less to activate.")[0].params == {
+        **BASE, "generic": 3, "if_targets": [{"attached": True}]}  # PAR-339 batch 4 (Strong Back)
+    assert _row("Equip costs you pay cost {1} less.")[0].params == {**BASE, "generic": 1}  # Auriok Steelshaper
     assert _row("Equip {3}. This ability costs {1} less to activate for each other Equipment you control.")[0].params[
         "per"] == "other_permanents_you_control_of_subtype_equipment"
     assert _row("Equip {3}. This ability costs {1} less to activate for each +1/+1 counter on the creature it targets.")[
-        0].params["per_target_plus_one_counter"] is True
+        0].params["per_target_value"] == "plus_one_counters"
 
 
 def test_riders_are_no_longer_keyword_lines():
     for line in (
-        "Equip abilities you activate that target enchanted creature cost {3} less to activate.",
-        "Equip {3}. This ability costs {1} less to activate for each artifact you control.",
+        "Equip abilities you activate that target a creature with flying cost {3} less to activate.",
+        "Equip {3}. This ability costs {1} less to activate for each flibbertigibbet you control.",
     ):
         seg = segment_line(line.lower(), allow_spell_effect=False, provenance=None)
         assert not seg.keyword_line
@@ -51,7 +54,7 @@ def test_bare_equip_lines_stay_keyword_lines(line):
 
 def test_unknown_target_slot_fails_the_card_closed():
     card = Card(id="x", name="Strong Back", type_line="Enchantment — Aura",
-                oracle_text="Equip abilities you activate that target enchanted creature cost {3} less to activate.")
+                oracle_text="Equip abilities you activate that target a creature with flying cost {3} less to activate.")
     assert parse_oracle(card).coverage != "MODELED"
 
 

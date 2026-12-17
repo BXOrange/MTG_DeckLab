@@ -143,25 +143,24 @@ ACTIVATION_COST_REDUCTION_TYPE_RE = re.compile(
     re.IGNORECASE,
 )
 
-# RULE 702.6: "Equip abilities you activate [of other Equipment | that target ~]
-# cost {N} less to activate." (Bureau Headmaster, Bladehold War-Whip, Cloud
-# Planet's Champion, Dwarven Mauler, Helitrooper) — a static discount on the
-# controller's equip activations (`continuous.activation_cost_reduction_for`'s
-# ``attach_kind`` branch). The target slot is closed to "~"; any other target
-# ("enchanted creature", Strong Back) stays unclaimed.
+# RULE 702.6: "Equip abilities you activate [of other Equipment | that target ~ | that target enchanted creature] cost {N}
+# less to activate." (Bureau Headmaster, Bladehold War-Whip, Cloud Planet's Champion, Dwarven Mauler, Helitrooper, Strong
+# Back) and "Equip costs you pay cost {N} less." (Auriok Steelshaper): a static discount on the controller's equip
+# activations (`continuous.activation_cost_changes`' ``attach_kind`` branch). The target slot is closed to "~" and "enchanted
+# creature" (the permanent the source is attached to); any other target stays unclaimed.
 EQUIP_ACTIVATION_DISCOUNT_RE = re.compile(
-    r"equip abilities you activate(?P<slot> of other equipment| that target ~)? "
-    r"cost \{(?P<n>\d+)\} less to activate\.?",
+    r"equip (?:abilities you activate(?P<slot> of other equipment| that target ~| that target enchanted creature)?"
+    r"|costs you pay) cost \{(?P<n>\d+)\} less(?: to activate)?\.?",
     re.IGNORECASE,
 )
 
-# An Equipment's own "Equip {N}. This ability costs {M} less to activate for
-# each <X>." (Plate Armor, Warrior's Blades). The keyword spec still supplies
-# the equip ability and its printed cost; this row only carries the discount.
-# Closed vocabulary: the count must be one the engine evaluates.
-EQUIP_SELF_DISCOUNT_RE = re.compile(
-    r"equip (?:\{[^}]+\})+\. this ability costs \{(?P<n>\d+)\} less to activate "
-    r"for each (?P<what>other equipment you control|\+1/\+1 counter on the creature it targets)\.?",
+# An Equipment's own "Equip {N}. This ability costs {M} less to activate <gate>" (Plate Armor, Warrior's Blades, Arm-Mounted
+# Anchor, Belt of Giant Strength) and "~'s equip ability costs {M} less to activate if it targets <X>" (Ghostfire Blade). The
+# keyword spec still supplies the equip ability and its printed cost; this row only carries the change, read by the one
+# `ability_cost_clause.parse_ability_cost_clause` an activated ability's own sentence uses.
+EQUIP_SELF_COST_CLAUSE_RE = re.compile(
+    r"(?:equip (?:\{[^}]+\})+\. this ability|~'s equip ability) costs (?P<amount>(?:\{[^}]+\})+) (?P<dir>less|more) to activate"
+    r"(?P<tail>.*?)\.?",
     re.IGNORECASE,
 )
 

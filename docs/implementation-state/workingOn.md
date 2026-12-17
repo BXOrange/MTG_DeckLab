@@ -3,7 +3,7 @@
   `casting_mixin` (`_can_pay`/`_pay`/pre-validation), pickers in `legal_actions_mixin`. 22 cards parsed + 4 hand-authored
   (Treacherous Greed, Caller of the Hunt, Kaervek's Spite, Swallow Whole); per-object discount selector is
   `announced_cost_object_count`. 47 newly covered, 0 lost. Tests: `tests/test_par339_additional_cast_costs.py`.
-- **Next step:** commit batch 3; then "unless <player> pays", activated ability costs, the remaining self-cost gates;
+- **Next step:** batch 5 "unless <player> pays", then the remaining self-cost gates and the batch 4 leftovers;
   the batch 2 residue after that. `--full-cache` only when the ticket closes (user instruction).
 # Working on — resumable state of the ticket in progress
 
@@ -57,7 +57,7 @@ Block template (do not change this, copy below the line, fill in there):
 
 ## PAR-339 · Cost modifiers, additional costs, optional payment, granted spell keywords
 
-- **Started / last update:** 2026-12-16 / 2026-12-17 (batch 3)
+- **Started / last update:** 2026-12-16 / 2026-12-17 (batch 4)
 - **Goal of this run:** close the ticket in batches, one commit per batch.
 - **Done:** batch 1: "this spell costs ... <gate>" (`static_self_cost_gated`), its conditions and per-counts (PARSER_VERSION 1193).
   Batch 2 (PARSER_VERSION 1194): granted spell keywords. One hook `spell_class.keyword_grant_instances`
@@ -73,10 +73,16 @@ Block template (do not change this, copy below the line, fill in there):
   in `dragController.js`; strings `bd.cast.*` in `locales/{de,en}/board.js`). Tests: `frontend/tests/test_par339_cast_cost_pickers.py`
   (real Chromium + real session, 11 cases incl. two refused casts), `backend/tests/test_par339_session_cast_choices.py`.
   Board pickers for batch 3 (`gameBoard/castExtraCosts.js`), browser tests `frontend/tests/test_par339_cast_cost_pickers.py`.
-- **In progress:** batch 4, two parts. (a) Generic reductions never reach a resolved {X} (`ManaCost.reduce_generic` skips
-  `VARIABLE`): Goblin Electromancer + Blaze X=4 costs 5 instead of 4, March of Wretched Sorrow gets no discount, and its
-  backend test passes only because `_pool` does not clear the pool. (b) Activated ability cost changes.
-- **Next step:** finish batch 4; then batch 5 "unless <player> pays", batch 6 the remaining self-cost gates; the batch 2
+- **Done, batch 4** (PARSER_VERSION 1196, 23 cards). Part A: `ManaCost.reduce_generic` reaches `VARIABLE`
+  (X), floors compare `resolved_value`, `max_affordable_x` / `_max_x_for_mana` account for the discount, a pure floor
+  (Trinisphere) no longer carries a hidden "{1} less", `_pool` clears the pool. Part B: one reader
+  `catalogue/ability_cost_clause.py` for "this ability costs ... to activate <gate | if it targets | for each | where X is>"
+  (activated abilities, equip lines), static rows for colour groups, enchanted creature, opponents' targeting, first
+  ability each turn, equip slots, keyword costs (morph, plot, foretell, disguise), Glamdring, Thaumaton, Draco, Carth.
+  Cards left: Drought, Not of This World, Bloodthorn Flail, Vodalian War Machine (see Residue). Tests:
+  `tests/test_par339_x_cost_reduction.py`, `tests/test_par339_ability_cost_changes.py`.
+- **In progress:** batch 5 "unless <player> pays".
+- **Next step:** finish batch 5; then batch 6 the remaining self-cost gates and the four batch 4 leftovers; the batch 2
   residue last (its cards close in later tickets). `--full-cache` only when the ticket closes (user instruction).
 - **Decisions:** a class of spells is always `spell_phrase.parse_spell_class` → `spell_filter`; no new `spell_*` key.
 - **Baselines / artefacts:** scan of 2026-12-17 at v1193: 103 cards close here. Reproduce with `find_fragments.py --axes`.
@@ -84,18 +90,18 @@ Block template (do not change this, copy below the line, fill in there):
   `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth`
   (the Git-ignored `config.json` is missing on this machine); not ours.
 - **Residue:** (clusters of the 103 closing cards)
-  - Batch 3 residue: the free-cast gap is BUG-103, the cascade crash BUG-102. New finding: `cast_spell` of March of Wretched
-    Sorrow with X=2..5 and two exiled black cards still charges the full {X}{B} (offer shows `cost_reduction` 4, the cast
-    ignores it); `test_each_exiled_black_card_makes_march_of_wretched_sorrow_cost_two_less` passes only because `_pool` does
-    not clear the pool (no `clear` method), so earlier mana stays. Same `_pool` weakness in the Hierophant test.
+  - Batch 3 residue: the free-cast gap is BUG-103, the cascade crash BUG-102.
+  - Batch 4 left UNMODELED: Drought (a static "additional sacrifice a Swamp per {B}" on every spell and ability: no
+    static additional cast cost exists, `ActivationCost.with_additional_costs` holds one extra slot), Not of This World
+    ("if it targets a spell or ability that targets a creature you control with power 7 or greater": the
+    `targets_any` stack classes have no power bound), Bloodthorn Flail ("Equip--Pay {3} or discard a card": an
+    alternative equip cost), Vodalian War Machine (a per-turn record of the creatures tapped to pay for its abilities).
   - "Unless <player> pays": Erratic Portal, Rhystic Deluge, Plague Fiend, Nakaya Shade, Wild Might, Vaporous Djinn.
-  - Activated ability cost changes: Belt of Giant Strength, Ghostfire Blade, Hylda's Crown of Winter, Oppressive Rays.
   - Remaining self-cost gates and counts: Bitter Downfall, Hollow One, Avenge, Thrasta, Shadow of Mortality.
   - Coloured reduction per count: Khalni Hydra, Demilich, Eluge.
   - "If it's bargained" and other gates on the spell's own cast state.
   - March cycle siblings and Gorex: check which still open after batch 3.
-  - Taxes on activations that target a group: Kopala.
-  - Plot, forecast and ninjutsu costs: Doc Aurlock.
+  - Forecast and ninjutsu costs.
   - Payments by another player or scaled by a count: Mind Whip, Umbilicus, Thelon's Chant, Extravagant Spirit.
   - Batch 2 residue: casualty / conspire / replicate grants (Anhelo, Ashad, Raiding Schemes, Rassilon, Wort,
     Silverquill the Disputant, Djinn Illuminatus, Hatchery Sliver, Ian Chesterton, Threefold Signal): the additional

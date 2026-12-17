@@ -291,19 +291,24 @@ class ManaCost:
     def reduce_generic(self, amount: int) -> "ManaCost":
         """A copy with generic mana lowered by ``amount`` (floored at 0).
 
-        Cost reductions like "this spell costs {2} less" only ever reduce the
-        *generic* part of a cost (RULE 601.2f) — coloured/hybrid/Phyrexian pips
-        are untouched. ``amount <= 0`` returns an equivalent copy unchanged.
+        Cost reductions like "this spell costs {2} less" reduce the *generic* part of the total cost
+        (RULE 601.2f): printed generic pips first, then the mana an announced ``{X}`` became (RULE 107.3f,
+        a ``VARIABLE`` symbol whose ``amount`` `with_x` set; an unannounced one carries 0 and absorbs
+        nothing). Coloured/hybrid/Phyrexian pips and X mana spent only on one colour (`with_x_colored`
+        replaces the symbol by coloured pips) are untouched. ``amount <= 0`` returns an equivalent copy.
         """
         if amount <= 0:
             return ManaCost(list(self.symbols), raw=self.raw)
         remaining = amount
         reduced: list[ManaSymbol] = []
         for symbol in self.symbols:
-            if remaining > 0 and symbol.kind == GENERIC:
+            if remaining > 0 and symbol.kind in (GENERIC, VARIABLE):
                 take = min(remaining, symbol.amount)
                 remaining -= take
-                if symbol.amount - take > 0:
+                if symbol.kind == VARIABLE:
+                    # Keep the symbol even at 0 so `has_variable` still reports the X cost.
+                    reduced.append(ManaSymbol(VARIABLE, amount=symbol.amount - take))
+                elif symbol.amount - take > 0:
                     reduced.append(ManaSymbol(GENERIC, amount=symbol.amount - take))
             else:
                 reduced.append(symbol)
@@ -341,37 +346,6 @@ class ManaCost:
             else:
                 converted.append(symbol)
         return ManaCost(converted, raw=ManaCost(converted).render())
-
-    def reduce_generic_and_x(self, amount: int) -> "ManaCost":
-        """`reduce_generic`'s own sibling for a cost carrying ``{X}``
-        (March of Swirling Mist, MEC-42): reduces any printed generic pips
-        first, then spills the remainder onto the ``VARIABLE`` symbol's own
-        amount, floored at 0 — safe to call either before or after
-        `with_x` (that call keeps the symbol's `kind` as ``VARIABLE``, only
-        ever changing its ``amount``). RULE 601.2f cost reductions do apply
-        to the generic mana ``{X}`` resolves into once announced (RULE
-        107.3f) — unlike `reduce_generic` alone, which only ever matches a
-        printed `GENERIC` symbol and leaves a bare `VARIABLE` one
-        untouched, silently doing nothing for a cost with no *other*
-        generic component.
-        """
-        if amount <= 0:
-            return ManaCost(list(self.symbols), raw=self.raw)
-        remaining = amount
-        reduced: list[ManaSymbol] = []
-        for symbol in self.symbols:
-            if remaining > 0 and symbol.kind == GENERIC:
-                take = min(remaining, symbol.amount)
-                remaining -= take
-                if symbol.amount - take > 0:
-                    reduced.append(ManaSymbol(GENERIC, amount=symbol.amount - take))
-            elif remaining > 0 and symbol.kind == VARIABLE:
-                take = min(remaining, symbol.amount)
-                remaining -= take
-                reduced.append(ManaSymbol(VARIABLE, amount=symbol.amount - take))
-            else:
-                reduced.append(symbol)
-        return ManaCost(reduced, raw=ManaCost(reduced).render())
 
     def increase_generic(self, amount: int) -> "ManaCost":
         """A copy with ``amount`` generic mana added (a "cost {N} more" tax).

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from ..models.mana.mana_cost import GENERIC, MONO_HYBRID, ManaCost, ManaSymbol
+from ..models.mana.mana_cost import GENERIC, MONO_HYBRID, VARIABLE, ManaCost, ManaSymbol
 
 
 def _signature(cost: ManaCost) -> tuple:
@@ -13,7 +13,8 @@ def _signature(cost: ManaCost) -> tuple:
 def _contributions(cost: ManaCost, colors: set[str]):
     """One creature pays one generic or one matching colored mana symbol."""
     seen = set()
-    if any(s.kind == GENERIC and s.amount > 0 for s in cost.symbols):
+    # RULE 107.3f: the mana an announced {X} became is generic mana a creature may pay.
+    if any(s.kind in (GENERIC, VARIABLE) and s.amount > 0 for s in cost.symbols):
         reduced = cost.reduce_generic(1)
         seen.add(_signature(reduced))
         yield reduced

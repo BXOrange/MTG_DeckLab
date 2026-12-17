@@ -173,7 +173,7 @@ def test_march_of_wretched_sorrow_exiles_black_cards_from_the_hand():
     black = [card(engine, 'Dark Ritual', zone=Zone.HAND) for _ in range(2)]
     white = card(engine, 'Savannah Lions', zone=Zone.HAND)
     victim = filler(engine, 'Victim', power=2, toughness=2, player='p2')
-    pool(engine, B=1, C=5)  # X = 5: the full price {5}{B}; see the report on the missing discount of an X spell
+    pool(engine, B=1, C=1)  # X = 5: {5}{B} less {2} for each of the two exiled cards is {1}{B}; nothing else is funded
     with Board(engine) as board:
         page = board.page
         page.locator(f'[data-card-menu][data-instance-id="{spell.instance_id}"]').click(button='right')
@@ -189,6 +189,7 @@ def test_march_of_wretched_sorrow_exiles_black_cards_from_the_hand():
         assert sorted(board.sent()['hand_card_choices']) == sorted(b.instance_id for b in black)
         assert all(board.obj(b).zone == Zone.EXILE for b in black) and board.obj(white).zone == Zone.HAND
         assert board.obj(spell).zone == Zone.STACK and board.errors == []
+        assert engine.state.player_by_id('p1').mana_pool.total() == 0  # exactly the discounted price was paid
 
 
 def test_hierophant_bio_titan_with_too_few_counters_is_refused_and_the_board_stays_usable():

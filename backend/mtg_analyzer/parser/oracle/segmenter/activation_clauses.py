@@ -6,7 +6,7 @@ import re
 from typing import Any, Optional
 from ..catalogue.object_trigger_head import EXCESS_DAMAGE_KEY
 from ..catalogue.cost_text import scan_cost_text
-from ..catalogue.count_phrase import parse_count_phrase
+from ..catalogue.ability_cost_clause import activation_cost_reduction_selector  # noqa: F401  (re-exported)
 from ..catalogue.clause_primitives import TARGET_PARAM_KEYS
 from ..spec import EffectSpec
 
@@ -65,53 +65,14 @@ SPEND_ONLY_CHOSEN_COLOR_RE = re.compile(
     re.IGNORECASE,
 )
 
-#: "This ability costs {1} less to activate for each creature in your
-#: party." (Seafloor Stalker, PAR-72) — a trailing sentence on the ability's
-#: own effect body, peeled off and folded into `ActivationCost.
-#: dynamic_reduction` (already wired for a `count_selector`-scaled per-
-#: activation reduction, `costs.parse_activation_cost`'s ``dynamic_
-#: reduction`` key — Eiganjo, Seat of the Empire's own hand-authored shape,
-#: PAR-72 is the oracle-text route to the same primitive) rather than
-#: becoming a (non-existent) effect.
-ACTIVATION_COST_REDUCTION_PARTY_RE = re.compile(
-    r"\s*\.?\s*this ability costs \{(?P<n>\d+)\} less to activate "
-    r"for each creature in your party\.?",
-    re.IGNORECASE,
-)
-
-# PAR-94: the general trailing, per-unit activation discount.  This stays a
-# closed vocabulary: the engine may only receive a count selector it actually
-# evaluates, and a novel "for each" phrase must leave its card unclaimed.
-ACTIVATION_COST_REDUCTION_FOR_EACH_RE = re.compile(
-    r"\s*\.?\s*this ability costs \{(?P<n>\d+)\} less to activate "
-    r"for each (?P<what>.+?)(?=\.?\s*(?:activate\b|$))",
-    re.IGNORECASE,
-)
-
-#: RULE 601.2f / 602.2b: "This ability costs {X} less to activate, where X is the number of `<phrase>`." (Astute
-#: Terraformer, Suus Mahna Practitioner) -- one generic mana per counted object, the same reduction as the per-unit
-#: "{1} less ... for each" form above (`ActivationCost.dynamic_reduction`).
-ACTIVATION_COST_REDUCTION_WHERE_X_RE = re.compile(
-    r"\s*\.?\s*this ability costs \{x\} less to activate, where x is the number of "
-    r"(?P<what>.+?)(?=\.?\s*(?:activate\b|$))",
-    re.IGNORECASE,
-)
-
-ACTIVATION_COST_REDUCTION_GRAVEYARD_MV_RE = re.compile(
-    r"\s*\.?\s*this ability costs \{(?P<n>\d+)\} less to activate if there are "
-    r"(?P<minimum>\d+) or more mana values among cards in your graveyard\.?$",
-    re.IGNORECASE,
-)
-
-ACTIVATION_COST_REDUCTION_CONDITIONAL_RE = re.compile(
-    r"\s*\.?\s*this ability costs \{(?P<n>\d+)\} less to activate if "
-    r"(?P<condition>.+?)(?=\.?\s*(?:activate\b|$))",
-    re.IGNORECASE,
-)
-ACTIVATION_COST_REDUCTION_COLORED_RE = re.compile(
-    r"\s*\.?\s*this ability costs (?P<generic>\{\d+\})?"
-    r"(?P<symbols>(?:\{[WUBRG]\})+) less to activate if "
-    r"(?P<condition>.+?)(?=\.?\s*(?:activate\b|$))",
+#: RULE 601.2f / 602.2b: the trailing sentence "This ability costs <amount> less/more to activate <gate>" of an activated
+#: ability (Seafloor Stalker's party count, Astute Terraformer's "where X is the number of ...", Hylda's Crown of Winter's
+#: window, Raft Security Officer's chosen target, Loreseeker's Stone's tax), peeled off the effect body and read by the one
+#: `catalogue.ability_cost_clause.parse_ability_cost_clause` into `ActivationCost.dynamic_reduction` (a cost, not an effect).
+#: A sentence that reader cannot represent stays in the body and leaves the line unclaimed.
+ACTIVATION_COST_CLAUSE_RE = re.compile(
+    r"\s*\.?\s*this ability costs (?P<amount>(?:\{[^}]+\})+) (?P<dir>less|more) to activate"
+    r"(?P<tail>.*?)(?=\.?\s*(?:activate\b|$))",
     re.IGNORECASE,
 )
 
@@ -190,53 +151,6 @@ LEAVING_COUNTER_INTERVENING_RE = re.compile(
     re.IGNORECASE | re.S,
 )
 
-#: PAR-120 (PARSER_VERSION 470): PAR-94's original 14-entry table shrunk to
-#: the six shapes the shared `count_phrase` grammar genuinely doesn't reach
-#: — a distinct-land-*type* count (not an object count), the "and" union
-#: idiom (RULE 400.1, same reasoning as `static_handlers._SELF_COST_PER_PHRASES`), a
-#: two-card-type union, and the "other `<X>`"/"modified `<X>`" qualifiers
-#: (`not_reference`/a modified flag aren't reachable through this entry
-#: point — confirmed via direct `parse_count_phrase` checks, not assumed).
-#: A `+1/+1 counter` *count* is a different measurement axis entirely (how
-#: many counters, not how many objects), so it was never going to be a
-#: `count_phrase` selector regardless. `activation_cost_reduction_selector`
-#: below tries the grammar first for everything else — six of the original
-#: fourteen entries retired that way, plus the old `island`-only land
-#: fallback (the same subtype match the grammar already makes generically).
-_ACTIVATION_COST_REDUCTION_SELECTORS: dict[str, str] = {
-    "basic land type among lands you control": "basic_land_types_among_lands_you_control",
-    "instant and sorcery card in your graveyard": "instant_or_sorcery_cards_in_your_graveyard",
-    "legendary creature and planeswalker you control": "legendary_creatures_and_planeswalkers_you_control",
-    "other artifact you control": "other_artifacts_you_control",
-    "other equipment you control": "other_permanents_you_control_of_subtype_equipment",
-    "other town you control": "other_permanents_you_control_of_subtype_town",
-    "modified creature you control": "modified_creatures_you_control",
-    "+1/+1 counter on creatures you control": "plus_one_counters_on_creatures_you_control",
-}
-
-
-def activation_cost_reduction_selector(what: str) -> "Optional[str | dict]":
-    """Map PAR-94's per-unit discount vocabulary to live readers."""
-    normalized = " ".join(what.lower().split())
-
-    structured = parse_count_phrase(normalized)
-    if structured is not None:
-        return structured
-    selector = _ACTIVATION_COST_REDUCTION_SELECTORS.get(normalized)
-    if selector is not None:
-        return selector
-    counter = re.fullmatch(
-        r"(?P<kind>[a-z][a-z-]*) counters? on (?:~|this (?:artifact|creature|enchantment))",
-        normalized,
-    )
-    if counter is not None:
-        return f"source_{counter.group('kind')}_counters"
-    power = re.fullmatch(
-        r"creature with power (?P<n>\d+) or greater your opponents control", normalized
-    )
-    if power is not None:
-        return f"creatures_opponents_control_with_power_ge_{power.group('n')}"
-    return None
 
 # An activated ability may end with its RULE 602 legality sentence rather
 # than making it a separate oracle line: "{1}: Draw a card. Activate only if

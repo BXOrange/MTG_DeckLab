@@ -6,6 +6,8 @@ from .core import GameEffect, EffectRegistry, GROUP_REFERENCES
 from ._runtime import install, register
 from .. import continuations
 from ...models.cards.type_line import type_line_has_type
+from ...models.mana.mana_cost import ManaCost
+from typing import Any
 
 install(globals())
 
@@ -2602,10 +2604,15 @@ class SacrificeUnlessPayEffect(GameEffect):
 
     def __init__(
         self, cost: str = "", source: Optional["GameObject"] = None,
-        target: Optional["GameObject"] = None,
+        target: Optional["GameObject"] = None, generic: int = 0, per: Any = None,
     ) -> None:
         super().__init__(source)
         self.cost_text = str(cost or "")
+        #: "This cost is reduced by {N} for each <X>" (Draco): the generic mana taken off a mana ``cost`` per unit of the
+        #: ``per`` count (`continuous.count_selector`), counted as the payment is priced (RULE 601.2f's reduction order,
+        #: RULE 118.7: never below zero, never touching coloured mana).
+        self.reduction_generic = int(generic or 0)
+        self.reduction_per = per
         #: "…sacrifice **it** unless you pay `<cost>`." naming a *different*
         #: permanent than this ability's own source (Ashling, the
         #: Limitless, MEC-42 — the token its own sacrifice trigger just
@@ -2638,6 +2645,14 @@ class SacrificeUnlessPayEffect(GameEffect):
             cost_text = "{E}" * int(subject.mana_value or 0)
             if not cost_text:
                 return
+        if self.reduction_generic and self.reduction_per is not None:
+            from .. import continuous  # function-scoped: continuous imports effects
+
+            units = continuous.count_selector(context.state, player.id, self.reduction_per, subject)
+            reduced = ManaCost.parse(cost_text).reduce_generic(self.reduction_generic * int(units or 0))
+            cost_text = reduced.raw if reduced.resolved_value else ""
+            if not cost_text:
+                return  # a fully reduced payment is nothing to pay: the permanent stays (RULE 118.5)
         cost = parse_activation_cost(cost_text)
         if cost.is_free:
             # `parse_activation_cost` returns a *free* cost for text it

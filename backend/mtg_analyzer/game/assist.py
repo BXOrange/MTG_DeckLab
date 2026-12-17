@@ -31,7 +31,7 @@ def affordable_x(engine, player, obj):
         if not engine.can_cast(player, obj, x=x, assume_mana_available=True):
             continue
         cost = engine.effective_cast_cost(player, obj, x=x)
-        if generic(cost) and mana_potential.is_castable_via_potential(engine, player, cost.reduce_generic_and_x(best)):
+        if generic(cost) and mana_potential.is_castable_via_potential(engine, player, cost.reduce_generic(best)):
             return x
     return None
 
@@ -108,7 +108,7 @@ def payable_contributions(rules, source, helper, player, pending):
     return [
         amount for amount in range(limit, -1, -1)
         if helper.mana_pool.can_pay(ManaCost.parse(f"{{{amount}}}"), allows_restriction=predicate)
-        and player.mana_pool.can_pay(cost.reduce_generic_and_x(amount), life_available=player.life,
+        and player.mana_pool.can_pay(cost.reduce_generic(amount), life_available=player.life,
                                     allows_restriction=predicate)
     ]
 

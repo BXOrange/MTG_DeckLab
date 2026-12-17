@@ -2323,6 +2323,12 @@ class GameState:
         """Creatures ``player_id`` declared as attackers this turn (RULE 508.1a)."""
         return turn_history.attackers_declared(self.events_this_turn(), player_id)
 
+    def attacked_with_matching_this_turn(
+        self, player_id: str, card_type: Optional[str] = None, subtype: Optional[str] = None,
+    ) -> bool:
+        """Whether ``player_id`` declared an attacker of this type / subtype this turn (RULE 508.1a)."""
+        return turn_history.attacked_with_matching(self.events_this_turn(), player_id, card_type, subtype)
+
     @property
     def opponents_attacked_this_turn(self) -> dict[str, set[str]]:
         """Defending players each attacker attacked this turn (Battlefront; RULE 508.1a)."""

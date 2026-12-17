@@ -9,6 +9,7 @@ from typing import Any, Optional
 from ..catalogue.object_trigger_head import EXCESS_DAMAGE_KEY, parse_object_trigger_head
 from ..catalogue.cost_text import scan_cost_text
 from ..catalogue.count_phrase import parse_amount_phrase
+from ..catalogue.ability_cost_clause import parse_ability_cost_clause
 from ..catalogue.clause_primitives import ACTION_ONCE_PER_TURN_MARKER, ACTIVATE_ONLY_ONCE_MARKER
 from ..catalogue.flicker_sequences import delayed_dying_return_specs
 from ..catalogue.effect_rows.shared import DEFENDING_PLAYER_COMBAT_EVENTS, PLACEMENT_COUNTER_KIND_PATTERN
@@ -70,12 +71,7 @@ from .activation_clauses import (
     ACTIVATED_RE,
     name_sacrificed_cost_creature,
     ACTIVATE_ONLY_IF_TRAILING_RE,
-    ACTIVATION_COST_REDUCTION_COLORED_RE,
-    ACTIVATION_COST_REDUCTION_CONDITIONAL_RE,
-    ACTIVATION_COST_REDUCTION_FOR_EACH_RE,
-    ACTIVATION_COST_REDUCTION_GRAVEYARD_MV_RE,
-    ACTIVATION_COST_REDUCTION_PARTY_RE,
-    ACTIVATION_COST_REDUCTION_WHERE_X_RE,
+    ACTIVATION_COST_CLAUSE_RE,
     ALTERNATIVE_COST_RE,
     ANY_PLAYER_MAY_ACTIVATE_RE,
     COLORS_AMONG_PERMANENTS_MANA_RE,
@@ -305,61 +301,15 @@ def line_activated_ability(ctx: LineContext) -> Optional[Segment]:
         if SPEND_ONLY_CHOSEN_COLOR_RE.search(effect_text):
             effect_text = SPEND_ONLY_CHOSEN_COLOR_RE.sub("", effect_text).strip()
             cost_dict["spend_only_chosen_color"] = True
-        party_reduction = ACTIVATION_COST_REDUCTION_PARTY_RE.search(effect_text)
-        if party_reduction is not None:
-            effect_text = ACTIVATION_COST_REDUCTION_PARTY_RE.sub("", effect_text).strip()
-            cost_dict["dynamic_reduction"] = {
-                "count_selector": "creatures_in_your_party",
-                "generic_per": int(party_reduction.group("n")),
-            }
-        else:
-            where_x_reduction = ACTIVATION_COST_REDUCTION_WHERE_X_RE.search(effect_text)
-            if where_x_reduction is not None:
-                selector = activation_cost_reduction_selector(where_x_reduction.group("what"))
-                if selector is not None:
-                    effect_text = ACTIVATION_COST_REDUCTION_WHERE_X_RE.sub("", effect_text).strip()
-                    cost_dict["dynamic_reduction"] = {"count_selector": selector, "generic_per": 1}
-            per_reduction = ACTIVATION_COST_REDUCTION_FOR_EACH_RE.search(effect_text)
-            if per_reduction is not None:
-                selector = activation_cost_reduction_selector(per_reduction.group("what"))
-                if selector is not None:
-                    effect_text = ACTIVATION_COST_REDUCTION_FOR_EACH_RE.sub("", effect_text).strip()
-                    cost_dict["dynamic_reduction"] = {
-                        "count_selector": selector,
-                        "generic_per": int(per_reduction.group("n")),
-                    }
-            conditional_reduction = ACTIVATION_COST_REDUCTION_GRAVEYARD_MV_RE.search(effect_text)
-            if conditional_reduction is not None:
-                effect_text = ACTIVATION_COST_REDUCTION_GRAVEYARD_MV_RE.sub("", effect_text).strip()
-                cost_dict["dynamic_reduction"] = {
-                    "generic_per": int(conditional_reduction.group("n")),
-                    "active_if": {
-                        "kind": "distinct_mana_values_in_graveyard_at_least",
-                        "min": int(conditional_reduction.group("minimum")),
-                    },
-                }
-            else:
-                colored_reduction = ACTIVATION_COST_REDUCTION_COLORED_RE.search(effect_text)
-                if colored_reduction is not None:
-                    active_if = static_condition(colored_reduction.group("condition"))
-                    symbols = re.findall(r"\{([WUBRG])\}", colored_reduction.group("symbols"), re.I)
-                    colors = {symbol.upper() for symbol in symbols}
-                    if active_if is not None and len(colors) == 1:
-                        effect_text = ACTIVATION_COST_REDUCTION_COLORED_RE.sub("", effect_text).strip()
-                        cost_dict["dynamic_reduction"] = {
-                            "generic_per": int((colored_reduction.group("generic") or "{0}")[1:-1]),
-                            "colored": {colors.pop(): len(symbols)},
-                            "active_if": active_if,
-                        }
-                conditional_reduction = ACTIVATION_COST_REDUCTION_CONDITIONAL_RE.search(effect_text)
-                if conditional_reduction is not None:
-                    active_if = static_condition(conditional_reduction.group("condition"))
-                    if active_if is not None:
-                        effect_text = ACTIVATION_COST_REDUCTION_CONDITIONAL_RE.sub("", effect_text).strip()
-                        cost_dict["dynamic_reduction"] = {
-                            "generic_per": int(conditional_reduction.group("n")),
-                            "active_if": active_if,
-                        }
+        own_cost_change = ACTIVATION_COST_CLAUSE_RE.search(effect_text)
+        if own_cost_change is not None:
+            change = parse_ability_cost_clause(
+                own_cost_change.group("amount"), own_cost_change.group("dir"), own_cost_change.group("tail"),
+                activation_cost_reduction_selector,
+            )
+            if change is not None:
+                effect_text = ACTIVATION_COST_CLAUSE_RE.sub("", effect_text, count=1).strip()
+                cost_dict["dynamic_reduction"] = change
         tail_markers: list[EffectSpec] = []
         # RULE 602.5d: activation timing qualifies the whole ability, even
         # when the effect body ends in an otherwise branch.

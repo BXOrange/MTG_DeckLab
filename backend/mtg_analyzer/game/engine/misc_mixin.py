@@ -125,8 +125,9 @@ class MiscMixin:
             return []
         actions: list[dict[str, Any]] = []
         for index, option in enumerate(face_down.turn_face_up_options(obj)):
+            cost = self._turn_face_up_cost(player, obj, option, 0)
             if not player.mana_pool.can_pay(
-                option["cost"].with_x(0), life_available=player.life, allows_restriction=restriction_predicate_for_turn_face_up(),
+                cost, life_available=player.life, allows_restriction=restriction_predicate_for_turn_face_up(),
             ):
                 continue
             action = {
@@ -135,7 +136,7 @@ class MiscMixin:
                 "name": obj.name,
                 "option_index": index,
                 "kind": option["kind"],
-                "cost_label": option["label"],
+                "cost_label": option["label"] if cost == option["cost"].with_x(0) else cost.raw,
             }
             if any(symbol.kind == VARIABLE for symbol in option["cost"].symbols):
                 # RULE 107.3 / 702.168a: a {X} in the turn-face-up cost (Aurelia's Vindicator's disguise) is chosen
@@ -143,6 +144,11 @@ class MiscMixin:
                 action["x_cost"] = True
             actions.append(action)
         return actions
+    def _turn_face_up_cost(self, player: Player, obj: GameObject, option: dict[str, Any], x: int) -> ManaCost:
+        """The mana to turn ``obj`` face up by ``option`` (RULE 702.37e / 702.168d): the printed cost with its ``{X}``
+        announced, then "morph costs cost {2} more" and "this cost is reduced by ..." statics (`keyword_cost_changes`,
+        RULE 601.2f; only the generic part shrinks, RULE 118.7). A manifested card's own mana cost is no keyword cost."""
+        return self._keyword_cost_adjusted(option["cost"].with_x(x), option["kind"], player, obj)
     def turn_face_up(self, player: Player, obj: GameObject, option_index: int = 0, x: int = 0) -> bool:
         """Take the RULE 116.2b special action of turning ``obj`` face up.
 
@@ -160,7 +166,7 @@ class MiscMixin:
             raise ValueError("no such turn-face-up option")
         option = options[option_index]
         # RULE 107.3 / 702.168a: the announced X resolves the {X} in a disguise/morph cost; a cost without {X} ignores it.
-        cost = option["cost"].with_x(x)
+        cost = self._turn_face_up_cost(player, obj, option, x)
         allows_restriction = restriction_predicate_for_turn_face_up()  # Creeping Peeper's mana may pay for this
         if not player.mana_pool.can_pay(cost, life_available=player.life, allows_restriction=allows_restriction):
             raise ValueError(f"cannot pay {option['label']} to turn {obj.name} face up")

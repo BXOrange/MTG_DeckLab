@@ -72,7 +72,7 @@ def test_subtype_and_tail_forms_are_folded_without_claiming_unknown_forms():
 
     unknown = Card(
         id="unknown", name="Unknown", type_line="Artifact",
-        oracle_text="{5}, {T}: Draw a card. This ability costs {X} less to activate, where X is your devotion to blue.",
+        oracle_text="{5}, {T}: Draw a card. This ability costs {X} less to activate, where X is the number of flibbertigibbets you control.",
     )
     assert parse_oracle(unknown).modeled is False
 

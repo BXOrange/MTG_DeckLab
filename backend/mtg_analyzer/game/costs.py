@@ -781,7 +781,8 @@ class ActivationCost:
 
     def with_additional_costs(self, additions: "list[dict[str, Any]]") -> "ActivationCost":
         """A copy of this cost with ``additions`` (`continuous.additional_activation_costs`) paid on top (RULE 601.2f /
-        602.2b): ``{"pay_life": n}`` raises the life payment, ``{"sacrifice": type}`` adds one more sacrifice slot --
+        602.2b): ``{"pay_life": n}`` raises the life payment, ``{"loyalty": n}`` adds loyalty counters to a loyalty cost,
+        ``{"sacrifice": type}`` adds one more sacrifice slot --
         the player's pick rides the ordinary ``sacrifice_choice`` / group picks. A cost the addition can't join comes
         back flagged `additional_cost_unpayable`."""
         if not additions:
@@ -793,6 +794,11 @@ class ActivationCost:
                     merged.additional_cost_unpayable = True
                 else:
                     merged.pay_life += int(addition["pay_life"])
+            elif "loyalty" in addition:
+                # RULE 606.4 / 601.2h: "loyalty abilities you activate cost an additional [+N]" (Carth the Lion) adds
+                # loyalty counters as one more part of the cost; an ability with no loyalty cost is not a loyalty ability.
+                if merged.loyalty is not None:
+                    merged.loyalty += int(addition["loyalty"])
             elif "sacrifice" in addition:
                 word = str(addition["sacrifice"])
                 if any(getattr(merged, slot) for slot in _SACRIFICE_NO_EXTRA_SLOT_FIELDS) or (

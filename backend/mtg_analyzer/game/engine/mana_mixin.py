@@ -210,6 +210,9 @@ class ManaMixin:
             EventType.MANA_ABILITY_ACTIVATED, player_id=player.id, controller_id=player.id,
             instance_id=source.instance_id, object=activated_source_name,
             ability_source_incarnation=source_incarnation, stack_id=recipe.stack_id,
+            # RULE 605.1a: a mana ability is an activated ability, so "the first activated ability of an artifact you
+            # activate each turn" (Tezzeret) counts it; the source's types are read as it was activated.
+            object_types=sorted(getattr(source, "type_words", None) or []),
         ))
         if ability.source_counters_before_mana:
             # RULE 608.2c: apply replacements to the counter placement first;
@@ -401,6 +404,7 @@ class ManaMixin:
             EventType.MANA_ABILITY_ACTIVATED, player_id=player.id,
             controller_id=player.id, instance_id=source.instance_id,
             object=source.name, produced=dict(produced),
+            object_types=sorted(getattr(source, "type_words", None) or []),
         ))
         return produced
     def auto_tap_for(

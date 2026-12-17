@@ -32,7 +32,7 @@ _THAT_TARGET_RE = re.compile(r"(?P<spells>.+?) that targets? (?P<target>.+)")
 #: The scaling phrase "for each target" counts the spell's own chosen targets, which no board selector reads.
 _PER_TARGET = "target"
 #: "where X is ~'s power" / "equipped creature's power": `continuous.count_selector` names read off the static's source.
-_SOURCE_AMOUNTS = {"~'s power": "source_power"}
+_SOURCE_AMOUNTS = {"~'s power": "source_power", "equipped creature's power": "equipped_creature_power"}
 #: `cost_reduction`'s ``affects`` per caster scope; the controller's own spells are the effect's default.
 _AFFECTS = {"you": {}, "opponents": {"affects": "opponents_spells"}, "all": {"affects": "all_spells"}}
 #: Printed ordinals a per-turn discount names -> its gate. The first spell of a class counts only that class, so the
@@ -70,6 +70,8 @@ def _class_params(spells: SpellClass) -> Optional[dict[str, Any]]:
 def _target_params(target: str, per: Optional[str]) -> Optional[dict[str, Any]]:
     if target == "~":
         return {"targets_source": True}
+    if target in ("enchanted creature", "equipped creature"):
+        return {"if_targets": [{"attached": True}]}  # Strong Back: the permanent the source is attached to
     alternatives = tax_target_alternatives(target)
     return None if alternatives is None else {"if_targets": alternatives}
 

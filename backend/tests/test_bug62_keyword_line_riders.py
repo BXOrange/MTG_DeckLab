@@ -27,18 +27,29 @@ def _unmodeled(card: Card) -> bool:
 # -- the bug cards ------------------------------------------------------------
 
 
-def test_disguise_cost_reduction_rider_is_not_falsely_modeled():
-    # No turn-face-up cost reduction exists in the engine, so the rider must keep the card UNMODELED (never a full-price disguise).
-    card = Card(
+def _codebreaker(rider):
+    return Card(
         id="fc", name="Fugitive Codebreaker", type_line="Creature — Goblin Rogue", is_creature=True, power=2, toughness=1,
         oracle_text=(
             "Prowess, haste\n"
-            "Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard.\n"
+            f"Disguise {{5}}{{R}}. {rider}\n"
             "When this creature is turned face up, discard your hand, then draw three cards."
         ),
         keywords=["Prowess", "Haste", "Disguise"],
     )
-    result = parse_oracle(card)
+
+
+def test_disguise_cost_reduction_rider_is_modeled_as_a_keyword_cost_reduction():
+    # PAR-339 batch 4: the rider is the self-scoped keyword-cost reduction `continuous.keyword_cost_changes` reads.
+    result = parse_oracle(_codebreaker("This cost is reduced by {1} for each instant and sorcery card in your graveyard."))
+    assert result.modeled
+    [reduction] = [e for s in result.specs for e in s.effects if e.type == "cost_reduction"]
+    assert reduction.params["keyword"] == "disguise" and reduction.params["self_only"] is True
+
+
+def test_a_disguise_rider_the_engine_cannot_count_is_not_falsely_modeled():
+    # An unread unit keeps the card UNMODELED (never a full-price disguise).
+    result = parse_oracle(_codebreaker("This cost is reduced by {1} for each flibbertigibbet in your graveyard."))
     assert not result.modeled
     assert any(line.lower().startswith("disguise") for line in result.unclaimed)
 

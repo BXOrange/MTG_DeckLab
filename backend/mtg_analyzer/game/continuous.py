@@ -1371,6 +1371,11 @@ def count_selector(
         return int(getattr(source, "power", 0) or 0) if source is not None else 0
     if selector == "source_toughness":
         return int(getattr(source, "toughness", 0) or 0) if source is not None else 0
+    if selector == "equipped_creature_power":
+        # "... cost {X} less to cast, where X is equipped creature's power." (Glamdring): the derived power (RULE 613) of
+        # the permanent the source is attached to; unattached it is 0, so nothing is discounted (RULE 301.5c).
+        host = state.find_object(source.attached_to) if source is not None and getattr(source, "attached_to", None) else None
+        return max(0, int(getattr(host, "power", 0) or 0)) if host is not None else 0
     if selector == "plus_one_counters_on_source":
         # "…create a token for each +1/+1 counter on ~." (Mycoloth,
         # Ribtruss Roaster, PAR-60) — the `+1/+1`-kind sibling of
@@ -5541,6 +5546,11 @@ def _spell_targets_hit(
             elif alt.get("source"):
                 if source_id is not None and target.instance_id == source_id:
                     return True
+            elif alt.get("attached"):
+                # "enchanted creature" / "equipped creature": the permanent the static's source is attached to.
+                attached = getattr(source, "attached_to", None)
+                if attached is not None and target.instance_id == attached:
+                    return True
             elif _obj_matches_target_criteria(
                 target, alt, state, source_controller_id=controller_id,
             ):
@@ -5667,6 +5677,13 @@ def self_cost_reduction_for(
 _SET_COST_TO_ZERO_REDUCTION = 1000
 
 
+class TargetProbe(list):
+    """The targets an offer-time probe could still choose (`ActivationMixin._activation_probe_targets`): every legal
+    target of the ability, none picked yet. A discount "if it targets <X>" may assume any of them (the best case, like
+    `help_pay`); a tax "if it targets <X>" must not, since the activator could choose another target (RULE 601.2c is
+    before 601.2f). A real activation passes a plain list of the announced targets instead."""
+
+
 #: PAR-256: `ActivationCost` flags that mark an ability as a "<kind> ability" for a scoped cost modifier. Boast, Exhaust
 #: and Power-up carry their printed keyword in ``ActivationCost.ability_keyword``; Cycling and loyalty abilities are
 #: told apart by the flags the engine already keys them on.
@@ -5734,7 +5751,36 @@ def _source_in_group(state: "GameState", ability: StaticAbility, source: "GameOb
     subtype = group.get("subtype")
     if subtype and not has_subtype(source, str(subtype)):
         return False
+    color = group.get("color")
+    if color and str(color).upper() not in {str(c).upper() for c in (getattr(source, "colors", None) or ())}:
+        return False  # RULE 105.1: "white enchantments" are the ones that are white
     return True
+
+
+def _activation_event_in_group(event: Any, group: dict[str, Any]) -> bool:
+    """Whether an ``ACTIVATED_ABILITY`` / ``MANA_ABILITY_ACTIVATED`` event (already fired, the source may have left) names
+    a source of a ``source_group`` card type. The parser only closes a "first ... each turn" modifier over a card type."""
+    card_type = group.get("card_type")
+    return not card_type or str(card_type) in {str(t).lower() for t in (event.get("object_types") or ())}
+
+
+def _activated_earlier_this_turn(state: "GameState", params: dict[str, Any], player_id: Optional[str]) -> bool:
+    """RULE 118.9 / 602.2: whether ``player_id`` has already activated an ability the "first ... each turn" modifier
+    ``params`` names (its ``ability_kind``, else any ability of its ``source_group`` card type, a mana ability
+    included: RULE 605.1a calls it an activated ability) this turn."""
+    kind = params.get("ability_kind")
+    group = params.get("source_group") or {}
+    for event in state.events_this_turn():
+        if event.get("player_id") != player_id:
+            continue
+        if event.type == "ACTIVATED_ABILITY":
+            if kind and not _activation_event_is_of_kind(event, str(kind)):
+                continue
+        elif event.type != "MANA_ABILITY_ACTIVATED" or kind:
+            continue
+        if _activation_event_in_group(event, group):
+            return True
+    return False
 
 
 def _scoped_activation_modifier_applies(
@@ -5748,7 +5794,10 @@ def _scoped_activation_modifier_applies(
     if kind and not _ability_is_of_kind(cost, str(kind)):
         return False
     activator = activating_player_id or source.controller_id
-    if params.get("activator") == "you" and activator != getattr(ability.source, "controller_id", None):
+    static_controller = getattr(ability.source, "controller_id", None)
+    if params.get("activator") == "you" and activator != static_controller:
+        return False
+    if params.get("activator") == "opponents" and activator == static_controller:
         return False
     group = params.get("source_group")
     if group and not _source_in_group(state, ability, source, group):
@@ -5758,7 +5807,34 @@ def _scoped_activation_modifier_applies(
     ):
         # RULE 601.2c precedes 601.2f: the chosen target decides; ``None`` is the offer-time probe (no target yet).
         return False
-    return True
+    return _activation_targets_ok(state, ability, targets)
+
+
+def _activation_targets_ok(state: "GameState", ability: StaticAbility, targets: Optional[list[Any]]) -> bool:
+    """RULE 601.2c precedes 601.2f: a modifier "that target <X>" (``if_targets``, `_spell_targets_hit`'s OR-list) applies
+    once one chosen target is such an object. With no targets announced (``None``) a discount is assumed (best case) and
+    a tax is not; an offer-time `TargetProbe` is the same for a tax and, for a discount, lists what could be chosen."""
+    alternatives = ability.params.get("if_targets")
+    if not alternatives:
+        return True
+    increase = bool(ability.params.get("increase"))
+    if targets is None or (increase and isinstance(targets, TargetProbe)):
+        return not increase
+    return _spell_targets_hit(targets, alternatives, state, ability.source)
+
+
+#: What "for each <value> on the creature it targets" / "where X is the <value> of the creature it targets" measure on
+#: a chosen target (`ActivationCost.dynamic_reduction` ``per_target_value`` and the equip static of the same name).
+_TARGET_VALUES: dict[str, Any] = {
+    "plus_one_counters": lambda target: int(getattr(target, "plus_one_counters", 0) or 0),  # Warrior's Blades
+    "power": lambda target: int(getattr(target, "power", 0) or 0),  # Belt of Giant Strength (RULE 613 derived power)
+}
+
+
+def _target_value(targets: Optional[list[Any]], value: str) -> int:
+    """The largest ``value`` among the chosen ``targets`` (one target in every printed card); none chosen yet reads as 0."""
+    measure = _TARGET_VALUES[value]
+    return max((max(0, measure(t)) for t in targets or [] if hasattr(t, "instance_id")), default=0)
 
 
 def keyword_cost_changes(
@@ -5770,10 +5846,18 @@ def keyword_cost_changes(
     below zero. ``obj`` is the card the cost belongs to (for an "other"/group filter)."""
     increase = 0
     reduction = 0
-    for ability in _battlefield_static_abilities(state):
+    statics = list(_battlefield_static_abilities(state))
+    if obj is not None and getattr(obj, "face_down", False):
+        # RULE 708.2: a face-down permanent has no abilities, so its own "this cost is reduced by ..." (Fugitive Codebreaker's
+        # disguise cost) is read off the face-up characteristics it will have again once the cost is paid (RULE 708.8).
+        statics += [a for a in (obj._face_up_snapshot or {}).get("static_effects", [])
+                    if isinstance(a, StaticAbility) and a.params.get("self_only")]
+    for ability in statics:
         if ability.layer != "cost" or ability.params.get("scope") != "keyword_cost":
             continue
         if ability.params.get("keyword") != keyword:
+            continue
+        if ability.params.get("self_only") and (obj is None or obj is not ability.source):
             continue
         controller = getattr(ability.source, "controller_id", None)
         payer = ability.params.get("payer", "any")
@@ -5792,6 +5876,25 @@ def keyword_cost_changes(
         else:
             reduction += delta
     return increase, reduction
+
+
+def keyword_action_any_turn(state: "GameState", player_id: Optional[str], keyword: str) -> bool:
+    """Whether a "<keyword>ing cards ... can be done on any player's turn" static (Cosmos Charger's foretell, RULE 702.143a:
+    otherwise only during your own turn) lets ``player_id`` take that special action during any turn."""
+    for ability in _battlefield_static_abilities(state):
+        if ability.layer != "cost" or ability.params.get("scope") != "keyword_cost" or not ability.params.get("any_turn"):
+            continue
+        if ability.params.get("keyword") != keyword:
+            continue
+        controller = getattr(ability.source, "controller_id", None)
+        payer = ability.params.get("payer", "any")
+        if (payer == "you" and player_id != controller) or (payer == "opponents" and player_id == controller):
+            continue
+        gate = ability.params.get("active_if")
+        if gate and not static_conditions.condition_holds(gate, state, ability.source, controller):
+            continue
+        return True
+    return False
 
 
 def activation_cost_changes(
@@ -5869,10 +5972,13 @@ def activation_cost_changes(
                 continue
             tally(_cost_static_amount(ability, state, source_controller))
             continue
-        if ability.params.get("ability_kind") or ability.params.get("source_group"):
+        if ability.params.get("ability_kind") or ability.params.get("source_group") or (
+            # an equip static carries its own `if_targets` / `activator`, read by the equip branch below
+            (ability.params.get("activator") or ability.params.get("if_targets")) and not ability.params.get("attach_kind")
+        ):
             # PAR-256: "<keyword> abilities [of <group>] you activate cost {N} less/more to activate" and "activated
             # abilities of <group> cost {N} less/more to activate" -- one scoped modifier (kind x source group x
-            # activator), instead of a row per printed card.
+            # activator x chosen targets), instead of a row per printed card.
             if not _scoped_activation_modifier_applies(
                 state, ability, source, cost, activating_player_id, targets,
             ):
@@ -5880,12 +5986,10 @@ def activation_cost_changes(
             gate = ability.params.get("active_if")
             if gate and not static_conditions.condition_holds(gate, state, ability.source, source_controller):
                 continue
-            if ability.params.get("first_each_turn") and any(
-                e.type == "ACTIVATED_ABILITY" and e.get("player_id") == (activating_player_id or source.controller_id)
-                and _activation_event_is_of_kind(e, str(ability.params.get("ability_kind")))
-                for e in state.events_this_turn()
+            if ability.params.get("first_each_turn") and _activated_earlier_this_turn(
+                state, ability.params, activating_player_id or source.controller_id,
             ):
-                continue  # RULE 118.9: only the first such activation this turn may pay {0} instead
+                continue  # RULE 118.9: only the first such activation this turn gets the modifier
             if ability.params.get("set_to_zero"):
                 tally(_SET_COST_TO_ZERO_REDUCTION)
                 continue
@@ -5938,6 +6042,8 @@ def activation_cost_changes(
             if gate and not static_conditions.condition_holds(gate, state, ability.source, source_controller):
                 continue
             multiplier = 1
+            if not _activation_targets_ok(state, ability, targets):
+                continue  # "equip abilities you activate that target enchanted creature" (Strong Back), RULE 601.2c
             if ability.params.get("targets_source"):
                 # RULE 601.2c precedes 601.2f: the chosen target decides. ``None`` is the offer-time probe (no target chosen yet),
                 # treated best-case like a spell discount.
@@ -5945,11 +6051,8 @@ def activation_cost_changes(
                     getattr(t, "instance_id", None) == ability.source.instance_id for t in targets
                 ):
                     continue
-            if ability.params.get("per_target_plus_one_counter"):
-                # "for each +1/+1 counter on the creature it targets" (Warrior's Blades); no target yet reads as none.
-                multiplier = max(
-                    (max(0, int(getattr(t, "plus_one_counters", 0) or 0)) for t in targets or []), default=0
-                )
+            if ability.params.get("per_target_value"):
+                multiplier = _target_value(targets, str(ability.params["per_target_value"]))
             per = ability.params.get("per")
             if per:
                 multiplier *= count_selector(state, source_controller, per, ability.source)
@@ -5980,7 +6083,7 @@ def additional_activation_costs(
 ) -> list[dict[str, Any]]:
     """The non-mana costs ("sacrifice a land", "N life") that "[activated | mana] abilities of <group> cost an additional ...
     to activate" statics add to ``source``'s ability right now (MEC-138, RULE 601.2f / 602.2b: the additional cost is part
-    of the total cost the activator pays). Each entry is ``{"sacrifice": <type>}`` or ``{"pay_life": <n>}``.
+    of the total cost the activator pays). Each entry is ``{"sacrifice": <type>}``, ``{"pay_life": <n>}`` or ``{"loyalty": <n>}`` (an extra [+N] on a loyalty ability).
 
     An activated ability includes a mana ability (RULE 605.1a), so an "activated" static reaches both kinds; a
     ``mana_abilities_only`` static (Thran Portal) reaches only mana abilities."""

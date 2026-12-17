@@ -63,7 +63,9 @@ LINE_ROW_CEILING = 81
 #: PAR-330 raised it 780 -> 782: `piles` (the number of piles a `separate_piles` builds) and `from_zone` (an existing declared `source_zone` key that no MODELED effect emitted before; the three `face_down_pile` cards).
 #: MEC-181 raised it 782 -> 783: `defender_kind` (a declared `combat_restriction` frame key that no MODELED spec emitted before; the "attack you" / "attack ~" count caps).
 #: ENG-76 lowered it 783 -> 780: the `spell_*` keys of the cost statics became one `spell_filter`.
-PARAM_KEY_CEILING = 780
+#: PAR-339 batch 4 raised it 780 -> 781: `any_turn` ("foretelling cards from your hand ... can be done on any player's turn", a timing gate on the
+#: foretell special action no existing key carries); `per_target_value` replaced `per_target_plus_one_counter`.
+PARAM_KEY_CEILING = 781
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
 #: History entries up to and including this version predate the count suffix and are not rewritten.

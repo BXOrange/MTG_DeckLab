@@ -382,7 +382,8 @@ class TestOptionalBehold:
 
 def _pool(player, **mana):
     """Exactly this mana in the pool, so the discount decides whether the spell is payable."""
-    player.mana_pool.clear() if hasattr(player.mana_pool, "clear") else None
+    player.mana_pool.empty()  # RULE 500.4: ManaPool has no `clear`; `empty` is the real thing
+    assert player.mana_pool.total() == 0
     for colour, amount in mana.items():
         player.mana_pool.add(colour, amount)
 
@@ -443,6 +444,7 @@ class TestDiscountPerPaidObject:
         _pool(p1, B=1, C=1)
         eng.cast_spell(p1, spell, x=5, targets=[target], hand_card_choices=[b.instance_id for b in black])
         assert all(b.zone == Zone.EXILE for b in black) and white.zone == Zone.HAND
+        assert p1.mana_pool.total() == 0  # {5}{B} - {4} = {1}{B}: exactly the two mana funded were paid
 
     def test_without_exiling_the_full_price_applies(self):
         eng, p1 = _engine()

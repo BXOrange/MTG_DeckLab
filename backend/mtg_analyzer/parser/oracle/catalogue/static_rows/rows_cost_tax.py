@@ -10,6 +10,7 @@ from ..subgrammars import count_of
 from ..count_phrase import parse_amount_phrase, parse_count_phrase
 from ..subtype_vocabulary import SUBTYPES
 from .anthem_patterns import CARD_TYPE_WORDS
+from ..subgrammars import COLOR_LETTERS
 from .object_scope import group_selector, scoped_group_selector, singularize
 from .cost_patterns import (
     ACTIVATION_COST_REDUCTION_TYPE_RE,
@@ -20,7 +21,7 @@ from .cost_patterns import (
     CANT_CAST_OPPONENTS_YOUR_TURN_RE,
     CANT_CAST_OR_ACTIVATE_OPPONENTS_RE,
     EQUIP_ACTIVATION_DISCOUNT_RE,
-    EQUIP_SELF_DISCOUNT_RE,
+    EQUIP_SELF_COST_CLAUSE_RE,
     EXTRA_LAND_DROP_RE,
     COST_GATE_WINDOWS,
     SELF_COST_GATED_RE,
@@ -31,7 +32,9 @@ from .cost_patterns import (
     type_word_list,
 )
 from .static_conditions import static_condition
+from ..ability_cost_clause import activation_cost_reduction_selector, parse_ability_cost_clause
 from .matcher_types import DECLINE, StaticContext, StaticResult
+from ..characteristic_phrase import parse_object_phrase
 
 def static_activation_prohibition_opponents(ctx: StaticContext) -> StaticResult:
     text = ctx.text
@@ -111,26 +114,39 @@ def static_equip_activation_discount(ctx: StaticContext) -> StaticResult:
         slot = (m.group("slot") or "").strip().lower()
         if slot == "of other equipment":
             params["other_equipment"] = True
+        elif slot == "that target enchanted creature":
+            params["if_targets"] = [{"attached": True}]  # Strong Back: the creature this Aura is attached to
         elif slot:
             params["targets_source"] = True
         return [EffectSpec("cost_reduction", params)]
     return None
 
 
+def _equip_per(phrase: str) -> "Optional[str | dict]":
+    """The unit of an equip line's "for each <X>": the self-cost phrase table first (the selector names an equip discount has
+    always carried), then the activation clause's own closed table."""
+    if phrase.strip().lower() == "other equipment you control":
+        return "other_permanents_you_control_of_subtype_equipment"  # Plate Armor: never counts the source itself
+    selector = self_cost_per(phrase)
+    return selector if selector is not None else activation_cost_reduction_selector(phrase)
+
+
 def static_equip_self_discount(ctx: StaticContext) -> StaticResult:
-    text = ctx.text
-    m = EQUIP_SELF_DISCOUNT_RE.fullmatch(text)
-    if m is not None:
-        params = {
-            "scope": "activation", "attach_kind": "equip", "self_only": True,
-            "generic": int(m.group("n")),
-        }
-        if m.group("what").lower().startswith("other"):
-            params["per"] = "other_permanents_you_control_of_subtype_equipment"
-        else:
-            params["per_target_plus_one_counter"] = True
-        return [EffectSpec("cost_reduction", params)]
-    return None
+    m = EQUIP_SELF_COST_CLAUSE_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    change = parse_ability_cost_clause(m.group("amount"), m.group("dir"), m.group("tail"), _equip_per)
+    # A coloured discount, or a count of chosen targets, is not something this static reads (fail closed).
+    if change is None or "colored" in change or "min_matching_targets" in change:
+        return DECLINE
+    params: dict[str, Any] = {
+        "scope": "activation", "attach_kind": "equip", "self_only": True, "generic": change["generic_per"],
+    }
+    for key, name in (("increase", "increase"), ("count_selector", "per"), ("active_if", "active_if"),
+                      ("if_targets", "if_targets"), ("per_target_value", "per_target_value")):
+        if key in change:
+            params[name] = change[key]
+    return [EffectSpec("cost_reduction", params)]
 
 
 def static_activation_cost_reduction_type(ctx: StaticContext) -> StaticResult:
@@ -219,6 +235,10 @@ def _ability_group(text: Optional[str]) -> "Optional[tuple[dict[str, Any], bool]
         # MEC-138 (RULE 111.1): "nontoken Rebels" -- a printed card or a copy, never a token.
         group["nontoken"] = True
         text = text[len("nontoken "):]
+    colour, _, rest = text.partition(" ")
+    if colour in COLOR_LETTERS and rest:
+        group["color"] = COLOR_LETTERS[colour]  # RULE 105.1: "white enchantments"
+        text = rest
     noun = text if text in _GROUP_SUBTYPE_NOUNS else singularize(text)
     if noun in _GROUP_SUBTYPE_NOUNS or noun in SUBTYPES:
         group["subtype"] = noun
@@ -231,7 +251,67 @@ def _ability_group(text: Optional[str]) -> "Optional[tuple[dict[str, Any], bool]
     return group, targets_source
 
 
+#: "Activated abilities of enchanted creature cost {3} more to activate." (Oppressive Rays): the permanent the source is
+#: attached to (`continuous.activation_cost_changes`' ``attached_permanent`` scope, the Power Artifact shape).
+_ATTACHED_ABILITY_COST_RE = re.compile(
+    r"activated abilities of (?:enchanted|equipped) (?P<noun>[a-z]+) cost \{(?P<n>\d+)\} (?P<dir>less|more) to activate\.?",
+    re.IGNORECASE,
+)
+#: "Abilities your opponents activate that target a Merfolk you control cost {2} more to activate." (Kopala): a modifier
+#: judged on the chosen targets (RULE 601.2c precedes 601.2f) and the activating player, whoever's ability it is.
+_TARGETING_ABILITY_COST_RE = re.compile(
+    r"abilities (?P<who>your opponents|you) activate that target (?P<what>.+?) cost \{(?P<n>\d+)\} (?P<dir>less|more) to activate\.?",
+    re.IGNORECASE,
+)
+#: "The first activated ability of an artifact you activate each turn costs {2} less to activate." (Tezzeret, Betrayer of
+#: Flesh): the first one this turn, a mana ability included (RULE 605.1a).
+_FIRST_ABILITY_COST_RE = re.compile(
+    r"the first activated ability of an? (?P<noun>[a-z]+) you activate each turn costs \{(?P<n>\d+)\} (?P<dir>less|more) to activate\.?",
+    re.IGNORECASE,
+)
+
+
+def _scoped_cost_modifier(m: "re.Match[str]", params: dict[str, Any]) -> StaticResult:
+    """The shared tail of the three narrow ability-cost rows: the amount and its direction."""
+    params = {"scope": "activation", **params, "generic": int(m.group("n"))}
+    if m.group("dir").lower() == "more":
+        params["increase"] = True
+    return [EffectSpec("cost_reduction", params)]
+
+
+def _other_ability_cost_modifier(text: str) -> StaticResult:
+    attached = _ATTACHED_ABILITY_COST_RE.fullmatch(text)
+    if attached is not None:
+        if singularize(attached.group("noun").lower()) not in CARD_TYPE_WORDS:
+            return DECLINE
+        return _scoped_cost_modifier(attached, {"affects": "attached_permanent"})
+    targeting = _TARGETING_ABILITY_COST_RE.fullmatch(text)
+    if targeting is not None:
+        phrase = re.sub(r"^an? ", "", targeting.group("what").strip().lower())
+        parsed = parse_object_phrase(phrase)
+        if parsed is None or parsed[1] == "not_you":
+            return DECLINE
+        # "a Merfolk you control" is read from the controller of the static's source (RULE 109.5), not the activator's.
+        alternative = {**parsed[0], **({"controller": "source_controller"} if parsed[1] else {})}
+        return _scoped_cost_modifier(targeting, {
+            "activator": "opponents" if targeting.group("who").lower().startswith("your opp") else "you",
+            "if_targets": [alternative],
+        })
+    first = _FIRST_ABILITY_COST_RE.fullmatch(text)
+    if first is not None:
+        card_type = first.group("noun").lower()
+        if card_type not in CARD_TYPE_WORDS or card_type == "permanent":
+            return DECLINE
+        return _scoped_cost_modifier(first, {
+            "activator": "you", "first_each_turn": True, "source_group": {"card_type": card_type, "controller": "any"},
+        })
+    return None
+
+
 def static_ability_cost_modifier(ctx: StaticContext) -> StaticResult:
+    other = _other_ability_cost_modifier(ctx.text)
+    if other is not None:
+        return other
     m = _ABILITY_COST_MODIFIER_RE.fullmatch(ctx.text)
     if m is None:
         return None
@@ -331,7 +411,7 @@ _ADDITIONAL_SACRIFICE_TYPES: frozenset[str] = frozenset({"land", "creature", "ar
 def static_additional_activation_cost(ctx: StaticContext) -> StaticResult:
     m = _ADDITIONAL_ACTIVATION_COST_RE.fullmatch(ctx.text)
     if m is None:
-        return None
+        return _additional_loyalty_cost(ctx.text)
     mana_only = m.group("kind").lower() == "mana"
     group_text = m.group("group").strip().lower()
     if group_text == _SELF_GROUP:
@@ -358,7 +438,71 @@ def static_additional_activation_cost(ctx: StaticContext) -> StaticResult:
     return [EffectSpec("cost_reduction", params)]
 
 
+#: "Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate." (Carth the Lion): one more loyalty
+#: counter on each loyalty ability the controller activates (RULE 606.4, 601.2f), an additional cost of the abilities of the
+#: planeswalkers the source's controller controls.
+_ADDITIONAL_LOYALTY_COST_RE = re.compile(
+    r"planeswalkers' loyalty abilities you activate cost an additional \[\+(?P<n>\d+)\] to activate\.?", re.IGNORECASE,
+)
+
+
+def _additional_loyalty_cost(text: str) -> StaticResult:
+    m = _ADDITIONAL_LOYALTY_COST_RE.fullmatch(text)
+    if m is None or int(m.group("n")) <= 0:
+        return None
+    return [EffectSpec("cost_reduction", {
+        "scope": "activation", "additional_cost": {"loyalty": int(m.group("n"))},
+        "source_group": {"card_type": "planeswalker", "controller": "you"},
+    })]
+
+
+#: "Plotting cards from your hand costs {2} less." (Doc Aurlock), "Foretelling cards from your hand costs {1} less and can
+#: be done on any player's turn." (Cosmos Charger), "All morph costs cost {2} more." (Exiled Doomsayer): the cost of the
+#: special action or of turning a card face up, as a keyword cost (RULE 702.170 plot, 702.143 foretell, 702.37 morph).
+_KEYWORD_ACTION_COST_RE = re.compile(
+    r"(?:(?P<verb>plotting|foretelling) cards from your hand costs? \{(?P<n>\d+)\} less(?P<any_turn> and can be done on any player's turn)?"
+    r"|all (?P<morph>morph) costs cost \{(?P<m>\d+)\} more)\.?",
+    re.IGNORECASE,
+)
+_ACTION_KEYWORDS = {"plotting": "plot", "foretelling": "foretell"}
+
+
+#: RULE 702.37 / 702.168: "Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard."
+#: (Fugitive Codebreaker): the keyword line, then a reduction of that one cost, kept on the card itself (RULE 708.2: read off
+#: the face-up characteristics while it is face down, `continuous.keyword_cost_changes`).
+_KEYWORD_SELF_REDUCTION_RE = re.compile(
+    r"(?P<kw>disguise|morph|megamorph) (?:\{[^}]+\})+\. this cost is reduced by \{(?P<n>\d+)\} for each (?P<per>[^.]+)\.?",
+    re.IGNORECASE,
+)
+
+
 def static_keyword_cost_modifier(ctx: StaticContext) -> StaticResult:
+    own = _KEYWORD_SELF_REDUCTION_RE.fullmatch(ctx.text)
+    if own is not None:
+        per = self_cost_per(own.group("per"))
+        if per is None:
+            return DECLINE
+        keyword = "morph" if own.group("kw").lower() == "megamorph" else own.group("kw").lower()
+        return [EffectSpec("cost_reduction", {
+            "scope": "keyword_cost", "keyword": keyword, "self_only": True, "payer": "you",
+            "generic": int(own.group("n")), "per": per,
+        })]
+    action = _KEYWORD_ACTION_COST_RE.fullmatch(ctx.text)
+    if action is not None:
+        if action.group("morph"):
+            return [EffectSpec("cost_reduction", {
+                "scope": "keyword_cost", "keyword": "morph", "generic": int(action.group("m")), "payer": "any",
+                "increase": True,
+            })]
+        keyword = _ACTION_KEYWORDS[action.group("verb").lower()]
+        if action.group("any_turn") and keyword != "foretell":
+            return DECLINE  # RULE 702.170a: plot stays a sorcery-speed action
+        params: dict[str, Any] = {
+            "scope": "keyword_cost", "keyword": keyword, "generic": int(action.group("n")), "payer": "you",
+        }
+        if action.group("any_turn"):
+            params["any_turn"] = True
+        return [EffectSpec("cost_reduction", params)]
     m = _KEYWORD_COST_MODIFIER_RE.fullmatch(ctx.text)
     if m is None:
         return None

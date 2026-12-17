@@ -817,7 +817,7 @@ class LegalActionsMixin:
             tax = self.commander_tax(player, obj)
             if (
                 reduction or any(c.get("colored") or c.get("colored_increase") for c in contributors)
-                or tax or graveyard_keyword or floor > cost.converted_mana_cost or modal_extra_cost
+                or tax or graveyard_keyword or floor > cost.resolved_value or modal_extra_cost
             ) and cost.raw:
                 action["base_cost"] = cost.raw
                 action["effective_cost"] = self.effective_cast_cost(player, obj, mode=mode, warp=warp).raw
@@ -1700,15 +1700,15 @@ class LegalActionsMixin:
             if self.can_foretell(player, obj):
                 actions.append({
                     "type": "foretell", "instance_id": obj.instance_id,
-                    "name": obj.name, "cost_label": "{2}",
+                    "name": obj.name, "cost_label": self._foretell_action_cost(player, obj).raw,
                 })
             elif self.can_foretell(player, obj, assume_mana_available=True):
                 actions.append({
                     "type": "foretell", "instance_id": obj.instance_id,
-                    "name": obj.name, "cost_label": "{2}", "auto_tap": True,
+                    "name": obj.name, "cost_label": self._foretell_action_cost(player, obj).raw, "auto_tap": True,
                 })
             if self.can_plot(player, obj, assume_mana_available=True):
-                cost = self._plot_cost(obj)
+                cost = self._plot_action_cost(player, obj)
                 paid_from_pool = self.can_plot(player, obj)
                 if paid_from_pool or mana_potential.find_tap_plan(
                     self, player, cost, reserved_ids=(obj.instance_id,),

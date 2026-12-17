@@ -1004,6 +1004,11 @@ def condition_holds(
             and getattr(state, "current_step", "") == "upkeep"
         )
     if kind == "you_attacked_with_this_turn":  # PAR-299 / RULE 508.1a: declared attackers, still counted once combat ends
+        if condition.get("subtype") or condition.get("card_type"):
+            # "you attacked with a Spacecraft this turn": judged on the characteristics as it was declared.
+            return controller_id is not None and state.attacked_with_matching_this_turn(
+                controller_id, condition.get("card_type"), (condition.get("subtype") or "").lower() or None,
+            )
         declared = state.attackers_declared_this_turn(controller_id) if controller_id is not None else {}
         scope = condition.get("scope", "creature")
         if scope == "source":
