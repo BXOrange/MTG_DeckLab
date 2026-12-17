@@ -44,6 +44,23 @@ class PaymentChoicesMixin:
         pending = self.state.pending_cast_payment
         pending["selected"][payload["color"]] = int(answer)
 
+    def _offer_cast_life_gain_opponent(self, pool: list[Player], amount: int, source_name: str) -> None:
+        """BUG-106 / RULE 601.2b: ask the caster which opponent an "an opponent gains N life" cost of this cast gives the
+        life to (``pool``: the living opponents who can gain life)."""
+        pending = self.state.pending_cast_payment
+        self.open_choice({
+            "kind": "cast_life_gain_opponent", "player_id": pending["player_id"],
+            "source_id": pending["instance_id"], "source_name": source_name,
+            "prompt": f"{source_name}: Gegner wählen, der {amount} Leben erhält",
+            "options": [{"id": p.id, "label": p.name, "player_id": p.id} for p in pool],
+        })
+
+    @continuations.choice("cast_life_gain_opponent", rule="601.2b")
+    def _resume_cast_life_gain_opponent(self, payload, answer) -> None:
+        if str(answer) not in {option["id"] for option in payload["options"]}:
+            raise ValueError("Ungültiger Gegner")
+        self.state.pending_cast_payment["chosen"].append(str(answer))
+
     def _request_pay_energy_then(
         self, player: Player, amount: int, effect_specs: list[dict], source: Optional[GameObject],
         variable: bool = False, targets: Optional[list[Any]] = None,

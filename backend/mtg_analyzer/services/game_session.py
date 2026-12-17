@@ -1403,6 +1403,9 @@ class GameSession:
             # ENG-65: the permanents an alternative cost returns/sacrifices; omitted, the engine opens the choice.
             alt_cost_choices=([int(i) for i in action["alt_cost_choices"]]
                               if action.get("alt_cost_choices") is not None else None),
+            # BUG-106: the opponent each "an opponent gains N life" cost gives the life to; omitted, the engine asks.
+            gain_life_opponent_ids=(list(action["gain_life_opponent_ids"])
+                                    if action.get("gain_life_opponent_ids") is not None else None),
         )
 
     def _dispatch_roll_planar_die(self, action: dict[str, Any], active: Player) -> None:

@@ -234,6 +234,68 @@ def _choose_cast_pip_life_payment(cast):
     return choose
 
 
+#: `GameObject` attribute carrying the announced "gains N life" opponents while a cast runs: ``{slot: [(id, amount)]}``.
+GAIN_LIFE_OPPONENTS_ATTRIBUTE = "_gain_life_opponents"
+#: Which cost a "gains N life" payment belongs to: the alternative cost or the additional cost (`_pay_alt_cast_cost`,
+#: `_pay_additional_cast_cost`).
+ALT_GAIN_LIFE_SLOT = "alt"
+ADDITIONAL_GAIN_LIFE_SLOT = "additional"
+#: The cast parameters `_owed_gain_life_payments` reads (it takes the splice / replicate announcements separately).
+_GAIN_LIFE_COST_PARAMETERS = ("face", "free", "alt_cost", "kicked", "buyback", "entwine", "pay_additional")
+
+
+def _choose_gain_life_opponents(cast):
+    """BUG-106 / RULE 601.2b, 118.9: "an opponent gains N life" is a cost, and the caster chooses the opponent while
+    announcing the cast. The opponents travel into the cast as ``gain_life_opponent_ids`` (one per payment, in payment
+    order); with several eligible opponents and none named, the same suspended-cast frame the Phyrexian-life payment uses
+    (`GameState.pending_cast_payment`, which also resumes an effect-driven cast through `play_resolution_card`) asks the
+    caster one question per payment. A single eligible opponent asks nothing; a named opponent who is not eligible is
+    refused before anything is paid."""
+    signature = inspect.signature(cast)
+
+    @wraps(cast)
+    def choose(self, player, obj, *args, **kwargs):
+        bound = signature.bind(self, player, obj, *args, **kwargs)
+        bound.apply_defaults()
+        parameters = {k: v for k, v in bound.arguments.items() if k not in {"self", "player", "obj"}}
+        chosen = parameters.pop("gain_life_opponent_ids")
+        owed = self._owed_gain_life_payments(
+            player, obj, splice_ids=parameters.get("splice_ids"), replicate=parameters.get("replicate"),
+            **{name: parameters[name] for name in _GAIN_LIFE_COST_PARAMETERS})
+        if not owed:
+            if chosen:
+                raise ValueError("This cast has no opponent who gains life")
+            return cast(self, player, obj, *args, **kwargs)
+        pool = self._others_gain_life_pool(player, keyword_costs.OPPONENT_SCOPE)
+        if chosen is None and len(pool) > 1:
+            if self.state.pending_choice:
+                raise ValueError("Zuerst die offene Entscheidung abschließen")
+            can_parameters = inspect.signature(self.can_cast).parameters
+            if not self.can_cast(player, obj, assume_mana_available=True,
+                                 **{k: v for k, v in parameters.items() if k in can_parameters}):
+                raise ValueError(f"{player.id} cannot cast {obj.name} now")
+            self.state.pending_cast_payment = {
+                "kind": "life_gain_opponent", "player_id": player.id, "instance_id": obj.instance_id,
+                "kwargs": parameters, "amounts": [amount for _, amount in owed], "chosen": [],
+            }
+            self._offer_cast_life_gain_opponent()
+            return None
+        if chosen is None:
+            chosen = [pool[0].id] * len(owed) if pool else None  # one eligible opponent: nothing to ask (none: the body refuses)
+        elif (not isinstance(chosen, (list, tuple)) or len(chosen) != len(owed)
+              or any(type(c) is not str or c not in {p.id for p in pool} for c in chosen)):
+            raise ValueError("Ungültiger Gegner für die Lebensgewinn-Kosten")
+        announced: dict[str, list[tuple[str, int]]] = {}
+        for (slot, amount), opponent_id in zip(owed, chosen or ()):
+            announced.setdefault(slot, []).append((opponent_id, amount))
+        setattr(obj, GAIN_LIFE_OPPONENTS_ATTRIBUTE, announced)
+        try:
+            return cast(self, player, obj, *args, **kwargs)
+        finally:
+            obj.__dict__.pop(GAIN_LIFE_OPPONENTS_ATTRIBUTE, None)
+    return choose
+
+
 class CastingMixin:
     """Casting a spell: legality, alternate costs, cost calculation, stack placement."""
 
@@ -2406,6 +2468,7 @@ class CastingMixin:
     @choose_alt_cost_payment
     @physical_properties.preflight
     @_choose_cast_pip_life_payment
+    @_choose_gain_life_opponents
     @splice.with_splice
     @replicate_mechanic.with_replicate
     @_announce_cost_object_count
@@ -2452,6 +2515,7 @@ class CastingMixin:
         hand_card_choices: Optional[list[int]] = None,
         counter_choices: Optional[list[int]] = None,
         chosen_type: Optional[str] = None,
+        gain_life_opponent_ids: Optional[list[str]] = None,
     ):
         """Cast a spell after validating timing, payability and targets (RULE 601).
 
@@ -2503,6 +2567,10 @@ class CastingMixin:
         ``splice_ids`` announces distinct matching hand cards in text order
         (RULE 702.47); their mana costs are added before reductions and their
         effects are copied onto this spell after its own text. They stay in hand.
+
+        ``gain_life_opponent_ids`` (BUG-106, RULE 601.2b) names the opponent each "an opponent gains N life" cost of this
+        cast (an alternative cost, a Splice cost) gives the life to, one per payment in payment order; omitted with several
+        eligible opponents, a ``cast_life_gain_opponent`` choice asks the caster (`_choose_gain_life_opponents`).
 
         ``gift_opponent_id`` (MEC-106, RULE 702.174) promises the spell's gift to that
         opponent — the whole of Gift's additional cost, which is only a choice.
@@ -4061,7 +4129,7 @@ class CastingMixin:
         if cost.pay_energy and player.counters.get("energy", 0) < cost.pay_energy:
             return False
         # RULE 118.3 (MEC-187): "Splice onto Arcane--An opponent gains 5 life" needs an opponent who can gain it.
-        if cost.others_gain_life and not self._others_gain_life_recipients(player, cost.others_gain_life[0]):
+        if cost.others_gain_life and not self._others_gain_life_pool(player, cost.others_gain_life[0]):
             return False
         # RULE 701.4a (MEC-187): "Behold three Elementals" is mandatory, so it needs that many objects to behold.
         if cost.behold_count and self._cast_behold_selection(player, obj, cost.behold_count, None) is None:
@@ -4310,9 +4378,7 @@ class CastingMixin:
         if cost.pay_energy:
             self.rules.add_player_counters(player, -cost.pay_energy, "energy")  # RULE 107.14: energy is a player counter
         if cost.others_gain_life:
-            scope, gain = cost.others_gain_life
-            for recipient in self._others_gain_life_recipients(player, scope):
-                self.rules.gain_life(recipient, gain)  # RULE 118.3: a replaced gain still pays the cost
+            self._pay_others_gain_life(player, obj, cost.others_gain_life, ADDITIONAL_GAIN_LIFE_SLOT)
         if cost.behold_count:
             # RULE 701.4a: choose the permanents, reveal the hand cards; the revealed card stays revealed while the spell is
             # on the stack (the same record `reveal_pick` makes).
@@ -4530,7 +4596,7 @@ class CastingMixin:
         # RULE 122: "pay eight {E} rather than pay the mana cost" (Nissa, Worldsoul Speaker).
         if cost.pay_energy and player.counters.get("energy", 0) < cost.pay_energy:
             return False
-        if cost.others_gain_life and not self._others_gain_life_recipients(player, cost.others_gain_life[0]):
+        if cost.others_gain_life and not self._others_gain_life_pool(player, cost.others_gain_life[0]):
             return False
         if cost.return_to_hand and self._return_to_hand_candidate(player, cost.return_to_hand) is None:
             return False
@@ -4567,18 +4633,102 @@ class CastingMixin:
         ):
             return False
         return True
-    def _others_gain_life_recipients(self, player: Player, scope: str) -> list[Player]:
-        """PAR-299 (Invigorate cycle, RULE 118.9 / 118.3): the players an alternative cost "have an opponent / each other
-        player gain N life" makes gain life, or ``[]`` when it can't be paid. A player who "can't gain life" (a standing
-        static, or a this-turn prevention) can't be made to (Invigorate ruling); a replaced gain can. "An opponent" is
-        the first living opponent in turn order who can gain life (no announced choice yet); "each other player" needs
-        every one of them able to."""
+    def _others_gain_life_pool(self, player: Player, scope: str) -> list[Player]:
+        """PAR-299 (Invigorate cycle, RULE 118.9 / 118.3): the players an alternative or splice cost "have an opponent /
+        each other player gain N life" could make gain life; ``[]`` when it can't be paid. A player who "can't gain life"
+        (a standing static, or a this-turn prevention) can't be made to (Invigorate ruling); a replaced gain can. For
+        "an opponent" that is every living opponent able to gain it (the caster picks one, BUG-106); "each other player"
+        needs every one of them able to, and then is all of them."""
         others = [p for p in self.state.living_players() if p.id != player.id]
         able = [p for p in others if not continuous.life_gain_prohibited_for(self.state, p)
                 and not any(getattr(e, "life_gain_prevention_shield", False) for e in p.player_effects)]
-        if scope == "opponent":
-            return able[:1]
+        if scope == keyword_costs.OPPONENT_SCOPE:
+            return able
         return able if others and len(able) == len(others) else []
+
+    def _others_gain_life_recipients(self, player: Player, scope: str, chosen_id: Optional[str] = None) -> list[Player]:
+        """The players one "gain N life" payment gives life to. "An opponent" is the caster's announced ``chosen_id``
+        (RULE 601.2b, BUG-106); only a single eligible opponent needs no announcement. With several eligible and none
+        named the engine does not pick for the caster: it refuses."""
+        pool = self._others_gain_life_pool(player, scope)
+        if scope != keyword_costs.OPPONENT_SCOPE:
+            return pool
+        if chosen_id is None and len(pool) == 1:
+            return pool
+        picked = [p for p in pool if p.id == chosen_id]
+        if not picked:
+            raise ValueError("Choose which opponent gains the life")
+        return picked
+
+    def _pay_others_gain_life(self, player: Player, obj: GameObject, owed: tuple[str, int], slot: str) -> None:
+        """RULE 118.3 / 601.2b: pay "an opponent / each other player gains N life". The opponents were announced with the
+        cast (`_choose_gain_life_opponents`), one per payment of this ``slot``, so two spliced costs may name different
+        opponents; a payer reached without an announcement falls back to the sole eligible opponent."""
+        scope, amount = owed
+        announced = (getattr(obj, GAIN_LIFE_OPPONENTS_ATTRIBUTE, None) or {}).get(slot)
+        if scope == keyword_costs.OPPONENT_SCOPE and announced:
+            payments = announced
+        else:
+            payments = [(None, amount)]
+        for chosen_id, gain in payments:
+            for recipient in self._others_gain_life_recipients(player, scope, chosen_id):
+                self.rules.gain_life(recipient, gain)  # RULE 118.3: a replaced gain (Sulfuric Vortex) still pays the cost
+
+    @splice.with_splice
+    @replicate_mechanic.with_replicate
+    def _owed_gain_life_payments(
+        self, player: Player, obj: GameObject, face: str = "front", free: bool = False, alt_cost: bool = False,
+        kicked: Any = 0, buyback: bool = False, entwine: bool = False, pay_additional: bool = False,
+        splice_ids: Optional[list[int]] = None, replicate: Optional[list[int]] = None,  # announced by the wrappers above
+    ) -> list[tuple[str, int]]:
+        """BUG-106 / RULE 118.9, 601.2b: every "an opponent gains N life" payment this cast owes, in payment order, as
+        ``(slot, amount)``: the alternative cost's, then the printed additional cost's, then each Kicker / Buyback / Entwine /
+        Splice / Replicate payment's own. Each is a separate cost, so each names its own opponent (a free cast still owes the
+        additional ones, RULE 118.9)."""
+        opponent = keyword_costs.OPPONENT_SCOPE
+        owed: list[tuple[str, int]] = []
+        alt = alt_payment.announced_alt_cost(self, player, obj, {"alt_cost": alt_cost})
+        if alt is not None and alt.others_gain_life and alt.others_gain_life[0] == opponent:
+            owed.append((ALT_GAIN_LIFE_SLOT, alt.others_gain_life[1]))
+        printed = getattr(obj, "additional_cast_cost", None)
+        paying_printed = pay_additional or not getattr(obj, "additional_cast_cost_optional", False)
+        if printed is not None and paying_printed and printed.others_gain_life and printed.others_gain_life[0] == opponent:
+            owed.append((ADDITIONAL_GAIN_LIFE_SLOT, printed.others_gain_life[1]))
+        for extra in self._keyword_additional_costs(obj, kicked, buyback, entwine):
+            if extra.others_gain_life and extra.others_gain_life[0] == opponent:
+                owed.append((ADDITIONAL_GAIN_LIFE_SLOT, extra.others_gain_life[1]))
+        return owed
+
+    def _offer_cast_life_gain_opponent(self) -> None:
+        pending = self.state.pending_cast_payment
+        player = self.state.player_by_id(pending["player_id"])
+        obj = self.state.find_object(pending["instance_id"])
+        pool = self._others_gain_life_pool(player, keyword_costs.OPPONENT_SCOPE)
+        if not pool:
+            self.state.pending_cast_payment = None
+            raise ValueError(f"{player.id} cannot pay for {obj.name}")
+        self.rules._offer_cast_life_gain_opponent(pool, pending["amounts"][len(pending["chosen"])], obj.name)
+
+    def _resume_cast_payment(self, choice_kind: str) -> None:
+        """Continue the suspended cast (`GameState.pending_cast_payment`) after the answer to ``choice_kind``."""
+        if choice_kind == "cast_life_gain_opponent":
+            self._resume_cast_life_gain_opponent()  # BUG-106
+        else:
+            self._resume_cast_pip_life_payment()
+
+    def _resume_cast_life_gain_opponent(self) -> None:
+        """Ask for the next opponent, or (the last one named) cast with every announced opponent."""
+        pending = self.state.pending_cast_payment
+        if len(pending["chosen"]) < len(pending["amounts"]):
+            self._offer_cast_life_gain_opponent()
+            return
+        self.state.pending_cast_payment = None
+        cast = self.cast_spell
+        if pending.get("resolution_play"):
+            self.rules.open_choice(pending["resolution_play"])
+            cast = self.play_resolution_card
+        cast(self.state.player_by_id(pending["player_id"]), self.state.find_object(pending["instance_id"]),
+             gain_life_opponent_ids=list(pending["chosen"]), **pending["kwargs"])
 
     def _pay_alt_cast_cost(
         self, player: Player, obj: GameObject, cost: Optional["ActivationCost"], tax: Optional[int] = None,
@@ -4608,9 +4758,7 @@ class CastingMixin:
         if cost.pay_energy:
             self.rules.add_player_counters(player, -cost.pay_energy, "energy")
         if cost.others_gain_life:
-            scope, amount = cost.others_gain_life
-            for recipient in self._others_gain_life_recipients(player, scope):
-                self.rules.gain_life(recipient, amount)  # RULE 118.3: a replaced gain (Sulfuric Vortex) still pays
+            self._pay_others_gain_life(player, obj, cost.others_gain_life, ALT_GAIN_LIFE_SLOT)
         grant_key = getattr(cost, "grant_key", None)
         if grant_key is not None:  # a "once during each of your turns" granted alternative cost is spent
             self.state.once_per_turn_grants_used[grant_key] = self.state.internal_turn.number

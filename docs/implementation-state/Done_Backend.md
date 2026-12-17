@@ -4352,6 +4352,10 @@ pending cast after an invalid answer. Regression coverage lives in
 - **Vocabulary:** no new effect type, param key or target kind; model counts unchanged. `ActivationCost.behold_count` is a cost component (a
   counted, mandatory pick, unlike `behold`). The splice param `quality` gains the value `arcane`.
 - **Tests:** `test_mec187_keyword_costs.py`, `frontend/tests/test_mec187_replicate_pick_board.py`.
+- **"An opponent gains N life" costs (BUG-106, RULE 601.2b, 118.9):** the caster names the opponent (Invigorate, Roar of
+  Jukai), one per payment, so two spliced Roars may name two. `cast_spell` takes `gain_life_opponent_ids`; without it and with several
+  eligible opponents the cast is suspended (`GameState.pending_cast_payment`, as for Phyrexian mana) and nothing is paid until the last
+  answer. The payer refuses instead of picking. Tests: `test_bug106_opponent_life_cost.py`.
 
 ### "If this spell was kicked, effect" conditional (RULE 702.33b, additional-effect shape)
 

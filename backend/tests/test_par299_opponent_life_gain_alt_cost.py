@@ -5,7 +5,7 @@ another player's life gain (RULE 118.3).
 Official rulings checked (understand-card ``rulings``): Invigorate (the total cost starts from the alternative cost, so
 cost increases still apply; if an effect says the opponent can't gain life you can't pay, but a replaced gain such as
 Sulfuric Vortex's can still be chosen), Reverent Silence and Skyshroud Cutter (none listed).
-Not modeled: choosing *which* opponent in a multiplayer game (the first able opponent in turn order is used)."""
+Which opponent gains the life is the caster's announced choice (BUG-106, `test_bug106_opponent_life_cost.py`)."""
 
 from __future__ import annotations
 

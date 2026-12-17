@@ -75,7 +75,8 @@ MAX_HAND_SIZE = 7
 #: Safety cap so a misbehaving trigger/replacement can't hang the loop.
 _MAX_RESOLUTIONS = 1000
 
-
+#: Choices that suspend a proposed cast (`GameState.pending_cast_payment`) and resume it once answered (RULE 601.2b).
+CAST_PAYMENT_CHOICE_KINDS = frozenset({"cast_pip_life_payment", "cast_life_gain_opponent"})
 
 
 class TurnLoopMixin:
@@ -1583,7 +1584,7 @@ class TurnLoopMixin:
         preserving the response window of a completed announcement."""
         choice_kind = (self.state.pending_choice or {}).get("kind", "")
         placing_trigger = choice_kind.startswith("trigger_") or choice_kind == "order_triggers"
-        cast_payment = choice_kind == "cast_pip_life_payment"
+        cast_payment = choice_kind in CAST_PAYMENT_CHOICE_KINDS
         immediate_play = self.state.resolution_play_waiting
         cleanup_discard = self.state.cleanup_discard_pending
         # MEC-118: an opponent's pick completes the announcement of a spell or ability that is already on the stack, so
@@ -1606,7 +1607,7 @@ class TurnLoopMixin:
         if self.interactive_priority and placing_trigger:
             return  # RULE 117.5 / 603.3: finish announcement, then allow responses.
         if cast_payment:
-            self._resume_cast_pip_life_payment()
+            self._resume_cast_payment(choice_kind)
             return  # Like an ordinary cast, this leaves its spell on the stack.
         if immediate_play:
             self._finish_resolution_play()

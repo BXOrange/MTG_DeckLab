@@ -342,6 +342,12 @@ class Bot:
             return self.pick_blight_creature(view, answers)
         if kind in ("vote", "vote_object") and answers:
             return self._vote_rng.choice(answers)
+        if kind == "cast_life_gain_opponent" and answers:
+            # BUG-106 / RULE 601.2b: the opponent who gains the life from this bot's own cost -- the one with the most life
+            # already, to whom the gain matters least (own view only).
+            lives = {p.get("id"): int(p.get("life") or 0) for p in view["state"].get("players", [])}
+            return max((a for a in answers if a["type"] == "choose") or answers,
+                       key=lambda a: lives.get(a.get("option_id"), 0))
         if kind == "cast_alt_cost_object" and answers:
             # ENG-65 / RULE 601.2b: the permanent an alternative cost returns or sacrifices -- the one worth least.
             return min((a for a in answers if a["type"] == "choose") or answers,
