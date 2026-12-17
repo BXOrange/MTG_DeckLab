@@ -63,3 +63,16 @@ Block template (do not change this, copy below the line, fill in there):
   - Taxes on activations that target a group: Kopala.
   - Plot, forecast and ninjutsu costs: Doc Aurlock.
   - Payments by another player or scaled by a count: Mind Whip, Umbilicus, Thelon's Chant, Extravagant Spirit.
+
+## BUG-101 · Trample floor ignores damage other attackers assign in the same step (RULE 702.19b)
+
+- **Started / last update:** 2026-12-17 / 2026-12-17 01:20
+- **Goal of this run:** close the ticket.
+- **Done:** nothing yet.
+- **In progress:** -
+- **Next step:** reproduce with a two-attackers-one-blocker test against `combat_damage_division`, then make the lethal
+  floor count same-step assignments of the other attackers.
+- **Decisions:** -
+- **Baselines / artefacts:** clean tree at 715bccd0 (PARSER_VERSION 1193).
+- **Known failures:** -
+- **Residue:** -
