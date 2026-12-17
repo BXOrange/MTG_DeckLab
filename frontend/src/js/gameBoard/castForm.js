@@ -108,6 +108,9 @@ export function defenderPayload(d) {
 export function actionHasCostPick(action) {
   if (action.graveyard_exile_cost || action.tap_cost || action.return_cost || action.power_tap_cost
     || action.squad_discard_cost || action.squad_exile_cost) return true;
+  // PAR-339: the additional costs of a cast the caster answers (RULE 601.2b); a drop must never send one unanswered.
+  if (action.type === 'cast_spell' && (action.hand_exile_cost || action.counter_removal_cost || action.chosen_type_cost
+    || action.opponent_exile_cost || action.sacrifice_count_cost || action.discard_cost || action.reveal_cost)) return true;
   return action.type === 'activate_ability'
     && Boolean(action.sacrifice_cost || action.discard_cost || action.reveal_cost || action.counter_cost);
 }

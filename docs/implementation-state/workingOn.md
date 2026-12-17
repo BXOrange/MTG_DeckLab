@@ -68,17 +68,26 @@ Block template (do not change this, copy below the line, fill in there):
   Batch 3 (PARSER_VERSION 1195): additional costs to cast. The line reads `scan_cost_text` into structured
   `additional_cost` keys, "any number of" costs announce a count the discount reads. All 26 cards done (22 parsed, 4
   hand-authored). Tests: `tests/test_par339_additional_cast_costs.py`.
-- **Next step:** board pickers for `hand_exile_cost`, `counter_removal_cost`, `chosen_type_cost` and `tap_cost.count_max`
-  (`frontend/src/js/gameBoard/castController.js`), checked in a browser; then batch 4 "unless <player> pays", activated
-  ability costs, the remaining self-cost gates; the batch 2 residue last (its cards close in later tickets).
-  `--full-cache` only when the ticket closes (user instruction).
+  Batch 3 frontend (uncommitted): pickers for `hand_exile_cost`, `counter_removal_cost`, `chosen_type_cost`, `tap_cost.count_max`
+  (`gameBoard/castExtraCosts.js` + `castController.js`; predicate in `castForm.actionHasCostPick`, `cardActions.js`, drop path
+  in `dragController.js`; strings `bd.cast.*` in `locales/{de,en}/board.js`). Tests: `frontend/tests/test_par339_cast_cost_pickers.py`
+  (real Chromium + real session, 11 cases incl. two refused casts), `backend/tests/test_par339_session_cast_choices.py`.
+  Board pickers for batch 3 (`gameBoard/castExtraCosts.js`), browser tests `frontend/tests/test_par339_cast_cost_pickers.py`.
+- **In progress:** batch 4, two parts. (a) Generic reductions never reach a resolved {X} (`ManaCost.reduce_generic` skips
+  `VARIABLE`): Goblin Electromancer + Blaze X=4 costs 5 instead of 4, March of Wretched Sorrow gets no discount, and its
+  backend test passes only because `_pool` does not clear the pool. (b) Activated ability cost changes.
+- **Next step:** finish batch 4; then batch 5 "unless <player> pays", batch 6 the remaining self-cost gates; the batch 2
+  residue last (its cards close in later tickets). `--full-cache` only when the ticket closes (user instruction).
 - **Decisions:** a class of spells is always `spell_phrase.parse_spell_class` → `spell_filter`; no new `spell_*` key.
 - **Baselines / artefacts:** scan of 2026-12-17 at v1193: 103 cards close here. Reproduce with `find_fragments.py --axes`.
 - **Known failures:** baseline at v1193 (30,044 passed): only
   `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth`
   (the Git-ignored `config.json` is missing on this machine); not ours.
 - **Residue:** (clusters of the 103 closing cards)
-  - Batch 3 residue: the four board pickers above. The free-cast gap is BUG-103, the cascade crash BUG-102.
+  - Batch 3 residue: the free-cast gap is BUG-103, the cascade crash BUG-102. New finding: `cast_spell` of March of Wretched
+    Sorrow with X=2..5 and two exiled black cards still charges the full {X}{B} (offer shows `cost_reduction` 4, the cast
+    ignores it); `test_each_exiled_black_card_makes_march_of_wretched_sorrow_cost_two_less` passes only because `_pool` does
+    not clear the pool (no `clear` method), so earlier mana stays. Same `_pool` weakness in the Hierophant test.
   - "Unless <player> pays": Erratic Portal, Rhystic Deluge, Plague Fiend, Nakaya Shade, Wild Might, Vaporous Djinn.
   - Activated ability cost changes: Belt of Giant Strength, Ghostfire Blade, Hylda's Crown of Winter, Oppressive Rays.
   - Remaining self-cost gates and counts: Bitter Downfall, Hollow One, Avenge, Thrasta, Shadow of Mortality.

@@ -7,6 +7,7 @@ import { TARGET_CHOICE_KINDS } from './labels.js';
 import { escapeAttr, escapeHtml, printingHoverAttr } from './html.js';
 import { expandMultiTargetRequirements, powerTapTotal, resolvedDamageDivisions, targetOptionPayload } from './castForm.js';
 import { sameActivationMode } from './cardHints.js';
+import { chosenTypeModalHtml, extraCostAnswer, extraCostPicker, matchChosenType, remainingCounters } from './castExtraCosts.js';
 import { t } from '../i18n.js';
 
 // RULE 602.2b / 701.17a: one pick per sacrifice slot. MEC-169 / RULE 107.1c: an "any number of" cost lists its one
@@ -58,7 +59,12 @@ export function createCastController(ctx) {
     const ct = ctx.castTargeting;
     const { send, targets, groups, x, isTapChoice, isSacrificeChoice, isDiscardChoice, isGraveyardExileChoice, isSacrificeCountChoice, isReturnChoice, isBlightChoice, isRevealChoice, isCounterChoice } = ct;
     let payload;
-    if (isRevealChoice) {
+    if (ct.isChosenTypeChoice) {
+      payload = { ...send };
+    } else if (extraCostAnswer(ct)) {
+      // PAR-339: the "any number of" cards exiled from the hand / counters removed, answered as one list.
+      payload = { ...send, ...extraCostAnswer(ct) };
+    } else if (isRevealChoice) {
       // PAR-247 (RULE 701.20a): the X cards shown for "Reveal X <colour> cards from your hand".
       payload = { ...send, hand_card_choices: targets.map((t) => t.instance_id) };
     } else if (isCounterChoice) {
@@ -125,17 +131,23 @@ export function createCastController(ctx) {
       return;
     }
     if (!payload.tap_choices && action?.tap_cost) {
-      const { options } = action.tap_cost;
-      const count = action.tap_cost.count === 'x' ? x : action.tap_cost.count;
-      ctx.castTargeting = { instanceId: ct.instanceId, send: payload, x,
-        requirements: Array.from({ length: count }, () => ({
-          labelKey: action.tap_cost.untap ? 'bd.untap.permanent' : 'bd.tap.permanent', options, optional: false,
-          shared_creature_type: action.tap_cost.shared_creature_type,
-        })),
-        reqIndex: 0, targets: [], excludePicked: true, isTapChoice: true,
-      };
-      finishCastIfReady();
-      return;
+      const { options, count_max: maximum } = action.tap_cost;
+      const minimum = action.tap_cost.count === 'x' ? x : action.tap_cost.count;
+      // RULE 107.1c: an "any number of" tap cost lists `count_max` optional picks; the player finishes whenever.
+      const total = maximum ?? minimum;
+      if (maximum != null && total === 0) {
+        payload.tap_choices = [];
+      } else {
+        ctx.castTargeting = { instanceId: ct.instanceId, send: payload, x,
+          requirements: Array.from({ length: total }, (_, index) => ({
+            labelKey: action.tap_cost.untap ? 'bd.untap.permanent' : 'bd.tap.permanent', options, optional: index >= minimum,
+            shared_creature_type: action.tap_cost.shared_creature_type,
+          })),
+          reqIndex: 0, targets: [], excludePicked: true, isTapChoice: true, finishOnSkip: maximum != null,
+        };
+        finishCastIfReady();
+        return;
+      }
     }
     if (!payload.return_choices && action?.return_cost) {
       const { count, options } = action.return_cost;
@@ -244,6 +256,14 @@ export function createCastController(ctx) {
       render();
       return;
     }
+    // PAR-339: the choices of an additional cost to cast (cards exiled from the hand, counters removed, a creature type).
+    const extra = send.type === 'cast_spell' ? extraCostPicker(action, payload) : null;
+    if (extra) {
+      ctx.castTargeting = { instanceId: ct.instanceId, send: payload, x, targets: [], reqIndex: 0, excludePicked: true, ...extra };
+      persistCastTargetingDraft();
+      render();
+      return;
+    }
     ctx.castTargeting = null;
     act(payload);
     persistCastTargetingDraft();
@@ -335,7 +355,10 @@ export function createCastController(ctx) {
         return common.length > 0;
       });
     }
-    if (ctx.castTargeting.excludePicked || req.distinct_from_others) {
+    if (ctx.castTargeting.repeatByCounters) {
+      // PAR-339: a holder is offered once per counter it carries (RULE 601.2b), not once.
+      options = options.filter((option) => remainingCounters(ctx.castTargeting, option) > 0);
+    } else if (ctx.castTargeting.excludePicked || req.distinct_from_others) {
       // A "tap N untapped <type>s you control" cost (RULE 602.1): the same
       // permanent can't pay two of the N picks. `distinct_from_others` is
       // RULE 109.5's "**another** target creature" (Pit Fight, Ulvenwald
@@ -490,12 +513,14 @@ export function createCastController(ctx) {
     const total = ctx.castTargeting.requirements.length;
     const idx = ctx.castTargeting.reqIndex;
     const req = ctx.castTargeting.requirements[idx] || {};
+    if (ctx.castTargeting.isChosenTypeChoice) return chosenTypeModalHtml(ctx.castTargeting);
     const options = castTargetOptions();
     // A cost *choice* (RULE 602.1: tap N / sacrifice / discard for a cost),
     // not a RULE 115 target — different heading and glyph from "Ziel wählen".
     const isDiscardChoice = ctx.castTargeting.isDiscardChoice;
-    const isCostChoice = ctx.castTargeting.isTapChoice || ctx.castTargeting.isSacrificeChoice || isDiscardChoice || ctx.castTargeting.isOpponentExileChoice || ctx.castTargeting.isGraveyardExileChoice || ctx.castTargeting.isSacrificeCountChoice || ctx.castTargeting.isReturnChoice || ctx.castTargeting.isBlightChoice || ctx.castTargeting.isRevealChoice || ctx.castTargeting.isCounterChoice;
-    const modalGlyph = ctx.castTargeting.isCounterChoice ? '🔢' : ctx.castTargeting.isRevealChoice ? '👁️' : ctx.castTargeting.isBlightChoice ? '🥀' : ctx.castTargeting.isReturnChoice ? '↩️' : (ctx.castTargeting.isGraveyardExileChoice || ctx.castTargeting.isExileChoice) ? '🌀' : isDiscardChoice ? '🗑️' : (ctx.castTargeting.isTapChoice ? '⟳' : ((ctx.castTargeting.isSacrificeChoice || ctx.castTargeting.isSacrificeCountChoice) ? '💀' : '🎯'));
+    const isCostChoice = ctx.castTargeting.isTapChoice || ctx.castTargeting.isSacrificeChoice || isDiscardChoice || ctx.castTargeting.isOpponentExileChoice || ctx.castTargeting.isGraveyardExileChoice || ctx.castTargeting.isSacrificeCountChoice || ctx.castTargeting.isReturnChoice || ctx.castTargeting.isBlightChoice || ctx.castTargeting.isRevealChoice || ctx.castTargeting.isCounterChoice
+      || ctx.castTargeting.isHandExileChoice || ctx.castTargeting.isCounterRemovalChoice || ctx.castTargeting.isChosenTypeChoice;
+    const modalGlyph = ctx.castTargeting.isCounterChoice || ctx.castTargeting.isCounterRemovalChoice ? '🔢' : ctx.castTargeting.isHandExileChoice ? '🌀' : ctx.castTargeting.isCounterChoice ? '🔢' : ctx.castTargeting.isRevealChoice ? '👁️' : ctx.castTargeting.isBlightChoice ? '🥀' : ctx.castTargeting.isReturnChoice ? '↩️' : (ctx.castTargeting.isGraveyardExileChoice || ctx.castTargeting.isExileChoice) ? '🌀' : isDiscardChoice ? '🗑️' : (ctx.castTargeting.isTapChoice ? '⟳' : ((ctx.castTargeting.isSacrificeChoice || ctx.castTargeting.isSacrificeCountChoice) ? '💀' : '🎯'));
     const buttons = options.map((o) => {
       const payload = JSON.stringify({
         instance_id: iid, target: targetOptionPayload(o), controller_id: o.controller_id ?? null,
@@ -504,7 +529,7 @@ export function createCastController(ctx) {
       const hover = o.instance_id != null && !hiddenExile ? ` data-hover-card="${escapeHtml(o.name || '')}"${printingHoverAttr(o.card_id)}` : '';
       // VIS-13: who controls this candidate, so two same-named permanents
       // on different boards can be told apart.
-      const name = ctx.castTargeting.isPowerTapChoice ? `${o.name} (${o.power})` : ctx.castTargeting.isExileValueChoice ? `${o.name} (${o.mana_value})` : (hiddenExile ? t('bd.hand.faceDownAlt') : o.name);
+      const name = ctx.castTargeting.isPowerTapChoice ? `${o.name} (${o.power})` : ctx.castTargeting.isExileValueChoice ? `${o.name} (${o.mana_value})` : ctx.castTargeting.isCounterRemovalChoice ? `${o.name} (${remainingCounters(ctx.castTargeting, o)})` : (hiddenExile ? t('bd.hand.faceDownAlt') : o.name);
       return `<button type="button"${hover} data-cast-target-pick='${escapeAttr(payload)}'>${modalGlyph} ${escapeHtml(name)}${targetControllerChipHtml(o)}</button>`;
     });
     const exileValuePaid = ctx.castTargeting.isExileValueChoice
@@ -713,6 +738,21 @@ export function createCastController(ctx) {
         return;
       }
       ct.allocatedDamage = allocations;
+      finishCastIfReady();
+    });
+
+    // PAR-339: the announced creature type of an additional cost to cast.
+    ctx.root.querySelector('[data-cast-chosen-type-form]')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const ct = ctx.castTargeting;
+      if (!ct?.isChosenTypeChoice) return;
+      const type = matchChosenType(event.currentTarget.querySelector('[data-cast-chosen-type-input]').value, ct.typeOptions);
+      if (!type) {
+        event.currentTarget.querySelector('[data-cast-chosen-type-error]').textContent = t('bd.cast.chosenTypeInvalid');
+        return;
+      }
+      ct.send = { ...ct.send, chosen_type: type };
+      ct.reqIndex = ct.requirements.length;
       finishCastIfReady();
     });
 

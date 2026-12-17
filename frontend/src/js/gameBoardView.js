@@ -758,6 +758,7 @@ export function createGameBoardView(opts = {}) {
             ? { ...req, options: expanded.requirements[i].options, optionsFromAction: undefined } : req));
         }
         const sameShape = ct.isOpponentExileChoice || ct.isTapChoice || ct.isSacrificeChoice || ct.isDiscardChoice || ct.isGraveyardExileChoice || ct.isSacrificeCountChoice || ct.isReturnChoice || ct.isBlightChoice
+          || ct.isHandExileChoice || ct.isCounterRemovalChoice || ct.isChosenTypeChoice
           ? Array.isArray(ct.requirements)
           : expanded.requirements.length === (ct.requirements || []).length;
         if (sameShape && Number.isInteger(ct.reqIndex)) {

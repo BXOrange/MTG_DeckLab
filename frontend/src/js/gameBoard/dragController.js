@@ -158,7 +158,7 @@ export function createDragController(ctx) {
       const action = actions.find((a) => a.type === 'play_land'
         || ((a.type === 'cast_spell' || a.type === 'activate_ability') && !a.requires_target));
       if (!action) return;
-      if (action.graveyard_exile_cost) {
+      if (action.graveyard_exile_cost || actionHasCostPick(action)) {
         prepareCastTargeting(action);
         return;
       }

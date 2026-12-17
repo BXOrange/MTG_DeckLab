@@ -64,7 +64,10 @@ export function cardActionButtons(cardActions, attack) {
       buttons.push(
         `<button type="button" class="gf-card-action gf-locked" disabled title="${escapeAttr(reason)}">🔒 ${escapeHtml(reason)}${faceHint(a)}</button>`
       );
-    } else if (a.type === 'cast_spell' && (a.requires_target || a.kicker_variant || a.damage_divisions?.length || a.graveyard_exile_cost || a.sacrifice_count_cost || a.reveal_cost || a.squad_discard_cost || a.squad_exile_cost || a.tap_cost)) {
+    } else if (a.type === 'cast_spell' && (a.requires_target || a.kicker_variant || a.damage_divisions?.length || a.graveyard_exile_cost || a.sacrifice_count_cost || a.reveal_cost || a.squad_discard_cost || a.squad_exile_cost || a.tap_cost
+        || a.hand_exile_cost || a.counter_removal_cost || a.chosen_type_cost || a.opponent_exile_cost
+        // A discard cost with X, kicker or replicate needs those fields too, which only the shared start form reads.
+        || (a.discard_cost && (a.has_x || a.has_kicker || a.replicate_costs?.length)))) {
       buttons.push(castTargetHtml(a));
     } else if (a.type === 'cast_spell' && a.discard_cost) {
       // "As an additional cost to cast this spell, discard N cards" (RULE
