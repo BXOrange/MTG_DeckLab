@@ -70,6 +70,11 @@ from ..top_library import (
 #: Maximum hand size enforced at cleanup (RULE 402.2 / 514.1).
 
 
+#: One offer per legal set of picks for a face-up cost is bounded so a wide board cannot flood the action list (the picks
+#: of "return two Islands" grow as a binomial); the first sets are the ones a player sees.
+MAX_FACE_UP_PICK_OFFERS = 24
+
+
 class MiscMixin:
     """Planar die, face-down/morph turn-up, and the goldfish solo-AI helpers."""
 
@@ -142,14 +147,66 @@ class MiscMixin:
                 # RULE 107.3 / 702.168a: a {X} in the turn-face-up cost (Aurelia's Vindicator's disguise) is chosen
                 # when the action is taken; the action may carry it as ``x`` (default 0).
                 action["x_cost"] = True
-            actions.append(action)
+            payment = option.get("payment")
+            if payment is None:
+                actions.append(action)
+                continue
+            # BUG-105 / RULE 702.37e, 601.2b: the rest of the cost (discard, sacrifice, return, reveal, life) is the
+            # player's to choose, so one offer per legal set of picks carries them; none when it cannot be paid.
+            for picks, label in self._face_up_pick_sets(player, obj, payment):
+                if self._can_pay_additional_cast_cost(
+                    player, obj, payment, 0, sacrifice_choice=picks.get("sacrifice_choice"),
+                    discard_choices=picks.get("discard_choices"),
+                ):
+                    actions.append({**action, **picks, **({"pick_label": label} if label else {})})
         return actions
+
+    def _face_up_pick_sets(
+        self, player: Player, obj: GameObject, payment: ActivationCost,
+    ) -> list[tuple[dict[str, Any], str]]:
+        """Every way ``player`` may choose what pays the non-mana part of turning ``obj`` face up (RULE 601.2b / 602.1),
+        as the keyword arguments `_pay_additional_cast_cost` reads plus a label naming the picks; ``[({}, "")]`` when
+        the cost asks no choice and ``[]`` when a pool is too small to pay it."""
+        pools: list[tuple[str, list[GameObject], int]] = []
+        if payment.sacrifice:
+            pools.append(("sacrifice_choice", self._sacrifice_cost_candidates(player, obj, payment.sacrifice), 1))
+        if payment.sacrifice_count and isinstance(payment.sacrifice_count[0], int):
+            count, kind = payment.sacrifice_count
+            pools.append(("sacrifice_choices", self._sacrifice_count_pool(player, kind, obj), count))
+        if payment.return_pick:
+            if payment.sacrifice_count:
+                return []  # one list of picks answers both ("sacrifice ... and return ..."); the cost grammar never joins them
+            pools.append(("sacrifice_choices", self._sacrifice_count_pool(player, payment.return_pick, obj),
+                          payment.return_pick_count or 1))
+        if isinstance(payment.discard, int) and payment.discard > 0 and payment.discard != DISCARD_HAND \
+                and not payment.discard_random:
+            pools.append(("discard_choices", self._discard_cost_pool(
+                player, exclude=obj, filter_word=payment.discard_filter), payment.discard))
+        if payment.reveal_from_hand:
+            pools.append(("hand_card_choices", self._cast_reveal_candidates(player, obj, payment.reveal_from_hand), 1))
+        if not pools:
+            return [({}, "")]
+        if any(len(pool) < count for _key, pool, count in pools):
+            return []
+        sets: list[tuple[dict[str, Any], str]] = []
+        selections = itertools.product(*(itertools.combinations(pool, count) for _key, pool, count in pools))
+        for chosen in itertools.islice(selections, MAX_FACE_UP_PICK_OFFERS):
+            picks: dict[str, Any] = {}
+            for (key, _pool, _count), cards in zip(pools, chosen):
+                ids = [card.instance_id for card in cards]
+                picks[key] = ids[0] if key == "sacrifice_choice" else ids
+            sets.append((picks, ", ".join(card.name for cards in chosen for card in cards)))
+        return sets
     def _turn_face_up_cost(self, player: Player, obj: GameObject, option: dict[str, Any], x: int) -> ManaCost:
         """The mana to turn ``obj`` face up by ``option`` (RULE 702.37e / 702.168d): the printed cost with its ``{X}``
         announced, then "morph costs cost {2} more" and "this cost is reduced by ..." statics (`keyword_cost_changes`,
         RULE 601.2f; only the generic part shrinks, RULE 118.7). A manifested card's own mana cost is no keyword cost."""
         return self._keyword_cost_adjusted(option["cost"].with_x(x), option["kind"], player, obj)
-    def turn_face_up(self, player: Player, obj: GameObject, option_index: int = 0, x: int = 0) -> bool:
+    def turn_face_up(
+        self, player: Player, obj: GameObject, option_index: int = 0, x: int = 0,
+        sacrifice_choice: Optional[int] = None, sacrifice_choices: Optional[list[int]] = None,
+        discard_choices: Optional[list[int]] = None, hand_card_choices: Optional[list[int]] = None,
+    ) -> bool:
         """Take the RULE 116.2b special action of turning ``obj`` face up.
 
         Pays the chosen route's cost (morph/disguise's printed cost, or a
@@ -170,8 +227,27 @@ class MiscMixin:
         allows_restriction = restriction_predicate_for_turn_face_up()  # Creeping Peeper's mana may pay for this
         if not player.mana_pool.can_pay(cost, life_available=player.life, allows_restriction=allows_restriction):
             raise ValueError(f"cannot pay {option['label']} to turn {obj.name} face up")
+        payment = option.get("payment")
+        reveal_pick = None
+        if payment is not None:
+            # BUG-105 / RULE 702.37e, 118.3: every part of the cost must be payable before any of it is paid.
+            if not self._can_pay_additional_cast_cost(
+                player, obj, payment, x, sacrifice_choice=sacrifice_choice, discard_choices=discard_choices,
+            ):
+                raise ValueError(f"cannot pay {option['label']} to turn {obj.name} face up")
+            if payment.reveal_from_hand:
+                eligible = self._cast_reveal_candidates(player, obj, payment.reveal_from_hand)
+                wanted = hand_card_choices[0] if hand_card_choices else None
+                reveal_pick = next((card for card in eligible if wanted is None or card.instance_id == wanted), None)
+                if reveal_pick is None:
+                    raise ValueError("Choose one eligible card in hand to reveal")
         life_spent = player.mana_pool.pay(cost, life_available=player.life, allows_restriction=allows_restriction)
         self.rules.lose_life(player, life_spent, cause="cost")
+        if payment is not None:
+            self._pay_additional_cast_cost(
+                player, obj, payment, x, sacrifice_choice=sacrifice_choice, sacrifice_choices=sacrifice_choices,
+                discard_choices=discard_choices, reveal_pick=reveal_pick,
+            )
         if any(symbol.kind == VARIABLE for symbol in cost.symbols):
             obj.x_paid = x  # read by the "when ~ is turned face up" trigger's X (Aurelia's Vindicator)
         turned = self.rules.turn_face_up(obj, megamorph=bool(option.get("megamorph")))

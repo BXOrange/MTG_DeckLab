@@ -96,7 +96,7 @@ export function createCastController(ctx) {
     }
     let action = findTargetableAction(ct.instanceId, send.type, send.ability_index,
       send.face, send.mode, send.pay_additional, send.bargained, send.evoke,
-      send.gift_opponent_id, send.surge, send.blitz, send.alt_cost, send.warp, send.splice_ids, send.free);
+      send.gift_opponent_id, send.surge, send.blitz, send.alt_cost, send.warp, send.splice_ids, send.free, send.buyback);
     if (action) action = selectedKickerAction(action, send.kicked);
     // RULE 602.2b: choose the opponent-owned card that pays the activation cost.
     if (!payload.opponent_exile_choices && action?.opponent_exile_cost) {
@@ -449,6 +449,7 @@ export function createCastController(ctx) {
     }
     if (action.pay_additional) send.pay_additional = true;
     if (action.bargained) send.bargained = true;
+    if (action.buyback) send.buyback = true;
     if (action.gift_opponent_id) send.gift_opponent_id = action.gift_opponent_id;
     if (action.splice_ids?.length) send.splice_ids = action.splice_ids;
     ctx.castTargeting = {
@@ -483,7 +484,7 @@ export function createCastController(ctx) {
   // Compared via JSON (not `===`) since a "choose N" mode is an array of
   // indices; absent on both sides (a non-modal spell/activated ability)
   // normalizes to the same `null` key either way.
-  function findTargetableAction(iid, type, abilityIndex, face, mode, payAdditional, bargained, evoke, giftOpponentId, surge, blitz, altCost, warp, spliceIds, free) {
+  function findTargetableAction(iid, type, abilityIndex, face, mode, payAdditional, bargained, evoke, giftOpponentId, surge, blitz, altCost, warp, spliceIds, free, buyback) {
     const modeKey = JSON.stringify(mode ?? null);
     return (ctx.view?.legal_actions || []).find(
       (a) =>
@@ -502,7 +503,9 @@ export function createCastController(ctx) {
         // RULE 702.174a: the per-opponent "cast + promise a gift" offers are distinct entries.
         (a.gift_opponent_id || null) === (giftOpponentId || null) &&
         JSON.stringify(a.splice_ids || []) === JSON.stringify(spliceIds || []) &&
-        (free == null || Boolean(a.free) === Boolean(free)),
+        (free == null || Boolean(a.free) === Boolean(free)) &&
+        // BUG-105: a bought-back cast is its own offer (RULE 702.27a), never the plain cast of the same spell.
+        Boolean(a.buyback) === Boolean(buyback),
     );
   }
 
@@ -609,11 +612,11 @@ export function createCastController(ctx) {
 
     ctx.root.querySelectorAll('[data-cast-x]').forEach((el) => {
       el.addEventListener('click', () => {
-        const { iid, face, mode, entwine, warp, evoke, surge, blitz, pay_additional, bargained, gift_opponent_id, splice_ids, free, alt_cost } = JSON.parse(el.dataset.castX);
+        const { iid, face, mode, entwine, warp, evoke, surge, blitz, pay_additional, bargained, buyback, gift_opponent_id, splice_ids, free, alt_cost } = JSON.parse(el.dataset.castX);
         const x = readX(iid, face, blitz, splice_ids);
         const kicked = readKickerAnnouncement(iid, face, splice_ids);
         const kicker_x = readKickerX(iid, face, splice_ids);
-        act({ type: 'cast_spell', instance_id: iid, x, face, kicked, kicker_x, mode, entwine, warp, evoke, surge, blitz, pay_additional, bargained, gift_opponent_id, splice_ids, free, alt_cost });
+        act({ type: 'cast_spell', instance_id: iid, x, face, kicked, kicker_x, mode, entwine, warp, evoke, surge, blitz, pay_additional, bargained, buyback, gift_opponent_id, splice_ids, free, alt_cost });
       });
     });
 
@@ -676,7 +679,7 @@ export function createCastController(ctx) {
         const iid = Number(info.iid);
         let action = findTargetableAction(
           iid, info.type, info.ability_index, info.face, info.mode,
-          info.pay_additional, info.bargained, info.evoke, info.gift_opponent_id, info.surge, info.blitz, info.alt_cost, info.warp, info.splice_ids, info.free,
+          info.pay_additional, info.bargained, info.evoke, info.gift_opponent_id, info.surge, info.blitz, info.alt_cost, info.warp, info.splice_ids, info.free, info.buyback,
         );
         if (!action) return;
         const kicked = action.has_kicker ? readKickerAnnouncement(iid, info.face, info.splice_ids) : 0;
@@ -694,7 +697,7 @@ export function createCastController(ctx) {
             type: 'cast_spell', instance_id: iid, name: action.name, face: info.face, kicked, kicker_x,
             replicate: readReplicate(iid, info.face, info.splice_ids),
             mode: info.mode, entwine: info.entwine, alt_cost: action.alt_cost, free: action.free, warp: action.warp, evoke: action.evoke, surge: action.surge, blitz: action.blitz, pay_additional: action.pay_additional,
-            bargained: action.bargained, gift_opponent_id: action.gift_opponent_id, splice_ids: action.splice_ids,
+            bargained: action.bargained, buyback: action.buyback, gift_opponent_id: action.gift_opponent_id, splice_ids: action.splice_ids,
           };
         const {
           requirements, owners, groupCount, excludePicked, excludeControllers,
@@ -924,7 +927,7 @@ export function createCastController(ctx) {
         const iid = Number(info.iid);
         const action = findTargetableAction(
           iid, 'cast_spell', undefined, info.face, info.mode,
-          info.pay_additional, info.bargained, info.evoke, info.gift_opponent_id, info.surge, info.blitz, info.alt_cost, info.warp, info.splice_ids, info.free,
+          info.pay_additional, info.bargained, info.evoke, info.gift_opponent_id, info.surge, info.blitz, info.alt_cost, info.warp, info.splice_ids, info.free, info.buyback,
         );
         if (!action || !action.discard_cost) return;
         const { count, options } = action.discard_cost;
@@ -942,7 +945,7 @@ export function createCastController(ctx) {
           replicate: readReplicate(iid, info.face, info.splice_ids),
           face: info.face, mode: info.mode, warp: action.warp, evoke: action.evoke, surge: action.surge, blitz: action.blitz,
           pay_additional: action.pay_additional,
-          bargained: action.bargained, gift_opponent_id: action.gift_opponent_id, splice_ids: action.splice_ids, free: !!action.free, alt_cost: !!action.alt_cost,
+          bargained: action.bargained, buyback: action.buyback, gift_opponent_id: action.gift_opponent_id, splice_ids: action.splice_ids, free: !!action.free, alt_cost: !!action.alt_cost,
         };
         ctx.castTargeting = {
           instanceId: iid, requirements, reqIndex: 0, targets: [], x: 0, send,

@@ -49,5 +49,6 @@ def test_warp_grant_does_not_replace_native_cost():
     "Warp {1} and draw a card.",
 ])
 def test_unsupported_warp_line_does_not_supply_partial_cost(text):
-    assert parse_keywords(_card(text))[0].keyword == {"name": "warp"}
+    # BUG-105: a warp line whose cost the engine cannot pay in full yields no keyword spec at all (never one with a part of the cost).
+    assert not [spec for spec in parse_keywords(_card(text)) if (spec.keyword or {}).get("cost")]
     assert not parse_oracle(_card(text)).modeled

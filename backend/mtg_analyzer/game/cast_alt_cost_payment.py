@@ -100,14 +100,11 @@ def alt_cost_pool(engine: Any, player: Any, obj: Any, cost: Any, kind: str) -> l
 
 def announced_alt_cost(engine: Any, player: Any, obj: Any, params: Optional[dict] = None) -> Optional[Any]:
     """The alternative cost this cast would pay (the same lookup the cast body performs): the spell's own or granted
-    alternative cost, or -- RULE 702.34a, a Flashback cast from the graveyard -- the non-mana part of its flashback cost
-    (`_pay_alt_cast_cost` pays that one too)."""
+    alternative cost (a Flashback cast's non-mana cost is an additional cost, `_stamp_own_permission_cost`)."""
     params = params or {}
     if params.get("alt_cost"):
         return getattr(obj, "alt_cast_cost", None) or continuous.granted_alt_cast_cost_for(
             engine.state, player, obj.card, obj)
-    if obj in player.graveyard and params.get("blitz") is None and engine._graveyard_cast_keyword(obj) == "flashback":
-        return engine._flashback_nonmana_cost(obj)
     return None
 
 

@@ -409,6 +409,135 @@ class LegalActionsMixin:
         if face is not None:
             action["face"] = face
         return action
+    def _decorate_buyback_offer(self, player: Player, obj: GameObject, action: dict[str, Any], mode: Any,
+                                pay_additional: bool) -> None:
+        """RULE 702.27a: stamp the "cast, paying Buyback" offer -- the flag the cast reads back, the whole price, and the
+        choices its non-mana cost asks (BUG-105)."""
+        param = (obj.parametric_keywords or {}).get("buyback") or {}
+        action["buyback"] = True
+        action.pop("has_buyback", None)
+        action["additional_cost_label"] = f"Buyback {param.get('cost', '')}".strip()
+        action["effective_cost"] = self.effective_cast_cost(player, obj, 0, mode=mode, buyback=True).raw
+        additional = self._additional_cost_with_escalate(
+            obj, mode, 0, getattr(obj, "additional_cast_cost", None), pay_additional, buyback=True)
+        if additional is not None:  # a pure-mana buyback asks nothing beyond the mana
+            self._additional_cost_choice_fields(player, obj, action, additional, True)
+
+    def _additional_cost_choice_fields(
+        self, player: Player, obj: GameObject, action: dict[str, Any], additional_cost: Any, paying_additional: bool,
+    ) -> None:
+        """RULE 601.2b / 602.1: the choices a paid additional cost asks of the caster, as the offer fields the board and the
+        bots answer (``sacrifice_count_cost``, ``discard_cost``, ``tap_cost`` ...). Shared by the spell's own additional cost
+        and (BUG-105) the non-mana part of a kicked or bought-back cast."""
+        if paying_additional and additional_cost.tap_others:
+            # RULE 601.2b / 602.1: which permanents are tapped is the caster's pick, never an engine auto-pick.
+            action["tap_cost"] = self._tap_cost_choice(player, obj, additional_cost)
+            if additional_cost.tap_others[0] == SACRIFICE_COUNT_ANY:
+                # RULE 107.1c: "any number of" -- announced from zero up to the whole pool.
+                action["tap_cost"].update(count=0, count_max=len(action["tap_cost"]["options"]))
+            if additional_cost.tap_others[1] == "conspire":
+                action["additional_cost_label"] = "Conspire"
+        if paying_additional and additional_cost.exile_creature:
+            # RULE 601.2b: the creature exiled is the caster's pick (answered with `sacrifice_choices`).
+            action["sacrifice_count_cost"] = {
+                "count": 1, "verb": "exile",
+                "options": [{"instance_id": c.instance_id, "name": c.name}
+                            for c in self.state.permanents_controlled_by(player.id) if c.is_creature],
+            }
+        if paying_additional and additional_cost.exile_hand_cards == SACRIFICE_COUNT_ANY:
+            pool = self._cast_hand_exile_pool(player, obj, additional_cost)
+            action["hand_exile_cost"] = {
+                "count": 0, "count_max": len(pool),
+                "options": [{"instance_id": c.instance_id, "name": c.name} for c in pool],
+            }
+        if (paying_additional and additional_cost.remove_counters
+                and additional_cost.remove_counters[1] == REMOVE_COUNTERS_ANY):
+            kind = additional_cost.remove_counters[0]
+            holders = [o for o in self.state.permanents_controlled_by(player.id)
+                       if continuous.matches_permanent_word(o, additional_cost.remove_counters_from)
+                       and o.counters.get(kind, 0) > 0]
+            # RULE 601.2b: one pick per counter removed; a holder is offered as many times as it has counters.
+            action["counter_removal_cost"] = {
+                "count": 0, "count_max": sum(o.counters.get(kind, 0) for o in holders), "counter_kind": kind,
+                "options": [{"instance_id": o.instance_id, "name": o.name, "counters": o.counters.get(kind, 0)}
+                            for o in holders],
+            }
+        if (paying_additional and additional_cost.sacrifice
+                and additional_cost.sacrifice not in (SACRIFICE_SELF, SACRIFICE_ENCHANTED)
+                and not additional_cost.sacrifice_also and additional_cost.either_alt is None
+                and not (additional_cost.sacrifice_count or additional_cost.return_pick
+                         or additional_cost.exile_creature or additional_cost.sacrifice_filter)):
+            # RULE 601.2b: "As an additional cost to cast this spell, sacrifice a creature." -- which permanent
+            # pays is the caster's pick, so every legal one is offered (a bot or the board answers with
+            # ``sacrifice_choices``; `cast_spell` reads the single pick back as the cost's ``sacrifice_choice``).
+            action["sacrifice_count_cost"] = {
+                "count": 1,
+                "options": [{"instance_id": c.instance_id, "name": c.name}
+                            for c in self._sacrifice_cost_candidates(player, obj, additional_cost.sacrifice)],
+            }
+        if paying_additional and additional_cost.sacrifice_filter:
+            action["sacrifice_count_cost"] = {
+                "count": 1,
+                "options": [{"instance_id": c.instance_id, "name": c.name}
+                            for c in self._cast_sacrifice_filter_pool(player, additional_cost)],
+            }
+        if paying_additional and additional_cost.choose_creature_type:
+            # RULE 601.2b: the creature type is announced with the cast (answered with ``chosen_type``).
+            from ...models.cards.creature_types import CREATURE_SUBTYPES
+            action["chosen_type_cost"] = {"options": sorted(CREATURE_SUBTYPES)}
+        if paying_additional and additional_cost.put_opponent_exile_to_graveyard:
+            action["opponent_exile_cost"] = self._opponent_exile_cost_choice(player)
+        if paying_additional and additional_cost.sacrifice_count:
+            count, kind = additional_cost.sacrifice_count
+            if kind == "casualty":
+                action["additional_cost_label"] = f"Casualty {obj.parametric_keywords['casualty']['n']}"
+            pool = self._sacrifice_count_pool(player, kind, obj)
+            if count == SACRIFICE_COUNT_HALF:
+                from ..effect_amounts import pool_fraction
+                count = pool_fraction(sum(o.is_land for o in self.state.permanents_controlled_by(player.id)),
+                                      2, additional_cost.sacrifice_fraction_round_up)
+            action["sacrifice_count_cost"] = {
+                # RULE 107.1c: "any number of" announces from zero up to the whole pool.
+                "count": "x" if count == SACRIFICE_COUNT_X else 0 if count == SACRIFICE_COUNT_ANY else count,
+                "options": [{"instance_id": c.instance_id, "name": c.name, "mana_value": c.mana_value}
+                            for c in pool],
+            }
+            if count == SACRIFICE_COUNT_ANY:
+                action["sacrifice_count_cost"]["count_max"] = len(pool)
+            if additional_cost.sacrifice_count_mana_value_x:
+                action["sacrifice_count_cost"]["mana_value_equals_x"] = True
+        if paying_additional and additional_cost.return_pick:
+            # RULE 601.2b: which permanent is returned is the caster's pick -- the shared one-permanent cost
+            # picker, flagged so the UI words it as a return, not a sacrifice.
+            action["sacrifice_count_cost"] = {
+                "count": "x" if additional_cost.return_pick_count is None else additional_cost.return_pick_count,
+                "verb": "return",
+                "options": [{"instance_id": c.instance_id, "name": c.name}
+                            for c in self._sacrifice_count_pool(player, additional_cost.return_pick, obj)],
+            }
+        if paying_additional and additional_cost.reveal_from_hand:
+            action["reveal_cost"] = {"count": 1, "options": [
+                {"instance_id": card.instance_id, "name": card.name}
+                for card in self._cast_reveal_candidates(player, obj, additional_cost.reveal_from_hand)
+            ]}
+        if paying_additional and additional_cost.blight:
+            action["blight_cost"] = self._blight_cost_choice(player, additional_cost.blight)
+        discard_n = getattr(additional_cost, "discard", 0)
+        if discard_n == DISCARD_X:
+            # The client supplies the announced X alongside the cast;
+            # the pool is still useful, while its final count is
+            # validated by `cast_spell`.
+            discard_n = 0
+        if paying_additional and discard_n and discard_n != DISCARD_HAND and not additional_cost.discard_random:
+            pool = self._discard_cost_pool(player, exclude=obj, filter_word=additional_cost.discard_filter)
+            action["discard_cost"] = {
+                "count": discard_n,
+                "options": [
+                    {"instance_id": c.instance_id, "name": c.name}
+                    for c in pool
+                ],
+            }
+
     @splice.with_splice
     @replicate_mechanic.offer_payments
     def _cast_action(
@@ -431,8 +560,12 @@ class LegalActionsMixin:
         teamwork: bool = False,
         gift_opponent_id: Optional[str] = None,
         assist_x: Optional[int] = None,
+        buyback: bool = False,
     ) -> dict[str, Any]:
         """A ``cast_spell`` legal-action entry, flagging ``{X}`` and targets.
+
+        ``buyback`` (BUG-105, RULE 702.27a) builds the "cast, paying Buyback" sibling offer, the Bargain idiom: its payment
+        choices (what a "Buyback--Sacrifice a land" cost sacrifices) are listed on it, so the board and the bots answer them.
 
         ``free``/``alt_cost`` (MEC-15) build the RULE 601.2f-adjacent
         free-cast / RULE 118.9 alternative-cost sibling offer instead of the
@@ -721,7 +854,8 @@ class LegalActionsMixin:
             kicker_cost = self._kicker_cost(obj)
             if kicker_cost is not None:
                 action["has_kicker"] = True
-                action["kicker_cost"] = kicker_cost.raw
+                kicker_text = ((obj.parametric_keywords or {}).get("kicker") or {}).get("cost")
+                action["kicker_cost"] = kicker_text if kicker_text and self._keyword_additional_costs(obj, 1) else kicker_cost.raw
                 if "kicker" not in (getattr(obj, "parametric_keywords", None) or {}):
                     action["kicker_keyword"] = "squad" if "squad" in obj.parametric_keywords else "offspring"
                 action["kicker_multi"] = self._repeatable_extra_mana_cost(obj)
@@ -754,6 +888,8 @@ class LegalActionsMixin:
             if buyback_cost is not None:
                 action["has_buyback"] = True
                 action["buyback_cost"] = self._keyword_cost_adjusted(buyback_cost, "buyback", player, obj).raw
+                if self._keyword_additional_costs(obj, 0, True):
+                    action["buyback_cost"] = obj.parametric_keywords["buyback"]["cost"]  # BUG-105: the whole printed cost
                 action["buyback_affordable"] = self.can_cast(player, obj, buyback=True)
 
             # RULE 702.34/702.138: a graveyard cast is by definition via
@@ -879,114 +1015,7 @@ class LegalActionsMixin:
                 # discarded there. ``DISCARD_HAND`` ("discard your hand") isn't
                 # a choice, so it's excluded.
                 paying_additional = (not add_optional) or pay_additional
-                if paying_additional and additional_cost.tap_others:
-                    # RULE 601.2b / 602.1: which permanents are tapped is the caster's pick, never an engine auto-pick.
-                    action["tap_cost"] = self._tap_cost_choice(player, obj, additional_cost)
-                    if additional_cost.tap_others[0] == SACRIFICE_COUNT_ANY:
-                        # RULE 107.1c: "any number of" -- announced from zero up to the whole pool.
-                        action["tap_cost"].update(count=0, count_max=len(action["tap_cost"]["options"]))
-                    if additional_cost.tap_others[1] == "conspire":
-                        action["additional_cost_label"] = "Conspire"
-                if paying_additional and additional_cost.exile_creature:
-                    # RULE 601.2b: the creature exiled is the caster's pick (answered with `sacrifice_choices`).
-                    action["sacrifice_count_cost"] = {
-                        "count": 1, "verb": "exile",
-                        "options": [{"instance_id": c.instance_id, "name": c.name}
-                                    for c in self.state.permanents_controlled_by(player.id) if c.is_creature],
-                    }
-                if paying_additional and additional_cost.exile_hand_cards == SACRIFICE_COUNT_ANY:
-                    pool = self._cast_hand_exile_pool(player, obj, additional_cost)
-                    action["hand_exile_cost"] = {
-                        "count": 0, "count_max": len(pool),
-                        "options": [{"instance_id": c.instance_id, "name": c.name} for c in pool],
-                    }
-                if (paying_additional and additional_cost.remove_counters
-                        and additional_cost.remove_counters[1] == REMOVE_COUNTERS_ANY):
-                    kind = additional_cost.remove_counters[0]
-                    holders = [o for o in self.state.permanents_controlled_by(player.id)
-                               if continuous.matches_permanent_word(o, additional_cost.remove_counters_from)
-                               and o.counters.get(kind, 0) > 0]
-                    # RULE 601.2b: one pick per counter removed; a holder is offered as many times as it has counters.
-                    action["counter_removal_cost"] = {
-                        "count": 0, "count_max": sum(o.counters.get(kind, 0) for o in holders), "counter_kind": kind,
-                        "options": [{"instance_id": o.instance_id, "name": o.name, "counters": o.counters.get(kind, 0)}
-                                    for o in holders],
-                    }
-                if (paying_additional and additional_cost.sacrifice
-                        and additional_cost.sacrifice not in (SACRIFICE_SELF, SACRIFICE_ENCHANTED)
-                        and not additional_cost.sacrifice_also and additional_cost.either_alt is None
-                        and not (additional_cost.sacrifice_count or additional_cost.return_pick
-                                 or additional_cost.exile_creature or additional_cost.sacrifice_filter)):
-                    # RULE 601.2b: "As an additional cost to cast this spell, sacrifice a creature." -- which permanent
-                    # pays is the caster's pick, so every legal one is offered (a bot or the board answers with
-                    # ``sacrifice_choices``; `cast_spell` reads the single pick back as the cost's ``sacrifice_choice``).
-                    action["sacrifice_count_cost"] = {
-                        "count": 1,
-                        "options": [{"instance_id": c.instance_id, "name": c.name}
-                                    for c in self._sacrifice_cost_candidates(player, obj, additional_cost.sacrifice)],
-                    }
-                if paying_additional and additional_cost.sacrifice_filter:
-                    action["sacrifice_count_cost"] = {
-                        "count": 1,
-                        "options": [{"instance_id": c.instance_id, "name": c.name}
-                                    for c in self._cast_sacrifice_filter_pool(player, additional_cost)],
-                    }
-                if paying_additional and additional_cost.choose_creature_type:
-                    # RULE 601.2b: the creature type is announced with the cast (answered with ``chosen_type``).
-                    from ...models.cards.creature_types import CREATURE_SUBTYPES
-                    action["chosen_type_cost"] = {"options": sorted(CREATURE_SUBTYPES)}
-                if paying_additional and additional_cost.put_opponent_exile_to_graveyard:
-                    action["opponent_exile_cost"] = self._opponent_exile_cost_choice(player)
-                if paying_additional and additional_cost.sacrifice_count:
-                    count, kind = additional_cost.sacrifice_count
-                    if kind == "casualty":
-                        action["additional_cost_label"] = f"Casualty {obj.parametric_keywords['casualty']['n']}"
-                    pool = self._sacrifice_count_pool(player, kind, obj)
-                    if count == SACRIFICE_COUNT_HALF:
-                        from ..effect_amounts import pool_fraction
-                        count = pool_fraction(sum(o.is_land for o in self.state.permanents_controlled_by(player.id)),
-                                              2, additional_cost.sacrifice_fraction_round_up)
-                    action["sacrifice_count_cost"] = {
-                        # RULE 107.1c: "any number of" announces from zero up to the whole pool.
-                        "count": "x" if count == SACRIFICE_COUNT_X else 0 if count == SACRIFICE_COUNT_ANY else count,
-                        "options": [{"instance_id": c.instance_id, "name": c.name, "mana_value": c.mana_value}
-                                    for c in pool],
-                    }
-                    if count == SACRIFICE_COUNT_ANY:
-                        action["sacrifice_count_cost"]["count_max"] = len(pool)
-                    if additional_cost.sacrifice_count_mana_value_x:
-                        action["sacrifice_count_cost"]["mana_value_equals_x"] = True
-                if paying_additional and additional_cost.return_pick:
-                    # RULE 601.2b: which permanent is returned is the caster's pick -- the shared one-permanent cost
-                    # picker, flagged so the UI words it as a return, not a sacrifice.
-                    action["sacrifice_count_cost"] = {
-                        "count": "x" if additional_cost.return_pick_count is None else additional_cost.return_pick_count,
-                        "verb": "return",
-                        "options": [{"instance_id": c.instance_id, "name": c.name}
-                                    for c in self._sacrifice_count_pool(player, additional_cost.return_pick, obj)],
-                    }
-                if paying_additional and additional_cost.reveal_from_hand:
-                    action["reveal_cost"] = {"count": 1, "options": [
-                        {"instance_id": card.instance_id, "name": card.name}
-                        for card in self._cast_reveal_candidates(player, obj, additional_cost.reveal_from_hand)
-                    ]}
-                if paying_additional and additional_cost.blight:
-                    action["blight_cost"] = self._blight_cost_choice(player, additional_cost.blight)
-                discard_n = getattr(additional_cost, "discard", 0)
-                if discard_n == DISCARD_X:
-                    # The client supplies the announced X alongside the cast;
-                    # the pool is still useful, while its final count is
-                    # validated by `cast_spell`.
-                    discard_n = 0
-                if paying_additional and discard_n and discard_n != DISCARD_HAND and not additional_cost.discard_random:
-                    pool = self._discard_cost_pool(player, exclude=obj, filter_word=additional_cost.discard_filter)
-                    action["discard_cost"] = {
-                        "count": discard_n,
-                        "options": [
-                            {"instance_id": c.instance_id, "name": c.name}
-                            for c in pool
-                        ],
-                    }
+                self._additional_cost_choice_fields(player, obj, action, additional_cost, paying_additional)
 
         escalate_discards = self._escalate_discard_count(obj, mode)
         if escalate_discards:
@@ -1058,6 +1087,8 @@ class LegalActionsMixin:
                 player, obj, 0, mode=mode, evoke=evoke, warp=warp,
                 surge=surge, entwine=entwine, pay_additional=pay_additional, bargained=bargained,
             ).raw
+        if buyback:
+            self._decorate_buyback_offer(player, obj, action, mode, pay_additional)
         if action.get("has_kicker") and not hasattr(obj, "_modal_announced_kicked"):
             # RULE 601.2b/c/d: preview the announced kicker before the
             # client chooses targets or divides damage for that branch.
@@ -1066,7 +1097,8 @@ class LegalActionsMixin:
                 with self._mode_effects_applied(obj, mode):
                     kicked_targets = requirements_with_targets(self.state, player.id, obj)
                     kicked_divisions = division_requirements(getattr(obj, "spell_effects", []), self.state)
-                if kicked_targets != requirements or kicked_divisions != divisions:
+                kicker_nonmana = bool(self._keyword_additional_costs(obj, 1))
+                if kicked_targets != requirements or kicked_divisions != divisions or kicker_nonmana:
                     variant = copy.deepcopy(action)
                     variant.pop("locked", None)
                     variant.pop("lock_reason", None)
@@ -1078,6 +1110,13 @@ class LegalActionsMixin:
                         evoke=evoke, warp=warp, surge=surge, entwine=entwine,
                         pay_additional=pay_additional)
                     variant["cost_label"] = variant["effective_cost"] = cost.raw
+                    if kicker_nonmana:
+                        # BUG-105 / RULE 702.33a: "Kicker--Sacrifice a land": the picks that pay it are this variant's fields.
+                        self._additional_cost_choice_fields(
+                            player, obj, variant,
+                            self._additional_cost_with_escalate(
+                                obj, mode, 0, getattr(obj, "additional_cast_cost", None), pay_additional, kicked=1),
+                            True)
                     if not all_requirements_satisfiable(kicked_targets, self.state) or action.get("max_kicker", 0) < 1:
                         variant["locked"] = True
                         variant["lock_reason"] = "Kicker-Kosten oder Ziele nicht verfügbar"
@@ -1432,6 +1471,10 @@ class LegalActionsMixin:
             and self.can_cast(player, obj, bargained=True)
         ):
             actions.append(self._cast_action(player, obj, bargained=True))
+        # RULE 702.27a (BUG-105): Buyback is an optional additional cost, so the paid cast is its own offer beside the plain
+        # one (the Bargain idiom) and only while its cost -- mana and whatever else it prints -- can be paid right now.
+        if self._buyback_cost(obj) is not None and self.can_cast(player, obj, buyback=True):
+            actions.append(self._cast_action(player, obj, buyback=True))
         # RULE 702.174a: Gift's additional cost is only a choice, so it costs no mana — one
         # "cast, promising a gift" offer per opponent, beside the plain one.
         if "gift" in (obj.parametric_keywords or {}) and self.can_cast(player, obj):

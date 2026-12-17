@@ -159,6 +159,7 @@ def turn_face_up_options(obj: "GameObject") -> list[dict[str, Any]]:
       creature card (RULE 701.40b/701.58b).
     """
     from ..models.mana.mana_cost import ManaCost  # function-scoped: models import cost
+    from . import keyword_costs
 
     card = face_up_card(obj)
     if card is None:
@@ -172,7 +173,10 @@ def turn_face_up_options(obj: "GameObject") -> list[dict[str, Any]]:
         options.append(
             {
                 "kind": kind,
-                "cost": ManaCost.parse(cost_text),
+                # BUG-105 / RULE 702.37e: "Morph--Discard a card" is mana *and* more; the more is an additional cost the
+                # special action pays (`payment`, None for a pure-mana cost).
+                "cost": keyword_costs.keyword_mana_cost(cost_text),
+                "payment": keyword_costs.keyword_nonmana_cost(cost_text),
                 "label": cost_text,
                 # RULE 702.37b: only the *megamorph* cost being paid adds the
                 # counter — turning the same card up via a manifest's mana

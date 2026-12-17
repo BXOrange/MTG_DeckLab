@@ -262,7 +262,7 @@ def has_card_type(obj: "GameObject", card_type: str) -> bool:
 
 #: ENG-51: the colour words a cost may qualify a permanent by ("sacrifice a
 #: black creature") → the WUBRG letter `GameObject.colors` carries.
-_COST_COLOR_WORDS: dict[str, str] = {
+COST_COLOR_WORDS: dict[str, str] = {
     "white": "W", "blue": "U", "black": "B", "red": "R", "green": "G",
 }
 #: Supertypes a cost may qualify a permanent by ("sacrifice a basic land").
@@ -330,8 +330,8 @@ def matches_permanent_word(obj: "GameObject", word: str, source: Optional["GameO
         return obj.is_land
     if word in _CARD_TYPE_ATTRS:
         return _has_card_type(obj, word)
-    if word in _COST_COLOR_WORDS:
-        return _COST_COLOR_WORDS[word] in (obj.colors or ())
+    if word in COST_COLOR_WORDS:
+        return COST_COLOR_WORDS[word] in (obj.colors or ())
     if word == "colorless":
         return not obj.colors
     if word == "multicolored":

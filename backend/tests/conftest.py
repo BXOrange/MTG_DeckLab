@@ -86,6 +86,11 @@ def _is_full_cache(item) -> bool:
     return module.startswith(_FULL_CACHE_MODULE_PREFIXES)
 
 
+#: Whichever `full_cache_parse` test runs first pays for the session's whole pool parse (minutes under load), so each of them
+#: needs this limit instead of the default one; a first test without it fails the fixture for every other user.
+FULL_CACHE_PARSE_TIMEOUT_SECONDS = 900
+
+
 def pytest_collection_modifyitems(config, items):
     import os
 
@@ -96,6 +101,8 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if not full_cache and _is_full_cache(item):
             item.add_marker(skip)
+        if "full_cache_parse" in getattr(item, "fixturenames", ()) and item.get_closest_marker("timeout") is None:
+            item.add_marker(pytest.mark.timeout(FULL_CACHE_PARSE_TIMEOUT_SECONDS))
         if not config.getoption("--smoke") and item.get_closest_marker("smoke"):
             item.add_marker(pytest.mark.skip(reason="smoke tier; opt in with --smoke"))
         if not config.getoption("--socket-tests") and item.get_closest_marker("real_socket"):

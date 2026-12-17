@@ -741,7 +741,7 @@ export function createGameBoardView(opts = {}) {
       const ct = draft.castTargeting;
       let action = findTargetableAction(
         ct.instanceId, ct.send.type, ct.send.ability_index, ct.send.face, ct.send.mode,
-        ct.send.pay_additional, ct.send.bargained, ct.send.evoke, ct.send.gift_opponent_id, ct.send.surge, ct.send.blitz, ct.send.alt_cost, ct.send.warp, ct.send.splice_ids, ct.send.free,
+        ct.send.pay_additional, ct.send.bargained, ct.send.evoke, ct.send.gift_opponent_id, ct.send.surge, ct.send.blitz, ct.send.alt_cost, ct.send.warp, ct.send.splice_ids, ct.send.free, ct.send.buyback,
       );
       if (action) {
         action = selectedKickerAction(action, ct.send.kicked);

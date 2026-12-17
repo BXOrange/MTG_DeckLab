@@ -43,6 +43,9 @@ from ..spec import AbilitySpec, ParserProvenance, SpecValidationError
 from .subgrammars import COLOR_LETTERS
 from .subtype_vocabulary import SUBTYPES
 from .cost_text import scan_cost_text
+from .keyword_costs import (
+    NON_MANA_COST_KEYWORDS, has_non_mana_part, keyword_cost_payable, keyword_dash_cost, ward_cost_payable, ward_dash_cost,
+)
 from .levels import leveler_base_text
 
 if TYPE_CHECKING:  # pragma: no cover - typing only; keeps the front-end pure
@@ -93,6 +96,9 @@ EQUIP_PLAIN_LINE_RE = re.compile(r"^equip\s*(?:\{|[\u2014\u2013-])", re.I | re.M
 EQUIP_DASH_COST_RE = re.compile(
     r"^(?:[^\n\u2014]+?\s\u2014\s)?equip\s*[\u2014\u2013-]\s*(?P<cost>[^.\n(]+?)\.(?P<once>\s*activate only once each turn\.)?\s*(?:\(.*)?$", re.I | re.M
 )
+
+
+RECONFIGURE_DASH_COST_RE = re.compile(r"^reconfigure\s*[\u2014\u2013-]\s*(?P<cost>[^.\n(]+?)\.?\s*(?:\(.*)?$", re.I | re.M)
 
 
 #: RULE 702.24a: "Cumulative upkeep—<cost>" with a non-mana (or mana) dash cost. Only the cost shapes
@@ -661,6 +667,20 @@ def keyword_slug(name: str) -> str:
     return _ALIASES.get(slug, slug)
 
 
+# RULE 702.14a: what may precede "walk" in a landwalk keyword is a land subtype (RULE 205.3i) or "[quality] land" ("Legendary
+# landwalk", "Nonbasic landwalk", "Artifact landwalk"). Anything else ending in "walk" is not landwalk: Bane's Invoker's ability
+# word "Wind Walk" read as a landwalk with the quality "wind_" (BUG-105).
+
+
+def _landwalk_prefix_ok(prefix: str) -> bool:
+    """Whether ``<prefix>walk`` is a landwalk variant (``prefix`` is the slug before "walk", e.g. "island", "legendary_land")."""
+    from ....models.cards.subtype_types import LAND_SUBTYPES  # function-scoped: the parser keeps no module-load model imports
+
+    if prefix.endswith("_land"):
+        return True  # "[quality] landwalk": legendary, nonbasic, snow, artifact ... (RULE 702.14a)
+    return prefix in LAND_SUBTYPES or prefix.replace("_", "-") in LAND_SUBTYPES
+
+
 def _resolve(slug: str) -> Optional[KeywordDef]:
     """Look a slug up in the catalogue, honouring the ``<type>walk`` and
     ``<type>cycling`` families.
@@ -677,7 +697,7 @@ def _resolve(slug: str) -> Optional[KeywordDef]:
     kdef = KEYWORDS.get(slug)
     if kdef is not None:
         return kdef
-    if slug.endswith("walk") and len(slug) > 4:
+    if slug.endswith("walk") and len(slug) > 4 and _landwalk_prefix_ok(slug[:-4]):
         return KEYWORDS["landwalk"]
     if slug.endswith("cycling") and slug != "cycling":
         return KEYWORDS["cycling"]
@@ -843,7 +863,13 @@ def _extract_param(kdef: KeywordDef, text: str, forced_quality: Optional[str]) -
         fallback = _ECHO_TEXT_COST_RE.search(text)
         if fallback and echo_dash_payable(fallback.group("cost")):
             param["cost"] = fallback.group("cost").strip()
-    if kdef.slug == "ward" and "cost" not in param:
+    if kdef.slug == "ward" and (mangled := ward_dash_cost(text)) is not None:
+        # BUG-105: "Ward--{2}, Pay 2 life." / "Ward--Discard a card or pay {2}." (Captain Howler, Titania): the mana regex kept
+        # only the "{2}"; the whole cost is stored when it is one cost the ward payer pays, else no cost (the line stays unclaimed).
+        param.pop("cost", None)
+        if ward_cost_payable(mangled):
+            param["cost"] = mangled
+    elif kdef.slug == "ward" and "cost" not in param:
         fallback = _WARD_TEXT_COST_RE.search(text)
         if fallback:
             param["cost"] = fallback.group("cost").strip()
@@ -966,6 +992,16 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
         seen.add(dedupe_key)
 
         param = _extract_param(kdef, text, forced_quality)
+        if kdef.slug == "ward" and (ward_cost := ward_dash_cost(text)) is not None and not ward_cost_payable(ward_cost):
+            continue  # BUG-105: a ward cost no payer pays in full (a choice between costs): no spec, the line stays unclaimed
+        if kdef.slug in NON_MANA_COST_KEYWORDS and (dash_cost := keyword_dash_cost(kdef.slug, text)) is not None \
+                and has_non_mana_part(dash_cost):
+            # BUG-105 / RULE 601.2b, 118.8: the mana-symbol regex above read only the ``{...}`` part (or nothing), so the
+            # whole printed cost is stored when the engine pays all of it, else no cost at all (the line stays unclaimed).
+            param.pop("cost", None)
+            if not keyword_cost_payable(kdef.slug, dash_cost):
+                continue  # no spec at all: a cost-less keyword spec would still claim the line it prints
+            param["cost"] = dash_cost
         if kdef.slug == "squad" and (dash := SQUAD_DASH_RE.search(text)) is not None:
             param.update(cost=dash["mana"] or "{0}")
             if dash["exile"]:
@@ -998,6 +1034,16 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
                 param["cost"] = dash.group("cost").strip()
             if dash.group("once"):
                 param["once_per_turn"] = True
+        elif kdef.slug == "reconfigure" and (dash := RECONFIGURE_DASH_COST_RE.search(text)) is not None:
+            # RULE 702.151a / 601.2b: "Reconfigure--Pay {2} or {E}{E}{E}" is the equip idiom above: one attach ability per cost,
+            # the activator picking the payment by picking the ability (the energy one is paid by the activation payer).
+            param.pop("cost", None)
+            alternatives = equip_dash_alternatives(dash.group("cost"))
+            if alternatives is not None:
+                param["cost"] = alternatives[0]
+                alternative_costs = alternatives[1:]
+            elif scan_cost_text(dash.group("cost").strip()).leftover is None:
+                param["cost"] = dash.group("cost").strip()
         elif kdef.slug == "cumulative_upkeep" and (dash := CUMULATIVE_UPKEEP_DASH_RE.search(text)) is not None:
             # RULE 702.24a: the dash cost rides the keyword as text (the Ward/equip idiom) when payable; the mana-only
             # regex above must not keep a stray "{R}" from "Add {R}".

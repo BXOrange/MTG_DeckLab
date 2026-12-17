@@ -118,11 +118,11 @@ export function castTargetHtml(a) {
   const startInfo = JSON.stringify({
     iid, type: a.type, ability_index: a.ability_index, face: a.face,
     mode: a.mode, entwine: a.entwine, alt_cost: !!a.alt_cost, warp: a.warp, evoke: a.evoke, surge: a.surge, blitz: a.blitz, pay_additional: a.pay_additional,
-    bargained: a.bargained, gift_opponent_id: a.gift_opponent_id, splice_ids: a.splice_ids, free: !!a.free,
+    bargained: a.bargained, buyback: a.buyback, gift_opponent_id: a.gift_opponent_id, splice_ids: a.splice_ids, free: !!a.free,
   });
   const label = a.type === 'activate_ability'
     ? `${renderOracleText(t('bd.cast.activateLabel', { cost: a.cost_label || t('bd.cast.activateDefault') }))}${modeHint(a)}`
-    : `${renderOracleText(t(a.blitz != null ? 'bd.cast.blitzLabel' : a.surge ? 'bd.cast.surgeLabel' : a.evoke ? 'bd.cast.evokeLabel' : 'bd.cast.castLabel', { mode: a.warp ? `${modeHint(a)} Warp (${a.warp_cost_label || a.cost_label})` : a.blitz != null ? `${modeHint(a)} (${a.blitz_cost_label || a.cost_label})` : modeHint(a), face: faceHint(a) }))}${a.pay_additional ? ` + ${a.additional_cost_label || t('bd.cast.additionalCost')}` : ''}${a.bargained ? ' + Bargain' : ''}${giftHint(a)}`;
+    : `${renderOracleText(t(a.blitz != null ? 'bd.cast.blitzLabel' : a.surge ? 'bd.cast.surgeLabel' : a.evoke ? 'bd.cast.evokeLabel' : 'bd.cast.castLabel', { mode: a.warp ? `${modeHint(a)} Warp (${a.warp_cost_label || a.cost_label})` : a.blitz != null ? `${modeHint(a)} (${a.blitz_cost_label || a.cost_label})` : modeHint(a), face: faceHint(a) }))}${a.pay_additional ? ` + ${a.additional_cost_label || t('bd.cast.additionalCost')}` : ''}${a.bargained ? ' + Bargain' : ''}${a.buyback ? ' + Buyback' : ''}${giftHint(a)}`;
   const lc = a.type === 'activate_ability' ? loyaltyModifierClass(a.cost_label) : '';
   const lockedHint = a.locked ? `<span class="hint">Ohne Kicker: ${escapeHtml(a.lock_reason || t('bd.cast.noValidTarget'))}</span>` : '';
   return `<div class="gf-cast-targets">${lockedHint}${xField}${kickerFieldHtml(a)}${replicateFieldsHtml(a)}<button type="button" class="gf-card-action${lc}" data-cast-target-start='${escapeAttr(startInfo)}'>${label}</button></div>`;

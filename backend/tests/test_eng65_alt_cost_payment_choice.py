@@ -501,17 +501,20 @@ def test_session_offers_the_choice_over_the_wire_and_rewinds_it():
 
 
 def test_flashback_cost_that_sacrifices_asks_too():
-    """RULE 702.34a: a flashback cost that sacrifices a creature is paid with the caster's pick as well."""
+    """RULE 702.34a: a flashback cost that sacrifices a creature is paid with the caster's pick as well.
+
+    BUG-105: the non-mana part of a flashback cost is an additional cost of the cast (RULE 601.2b), so the offer lists the
+    legal permanents (``sacrifice_count_cost``) and the cast carries the caster's pick like any other additional cost."""
     engine, p1 = two_player_game()
     main_phase(engine)
     bears = [card(engine, "Grizzly Bears"), card(engine, "Grizzly Bears")]
     enemy = card(engine, "Grizzly Bears", owner="p2")
     bolt = card(engine, "Lightning Bolt", Zone.GRAVEYARD)
     bolt.parametric_keywords = {"flashback": {"cost": "Sacrifice a creature"}}  # no pool card prints this today
-    engine.cast_spell(p1, bolt, targets=[engine.state.player_by_id("p2")])
-    assert engine.state.pending_choice["kind"] == CHOICE_KIND
-    assert sorted(option_ids(engine)) == sorted(b.instance_id for b in bears)  # not the opponent's creature
-    engine.resolve_pending_choice(str(bears[1].instance_id))
+    offer = next(a for a in engine.legal_actions(p1) if a.get("instance_id") == bolt.instance_id and a["type"] == "cast_spell")
+    options = [o["instance_id"] for o in offer["sacrifice_count_cost"]["options"]]
+    assert sorted(options) == sorted(b.instance_id for b in bears)  # not the opponent's creature
+    engine.cast_spell(p1, bolt, targets=[engine.state.player_by_id("p2")], sacrifice_choice=bears[1].instance_id)
     engine.resolve_until_stable()
     assert bears[1].zone == Zone.GRAVEYARD and bears[0].zone == Zone.BATTLEFIELD and enemy.zone == Zone.BATTLEFIELD
     assert engine.state.player_by_id("p2").life == 17 and bolt.zone == Zone.EXILE

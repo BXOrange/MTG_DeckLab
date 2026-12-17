@@ -15,7 +15,7 @@ today). `run_goldfish_turn` wires those together into a solo auto-turn
 
 from __future__ import annotations
 
-from .. import cost_referents, linked_exile, splice, replicate as replicate_mechanic, kicker_costs
+from .. import cost_referents, keyword_costs, linked_exile, splice, replicate as replicate_mechanic, kicker_costs
 
 from .. import physical_properties
 from .. import assist, harmonize
@@ -362,18 +362,17 @@ class CastingMixin:
         """
         param = (getattr(obj, "parametric_keywords", None) or {}).get("flashback")
         if param and param.get("cost"):
-            return ManaCost.parse(str(param["cost"]))
+            return keyword_costs.keyword_mana_cost(param["cost"])  # BUG-105: the mana of "{1}{U}, Pay 3 life"
         granted = self.state.temp_flashback_grants.get(obj.instance_id)
         if granted is not None:
             return ManaCost.parse(str(granted))
         return None
     @staticmethod
-    def _flashback_nonmana_cost(obj: GameObject) -> "ActivationCost":
-        """Keep the nonmana part of a catalogue-authored Flashback cost."""
+    def _flashback_nonmana_cost(obj: GameObject) -> Optional["ActivationCost"]:
+        """RULE 702.34a: what a Flashback cost asks beyond its mana ("Pay 3 life", "Sacrifice three creatures"), as the
+        additional cost a flashback cast pays (`_stamp_own_permission_cost`), or ``None`` when it is all mana."""
         param = (getattr(obj, "parametric_keywords", None) or {}).get("flashback") or {}
-        cost = parse_activation_cost(str(param.get("cost") or "{0}"))
-        cost.mana = ManaCost.parse("{0}")
-        return cost
+        return keyword_costs.keyword_nonmana_cost(param["cost"]) if param.get("cost") else None
 
     @staticmethod
     def _foretell_cost(obj: GameObject) -> Optional["ManaCost"]:
@@ -700,15 +699,34 @@ class CastingMixin:
             return 0
         return parse_activation_cost(raw).discard * max(0, len(mode) - 1)
 
+    @staticmethod
+    def _keyword_additional_costs(obj: GameObject, kicked: Any = 0, buyback: bool = False) -> list["ActivationCost"]:
+        """RULE 601.2b / 702.33a / 702.27a (BUG-105): what the Kicker and Buyback costs this cast pays ask beyond their mana
+        ("Kicker--Sacrifice a land", "Buyback--Pay 3 life"), one `ActivationCost` per payment, so they join the spell's
+        additional cost and are paid by the one additional-cost payer."""
+        keywords = getattr(obj, "parametric_keywords", None) or {}
+        extras: list["ActivationCost"] = []
+        kicker = keyword_costs.keyword_nonmana_cost((keywords.get("kicker") or {}).get("cost") or "")
+        if kicker is not None:
+            extras.extend(dataclasses.replace(kicker) for _ in range(kicker_costs.kicked_count(kicked)))
+        if buyback:
+            paid = keyword_costs.keyword_nonmana_cost((keywords.get("buyback") or {}).get("cost") or "")
+            if paid is not None:
+                extras.append(paid)
+        return extras
+
     def _additional_cost_with_escalate(self, obj: GameObject, mode: Any, x: int,
-                                      cost: Optional["ActivationCost"], pay_additional: bool) -> Optional["ActivationCost"]:
-        """RULE 601.2f/702.120a: combine mandatory Escalate with other cast costs.
+                                      cost: Optional["ActivationCost"], pay_additional: bool,
+                                      kicked: Any = 0, buyback: bool = False) -> Optional["ActivationCost"]:
+        """RULE 601.2f/702.120a: combine mandatory Escalate, and (BUG-105) the non-mana part of the Kicker and Buyback costs
+        this cast pays, with other cast costs.
 
         One selection pays the whole discard count, so the same card cannot
         satisfy an existing additional cost and an Escalate payment twice.
         """
         extra = self._escalate_discard_count(obj, mode)
-        if not extra:
+        keyword_extras = self._keyword_additional_costs(obj, kicked, buyback)
+        if not extra and not keyword_extras:
             return cost
         if getattr(obj, "additional_cast_cost_optional", False) and not pay_additional:
             cost = None
@@ -721,6 +739,11 @@ class CastingMixin:
         combined.sacrifice_or_mana = False
         if combined.discard != DISCARD_HAND:
             combined.discard = (x if combined.discard == DISCARD_X else combined.discard) + extra
+        for paid in keyword_extras:
+            # RULE 107.3: a Kicker or Buyback "Discard X cards" is the spell's own X, announced with the cast.
+            if paid.discard == DISCARD_X:
+                paid = dataclasses.replace(paid, discard=x)
+            combined = keyword_costs.add_additional_costs(combined, paid)
         # "Discard your hand" can be paid after the individual Escalate
         # discards. The combined payment discards every remaining hand card;
         # can_cast separately validates the chosen Escalate cards first.
@@ -934,9 +957,15 @@ class CastingMixin:
         # Some permission probes call `can_cast` themselves; the guard keeps that inner call from re-stamping.
         self._stamping_permission_cost = True
         try:
-            other = self._other_cast_permission_applies(player, obj, face)
+            flashback_cast = obj.zone == Zone.GRAVEYARD and self._graveyard_cast_keyword(obj) == "flashback"
+            other = False if flashback_cast else self._other_cast_permission_applies(player, obj, face)
         finally:
             self._stamping_permission_cost = False
+        if flashback_cast:
+            # RULE 702.34a / 601.2b: the part of the flashback cost that is not mana is an additional cost of this cast,
+            # paid by the one additional-cost payer with the caster's own picks (BUG-105).
+            obj.cast_permission_cost = self._flashback_nonmana_cost(obj)
+            return
         own = None if other else self._self_cast_permission_effect(obj, player)
         obj.cast_permission_cost = own.parsed_additional_cost() if own is not None else None
 
@@ -1454,9 +1483,6 @@ class CastingMixin:
                 return False
             if len(player.graveyard) - 1 < escape_cost.exile_from_graveyard:
                 return False
-        if blitz is None and obj in player.graveyard and self._graveyard_cast_keyword(obj) == "flashback":
-            if not self._can_pay_additional_cast_cost(player, obj, self._flashback_nonmana_cost(obj), x=x):
-                return False
         if blitz is None and obj in player.graveyard and self._graveyard_cast_keyword(obj) == "beam_me_up":
             # RULE 702.196a: the cost includes returning a creature you control to its owner's hand; with none that
             # can be returned (RULE 702.196b) the cost can't be paid, so the spell can't be cast this way.
@@ -1494,7 +1520,7 @@ class CastingMixin:
                 self.state, player, card, obj
             )):
                 return False
-            owed = self._free_cast_cost(player, obj)
+            owed = self._free_cast_cost(player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback)
             if owed is not None and not player.mana_pool.can_pay(owed, life_available=player.life):
                 return False  # RULE 118.9d: cost increases are still owed on a free cast
         elif alt_cost:
@@ -1609,7 +1635,9 @@ class CastingMixin:
             return False  # Kotis: not enough *other* cards in the graveyard to exile as the cost
         if not self._can_pay_cast_life_tax(player, obj, targets):
             return False
-        combined_additional = self._additional_cost_with_escalate(obj, mode, x, additional_cost, pay_additional)
+        combined_additional = self._additional_cost_with_escalate(
+            obj, mode, x, additional_cost, pay_additional, kicked=kicked, buyback=buyback)
+        keyword_costs_paid = bool(self._keyword_additional_costs(obj, kicked, buyback))
         extra_discards = self._escalate_discard_count(obj, mode)
         if (extra_discards and combined_additional is not None and combined_additional.discard == DISCARD_HAND
                 and self._resolve_discard_cost(player, extra_discards, discard_choices, exclude=obj) is None):
@@ -1617,7 +1645,7 @@ class CastingMixin:
         return self._can_pay_additional_cast_cost(
             player, obj, combined_additional, x,
             sacrifice_choice=sacrifice_choice, discard_choices=discard_choices,
-            pay_additional=pay_additional or bool(self._escalate_discard_count(obj, mode)),
+            pay_additional=pay_additional or bool(self._escalate_discard_count(obj, mode)) or keyword_costs_paid,
             tap_choices=tap_choices,
         )
     def _resolve_graveyard_cast_exile(self, player, spell, count, chosen_ids, filter_word=None, exclude=()):
@@ -1773,7 +1801,7 @@ class CastingMixin:
         param = (getattr(obj, "parametric_keywords", None) or {}).get("buyback")
         if not param or not param.get("cost"):
             return None
-        return ManaCost.parse(str(param["cost"]))
+        return keyword_costs.keyword_mana_cost(param["cost"])  # BUG-105: "Buyback--Sacrifice a land" owes no mana
     @staticmethod
     def _bestow_cost(obj: GameObject) -> Optional["ManaCost"]:
         """RULE 702.103: ``obj``'s Bestow cost as a `ManaCost`, or ``None``
@@ -1801,7 +1829,7 @@ class CastingMixin:
         if not param or not param.get("cost"):
             # …or a standing grant ("Creature spells you cast gain offspring {2} as you cast them.").
             return continuous.granted_offspring_cost_for(self.state, obj)
-        return ManaCost.parse(str(param["cost"]))
+        return keyword_costs.keyword_mana_cost(param["cost"])  # BUG-105: the mana of "{2}{R}, Sacrifice a land"
     @staticmethod
     def _kicker_x_distinct_colors(obj: GameObject) -> bool:
         """PAR-7: whether ``obj``'s Kicker ``{X}`` carries the "spend only
@@ -2124,16 +2152,10 @@ class CastingMixin:
             cost = self._cast_help_capacity(player, obj, cost)
         return self._undaunted_cost(cost, player, obj, card)
 
-    def _added_cast_costs(
-        self, cost: "ManaCost", player: Player, obj: GameObject, *, x: int, face: str, mode: Optional[Any], kicked: int,
-        kicker_x: int, buyback: bool, entwine: bool, targets: Optional[list[Any]], pay_additional: bool,
-    ) -> "ManaCost":
-        """RULE 601.2f: ``cost`` (the mana cost, or the alternative cost that replaces it) plus every mana addition to
-        the cast -- the commander tax (RULE 903.8), kicker (702.33b), buyback (702.27), a flash surcharge, an additional
-        mana cost, entwine (702.42a), a modal surcharge (spree, escalate), strive -- so that a reduction sees the total."""
-        tax = self.commander_tax(player, obj)
-        if tax:
-            cost = cost.increase_generic(tax)
+    def _add_kicker_and_buyback_mana(self, cost: "ManaCost", player: Player, obj: GameObject, *, kicked: Any,
+                                     kicker_x: int, buyback: bool) -> "ManaCost":
+        """RULE 702.33b / 702.27a: ``cost`` plus the mana of the Kicker and Buyback costs this cast pays (their other parts
+        are the additional cost, `_keyword_additional_costs`). Owed by every cast, a free one (RULE 118.9) included."""
         if kicked:
             kicker_cost = self._kicker_cost(obj)
             if kicker_cost is not None:
@@ -2152,6 +2174,19 @@ class CastingMixin:
             buyback_cost = self._keyword_cost_adjusted(self._buyback_cost(obj), "buyback", player, obj)
             if buyback_cost is not None:
                 cost = cost.add(buyback_cost)
+        return cost
+
+    def _added_cast_costs(
+        self, cost: "ManaCost", player: Player, obj: GameObject, *, x: int, face: str, mode: Optional[Any], kicked: int,
+        kicker_x: int, buyback: bool, entwine: bool, targets: Optional[list[Any]], pay_additional: bool,
+    ) -> "ManaCost":
+        """RULE 601.2f: ``cost`` (the mana cost, or the alternative cost that replaces it) plus every mana addition to
+        the cast -- the commander tax (RULE 903.8), kicker (702.33b), buyback (702.27), a flash surcharge, an additional
+        mana cost, entwine (702.42a), a modal surcharge (spree, escalate), strive -- so that a reduction sees the total."""
+        tax = self.commander_tax(player, obj)
+        if tax:
+            cost = cost.increase_generic(tax)
+        cost = self._add_kicker_and_buyback_mana(cost, player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback)
         flash_extra_cost = getattr(obj, "flash_extra_cost", None)
         normal_sorcery_window = (
             player is self.state.active_player and self._in_main_phase() and not self.state.stack
@@ -3073,6 +3108,12 @@ class CastingMixin:
         with self._mode_effects_applied(obj, mode, alt_cost=alt_cost):
             escalate_count = self._escalate_tap_count(obj, mode)
             additional = getattr(obj, "additional_cast_cost", None)
+            keyword_extras = self._keyword_additional_costs(obj, kicked, buyback)
+            for extra in keyword_extras:
+                # BUG-105 / RULE 601.2b: the non-mana part of a paid kicker or buyback is part of this cast's additional
+                # cost, so its picks are validated and paid with the printed one.
+                additional = keyword_costs.add_additional_costs(additional, extra)
+            pay_additional = pay_additional or bool(keyword_extras)
             reveal_cost = additional.either_alt if additional and additional.either_alt and pay_additional else additional
             reveal_pick = None
             jump_start_pick = None
@@ -3294,7 +3335,6 @@ class CastingMixin:
             graveyard_keyword = (
                 self._graveyard_cast_keyword(obj) if obj in player.graveyard and blitz is None else None
             )
-            flashback_nonmana = self._flashback_nonmana_cost(obj) if graveyard_keyword == "flashback" else None
             # Lurrus-shaped standing permission, read *before* the cast for
             # the same "off the object's current zone" reason as above — only
             # relevant when no closed-vocabulary keyword already covers it.
@@ -3401,7 +3441,7 @@ class CastingMixin:
                 if getattr(obj, "free_cast_condition", None) is None and not self.state.has_free_cast_permission(obj):
                     # A standing "once during each of your turns" free-cast grant is spent by this cast.
                     continuous.note_free_cast_permission_used(self.state, player, obj.card, obj)
-                owed = self._free_cast_cost(player, obj)
+                owed = self._free_cast_cost(player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback)
                 if owed is not None:
                     life_spent = player.mana_pool.pay(owed, life_available=player.life)
                     if life_spent:
@@ -3529,9 +3569,11 @@ class CastingMixin:
                 self._pay_cast_life_tax(player, obj, targets)
                 self._pay_additional_cast_cost(
                     player, obj, self._additional_cost_with_escalate(
-                        obj, mode, x, getattr(obj, "additional_cast_cost", None), pay_additional), x,
+                        obj, mode, x, getattr(obj, "additional_cast_cost", None), pay_additional,
+                        kicked=kicked, buyback=buyback), x,
                     sacrifice_choice=sacrifice_choice, sacrifice_choices=sacrifice_choices, discard_choices=discard_choices,
-                    pay_additional=pay_additional or bool(self._escalate_discard_count(obj, mode)),
+                    pay_additional=(pay_additional or bool(self._escalate_discard_count(obj, mode))
+                                    or bool(self._keyword_additional_costs(obj, kicked, buyback))),
                     graveyard_exile_victims=graveyard_exile_paid.get("additional"),
                     reveal_pick=reveal_pick,
                     tap_choices=tap_choices,
@@ -3630,8 +3672,6 @@ class CastingMixin:
             # `RulesEngine.resolve_top_of_stack` to exile the spell instead
             # of returning it to the graveyard on resolution.
             obj.cast_via_flashback = graveyard_keyword in {"flashback", "jump_start"}
-            if flashback_nonmana is not None:
-                self._pay_alt_cast_cost(player, obj, flashback_nonmana)
             # RULE 702.138 (PAR-60, Woe Strider's "~ escapes with two +1/+1
             # counters on it"): record an Escape cast so a hand-authored ETB
             # can gate an enters-with-counters rider on it. Reassigned every
@@ -3850,6 +3890,7 @@ class CastingMixin:
             candidate for candidate in player.hand if candidate is not obj
             and (candidate.is_creature and not effective_colors(candidate) if quality == "colorless creature"
                  else candidate.is_creature if quality == "creature"
+                 else continuous.COST_COLOR_WORDS[quality] in effective_colors(candidate) if quality in continuous.COST_COLOR_WORDS
                  else continuous.has_subtype(candidate, quality))
         ]
 
@@ -4385,12 +4426,17 @@ class CastingMixin:
                 and not getattr(obj, "_splice_alternative", False)
                 and not getattr(obj, "_replicate_alternative", False))
 
-    def _free_cast_cost(self, player: Player, obj: GameObject) -> Optional["ManaCost"]:
+    def _free_cast_cost(self, player: Player, obj: GameObject, kicked: Any = 0, kicker_x: int = 0,
+                        buyback: bool = False) -> Optional["ManaCost"]:
         """RULE 118.9d / 601.2f: what a cast "without paying its mana cost" still costs after cost increases (Thalia's
-        {1}); ``None`` when nothing is owed. Reductions cannot push a zero cost below zero (RULE 118.7)."""
+        {1}) and the optional additional costs it pays (RULE 118.9: Kicker 702.33a, Buyback 702.27a); ``None`` when nothing
+        is owed. Reductions cannot push a zero cost below zero (RULE 118.7)."""
         if replicate_mechanic.has_added_cost(obj):
             return None  # its added cost is priced and paid by the replicate branch
-        cost = self._adjust_cost(ManaCost.parse("{0}").increase_generic(self.commander_tax(player, obj)), player, obj)
+        base = self._add_kicker_and_buyback_mana(
+            ManaCost.parse("{0}").increase_generic(self.commander_tax(player, obj)), player, obj,
+            kicked=kicked, kicker_x=kicker_x, buyback=buyback)
+        cost = self._adjust_cost(base, player, obj)
         return cost if cost.symbols else None
 
     def _can_pay_alt_cast_cost(

@@ -1209,7 +1209,7 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
   generic part below zero, and a commander cast from the command zone adds its tax once on every cost basis (RULE 601.2f,
   118.9d, 903.8). Keyword costs (flashback, dash, evoke, emerge) keep their own adjustment and are not double-counted.
   `legal_actions` and bots stop offering a cast whose tax can't be paid. Tests: `tests/test_bug90_printed_alt_cost_increases.py`.
-- **Not done (routed):** Hand of Emrakul ("four Eldrazi Spawn") stays unclaimed; Dread Return and Cabal Therapy do not model their sacrifice flashback cost yet.
+- **Not done (routed):** Hand of Emrakul ("four Eldrazi Spawn") stays unclaimed (the sacrifice flashback costs of Dread Return and Cabal Therapy: BUG-105).
 - **Files:** `game/cast_alt_cost_payment.py`, `game/engine/casting_mixin.py`, `services/{game_session,bot_policies/base}.py`, `game/card_catalogue/f/{fireblast,flare_of_duplication}.py`; `parser/oracle/segmenter/{cost_line_patterns,line_rows_costs}.py`, `gate.py`; tests `tests/test_eng65_alt_cost_payment_choice.py` (34).
 - **Validation:** version-masked full-pool spec diff against v1010: +5 MODELED (Thwart, Tidal Bore, Delraich, Demon of Death's Gate; Daze authored and now also parser-MODELED), 0 lost. Gush, Thwart, Daze, Tidal Bore, Firewild Borderpost, Downhill Charge, Fireblast, Delraich, Demon of Death's Gate, Flare of Denial and Flare of Duplication executed with a real choice among several eligible permanents, ineligible bystanders and unpayable boards; clone, wrong-answer re-ask, session undo and the opponent's hidden view are tested; each wiring was disabled in turn to show its tests fail. `--full-cache` on the closing tree: 26,226 passed / 4 skipped. Coverage at v1011: 26,556 / 35,444 (74.9%); Commander-legal 25,990 / 32,595 (79.7%).
 
@@ -2149,7 +2149,7 @@ Test: `test_revival_trance_deck.py` (Shadow's actual combat trigger).
 - **Why it was missed:** the keyword token pattern claimed any text after a keyword word. `keyword_tail_is_read` now accepts a tail only
   where the keyword's shape has one. Of the `MODELED` pool, Thrasta and three Devour cards are now read whole ("Devour land/Food/artifact N" sacrificed
   creatures before); Arcbound Wanderer ("Modular—Sunburst") became `UNMODELED`, as Sunburst has no engine behaviour. Model counts are
-  unchanged. Cost keywords are not covered: BUG-105. Known limit: the smart bot's attack heuristic values only plain trample.
+  unchanged. Cost keywords: BUG-105. Known limit: the smart bot's attack heuristic values only plain trample.
 - **Tests:** `test_bug104_trample_over_planeswalkers.py`, `test_bug104_keyword_line_parts.py`, `test_mec147_devour.py`, `frontend/tests/test_board_smoke.py`.
 
 ### "Can't be sacrificed" scopes — MEC-183 (PARSER_VERSION 1191, +2, 0 regressed)
@@ -4327,6 +4327,21 @@ pending cast after an invalid answer. Regression coverage lives in
 
 - **What:** All four went from parsed-but-inert to real cast/resolve behavior.
 - **Files:** `models/mana_cost.py`, `models/game_object.py`, `game/game_engine.py`, `game/costs.py`
+
+- **Non-mana keyword costs (BUG-105, RULE 601.2b, 118.8, 702.37e, PARSER_VERSION 1200, +0, 15 withdrawn):** the keyword extractor read only
+  `{...}`, so "Flashback—{1}{U}, Pay 3 life" charged no life and "Buyback—Sacrifice a land" was never offered, on cards counted as `MODELED`.
+  `parser/oracle/catalogue/keyword_costs.py` now lists, per keyword, the cost parts its payer charges. The whole cost is stored in the
+  existing `cost` param, or the line stays unclaimed. `game/keyword_costs.py` splits it into mana and an `ActivationCost`.
+- **Payment:** flashback's non-mana part rides the graveyard permission cost; kicker's and buyback's join the cast's additional cost, so
+  the caster picks and one payment covers all. Buyback is its own offer (it had no board button before). A free cast still owes kicker
+  and buyback, mana included (RULE 118.9), but not the flashback cost, as it does not use that permission. Turning a morph face up has
+  one offer per legal set of picks (at most 24) and checks every part before paying any.
+- **Also fixed:** "Protection from X, from Y, and from Z" gives every quality (Elite Inquisitor, Oversoul of Dusk); a landwalk needs a land
+  type, so Bane's Invoker lost a false one and Urborg is no longer claimed. Costs without a payer: MEC-187.
+- **Guard:** `test_every_modeled_card_stores_a_keyword_cost_whole` compares each printed keyword cost with the stored one over the pool
+  (59 violations on the old parser). Every `full_cache_parse` test now gets a 900 s limit from `conftest.py`: the first one to run pays
+  for the parse, and one without a limit failed all the others. No new effect type, param key or target kind; model counts unchanged.
+- **Tests:** `test_bug105_nonmana_keyword_costs.py`, `frontend/tests/test_bug105_keyword_cost_board.py`.
 
 ### "If this spell was kicked, effect" conditional (RULE 702.33b, additional-effect shape)
 

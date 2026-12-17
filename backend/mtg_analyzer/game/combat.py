@@ -233,9 +233,15 @@ def protections_of_text(text: str) -> frozenset[str]:
             continue
         # RULE 702.16a: only the printed keyword list supplies intrinsic protection.
         # Protection inside an instruction is installed by that ability's effect.
+        listing = False
         for item in line.split(","):
             item = item.strip().removeprefix("and ")
+            if listing and item.startswith("from "):
+                # BUG-105 / RULE 702.16: "Protection from Vampires, from Werewolves, and from Zombies" is one list; every
+                # "from <quality>" after a comma is another quality of the same keyword.
+                item = f"protection {item}"
             match = _PROTECTION_RE.match(item)
+            listing = bool(match)
             if not match:
                 if flag_keywords_and_ward(item) is None:
                     break

@@ -1433,7 +1433,10 @@ class GameSession:
         # so unlike `cast_spell` there's nothing to respond to and the
         # board shows the real card the instant this returns.
         self.engine.turn_face_up(
-            active, self._object(action), int(action.get("option_index", 0)), x=int(action.get("x", 0))
+            active, self._object(action), int(action.get("option_index", 0)), x=int(action.get("x", 0)),
+            # BUG-105 / RULE 702.37e: the picks that pay the cost's non-mana part (discard, sacrifice, return, reveal).
+            sacrifice_choice=action.get("sacrifice_choice"), sacrifice_choices=action.get("sacrifice_choices"),
+            discard_choices=action.get("discard_choices"), hand_card_choices=action.get("hand_card_choices"),
         )
 
     def _dispatch_pay_search_exemption(self, action: dict[str, Any], active: Player) -> None:

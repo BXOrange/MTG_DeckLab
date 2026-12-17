@@ -76,7 +76,7 @@ export function cardActionButtons(cardActions, attack) {
       // of the hand.
       const startInfo = JSON.stringify({
         iid: a.instance_id, face: a.face, mode: a.mode,
-        warp: a.warp, evoke: a.evoke, surge: a.surge, blitz: a.blitz, pay_additional: a.pay_additional, bargained: a.bargained,
+        warp: a.warp, evoke: a.evoke, surge: a.surge, blitz: a.blitz, pay_additional: a.pay_additional, bargained: a.bargained, buyback: a.buyback,
         gift_opponent_id: a.gift_opponent_id, splice_ids: a.splice_ids, free: !!a.free,
       });
       buttons.push(
@@ -93,12 +93,13 @@ export function cardActionButtons(cardActions, attack) {
         a.has_kicker ? (a.kicker_keyword === 'squad' ? 'Squad' : a.kicker_keyword === 'offspring' ? 'Offspring' : 'Kicker') : null,
         a.pay_additional ? a.additional_cost_label || t('bd.cast.additionalCost') : null,
         a.bargained ? 'Bargain' : null,
+        a.buyback ? 'Buyback' : null,
         a.gift_opponent_id ? t('bd.cast.giftSuffix', { name: a.gift_opponent_name || a.gift_opponent_id }) : null,
       ].filter(Boolean).join(', ');
       buttons.push(`
         <div class="gf-cast-x">
           ${xField}${kickerFieldHtml(a)}${replicateFieldsHtml(a)}
-          <button type="button" class="gf-card-action" data-cast-x='${escapeAttr(JSON.stringify({ iid: a.instance_id, face: a.face, mode: a.mode, entwine: a.entwine, alt_cost: !!a.alt_cost, warp: a.warp, evoke: a.evoke, surge: a.surge, blitz: a.blitz, pay_additional: a.pay_additional, bargained: a.bargained, gift_opponent_id: a.gift_opponent_id, splice_ids: a.splice_ids, free: !!a.free }))}'>${renderOracleText(t(a.blitz != null ? 'bd.cast.blitzSuffix' : a.surge ? 'bd.cast.surgeSuffix' : a.evoke ? 'bd.cast.evokeSuffix' : 'bd.cast.castSuffix', { suffix, mode: a.warp ? `${modeHint(a)} Warp (${a.warp_cost_label || a.cost_label})` : a.blitz != null ? `${modeHint(a)} (${a.blitz_cost_label || a.cost_label})` : modeHint(a), face: faceHint(a) }))}</button>
+          <button type="button" class="gf-card-action" data-cast-x='${escapeAttr(JSON.stringify({ iid: a.instance_id, face: a.face, mode: a.mode, entwine: a.entwine, alt_cost: !!a.alt_cost, warp: a.warp, evoke: a.evoke, surge: a.surge, blitz: a.blitz, pay_additional: a.pay_additional, bargained: a.bargained, buyback: a.buyback, gift_opponent_id: a.gift_opponent_id, splice_ids: a.splice_ids, free: !!a.free }))}'>${renderOracleText(t(a.blitz != null ? 'bd.cast.blitzSuffix' : a.surge ? 'bd.cast.surgeSuffix' : a.evoke ? 'bd.cast.evokeSuffix' : 'bd.cast.castSuffix', { suffix, mode: a.warp ? `${modeHint(a)} Warp (${a.warp_cost_label || a.cost_label})` : a.blitz != null ? `${modeHint(a)} (${a.blitz_cost_label || a.cost_label})` : modeHint(a), face: faceHint(a) }))}</button>
         </div>
       `);
     } else if (a.type === 'cast_spell') {
@@ -107,10 +108,10 @@ export function cardActionButtons(cardActions, attack) {
         : '';
       buttons.push(
         actionButton(
-          { type: 'cast_spell', instance_id: a.instance_id, name: a.name, face: a.face, mode: a.mode, entwine: a.entwine, alt_cost: !!a.alt_cost, warp: a.warp, evoke: a.evoke, surge: a.surge, blitz: a.blitz, pay_additional: a.pay_additional, bargained: a.bargained, gift_opponent_id: a.gift_opponent_id, splice_ids: a.splice_ids, free: !!a.free },
+          { type: 'cast_spell', instance_id: a.instance_id, name: a.name, face: a.face, mode: a.mode, entwine: a.entwine, alt_cost: !!a.alt_cost, warp: a.warp, evoke: a.evoke, surge: a.surge, blitz: a.blitz, pay_additional: a.pay_additional, bargained: a.bargained, buyback: a.buyback, gift_opponent_id: a.gift_opponent_id, splice_ids: a.splice_ids, free: !!a.free },
           t(a.blitz != null ? 'bd.cast.blitzPlain' : a.surge ? 'bd.cast.surgePlain' : a.evoke ? 'bd.cast.evokePlain' : 'bd.cast.castPlain', {
             mode: a.warp ? `${modeHint(a)} Warp (${a.warp_cost_label || a.cost_label})` : a.blitz != null ? `${modeHint(a)} (${a.blitz_cost_label || a.cost_label})` : modeHint(a),
-            hint: `${hint}${a.pay_additional ? ` + ${a.additional_cost_label || t('bd.cast.additionalCost')}` : ''}${a.bargained ? ' + Bargain' : ''}${giftHint(a)}`,
+            hint: `${hint}${a.pay_additional ? ` + ${a.additional_cost_label || t('bd.cast.additionalCost')}` : ''}${a.bargained ? ' + Bargain' : ''}${a.buyback ? ' + Buyback' : ''}${giftHint(a)}`,
             face: faceHint(a),
           })
         )
@@ -309,8 +310,13 @@ export function cardActionButtons(cardActions, attack) {
       // revealed the moment this lands.
       buttons.push(
         actionButton(
-          { type: 'turn_face_up', instance_id: a.instance_id, option_index: a.option_index },
-          `🔎 Aufdecken (${renderOracleText(a.cost_label || '')})`
+          {
+            type: 'turn_face_up', instance_id: a.instance_id, option_index: a.option_index,
+            // BUG-105: one offer per legal set of picks for the cost's non-mana part (RULE 702.37e, 601.2b).
+            sacrifice_choice: a.sacrifice_choice, sacrifice_choices: a.sacrifice_choices,
+            discard_choices: a.discard_choices, hand_card_choices: a.hand_card_choices,
+          },
+          `🔎 Aufdecken (${renderOracleText(a.cost_label || '')}${a.pick_label ? `: ${escapeHtml(a.pick_label)}` : ''})`
         )
       );
     } else if (a.type === 'unlock_door') {

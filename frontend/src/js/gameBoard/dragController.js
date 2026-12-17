@@ -193,6 +193,7 @@ export function createDragController(ctx) {
       }
       if (action.pay_additional) send.pay_additional = true;
       if (action.bargained) send.bargained = true;
+      if (action.buyback) send.buyback = true;
       if (action.gift_opponent_id) send.gift_opponent_id = action.gift_opponent_id;
       if (action.free) send.free = true;
       if (action.alt_cost) send.alt_cost = true;

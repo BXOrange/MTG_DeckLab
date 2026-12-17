@@ -11,6 +11,7 @@ from ..catalogue.clause_primitives import (
     ONCE_PER_TURN_MARKER,
     POWERUP_COST_REDUCTION_MARKER,
 )
+from ..catalogue.keyword_costs import keyword_line_cost_unpaid
 from ..catalogue.keywords import KEYWORDS, PROTOTYPE_RE, RECOVER_LIFE_RE, SQUAD_DASH_RE
 from ..catalogue.overload import OVERLOAD_LINE_RE
 from ..catalogue.craft import parse_craft
@@ -44,6 +45,9 @@ def is_keyword_line(line: str) -> bool:
         return False
     # BUG-75: a keyword the engine does nothing with is not accounted for by the keyword catalogue.
     if names_inert_keyword(stripped):
+        return False
+    # BUG-105: a dash cost the engine cannot pay in full is not a keyword line (the keyword would charge less than printed).
+    if keyword_line_cost_unpaid(stripped):
         return False
     if stripped.lower().startswith("assist"):
         return stripped.rstrip(".").lower() == "assist"
