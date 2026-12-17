@@ -85,6 +85,8 @@ def _finish_choices(eng, limit=20):
         choice = eng.state.pending_choice
         if choice["kind"] == "clash":
             eng.resolve_pending_choice("top")
+        elif choice["kind"] == "composite_optional":
+            eng.resolve_pending_choice("yes")  # BUG-109: Whirlpool Whelm's "you MAY put it on top of the library instead"
         else:
             eng.resolve_pending_choice(choice["options"][0]["instance_id"])
     assert guard < limit

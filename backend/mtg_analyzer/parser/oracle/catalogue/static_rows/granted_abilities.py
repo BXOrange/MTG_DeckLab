@@ -217,16 +217,12 @@ def quoted_ability_grant_effects_list(inner: str) -> Optional[list[EffectSpec]]:
             "ward_cost": ward.group("cost").strip(), "affects": "attached_permanent",
         })]
 
-    # A self-scoped replacement body.  Keeping it in the recursive quote
-    # parser lets the outer static provide its normal generic group selector
-    # (subtype, controller, attachment, and so on).
-    if re.fullmatch(
-        r"if (?:this permanent|~) would be put into a graveyard, you may put it on top of its owner(?:'|’)?s library instead",
-        inner.strip().rstrip("."), re.IGNORECASE,
-    ):
-        return [EffectSpec("grant_graveyard_to_library_replacement", {
-            "affects": "attached_permanent",
-        })]
+    # BUG-109: "If this permanent would be put into a graveyard, you may put it on top of its owner's library instead"
+    # (Pulmonic Sliver) is deliberately NOT claimed.  The replacement is optional (RULE 614.1, 616.1: its controller
+    # answers), but `_move_to_graveyard` is a synchronous funnel that every destroy, sacrifice and state-based action
+    # reads the result of at once, so it cannot suspend on that answer without moving the card first (which would fire
+    # the dies triggers the replacement prevents).  Taking the library move silently was the old behaviour; the card now
+    # fails closed (UNMODELED) until the funnel can wait for a choice.
 
     # "This permanent becomes the creature type of your choice in addition
     # to its other types until end of turn."  The choice and the temporary

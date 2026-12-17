@@ -441,17 +441,18 @@ def test_ponder_draws_a_card():
     eng.cast_spell(p1, ponder_obj)
     eng.resolve_until_stable()
 
-    # The scry stops the resolution and the draw has *not* happened yet.
-    choice = state.pending_choice
-    assert choice is not None and choice["kind"] == "scry"
-    assert len(p1.hand) == hand_before
-
-    # "Put them back in any order": the scry runs two phases — which cards
-    # go away, then how the kept ones are ordered. Decline both.
-    for phase in ("away", "order"):
-        assert state.pending_choice["phase"] == phase
-        eng.rules.resolve_choice("decline")
+    # BUG-109: Ponder looks at the top three and puts them back in any order (`look_reorder_top`), then asks
+    # "you may shuffle"; the draw waits behind both. Keep the order, decline the shuffle.
+    asked = []
+    while state.pending_choice is not None:
+        asked.append(state.pending_choice["kind"])
+        assert len(p1.hand) == hand_before
+        if state.pending_choice["kind"] == "shuffle_offer":
+            eng.resolve_pending_choice("decline")
+        else:
+            eng.resolve_pending_choice(state.pending_choice["options"][0]["id"])
         eng.resolve_until_stable()
+    assert asked and asked[-1] == "shuffle_offer"
 
     assert state.pending_choice is None
     assert len(p1.hand) == hand_before + 1

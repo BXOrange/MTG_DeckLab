@@ -367,8 +367,39 @@ class Bot:
             hit = next((a for a in answers if a["type"] == "choose"), None)
             if hit is not None:
                 return hit
+        if kind == "composite_optional" and self._is_own_free_draw(view.get("pending_choice") or {}):
+            # BUG-109: "you may draw a card" (Selvala, Rhystic Study, Arcane Denial) is a free benefit; a bot with no
+            # judgement still takes it instead of declining by default.
+            hit = next((a for a in answers if a["type"] == "choose" and a.get("option_id") == "yes"), None)
+            if hit is not None:
+                return hit
         decline = next((a for a in answers if a["type"] == "decline"), None)
         return decline or answers[0]
+
+    @classmethod
+    def _is_own_free_draw(cls, pending: dict[str, Any]) -> bool:
+        """Whether a `composite_optional` question only offers the asked player cards to draw: every spec is a plain
+        ``draw`` for the controller of the thing asked about (or a nested optional of the same), and nothing else
+        waits on the answer. Read off the question the bot's own view carries."""
+        if pending.get("else_specs") or pending.get("if_you_do_from") is not None:
+            return False
+
+        def drawing(specs: list[dict[str, Any]]) -> bool:
+            for spec in specs:
+                params = spec.get("params") or {}
+                if spec.get("type") == "draw":
+                    who = params.get("player")
+                    if who not in (None, "controller", "you") and not (isinstance(who, dict) and who.get("as") == "controller"):
+                        return False
+                elif spec.get("type") == "optional":
+                    if not drawing(list(params.get("effects") or [])):
+                        return False
+                else:
+                    return False
+            return True
+
+        specs = list(pending.get("effect_specs") or [])
+        return bool(specs) and drawing(specs)
 
     def pick_blight_creature(
         self, view: dict[str, Any], answers: list[dict[str, Any]]

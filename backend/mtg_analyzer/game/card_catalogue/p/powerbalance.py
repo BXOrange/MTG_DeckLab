@@ -12,8 +12,8 @@ def _powerbalance() -> list[AbilitySpec]:
     — Powerbalance. ENG-37 B5, the free-cast sibling of Counterbalance:
     `seq([reveal_top, if_else(amount_compare(revealed mana value ==
     SPELL_CAST event's ``mana_value``), then=[cast_revealed_free],
-    else=[])])`. The reveal is a documented simplification to
-    unconditional; `cast_revealed_free` keeps the cast a genuine "you may"
+    else=[])])`. BUG-109: "you may reveal" is the trigger's
+    own ``optional``; `cast_revealed_free` keeps the cast a genuine "you may"
     (`_request_choose_objects`' ``"cast_free"`` action, optional).
     """
     return [
@@ -34,6 +34,7 @@ def _powerbalance() -> list[AbilitySpec]:
                 "event": "SPELL_CAST",
                 "condition": {"subject": "group", "controller": "not_you"},
             },
+            optional=True,
         )
     ]
 

@@ -14,7 +14,6 @@ from . import barrin_tolarian_archmage  # noqa: F401
 from . import bathe_in_light  # noqa: F401
 from . import battle_for_bretagard  # noqa: F401
 from . import battlefield_thaumaturge  # noqa: F401
-from . import battletide_alchemist  # noqa: F401
 from . import beacon_of_unrest  # noqa: F401
 from . import beast_mode  # noqa: F401
 from . import beast_within  # noqa: F401

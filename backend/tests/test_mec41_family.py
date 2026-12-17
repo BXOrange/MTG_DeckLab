@@ -180,6 +180,8 @@ def test_counterbalance_counters_matching_mana_value():
     bind_from_catalogue(bolt)
     p2.mana_pool.add_many({"R": 1})
     eng.cast_spell(p2, bolt)
+    eng.resolve_until_stable()  # stops on the trigger's "you may reveal"
+    eng.resolve_pending_choice("do")  # BUG-109: "you may reveal the top card" is the controller's answer
     eng.resolve_until_stable()
 
     resolved = [e for e in seen if e.type == "SPELL_RESOLVED"]
@@ -202,6 +204,8 @@ def test_counterbalance_does_not_counter_mismatched_mana_value():
     bind_from_catalogue(bolt)
     p2.mana_pool.add_many({"R": 1})
     eng.cast_spell(p2, bolt)
+    eng.resolve_until_stable()  # stops on the trigger's "you may reveal"
+    eng.resolve_pending_choice("do")  # BUG-109: "you may reveal the top card" is the controller's answer
     eng.resolve_until_stable()
 
     resolved = [e for e in seen if e.type == "SPELL_RESOLVED"]
@@ -226,6 +230,8 @@ def test_powerbalance_offers_a_free_cast_on_matching_mana_value():
     bind_from_catalogue(bolt)
     p2.mana_pool.add_many({"R": 1})
     eng.cast_spell(p2, bolt)
+    eng.resolve_until_stable()  # stops on the trigger's "you may reveal"
+    eng.resolve_pending_choice("do")  # BUG-109: "you may reveal the top card" is the controller's answer
     eng.resolve_until_stable()
 
     choice = eng.state.pending_choice
@@ -246,6 +252,8 @@ def test_powerbalance_no_free_cast_on_mismatched_mana_value():
     bind_from_catalogue(bolt)
     p2.mana_pool.add_many({"R": 1})
     eng.cast_spell(p2, bolt)
+    eng.resolve_until_stable()  # stops on the trigger's "you may reveal"
+    eng.resolve_pending_choice("do")  # BUG-109: "you may reveal the top card" is the controller's answer
     eng.resolve_until_stable()
 
     assert eng.state.pending_choice is None

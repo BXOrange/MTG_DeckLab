@@ -305,27 +305,23 @@ def test_basal_slivers_granted_mana_ability_retains_its_sacrifice_cost():
     assert len(granted) == 1 and granted[0].options == [{"B": 2}]
 
 
-def test_quoted_graveyard_replacement_is_a_generic_group_grant():
-    eng = make_engine([creature("x")], [creature("y")])
-    state = eng.state
-    lord = obj_on_battlefield(state, eng, Card(
+def test_quoted_optional_graveyard_replacement_is_not_claimed():
+    """BUG-109: the granted "you may put it on top of its owner's library instead" is the owner's choice, and the
+    graveyard funnel cannot wait for it (`granted_abilities.py`), so a card granting it is UNMODELED rather than taking
+    the library move silently. (Mandatory self shuffles, Blightsteel Colossus, are unaffected: test_par92.)"""
+    from mtg_analyzer.parser.oracle.gate import parse_oracle
+    card = Card(
         id="redirect-lord", name="Any Lord", type_line="Creature — Sliver",
         is_creature=True,
         oracle_text=(
             'All Slivers have "If this permanent would be put into a graveyard, '
             'you may put it on top of its owner’s library instead."'
         ),
-    ))
-    host = obj_on_battlefield(state, eng, Card(
-        id="redirect-host", name="Any Host", type_line="Creature — Sliver", is_creature=True,
-    ))
-    bind_from_catalogue(lord)
-    eng.recompute_continuous_effects()
-    assert host._graveyard_to_library_replacement
-
-    eng.rules.put_into_graveyard(host)
-    assert host.zone == Zone.LIBRARY
-    assert state.player_by_id(host.owner_id).library[-1] is host
+    )
+    result = parse_oracle(card)
+    assert not result.modeled
+    assert all(effect.type != "grant_graveyard_to_library_replacement"
+               for spec in result.specs for effect in spec.effects)
 
 
 def test_quoted_type_choice_composes_existing_generic_effects():

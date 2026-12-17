@@ -21,7 +21,7 @@ def _rhystic_study() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "triggered",
-            [EffectSpec("taxed_draw", {"cost": "{1}"})],
+            [EffectSpec("taxed_draw", {"cost": "{1}", "optional": True})],
             trigger={
                 "event": EventType.SPELL_CAST,
                 "condition": {"subject": "group", "controller": "not_you"},

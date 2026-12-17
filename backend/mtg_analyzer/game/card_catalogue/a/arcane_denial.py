@@ -21,10 +21,10 @@ def _arcane_denial() -> list[AbilitySpec]:
     `GameObject.controller_id` at resolution (the countered spell is long
     gone by the time the delayed half actually fires).
 
-    Documented simplification: "may draw **up to** two" is modeled as an
-    unconditional draw of 2 — declining is a real but exceedingly rare
-    choice (avoiding a self-mill/deck-out effect), and a delayed trigger
-    has no interactive pending_choice machinery to offer it yet.
+    BUG-109: "may draw **up to** two" is two chained yes/no questions to the
+    countered spell's controller (the delayed trigger's controller): the second
+    is only asked after a "yes" to the first, so 0, 1 or 2 cards are reachable
+    without a new "up to N" draw effect.
     """
     return [
         AbilitySpec(
@@ -40,8 +40,15 @@ def _arcane_denial() -> list[AbilitySpec]:
                     # sentence's identical phrasing, `scope: "any"` below).
                     "scope": "any",
                     "capture": "target_controller",
-                    "effects": [{"type": "draw", "params": {"count": 2}}],
-                    "description": "Arcane Denial: 2 Karten ziehen",
+                    "effects": [{"type": "optional", "params": {
+                        "prompt": "Arcane Denial: Eine Karte ziehen?",
+                        "effects": [
+                            {"type": "draw", "params": {"count": 1}},
+                            {"type": "optional", "params": {
+                                "prompt": "Arcane Denial: Noch eine Karte ziehen?",
+                                "effects": [{"type": "draw", "params": {"count": 1}}]}},
+                        ]}}],
+                    "description": "Arcane Denial: bis zu 2 Karten ziehen",
                 }),
             ],
         ),

@@ -94,7 +94,6 @@ from . import sneak_attack  # noqa: F401
 from . import sokenzan_crucible_of_defiance  # noqa: F401
 from . import soldier_military_program  # noqa: F401
 from . import solitude  # noqa: F401
-from . import songbirds_blessing  # noqa: F401
 from . import sorin_markov  # noqa: F401
 from . import soul_conduit  # noqa: F401
 from . import soul_guide_lantern  # noqa: F401

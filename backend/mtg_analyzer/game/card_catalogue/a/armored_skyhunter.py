@@ -13,18 +13,16 @@ def _armored_skyhunter() -> list[AbilitySpec]:
     way, you may attach it to a creature you control. Put the rest of
     those cards on the bottom of your library in a random order.
 
-    Simplified: the found Aura/Equipment enters unattached — the "you may
-    attach it to a creature you control" follow-up isn't modeled (no
-    "dig hit, then optionally attach what was just found" primitive), and
-    the rest go to exile instead of a random spot on the bottom of the
-    library (`dig_until`'s own supported rest destinations).
+    BUG-109: the look at six, the "may put" (declinable) and the bottom of the library in a random order are
+    `inspect_top_choose`. Simplified: the "you may attach it to a creature you control" follow-up for an Equipment
+    is not modeled, so the Equipment enters unattached.
     """
     return [
         AbilitySpec(
             "triggered",
-            [EffectSpec("dig_until", {
-                "criteria": {"type": ["Aura", "Equipment"]}, "hit_destination": "battlefield",
-                "rest_destination": "exile",
+            [EffectSpec("inspect_top_choose", {
+                "count": 6, "criteria": {"type": ["Aura", "Equipment"]}, "action": "library_to_battlefield",
+                "optional": True, "rest_destination": "library_bottom_random",
             })],
             trigger={"event": EventType.ATTACKS, "condition": {"subject": "self"}},
         ),

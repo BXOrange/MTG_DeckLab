@@ -25,7 +25,7 @@ def _delver_card():
         type_line="Creature — Human Wizard", is_creature=True,
         power=1, toughness=1,
         oracle_text=(
-            "At the beginning of each upkeep, look at the top card of your "
+            "At the beginning of your upkeep, look at the top card of your "
             "library. You may reveal that card. If an instant or sorcery "
             "card is revealed this way, transform Delver of Secrets."
         ),
@@ -119,23 +119,18 @@ def test_does_not_transform_with_empty_library():
     assert obj.transformed is False
 
 
-def test_fires_on_opponents_upkeep_too_but_reads_its_own_controllers_library():
-    """"Each upkeep", not just its controller's — but "your library" is
-    always Delver's own controller's, regardless of whose upkeep fired it.
-    """
+def test_does_not_fire_on_an_opponents_upkeep():
+    """BUG-109 round 2: the printed trigger is "At the beginning of **your** upkeep" (the entry used to fire on every
+    upkeep, so an opponent's turn flipped it); it must not fire off Bob's upkeep."""
     eng = _engine()
     obj = _put_delver(eng, controller="p1")
     p1 = eng.state.player_by_id("p1")
-    p2 = eng.state.player_by_id("p2")
     p1.library.append(GameObject(_instant(), owner_id="p1", zone=Zone.LIBRARY))
-    p2.library.append(GameObject(_creature(), owner_id="p2", zone=Zone.LIBRARY))
 
-    # Bob's upkeep begins, not Alice's — the trigger has no `phase_relation`
-    # filter, so it still fires, and must still consult Alice's library.
-    eng.state.active_player_index = 1
+    eng.state.active_player_index = 1  # Bob's upkeep begins, not Alice's
     _fire_upkeep(eng)
 
-    assert obj.transformed is True
+    assert obj.transformed is False
 
 
 def test_already_transformed_creature_flips_back_on_a_second_matching_upkeep():

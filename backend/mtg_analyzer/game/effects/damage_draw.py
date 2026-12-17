@@ -1003,9 +1003,10 @@ class DrawIfTriggerObjectGreatestPowerEffect(GameEffect):
     disqualifies it), re-evaluated live off the board at resolution rather
     than snapshotted at trigger time.
 
-    **Documented simplification**: "may" is read as unconditional, the same
-    accepted convention every other untargeted "you may" trigger with no
-    real downside to declining already gets in this engine.
+    The comparison is checked first (nothing is asked when it fails), then the
+    entering creature's controller is asked ("its controller **may** draw",
+    RULE 603.1) through the same `optional` node every other "its controller
+    may draw a card" uses (Edric), so the answer, undo and clone are shared.
     """
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
@@ -1020,11 +1021,13 @@ class DrawIfTriggerObjectGreatestPowerEffect(GameEffect):
             return
         if not obj.controller_id:
             return
-        try:
-            player = context.state.player_by_id(obj.controller_id)
-        except (KeyError, ValueError):
-            return
-        context.draw(player, 1)
+        from .composition import OptionalEffect
+
+        controller_referent = {"of": "entering", "as": "controller"}
+        OptionalEffect(
+            [{"type": "draw", "params": {"count": 1, "player": dict(controller_referent)}}],
+            player=dict(controller_referent), source=self.source,
+        ).apply(context, targets)
 
 
 class DiscardDrawnSinceEffect(GameEffect):

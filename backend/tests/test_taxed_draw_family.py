@@ -82,6 +82,10 @@ def test_rhystic_study_draws_when_the_opponent_declines():
     assert choice is not None and choice["kind"] == "pay_cost_then"
     assert choice["player_id"] == "p2"  # the *caster* decides, not Rhystic Study's controller
     eng.resolve_pending_choice("decline")
+    # BUG-109: "you MAY draw a card unless that player pays" -- the controller decides after the payer did
+    choice = eng.state.pending_choice
+    assert choice is not None and choice["kind"] == "composite_optional" and choice["player_id"] == "p1"
+    eng.resolve_pending_choice("yes")
     assert eng.state.pending_choice is None
     assert len(p1.hand) == before + 1
 
@@ -114,9 +118,9 @@ def test_rhystic_study_does_not_trigger_off_its_own_controllers_spell():
     assert eng.state.stack == []
 
 
-def test_rhystic_study_auto_draws_when_the_opponent_cannot_pay():
-    # No pending_choice opens — the "goldfish dummy has no mana" case, same
-    # idiom `counter_unless_pays`/`_request_pay_cost_then` already use.
+def test_rhystic_study_offers_the_draw_when_the_opponent_cannot_pay():
+    # No payment question opens for the opponent (the "goldfish dummy has no mana" case, same idiom
+    # `counter_unless_pays`/`_request_pay_cost_then` already use); the controller's own "you may draw" remains (BUG-109).
     eng, p1, p2 = two_player_engine()
     battlefield(eng, "Rhystic Study", "p1")
     bolt = to_hand(eng, "Lightning Bolt", "p2")
@@ -125,6 +129,9 @@ def test_rhystic_study_auto_draws_when_the_opponent_cannot_pay():
     before = len(p1.hand)
     eng.cast_spell(p2, bolt, targets=[p1])
     eng.resolve_until_stable()
+    assert eng.state.pending_choice["kind"] == "composite_optional" and eng.state.pending_choice["player_id"] == "p1"
+    assert len(p1.hand) == before
+    eng.resolve_pending_choice("yes")
     assert eng.state.pending_choice is None
     assert len(p1.hand) == before + 1
 

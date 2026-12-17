@@ -439,6 +439,7 @@ export default {
   'bd.combatDamage.title': "Kampfschaden verteilen",
   'bd.combatDamage.auto': "Standardverteilung",
   'bd.combatDamage.defender': "Spieler/Ziel des Angriffs",
+  'bd.combatDamage.unblocked': "Als wäre die Kreatur nicht geblockt: alle {n} Schaden oder keiner",
   'bd.combatDamage.lethal': "mind. {n} tödlich",
   'bd.combatDamage.lethalShared': "mind. {n} tödlich (hier mind. {min}, den Rest geben andere Kreaturen)",
   'bd.combatDamage.controller': "Kontrolleur des angegriffenen Planeswalkers, erst nach dessen Loyalität",

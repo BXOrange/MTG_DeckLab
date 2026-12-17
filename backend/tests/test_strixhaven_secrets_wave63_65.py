@@ -97,15 +97,5 @@ def test_promise_of_loyalty_each_player_keeps_one_creature():
                 if o.controller_id == p2.id and o.is_creature]) == 1
 
 
-def test_songbirds_blessing_registered_and_binds():
-    assert is_registered("Songbirds' Blessing")
-    spec = _REGISTRY["songbirds' blessing"]()[0]
-    spec.validate()
-    assert spec.trigger["condition"]["subject"] == "attached_permanent"
-    assert spec.effects[0].type == "dig_until"
-    assert spec.effects[0].params["criteria"] == {"type": "Aura"}
-    src = GameObject(card=Card(id="sb", name="Songbirds' Blessing",
-                             type_line="Enchantment — Aura"),
-                     owner_id="p1", zone=Zone.BATTLEFIELD)
-    src.controller_id = "p1"
-    bind_ability(spec, src)
+# (BUG-109: Songbirds' Blessing's catalogue entry was removed -- the "put it onto the battlefield" option was dropped;
+# the card is UNMODELED now, see test_bug109_may_is_asked.py.)

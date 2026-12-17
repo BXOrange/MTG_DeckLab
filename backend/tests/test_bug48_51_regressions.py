@@ -45,6 +45,8 @@ def test_rhystic_study_payment_outcome_is_announced(answer, can_pay, action):
     eng.resolve_until_stable()
     if answer:
         eng.resolve_pending_choice(answer)
+    if answer != 'pay':
+        eng.resolve_pending_choice('yes')  # BUG-109: "you may draw" is then the controller's own answer
     feed = TableFeed()
     feed.announce_events(eng.state, eng.state.event_log[start:], 1)
     entries = [m for m in feed.view() if m['action'] in ('pay_cost', 'decline_cost')]

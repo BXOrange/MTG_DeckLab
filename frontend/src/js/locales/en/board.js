@@ -439,6 +439,7 @@ export default {
   'bd.combatDamage.title': "Divide combat damage",
   'bd.combatDamage.auto': "Default division",
   'bd.combatDamage.defender': "attacked player or permanent",
+  'bd.combatDamage.unblocked': "as though it weren't blocked: all {n} damage or none",
   'bd.combatDamage.lethal': "lethal: {n}",
   'bd.combatDamage.lethalShared': "lethal: {n} (at least {min} from this creature, others may assign the rest)",
   'bd.combatDamage.controller': "controller of the attacked planeswalker, only after its loyalty",

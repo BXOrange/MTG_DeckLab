@@ -18,9 +18,8 @@ def _ral_monsoon_mage() -> list[AbilitySpec]:
     halves. "During your turn" reuses `phase_relation="you"` — built for
     RULE 500.7 "at the beginning of your `<step>`" triggers, but its
     predicate only checks whose turn it currently is, so it gates a
-    SPELL_CAST trigger exactly as well. **Documented simplification**:
-    "you may exile ~" is modeled as unconditional (always taken) — the
-    same accepted simplification `CoinFlipEffect` itself already documents.
+    SPELL_CAST trigger exactly as well. BUG-109: "you may exile ~" is an
+    `optional` node around the exile-and-return, so the controller is asked after a won flip.
     """
     return [
         # RULE 601.2f: reduce generic mana after choosing the casting cost.
@@ -34,7 +33,9 @@ def _ral_monsoon_mage() -> list[AbilitySpec]:
             "triggered",
             [EffectSpec("coin_flip", {
                 "lose_effects": [{"type": "damage", "params": {"selector": "controller", "amount": 1}}],
-                "win_effects": [{"type": "blink", "params": {"subject": "source", "transformed": True}}],
+                "win_effects": [{"type": "optional", "params": {
+                    "prompt": "Ral exilieren und verwandelt zurückbringen?",
+                    "effects": [{"type": "blink", "params": {"subject": "source", "transformed": True}}]}}],
             })],
             trigger={
                 "event": "SPELL_CAST",

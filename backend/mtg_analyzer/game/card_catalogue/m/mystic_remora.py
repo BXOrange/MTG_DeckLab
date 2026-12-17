@@ -22,7 +22,7 @@ def _mystic_remora() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             "triggered",
-            [EffectSpec("taxed_draw", {"cost": "{4}"})],
+            [EffectSpec("taxed_draw", {"cost": "{4}", "optional": True})],
             trigger={
                 "event": EventType.SPELL_CAST,
                 "condition": {"subject": "group", "controller": "not_you"},

@@ -776,6 +776,24 @@ gameplay and rewind regressions live in
 - **Scope:** Pithing Spyglass names a keyword or ability word rather than a card and remains outside this card-name grammar. BUG-36 subsequently moved ordinary as-enters choices into `GameState`, preserving their entry continuation through clone/undo; see **State-owned as-enters choices**. Protector, Read Ahead and enter-as-copy choices retain separate engine-owned continuations. A typed name the game has never seen is accepted unchecked, as in PAR-203.
 - **Tests:** `tests/test_mec134_named_card_statics.py`.
 
+### A printed "may" is asked (BUG-109, RULE 608.2d, 510.1c, 609.3, PARSER_VERSION 1204)
+
+- **What:** covered cards whose "may" the engine took for the player. Found by comparing every covered card's printed "may" with its specs,
+  then running the suspects on the engine. Now asked: Rhystic Study and Mystic Remora (`taxed_draw.optional`: the payer decides, then the
+  controller), Arcane Denial, Selvala (the entering creature's controller), Containment Construct, Currency Converter, Runic Armasaur,
+  Powerbalance, Counterbalance, Conspiracy Theorist, Ral, Monsoon Mage, Whirlpool Whelm, Ponder's shuffle, and "assign combat damage as though
+  it weren't blocked" (Thorn Elemental and ten more) in the combat-damage division dialog.
+- **Wrong readings fixed on the way:** Armored Skyhunter (look at six, rest to the bottom), Delver of Secrets (only your upkeep), Voltage Surge
+  (optional sacrifice), Misdirection (alternative cost), Renewed Faith and Dismantling Wave (their hand-authored entries were wrong; the
+  parser's reading has the cycle trigger).
+- **No longer claimed** (no correct reading yet): Pulmonic Sliver (optional replacement inside the graveyard move), Chain of Vapor, Chain
+  Lightning, Zimone's Hypothesis, Noble Heritage, Battletide Alchemist, Songbirds' Blessing.
+- **Vocabulary:** no new effect type, param key or target kind (`taxed_draw` frame takes the existing key `optional`). Model counts unchanged.
+  Pool diff against 1203: 0 gained, 7 lost (above), 17 changed.
+- **Guard:** `test_no_covered_card_takes_a_printed_may_silently` (full-cache) flags a covered card with a printed "may" that asks nothing; its
+  allowlist names each verified exception. Not measured: an optional prompt on a card that prints no "may".
+- **Tests:** `test_bug109_may_is_asked.py`.
+
 ### Automatic picks (BUG-108, RULE 608.2d, 601.2b, 101.4, 701.59, 701.61, PARSER_VERSION 1203)
 
 - **What:** where a comment documented an "auto-pick", the engine chose for the player. Each place was reproduced with a real card; the stale
@@ -3577,6 +3595,8 @@ Copies use the existing spell-copy primitive and do not count as casts.
 
 ### Chain of Vapor: controller-redirected pay-or-not (Triggered Abilities & Trigger Ordering)
 
+- **Withdrawn (BUG-109):** the entry dropped the "may copy" chain, so Chain of Vapor makes no claim of support again.
+
 - **What:** `PayCostThenEffect` gained a `payer="previous_target_controller"` mode reading `GameContext.previous_targets` — the bounced permanent's controller, not the cast…
 - **Files:** `game/effects/core.py`, `game/ability_catalogue.py`
 
@@ -3803,6 +3823,7 @@ The same predicate can gate sacrifice-dependent resolving sequences.
 ### Per-Player "May" Counters + Protection-From-a-Player — MEC-62
 
 - **What:** "X have '`<static ability>`'" where the quoted body is a compound trigger over a genuinely new interactive shape — Noble Heritage: `Commander creatures you own…
+- **Withdrawn (BUG-109):** Noble Heritage took every player's "may" for them and is unsupported again.
 - **Files:** `game/effects/core.py` (`EachPlayerMayCounterThenProtectionEffect`, `PlayerShieldEffect.protected_from_player_id`), `game/rules/damage_death_mixin.py` (`_player_protected_from_source_controller` + `deal_damage`'s check), `game/ability_catalogue/entries_016.py` (`_noble_heritage`), `tests/test_par32_noble_heritage.py`
 
 ### Per-Count Static Anthem Multiplier

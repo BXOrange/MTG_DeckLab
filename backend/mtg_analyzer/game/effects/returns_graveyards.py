@@ -378,9 +378,28 @@ class ReturnToHandEffect(GameEffect):
             else None
         )
 
+    def _library_top_if_you_choose(self, context: GameContext, targets: Optional[list[Any]]) -> None:
+        """BUG-109, RULE 614.1: "If you win, you **may** put that creature on top of its owner's library instead"
+        (Whirlpool Whelm). The clash winner's controller is asked; yes puts the target on top, declining returns it to
+        its owner's hand as the first clause says. The announced target survives the question as ``previous_targets``."""
+        from .composition import OptionalEffect
+
+        target = (targets[0] if targets else None) or self.target
+        if target is None:
+            return
+        context.previous_targets = [target]
+        OptionalEffect(
+            [{"type": "return_to_library", "params": {"position": "top"}}],  # the announced target (`targets`)
+            else_effects=[{"type": "return_to_hand", "params": {"previous_subject": True}}],
+            prompt="Kreatur oben auf die Bibliothek legen statt auf die Hand?",
+            source=self.source,
+        ).apply(context, [target])
+
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        if self.to_library_top_if_clash_won and getattr(context, "clash_won", None):
-            bounce = lambda obj: context.return_to_library(obj, "top")  # noqa: E731
+        if (self.to_library_top_if_clash_won and getattr(context, "clash_won", None)
+                and self.target_spec is not None and self.target_spec.effective_count == 1):
+            self._library_top_if_you_choose(context, targets)
+            return
         else:
             bounce = (
                 context.bounce_spell_or_permanent if self.spell_or_permanent

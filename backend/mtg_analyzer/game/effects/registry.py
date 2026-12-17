@@ -1184,6 +1184,7 @@ EffectRegistry.register(
         cost=p.get("cost", ""),
         amount=p.get("amount"),
         count=int(p.get("count", 1) or 1),
+        optional=bool(p.get("optional", False)),
     ),
 )
 EffectRegistry.register(

@@ -23,9 +23,8 @@ def _currency_converter() -> list[AbilitySpec]:
     it's a land card, create a Treasure token. If it's a nonland card,
     create a 2/2 black Rogue creature token.
 
-    Documented simplification: the discard-exile "you may" is modeled as
-    makes) — banking a just-discarded card for the {T} payoff is what this
-    card wants every time."""
+    BUG-109: the discard-exile "you may" is the trigger's own ``optional``, asked
+    when the trigger resolves."""
     return [
         AbilitySpec(
             "triggered",
@@ -33,6 +32,7 @@ def _currency_converter() -> list[AbilitySpec]:
                 "play_permission": False, "track_exiled_with": True,
             })],
             trigger={"event": EventType.DISCARD_CARD, "condition": {"subject": "you"}},
+            optional=True,
         ),
         AbilitySpec(
             "activated",

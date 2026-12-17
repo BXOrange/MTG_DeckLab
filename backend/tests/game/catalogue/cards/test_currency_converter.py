@@ -67,6 +67,8 @@ def test_discard_banks_card_and_tap_cashes_out_nonland_to_rogue():
                  controller="p1", zone=Zone.HAND)
     eng.rules.discard(p1, 1)  # sole hand card
     eng.resolve_until_stable()
+    eng.resolve_pending_choice("do")  # BUG-109: "you may exile that card" is the controller's answer
+    eng.resolve_until_stable()
 
     # banked, not in graveyard, not playable
     assert spell.zone == Zone.EXILE
@@ -98,6 +100,8 @@ def test_cash_out_land_makes_a_treasure():
                                 type_line="Basic Land — Forest", is_land=True),
                 controller="p1", zone=Zone.HAND)
     eng.rules.discard(p1, 1)  # sole hand card
+    eng.resolve_until_stable()
+    eng.resolve_pending_choice("do")  # BUG-109: "you may exile that card" is the controller's answer
     eng.resolve_until_stable()
     assert land.instance_id in cc.exiled_with_ids
 

@@ -500,6 +500,8 @@ def test_runic_armasaur_draws_off_an_opponents_land_ability_not_a_mana_one():
         instance_id=land.instance_id, object_types=sorted(land.type_words),
     ))
     engine.resolve_until_stable()
+    engine.resolve_pending_choice("do")  # BUG-109: "you may draw a card" is the controller's answer
+    engine.resolve_until_stable()
 
     assert len(p1.hand) == before_hand + 1
 

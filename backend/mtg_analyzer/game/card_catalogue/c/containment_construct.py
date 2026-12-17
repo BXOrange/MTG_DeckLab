@@ -21,6 +21,7 @@ def _containment_construct() -> list[AbilitySpec]:
             "triggered",
             [EffectSpec("exile_triggering_discard_may_play_this_turn", {})],
             trigger={"event": EventType.DISCARD_CARD, "condition": {"subject": "you"}},
+            optional=True,
         ),
     ]
 

@@ -2716,7 +2716,9 @@ class TaxedDrawEffect(GameEffect):
     "not_you"``). Reuses `_request_pay_cost_then`'s pay-or-lose-it machinery
     exactly like `SacrificeUnlessPayEffect` does: paying does nothing,
     declining (or being unable to pay) draws a card for this ability's own
-    controller (`DrawCardEffect`'s untargeted default).
+    controller (`DrawCardEffect`'s untargeted default) -- or, with ``optional``
+    (the printed "you **may** draw"), *offers* that draw to the controller through
+    an `optional` node, after the payer has decided (Rhystic Study ruling 2023-09-01).
 
     ``amount`` is a generic-mana cost of that many, for a tax that is *measured* rather than
     printed (Esper Sentinel: "unless that player pays {X}, where X is this creature's power" —
@@ -2729,11 +2731,21 @@ class TaxedDrawEffect(GameEffect):
         amount: Optional[int] = None,
         count: int = 1,
         source: Optional["GameObject"] = None,
+        optional: bool = False,
     ) -> None:
         super().__init__(source)
         self.cost_text = str(cost or "")
         self.amount = amount
         self.count = count
+        #: "you **may** draw a card unless that player pays" (Rhystic Study, Mystic Remora) versus Esper Sentinel's
+        #: mandatory "draw a card unless that player pays": only the former asks the controller (BUG-109).
+        self.optional = bool(optional)
+
+    def _draw_spec(self) -> dict[str, Any]:
+        draw = {"type": "draw", "params": {"count": self.count}}
+        if not self.optional:
+            return draw
+        return {"type": "optional", "params": {"prompt": "Karte(n) ziehen?", "effects": [draw]}}
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         from ..costs import parse_activation_cost  # function-scoped: costs↔effects cycle
@@ -2756,7 +2768,9 @@ class TaxedDrawEffect(GameEffect):
             return
         context.engine._request_pay_cost_then(
             payer, cost, [], source,
-            else_effect_specs=[{"type": "draw", "params": {"count": self.count}}],
+            # "you MAY draw a card unless that player pays": the controller still decides, and only after the payer has
+            # (Rhystic Study ruling 2023-09-01), so the decline branch asks the ability's controller.
+            else_effect_specs=[self._draw_spec()],
         )
 
 

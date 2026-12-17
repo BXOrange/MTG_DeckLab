@@ -19,17 +19,16 @@ def _misdirection() -> list[AbilitySpec]:
     spell's mana cost.
     Change the target of target spell with a single target.
 
-    **Documented simplification**: the free-cast alternative cost (RULE
-    118.9, same drop precedent as the Force of Will cycle) is dropped.
-    Fully castable at its printed {3}{U}{U}; the retarget itself is the
-    new `change_target` primitive above, mandatory (no "may") per the
-    printed text.
+    BUG-109: the alternative cost (RULE 118.9) is the Force of Will shape, `alt_cost` carried by its own effect-less
+    spec (`exile_hand_card_color` "U", no life payment); it used to be dropped. The retarget itself is the
+    `change_target` primitive above, mandatory (no "may") per the printed text.
     """
     return [
         AbilitySpec(
             "spell_effect",
             [EffectSpec("change_target", {"single_target": True})],
-        )
+        ),
+        AbilitySpec("spell_effect", [], alt_cost={"exile_hand_card_color": "U"}),
     ]
 
 

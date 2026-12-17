@@ -19,9 +19,7 @@ from . import ceaseless_conflict  # noqa: F401
 from . import celestial_reunion  # noqa: F401
 from . import cemetery_desecrator  # noqa: F401
 from . import cemetery_gatekeeper  # noqa: F401
-from . import chain_lightning  # noqa: F401
 from . import chain_of_smog  # noqa: F401
-from . import chain_of_vapor  # noqa: F401
 from . import chain_reaction  # noqa: F401
 from . import chainer_dementia_master  # noqa: F401
 from . import chainer_nightmare_adept  # noqa: F401

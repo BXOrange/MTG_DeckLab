@@ -1283,12 +1283,8 @@ class CoinFlipEffect(GameEffect):
     the flip, `<effect>`." (Ral, Monsoon Mage-shaped) — branches into
     ``win_effects``/``lose_effects`` (serialized ``{"type","params"}``
     dicts, the same shape `CreateDelayedTriggerEffect.effects` takes), off
-    `RulesEngine.coin_flip`'s existing reproducible RNG. **Documented
-    simplification**: a "you may" on the winning branch is modeled as
-    unconditional (always taken) — the same accepted simplification every
-    other undecided "may" in this codebase uses (Arcane Denial's "may draw
-    up to two") when declining a beneficial option is a real but
-    vanishingly rare choice.
+    `RulesEngine.coin_flip`'s existing reproducible RNG. A "you may" on the winning branch is an
+    `optional` node inside ``win_effects`` (BUG-109: Ral, Monsoon Mage), asked once the flip is won.
 
     PAR-151 adds the *recording* form, used when no inline branch is given: the
     flips' outcome lands on `GameContext.coin_outcome` for the sibling

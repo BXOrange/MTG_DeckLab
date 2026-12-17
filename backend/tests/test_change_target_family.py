@@ -261,7 +261,8 @@ def test_misdirection_and_deflecting_swat_are_registered():
 
 def test_misdirection_spec_is_mandatory_single_target_change():
     specs = card_registry.specs_for(instant("Misdirection"))
-    assert len(specs) == 1
+    # BUG-109: a second, effect-less spec carries the "exile a blue card" alternative cost (RULE 118.9).
+    assert len(specs) == 2 and specs[1].alt_cost == {"exile_hand_card_color": "U"} and not specs[1].effects
     effect_spec = specs[0].effects[0]
     assert effect_spec.type == "change_target"
     assert effect_spec.params.get("single_target") is True

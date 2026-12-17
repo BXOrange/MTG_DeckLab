@@ -598,6 +598,7 @@ class CombatMixin:
         # (source, power, role, targets): role "blocked" (an attacker with blockers), "blocker" (a blocker's
         # attackers) or "unblocked" (its defender, or nothing for a bare swing).
         plans: list[tuple[GameObject, int, str, list[Any]]] = []
+        unblocked_optional: set[int] = set()  # attackers that may assign "as though it weren't blocked" (BUG-109)
         # RULE 510.1: prohibited sources assign nothing, even if damage cannot be prevented.
         for attacker in self.attackers:
             if (getattr(attacker, "temp_assign_no_combat_damage", False)
@@ -610,16 +611,23 @@ class CombatMixin:
             )
             if power <= 0:
                 continue
-            if (attacker.is_blocked or attacker.blocked_by) and not combat.combat_restrictions(attacker, "damage_as_unblocked"):
+            living = [
+                b
+                for b in (self.state.find_object(i) for i in attacker.blocked_by)
+                if b is not None and b in self.state.battlefield
+            ]
+            # BUG-109: "You may have this creature assign its combat damage as though it weren't blocked." Where players
+            # are asked (``ask``) and a blocker is left to divide among, it is the attacking player's choice (RULE 510.1c,
+            # decided in ``division.attacker_decision``); otherwise the engine takes it, as it always has.
+            as_unblocked = bool(combat.combat_restrictions(attacker, "damage_as_unblocked"))
+            optional_unblocked = as_unblocked and ask and bool(living)
+            if (attacker.is_blocked or attacker.blocked_by) and (not as_unblocked or optional_unblocked):
                 # Blocked (RULE 509.1h: it stays blocked even if every blocker
                 # has left) — damage goes to whatever blockers remain, with
                 # trample overflow to the defender.
-                living = [
-                    b
-                    for b in (self.state.find_object(i) for i in attacker.blocked_by)
-                    if b is not None and b in self.state.battlefield
-                ]
                 plans.append((attacker, power, "blocked", living))
+                if optional_unblocked:
+                    unblocked_optional.add(attacker.instance_id)
             else:
                 defender = self._resolve_combat_defender(attacker.combat_defender)
                 plans.append((attacker, power, "unblocked", [] if defender is None else [defender]))  # None: bare swing
@@ -686,10 +694,17 @@ class CombatMixin:
                 certain = {b.instance_id: others_to(b, source, True) for b in reach}
                 if walker is not None:
                     certain[walker.instance_id] = others_to(walker, source, True)
-                auto = self._assign_blocked_attacker(source, power, reach, certain)
+                optional_unblocked = source.instance_id in unblocked_optional
+                if optional_unblocked:
+                    # The default (what a bot or any automation answers) is the effect applied: all of it to what it attacks.
+                    defender = self._resolve_combat_defender(source.combat_defender)
+                    auto = [(defender, power, source)] if defender is not None else []
+                else:
+                    auto = self._assign_blocked_attacker(source, power, reach, certain)
                 decision = division.attacker_decision(
                     self, source, power, reach, auto,
-                    {t.instance_id: others_to(t, source, False) for t in reach + ([walker] if walker else [])}) if ask else None
+                    {t.instance_id: others_to(t, source, False) for t in reach + ([walker] if walker else [])},
+                    as_unblocked=optional_unblocked) if ask else None
                 if decision is not None:
                     decisions.append(decision)
                     rows_by_plan[index] = []

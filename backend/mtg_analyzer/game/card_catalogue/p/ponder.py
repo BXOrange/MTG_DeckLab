@@ -8,19 +8,14 @@ def _ponder() -> list[AbilitySpec]:
     """Look at the top three cards of your library, then put them back in
     any order. You may shuffle. Draw a card.
 
-    — Ponder. Reuses the existing non-interactive `scry` resolution exactly
-    as `RulesEngine.scry` already documents it (a goldfish/solo session has
-    no chooser, so it deterministically keeps every looked-at card on top
-    in its existing order) — "put them back in any order" and "you may
-    shuffle" both have "leave everything exactly as it is" among their
-    legal outcomes, so ``scry(3)`` already resolves Ponder correctly at
-    this engine's fidelity; a literal "always shuffle" would be a
-    *different*, wrong resolution (shuffling is optional, not automatic).
+    — Ponder. `look_reorder_top` (the look-and-reorder of Sensei's Divining Top) with ``may_shuffle``: the controller
+    puts the three cards back in the order they choose and is then asked whether to shuffle (BUG-109; this used to be
+    `scry`, which offered a bottom option the card does not have and no shuffle). The draw waits for both.
     """
     return [
         AbilitySpec(
             "spell_effect",
-            [EffectSpec("scry", {"count": 3}), EffectSpec("draw", {"count": 1})],
+            [EffectSpec("look_reorder_top", {"count": 3, "may_shuffle": True}), EffectSpec("draw", {"count": 1})],
         )
     ]
 

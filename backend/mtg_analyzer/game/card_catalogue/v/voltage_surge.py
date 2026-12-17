@@ -11,20 +11,21 @@ def _voltage_surge() -> list[AbilitySpec]:
     this spell's additional cost was paid, Voltage Surge deals 4 damage
     instead.
 
-    — Imodane deck batch. **Documented simplification**: the optional
-    "you may sacrifice an artifact" additional cost isn't modeled —
-    `AbilitySpec.additional_cost`'s closed vocabulary has no *optional*
-    sacrifice shape (RULE 702.157's own Bargain keyword is the one
-    optional-sacrifice-as-you-cast mechanic this engine has, and this
-    card doesn't print it), so building a parallel one-off "may" cost path
-    is disproportionate to this one card. Modeled as the unconditional
-    base "deals 2 damage" — never the upgraded 4, and never actually
-    asking for an artifact.
+    — Imodane deck batch; BUG-109. RULE 601.2b's optional additional cost is offered as its own cast variant
+    (`additional_cost` + `additional_cost_optional`, the Burning Curiosity / Plumb the Forbidden shape) and
+    `additional_cost_paid` picks the damage ("instead", RULE 614.1). It used to be dropped, so the spell only ever
+    dealt 2.
     """
     return [
         AbilitySpec(
             "spell_effect",
-            [EffectSpec("damage", {"amount": 2, "target_kind": "creature_or_planeswalker"})],
+            [EffectSpec("bind", {
+                "name": "n",
+                "amount": {"kind": "if", "condition": {"additional_cost_paid": True}, "then": 4, "otherwise": 2},
+                "effects": [{"type": "damage", "params": {"amount": "$n", "target_kind": "creature_or_planeswalker"}}],
+            })],
+            additional_cost={"sacrifice": "artifact"},
+            additional_cost_optional=True,
         ),
     ]
 

@@ -16,19 +16,8 @@ def _hyp_card():
                              "quality to its owner's hand. (Zero is even.)"))
 
 
-def test_registered_and_binds():
-    assert is_registered("Zimone's Hypothesis")
-    spec = _REGISTRY["zimone's hypothesis"]()[0]
-    spec.validate()
-    assert spec.modes["choose"] == 1
-    assert [o[0].params["parity"] for o in spec.modes["options"]] == ["odd", "even"]
-    src = GameObject(_hyp_card(), owner_id="p1", zone=Zone.STACK)
-    src.controller_id = "p1"
-    bind_ability(spec, src)
-
-
-def test_specs_for_real_card():
-    assert specs_for(_hyp_card())
+# (BUG-109: the catalogue entry was removed -- its optional +1/+1 counter was dropped; the card is UNMODELED now, see
+# test_bug109_may_is_asked.py. The parity effect below stays registered and tested.)
 
 
 def test_even_returns_zero_and_even_power_creatures():

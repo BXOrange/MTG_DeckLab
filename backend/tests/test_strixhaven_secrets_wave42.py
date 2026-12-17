@@ -49,6 +49,8 @@ def test_containment_construct_exiles_discard_and_grants_play_window():
     p1.hand.append(bolt)
     eng.rules.discard(p1, 1)
     eng.resolve_until_stable()
+    eng.resolve_pending_choice("do")  # BUG-109: "you may exile that card from your graveyard" is the controller's answer
+    eng.resolve_until_stable()
 
     assert bolt.zone == Zone.EXILE
     assert bolt.instance_id in eng.state.temp_play_permissions

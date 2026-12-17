@@ -179,7 +179,8 @@ export function createChoiceRenderer(ctx) {
       // this creature owes (`minimum`) can be below the blocker's lethal damage; the server checks the total.
       // RULE 702.19c: trample over planeswalkers owes the attacked planeswalker its loyalty (`loyalty`) before any goes to
       // that planeswalker's controller (`controller`); the controller's row is the only one that is not a floor.
-      const hint = r.controller ? t('bd.combatDamage.controller')
+      const hint = r.key === pending.unblocked_key ? t('bd.combatDamage.unblocked', { n: pending.power })
+        : r.controller ? t('bd.combatDamage.controller')
         : r.loyalty ? (r.minimum < r.lethal ? t('bd.combatDamage.loyaltyShared', { n: r.lethal, min: r.minimum })
           : t('bd.combatDamage.loyalty', { n: r.lethal }))
         : r.defender ? t('bd.combatDamage.defender')

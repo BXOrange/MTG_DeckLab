@@ -755,24 +755,8 @@ def test_hedron_field_purists_catalogue_entry_switches_band_by_level():
     assert p1.life == 20 - 3 - 2 - 1  # LEVEL 5+: prevent 2 of 3
 
 
-def test_battletide_alchemist_catalogue_entry_scales_by_cleric_count():
-    # The real printed text is "a source would deal damage to **a player**"
-    # — unscoped by who's being hit, only "the number of Clerics **you**
-    # control" (Battletide's own controller) scopes the amount.
-    state, p1, p2 = _state()
-    alchemist = _bf(state, Card(id="Battletide Alchemist", name="Battletide Alchemist",
-                                 type_line="Creature — Kithkin Cleric", is_creature=True,
-                                 power=3, toughness=4))
-    _bf(state, _creature("Other Cleric", type_line="Creature — Human Cleric"))
-    attacker = _bf(state, _creature("Attacker"), controller="p2")
-    engine = RulesEngine(state)
-
-    # 2 Clerics Battletide's own controller (p1) controls => prevent 2,
-    # regardless of which player is actually being damaged.
-    engine.deal_damage(p1, 5, source=attacker)
-    assert p1.life == 20 - 3  # 5 - 2 prevented
-    engine.deal_damage(p2, 5, source=attacker)
-    assert p2.life == 20 - 3  # 5 - 2 prevented — still scoped by p1's Clerics
+# (BUG-109: Battletide Alchemist's catalogue entry was removed -- its "you may prevent X" was applied unasked; the card is
+# UNMODELED now, see test_bug109_may_is_asked.py.)
 
 
 # ---------------------------------------------------------------------------

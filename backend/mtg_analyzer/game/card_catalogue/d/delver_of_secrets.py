@@ -6,7 +6,7 @@ from ...card_registry.core import register
 
 
 def _delver_of_secrets() -> list[AbilitySpec]:
-    """At the beginning of each upkeep, look at the top card of your
+    """At the beginning of your upkeep, look at the top card of your
     library. You may reveal that card. If an instant or sorcery card is
     revealed this way, transform Delver of Secrets.
 
@@ -21,11 +21,9 @@ def _delver_of_secrets() -> list[AbilitySpec]:
     change any actual decision here (the check is unconditional on what's
     really on top, and there's no consequence to *not* revealing it since
     nothing else looks at it), so both are simplifications with no
-    observable difference to a solo player. Fires on every player's
-    upkeep, not just its controller's, and reads *its own controller's*
-    library regardless of whose upkeep triggered it, exactly like Tangle
-    Wire's "each player's upkeep" trigger reads "that player" for its own
-    effect.
+    observable difference to a solo player. It fires on its own controller's
+    upkeep only (``phase_relation: "you"``; BUG-109 round 2 -- it used to fire on every
+    player's upkeep, which flipped it on an opponent's turn).
     """
     return [
         AbilitySpec(
@@ -33,7 +31,7 @@ def _delver_of_secrets() -> list[AbilitySpec]:
             [EffectSpec("reveal_top_then_transform", {
                 "criteria": {"type": ["instant", "sorcery"]},
             })],
-            trigger={"event": EventType.STEP_BEGIN, "filter": {"step": "upkeep"}},
+            trigger={"event": EventType.STEP_BEGIN, "filter": {"step": "upkeep"}, "phase_relation": "you"},
         ),
     ]
 

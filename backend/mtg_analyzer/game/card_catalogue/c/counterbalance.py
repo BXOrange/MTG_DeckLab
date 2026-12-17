@@ -15,8 +15,8 @@ def _counterbalance() -> list[AbilitySpec]:
     ``mana_value`` — the new `trigger_event` `effect_amounts` kind) and,
     when it matches, `counter` the triggering spell
     (``target_from_trigger_event="instance_id"``) so RULE 118 "can't be
-    countered" is still honoured. "You may reveal" is a documented
-    simplification to unconditional, as in the retired fused effect.
+    countered" is still honoured. BUG-109: "you may reveal" is the
+    trigger's own ``optional``, asked when it resolves.
     """
     return [
         AbilitySpec(
@@ -37,6 +37,7 @@ def _counterbalance() -> list[AbilitySpec]:
                 "event": "SPELL_CAST",
                 "condition": {"subject": "group", "controller": "not_you"},
             },
+            optional=True,
         ),
     ]
 

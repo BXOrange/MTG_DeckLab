@@ -178,8 +178,14 @@ def test_dismantling_wave_cycling_destroys_all_artifacts_and_enchantments():
     )
     eng.state.add_to_battlefield(creature)
 
+    # BUG-109: no longer hand-authored (its entry made cycling itself destroy the board instead of draw); the parser
+    # reads the printed text: cycling draws, and "When you cycle this card, destroy all artifacts and enchantments"
+    # is the cycle trigger.
     card = Card(id="Dismantling Wave", name="Dismantling Wave", type_line="Sorcery",
-                mana_cost_string="{2}{W}", converted_mana_cost=3, is_sorcery=True)
+                mana_cost_string="{2}{W}", converted_mana_cost=3, is_sorcery=True, keywords=["Cycling"],
+                oracle_text="For each opponent, destroy up to one target artifact or enchantment that player controls.\n"
+                            "Cycling {6}{W}{W} ({6}{W}{W}, Discard this card: Draw a card.)\n"
+                            "When you cycle this card, destroy all artifacts and enchantments.")
     obj = GameObject(card, owner_id="p1", zone=Zone.HAND)
     bind_from_catalogue(obj)
     p1.add_to_zone(obj, Zone.HAND)
@@ -204,7 +210,11 @@ def test_renewed_faith_cycling_gains_life():
     p1 = eng.state.active_player
     p1.mana_pool.add_many({"W": 1, "C": 2})
     card = Card(id="Renewed Faith", name="Renewed Faith", type_line="Instant",
-                mana_cost_string="{1}{W}", converted_mana_cost=2, is_instant=True)
+                mana_cost_string="{1}{W}", converted_mana_cost=2, is_instant=True, keywords=["Cycling"],
+                # BUG-109: the card is no longer hand-authored (its entry had the wrong life and cycling cost and
+                # no cycle trigger); the parser reads the printed text, so the card carries it.
+                oracle_text="You gain 6 life.\nCycling {1}{W} ({1}{W}, Discard this card: Draw a card.)\n"
+                            "When you cycle this card, you may gain 2 life.")
     obj = GameObject(card, owner_id="p1", zone=Zone.HAND)
     bind_from_catalogue(obj)
     p1.add_to_zone(obj, Zone.HAND)
@@ -213,6 +223,12 @@ def test_renewed_faith_cycling_gains_life():
     hand_before = len(p1.hand)
     eng.activate_ability(p1, obj, obj.activated_abilities.index(cycling))
     eng.resolve_until_stable()
+    # "When you cycle this card, you MAY gain 2 life" (BUG-109): the controller is asked, the cycling draw follows.
+    assert eng.state.pending_choice["kind"] == "composite_optional" and eng.state.pending_choice["player_id"] == "p1"
+    life_before = p1.life
+    eng.resolve_pending_choice("yes")
+    eng.resolve_until_stable()
+    assert p1.life == life_before + 2
 
     assert obj in p1.graveyard
     # Cycling's own effect is "draw a card" — the life gain is the spell's
@@ -307,8 +323,14 @@ def test_hand_authored_cycling_is_not_duplicated_by_the_generic_binder():
     # `parse_keywords`' own "cycling" spec for every card, registered or not.
     from mtg_analyzer.game.binding.core import bind_from_catalogue
 
+    # BUG-109: no longer hand-authored (its entry made cycling itself destroy the board instead of draw); the parser
+    # reads the printed text: cycling draws, and "When you cycle this card, destroy all artifacts and enchantments"
+    # is the cycle trigger.
     card = Card(id="Dismantling Wave", name="Dismantling Wave", type_line="Sorcery",
-                mana_cost_string="{2}{W}", converted_mana_cost=3, is_sorcery=True)
+                mana_cost_string="{2}{W}", converted_mana_cost=3, is_sorcery=True, keywords=["Cycling"],
+                oracle_text="For each opponent, destroy up to one target artifact or enchantment that player controls.\n"
+                            "Cycling {6}{W}{W} ({6}{W}{W}, Discard this card: Draw a card.)\n"
+                            "When you cycle this card, destroy all artifacts and enchantments.")
     obj = GameObject(card, owner_id="p1", zone=Zone.HAND)
     bind_from_catalogue(obj)
 

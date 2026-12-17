@@ -162,12 +162,21 @@ def _excess_recipient(target: Any, tier: int, floor_applies: bool, possible: dic
 
 def attacker_decision(engine: Any, attacker: "GameObject", power: int, blockers: list["GameObject"],
                       auto: list[tuple[Any, int, Any]],
-                      possible: Optional[dict[int, SharedDamage]] = None) -> Optional[dict[str, Any]]:
+                      possible: Optional[dict[int, SharedDamage]] = None,
+                      as_unblocked: bool = False) -> Optional[dict[str, Any]]:
     """The RULE 510.1c division of an attacker's ``power`` among its blockers and, if it tramples, what it attacks (RULE
     702.19b) and a planeswalker's controller (RULE 702.19c), or None when only one division is legal. ``possible`` maps a
     recipient's instance id to the most the other creatures could assign it this step (RULE 702.19b counts that toward a
-    blocker's lethal damage, RULE 702.19c toward a planeswalker's loyalty)."""
+    blocker's lethal damage, RULE 702.19c toward a planeswalker's loyalty).
+
+    ``as_unblocked`` (BUG-109): "You may have this creature assign its combat damage as though it weren't blocked."
+    The attacking player may assign all of it to what the creature attacks instead of dividing it among its blockers
+    (RULE 510.1c; the effect is optional, RULE 609.3 / 101.3), so the defender is a recipient that takes the whole of
+    ``power`` or nothing, with no lethal floor on the blockers."""
     excess = excess_recipients(engine, attacker)
+    unblocked_target = engine._resolve_combat_defender(attacker.combat_defender) if as_unblocked else None
+    if as_unblocked and (unblocked_target is None or not blockers):
+        return None  # nothing to choose between: no blocker left to divide among, or nothing to hit
     if not blockers and len(excess) < 2:
         return None  # nothing to divide: a lone recipient takes all of it
     banded = len(blockers) > 1 and (
@@ -181,7 +190,12 @@ def attacker_decision(engine: Any, attacker: "GameObject", power: int, blockers:
     # RULE 702.22j: the defending player's division among banding blockers is among "creatures blocking it" only.
     if not banded:
         recipients += [_excess_recipient(target, tier, len(excess) > 1, possible) for target, tier in excess]
-    if len(blockers) < 2:
+    unblocked_key = None
+    if unblocked_target is not None:
+        if all(r["ref"] != _ref(unblocked_target) for r in recipients):
+            recipients.append(_recipient(unblocked_target, 0, tier=TIER_ATTACKED))
+        unblocked_key = _key(_ref(unblocked_target))
+    elif len(blockers) < 2:
         # The recipient that has to be satisfied before the rest may receive anything (the lone blocker, else the planeswalker).
         gate = recipients[0]["minimum"] if recipients else power
         if len(recipients) < 2 or power <= gate:
@@ -191,7 +205,13 @@ def attacker_decision(engine: Any, attacker: "GameObject", power: int, blockers:
         # RULE 702.22j: the defending player (not the active player) divides it.
         defending = engine._defending_player(attacker.combat_defender)
         chooser = defending.id if defending is not None else blockers[0].controller_id
-    return _decision(attacker, "attacker", power, chooser, recipients, auto)
+    decision = _decision(attacker, "attacker", power, chooser, recipients, auto)
+    if unblocked_key is not None:
+        decision["unblocked_key"] = unblocked_key
+        # Without trample the defender is no ordinary recipient: it takes all of the damage or none of it.
+        decision["unblocked_only"] = not any(r["defender"] and r["key"] != unblocked_key for r in recipients) \
+            and not combat.tramples(attacker)
+    return decision
 
 
 def blocker_decision(engine: Any, blocker: "GameObject", power: int, attackers: list["GameObject"],
@@ -242,6 +262,12 @@ def validate_shares(decision: dict[str, Any], shares: dict[str, int]) -> None:
     any goes to the defender. Only the part of that floor which holds whatever the other creatures assign is
     enforced here (``minimum``); ``shortfalls`` checks the whole assignment. Raises ValueError; nothing has been dealt."""
     by_key = {r["key"]: r for r in decision["recipients"]}
+    unblocked_key = decision.get("unblocked_key")
+    if unblocked_key is not None and shares.get(unblocked_key, 0) == decision["power"] and len(
+            [k for k, v in shares.items() if v > 0]) == 1:
+        return  # "as though it weren't blocked": all of it to what it attacks, no lethal floor (BUG-109)
+    if decision.get("unblocked_only") and shares.get(unblocked_key, 0) > 0:
+        raise ValueError("assigning as though unblocked sends all of the damage to what it attacks, or none of it")
     for key, amount in shares.items():
         if key not in by_key:
             raise ValueError(f"{key} is not a legal recipient of {decision['source_name']}'s combat damage")
@@ -275,6 +301,9 @@ def shortfalls(state: Any, division: dict[str, Any]) -> dict[str, list[str]]:
         for row in rows:
             if row["source"] == decision["source"]:
                 mine[_key(row["target"])] = mine.get(_key(row["target"]), 0) + row["amount"]
+        unblocked_key = decision.get("unblocked_key")
+        if unblocked_key is not None and mine.get(unblocked_key, 0) == decision["power"]:
+            continue  # everything went to what it attacks "as though it weren't blocked": no blocker floor (BUG-109)
         for recipient in decision["recipients"]:
             if _tier(recipient) == TIER_BLOCKER or mine.get(recipient["key"], 0) <= 0:
                 continue
@@ -322,6 +351,8 @@ def _ask(rules: Any, decision: dict[str, Any], error: Optional[str] = None) -> N
         "prompt": f"{source_name}: {power} Kampfschaden verteilen",
         "source_id": decision["source"]["id"], "creature_name": source_name, "role": decision["role"],
         "power": power, "default": decision["default"],
+        # BUG-109: the recipient that may take all of the damage "as though it weren't blocked" (None otherwise).
+        "unblocked_key": decision.get("unblocked_key"),
         "recipients": [{"key": r["key"], "name": r["name"], "lethal": r["lethal"], "defender": r["defender"],
                         "controller": r.get("controller", False), "loyalty": r.get("loyalty", False),
                         "minimum": r.get("minimum", r["lethal"])}

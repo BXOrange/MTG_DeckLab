@@ -257,6 +257,7 @@ def test_selvala_draws_when_entering_creature_has_strictly_greatest_power():
         instance_id=big.instance_id, object_types=sorted(big.type_words),
     ))
     engine.resolve_until_stable()
+    engine.resolve_pending_choice("yes")  # BUG-109: "its controller MAY draw" is that controller's answer
 
     assert len(p1.hand) == before + 1
 
