@@ -106,6 +106,72 @@ class SourceChoicesMixin:
             source.chosen_player_id = chosen
         self._apply_effect_specs(list(choice.get("then_specs") or []), source)
 
+    #: RULE 608.2d: what a resolving effect does once its controller has named the opponent ("an opponent gains
+    #: control of ~", "fateseal N", "clash with an opponent"). The answer is the choice's own payload key.
+    EFFECT_OPPONENT_GAIN_CONTROL = "gain_control"
+    EFFECT_OPPONENT_FATESEAL = "fateseal"
+    EFFECT_OPPONENT_CLASH = "clash"
+
+    def _request_effect_opponent(
+        self, player: Player, source: Optional[GameObject], then: str, payload: Optional[dict[str, Any]] = None,
+    ) -> bool:
+        """RULE 608.2d: "an opponent" without "target" is picked by the resolving ability's controller (``player``) as
+        the effect resolves -- not by seating order and not by the active player. One living opponent is taken without
+        asking, none does nothing (returns False); with several, a pending choice is opened and the rest of the
+        resolution waits behind it (`_apply_effects_partitioned` parks the tail whenever a choice opens). Returns
+        whether an opponent exists at all. ``payload`` holds scalars only, so the choice survives clone / undo / wire."""
+        payload = dict(payload or {})
+        opponents = [p for p in self.state.living_players_apnap() if p.id != player.id]
+        if not opponents:
+            return False
+        if len(opponents) == 1:
+            self._apply_effect_opponent(then, player, opponents[0], source, payload)
+            return True
+        self.open_choice({
+            "kind": "choose_effect_opponent",
+            "player_id": player.id,
+            "prompt": "Gegner wählen",
+            "options": [{"id": p.id, "label": p.name} for p in opponents],
+            "source_id": getattr(source, "instance_id", None),
+            "then": then,
+            "payload": payload,
+        })
+        return True
+
+    @continuations.choice("choose_effect_opponent", answer=continuations.ANSWER_STR, rule="608.2d")
+    def _resume_choose_effect_opponent(self, choice: dict[str, Any], answer: Optional[str]) -> None:
+        """Answer a `_request_effect_opponent` choice, then carry out the effect with that opponent."""
+        if answer not in {str(o["id"]) for o in choice["options"]}:
+            self.open_choice(choice)
+            raise ValueError("Choose a listed opponent")
+        player = self.state.player_by_id(choice["player_id"])
+        opponent = self.state.player_by_id(str(answer))
+        source = self._object_by_instance_id(choice.get("source_id"))
+        if player is None or opponent is None:
+            return
+        self._apply_effect_opponent(choice["then"], player, opponent, source, dict(choice.get("payload") or {}))
+
+    def _apply_effect_opponent(
+        self, then: str, player: Player, opponent: Player, source: Optional[GameObject], payload: dict[str, Any],
+    ) -> None:
+        """Run the effect a `_request_effect_opponent` pick was for (shared by the no-question and answered paths)."""
+        if then == self.EFFECT_OPPONENT_FATESEAL:
+            self.fateseal(player, int(payload.get("count", 0)), opponent=opponent, source=source)
+        elif then == self.EFFECT_OPPONENT_GAIN_CONTROL:
+            from ..effects.exile_control import GainControlBySourceEffect  # function-scoped: effects import the engine
+            GainControlBySourceEffect(source=source)._hand_to(
+                self.context, opponent.id, payload.get("incarnation"))
+        elif then == self.EFFECT_OPPONENT_CLASH:
+            won = self.clash(player, with_opponent=True, source=source, opponent=opponent)
+            # The clause after the clash reads these through the parked tail (`_apply_effects_partitioned` copies
+            # them into its frame), so an answered pick has to write them into that frame as well.
+            self.context.clash_won = won
+            self.context.clashed_opponent = opponent
+            frames = self.state.deferred_effects
+            if frames and frames[-1].get("kind") in (None, self.DEFERRED_TAIL):
+                frames[-1]["clash_won"] = won
+                frames[-1]["clashed_opponent"] = opponent
+
     def _request_give_control_recipient(
         self, player: Player, source: Optional[GameObject], permanent: GameObject,
         candidates: list[Player], effect: Any,

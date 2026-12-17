@@ -1378,20 +1378,41 @@ class ClashEffect(GameEffect):
     player" phrasing (an opponent reveals their top card too); a bare "clash"
     with no such phrasing has no cache card and is treated identically. The
     optional 701.30a bottoming and the win/lose branch effects both live
-    elsewhere (`RulesEngine.clash`'s docstring / the sibling `ConditionalEffect`s).
+    elsewhere (`RulesEngine.clash`'s docstring / the sibling `ConditionalEffect`s). With several living opponents the
+    controller chooses the one clashed with (RULE 701.30b) before anything is revealed.
     """
 
     def __init__(
-        self, with_opponent: bool = True, source: Optional["GameObject"] = None
+        self, with_opponent: bool = True, source: Optional["GameObject"] = None,
+        player: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
         self.with_opponent = bool(with_opponent)
+        #: "clash with defending player" (Marvo): a player operand naming the opponent -- no choice is asked.
+        self.player = dict(player) if isinstance(player, dict) else None
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         player = _controller_of(self.source, context)
-        context.clash_won = context.engine.clash(
-            player, with_opponent=self.with_opponent, source=self.source,
-        )
+        named = None
+        if self.player is not None and player is not None:
+            from .. import effect_operands  # function-scoped: keeps this module's import surface unchanged
+
+            named = effect_operands.player_for(self.player, context, self.source, targets)
+            if named is not None and (named.has_lost or named.id == player.id):
+                named = None
+        if self.player is not None:
+            # The named player is gone (left the game, or no longer attacked): nobody else clashes (RULE 701.30a).
+            won = context.engine.clash(player, with_opponent=named is not None, source=self.source, opponent=named)
+        else:
+            won = context.engine.clash(player, with_opponent=self.with_opponent, source=self.source)
+        if won is None:
+            # RULE 608.2d: the controller is choosing the opponent. The rest of the resolution waits behind that
+            # question, and the answer fills `clash_won` / `clashed_opponent` into the parked remainder
+            # (`RulesEngine._apply_effect_opponent`), so nothing stale is read meanwhile.
+            context.clash_won = None
+            context.clashed_opponent = None
+            return
+        context.clash_won = won
         # RULE 701.30b's "that player" referent — the opponent this clash
         # was with (`RulesEngine.clash` recorded its id).
         opp_id = getattr(context.engine, "_last_clash_opponent_id", None)

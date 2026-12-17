@@ -37,7 +37,9 @@ from mtg_analyzer.parser.oracle.spec import EffectSpec
 
 def test_clash_clause_parses_both_phrasings():
     assert match_clause("clash with an opponent") == [EffectSpec("clash", {})]
-    assert match_clause("clash with defending player") == [EffectSpec("clash", {})]
+    # BUG-107 / RULE 508.5: the defending player is named by the attack, never chosen.
+    assert match_clause("clash with defending player") == [
+        EffectSpec("clash", {"player": {"of": "defending_player"}})]
     assert match_clause("clash") is None
     assert match_clause("clash with your opponent") is None
 
@@ -121,7 +123,8 @@ def test_clash_win_when_own_card_has_higher_mana_value():
     won = eng.rules.clash(state.player_by_id("p1"))
 
     assert won is True
-    assert fired == [EventType.CLASHED, EventType.WON_CLASH]
+    # BUG-107 / RULE 701.30b: the chosen opponent clashes too, so each player gets their own CLASHED; only p1 won.
+    assert fired == [EventType.CLASHED, EventType.WON_CLASH, EventType.CLASHED]
 
 
 def test_clash_loss_when_opponent_card_ties_or_beats():
@@ -135,7 +138,8 @@ def test_clash_loss_when_opponent_card_ties_or_beats():
     won = eng.rules.clash(state.player_by_id("p1"))
 
     assert won is False
-    assert fired == [EventType.CLASHED]  # no WON_CLASH
+    # RULE 701.30b/d: both clash; a tie is won by nobody (strictly higher needed), so no WON_CLASH.
+    assert fired == [EventType.CLASHED, EventType.CLASHED]
 
 
 def test_clash_with_no_opponent_card_still_wins():

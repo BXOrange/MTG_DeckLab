@@ -1747,6 +1747,13 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
 - **Repeating processes:** Each round and its repeat test share a resumable effect frame. A pending Clash or draw decision blocks the next round; clone/undo preserves the current outcome and bounded iteration count.
 - **What:** The Lorwyn/Shadowmoor keyword action, and the biggest single item left in the PAR-29 "needs an engine primitive first" list by cache count.
 - **Files:** `models/events.py`, `game/rules/misc_mixin.py` (`clash`), `game/effects/core.py` (`ClashEffect` + `EffectRegistry`, `GameContext.clash_won`, `_apply_effects_partitioned` save/restore, `ConditionalEffect._condition_holds`'s `clash_won` key), `game/binding/core.py` (`_GROUP_CONTROLLER_EVENT_KEYS`), `parser/oracle/spec.py` (`_ALLOWED_CONDITION_KEYS` + bool check), `parser/oracle/segmenter.py` (`_IF_YOU_WIN_CLASH_RE` / `_OTHERWISE_CLASH_RE` + `_PLAYER_TRIGGER_CONDITIONS`), `parser/oracle/catalogue/handlers.py` (`_clash`), `parser/oracle/gate.py` (PARSER_VERSION 115).
+- **The controller chooses "an opponent" (BUG-107, RULE 608.2d, 701.30b, PARSER_VERSION 1202):** untargeted "an opponent" used to be the next or
+  first one in multiplayer. `RulesEngine._request_effect_opponent` asks the ability's controller as it resolves (one opponent: no
+  question), and the rest of the effect waits. Used by clash, fateseal and `GainControlBySourceEffect` (Wishclaw Talisman, Akroan Horse,
+  Fickle Efreet). The existing pickers let the chosen player decide something or overwrite `chosen_player_id`, so it is its own choice kind.
+- **Clash corrections:** "clash with defending player" (Marvo) names that player through the existing `player` operand. Both clashing
+  players get `CLASHED` / `WON_CLASH`, so an opponent's Sylvan Echoes or Entangling Trap triggers. No new effect type, param key or
+  target kind; model counts unchanged. Tests: `test_bug107_opponent_choice.py`, `test_par29_clash.py`.
 
 ### Firebending — printed-keyword behaviour (RULE ~702.189) (PAR-29)
 

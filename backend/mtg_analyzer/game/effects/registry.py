@@ -3744,7 +3744,7 @@ EffectRegistry.register(
     # win, …" / "otherwise, …" branches are separate condition-gated specs,
     # not params here.
     "clash",
-    lambda p: ClashEffect(with_opponent=p.get("with_opponent", True)),
+    lambda p: ClashEffect(with_opponent=p.get("with_opponent", True), player=p.get("player")),
 )
 EffectRegistry.register(
     # RULE 706 "roll a d20." / "roll two six-sided dice." — see `RollDieEffect`.

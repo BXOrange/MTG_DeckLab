@@ -3058,9 +3058,9 @@ class FateSealEffect(GameEffect):
     """Fateseal ``count`` (RULE 701.29a): the effect's controller looks at
     the top ``count`` cards of an opponent's library and puts any number on
     the bottom, the rest back on top in any order — scry aimed at someone
-    else's deck. The opponent is auto-picked (first living opponent) —
-    `RulesEngine.fateseal`'s documented simplification, same as `ClashEffect`
-    / `GainControlBySourceEffect`. No target."""
+    else's deck. No target: with several living opponents the controller
+    chooses whose library is looked at as the effect resolves (RULE 608.2d,
+    `RulesEngine._request_effect_opponent`)."""
 
     def __init__(self, count: int = 1, source: Optional["GameObject"] = None) -> None:
         super().__init__(source)

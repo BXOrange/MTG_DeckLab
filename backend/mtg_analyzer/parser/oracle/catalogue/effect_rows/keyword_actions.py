@@ -782,6 +782,9 @@ def _incubate_x(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 # handler is only the clash itself — a bare "clash with defending player."
 # (Marvo, Deep Operative) with no branch at all is the whole clause.
 def _clash(m: re.Match[str]) -> list[EffectSpec]:
+    if m.group("defending"):
+        # RULE 508.5 / 506.4: "defending player" is the player the source attacks -- named, never chosen (BUG-107).
+        return [EffectSpec("clash", {"player": {"of": "defending_player"}})]
     return [EffectSpec("clash", {})]
 
 
@@ -2211,7 +2214,7 @@ ROWS: list[EffectHandler] = [
     # "clash with an opponent" / "clash with defending player" (RULE 701.30).
     EffectHandler(
         "clash",
-        compile_clause(r"clash with (?:an opponent|defending player)"),
+        compile_clause(r"clash with (?:an opponent|(?P<defending>defending player))"),
         _clash,
     ),
     # "flip a coin" / "flip 3 coins" / "flip a coin until you lose a flip" (RULE 705).

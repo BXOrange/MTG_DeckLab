@@ -1388,7 +1388,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'player_relation',
     ),
     'choose_void_counter_card': (),
-    'clash': ('with_opponent',),
+    'clash': ('player', 'with_opponent'),
     'class_level': ('level',),
     'coin_flip': ('by_item', 'count', 'lose_effects', 'lose_trigger', 'until_lose', 'win_effects', 'win_trigger'),
     'coin_flip_destroy_or_pay_repeat': ('destroy_own', 'visits'),

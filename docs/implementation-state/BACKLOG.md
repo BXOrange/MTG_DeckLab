@@ -162,10 +162,6 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
-- **BUG-107 · Effects that pick "an opponent" for their controller (RULE 608.2d).** With several opponents the engine takes the next or
-  first one: `GainControlBySourceEffect` recipient `opponent` (Wishclaw Talisman, Akroan Horse, Fickle Efreet), `RulesEngine.fateseal`,
-  `RulesEngine.clash`. Done when the controller chooses as the effect resolves, the rest of the effect waits for the answer, and one
-  living opponent asks nothing.
 - **BUG-108 · Other automatic picks in effects.** Comments in `game/effects/` and `game/rules/` document picks the engine makes for a player
   (grep "auto-pick", "no chooser"): among them cards put back or discarded, forage and collect evidence, the Army for amass, High Perfect
   Morcant's creature, a Battle's protector. Check each one on the engine, as some comments may be stale; list the `MODELED` cards it

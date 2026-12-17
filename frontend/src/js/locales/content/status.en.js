@@ -237,7 +237,7 @@ export default [
               ['full', 'As-enters number choices respect printed bounds; spell triggers can match chosen mana value alone or also power/toughness'],
               ['full', 'scry (701.18, interactive: bottom + order)'],
               ['full', 'surveil (701.31, interactive: graveyard + order)'],
-              ['full', 'fateseal (701.29) — scry on an opponent\'s library (auto-picked opponent)'],
+              ['full', 'fateseal (701.29) — scry on an opponent\'s library (the controller chooses the opponent)'],
               ['full', 'Heal (701.69) — remove all marked damage; plus the "damage is dealt but all other damage is healed" replacement (Wolverine, Fierce Fighter)'],
               ['full', 'Harness (701.64) — the "harnessed" designation; the Infinity Stones\' "∞" ability is gated on it (The Mind Stone / The Soul Stone)'],
               ['full', 'Explore (701.44) — land to hand, otherwise +1/+1 counter and optionally to the graveyard; "~/it explores", "that creature", target creature'],

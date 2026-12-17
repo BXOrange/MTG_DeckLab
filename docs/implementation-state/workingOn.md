@@ -48,17 +48,15 @@ Block template (do not change this, copy below the line, fill in there):
 
 ---
 
-## BUG-107 · Effects that pick "an opponent" for their controller (RULE 608.2d)
+## BUG-108 · Other automatic picks in effects
 
 - **Started / last update:** 2026-12-17 / 2026-12-17
-- **Goal of this run:** close the ticket.
+- **Goal of this run:** inventory of every automatic pick with its `MODELED` cards and EDHREC ranks, then fix them by popularity.
 - **Done:** nothing yet.
 - **In progress:** delegated to `ticket-worker`.
-- **Next step:** let the controller choose in `GainControlBySourceEffect`, then `RulesEngine.fateseal` and `RulesEngine.clash`
-  (existing opponent pickers: `offer_opponent_decision`, `choose_pile_divider`, the inspection frame's `opponent` mode).
-- **Decisions:** none.
-- **Baselines / artefacts:** PARSER_VERSION 1201; full-cache run 31,136 passed, frontend 72 passed. Reproduced with three players: Akroan Horse
-  and Wishclaw Talisman go to p2 without a choice.
+- **Next step:** build the inventory (reproduce each pick on the engine; comments may be stale), then fix in order of popularity.
+- **Decisions:** one existing choice mechanism per kind of pick; no choice is opened where all options are identical or only one exists.
+- **Baselines / artefacts:** PARSER_VERSION 1202; full-cache run 31,180 passed, frontend 72 passed.
 - **Known failures:** only `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth`
   (the Git-ignored `config.json` is missing on this machine); not ours.
 - **Residue:** none.

@@ -348,6 +348,15 @@ class Bot:
             lives = {p.get("id"): int(p.get("life") or 0) for p in view["state"].get("players", [])}
             return max((a for a in answers if a["type"] == "choose") or answers,
                        key=lambda a: lives.get(a.get("option_id"), 0))
+        if kind == "choose_effect_opponent" and answers:
+            # RULE 608.2d: the opponent an untargeted "an opponent ..." effect of this bot's own ability applies to
+            # (own view only). A permanent handed away goes to the opponent it helps least (most life, as for the
+            # BUG-106 life gain); a fateseal or clash is aimed at the one closest to losing.
+            pending = view.get("pending_choice") or {}
+            lives = {p.get("id"): int(p.get("life") or 0) for p in view["state"].get("players", [])}
+            pick = max if pending.get("then") == "gain_control" else min
+            return pick((a for a in answers if a["type"] == "choose"), key=lambda a: lives.get(a.get("option_id"), 0),
+                        default=answers[0])
         if kind == "cast_alt_cost_object" and answers:
             # ENG-65 / RULE 601.2b: the permanent an alternative cost returns or sacrifices -- the one worth least.
             return min((a for a in answers if a["type"] == "choose") or answers,

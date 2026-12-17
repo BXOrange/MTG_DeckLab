@@ -1828,14 +1828,10 @@ class GainControlBySourceEffect(GameEffect):
     source itself. ``recipient="target_opponent"`` announces a RULE 115
     player target (Humble Defector); the permanent itself is never targeted.
 
-    ``recipient="opponent"`` is untargeted. With exactly one
-    opponent (the common 1v1 goldfish/Replay case) the pick is unambiguous;
-    with 2+ (multiplayer), this auto-picks the next player after the
-    current controller in seating order — no "choose an opponent" chooser
-    exists yet for a *player* (`_request_choose_objects` only offers
-    `GameObject` candidates), the same "auto-pick, no chooser in this MVP"
-    idiom `put_hand_cards_on_top` already documents for a value-neutral
-    selection among equally-valid choices.
+    ``recipient="opponent"`` is untargeted (RULE 608.2d): with exactly one
+    living opponent the pick is unambiguous; with 2+ the ability's controller
+    chooses (`RulesEngine._request_effect_opponent`) and the rest of the
+    resolution waits for the answer.
     """
 
     def __init__(
@@ -1889,7 +1885,7 @@ class GainControlBySourceEffect(GameEffect):
         if self.recipient == "previous_subject_controller":
             # PAR-287, RULE 608.2h: "its controller gains control of ~" (Act of Authority) -- the controller of the
             # antecedent permanent (an exiled object keeps its `controller_id`, never falling back to its owner), not
-            # the "next opponent" the plain recipient picks. No antecedent object, no change.
+            # the opponent the plain recipient has the controller choose. No antecedent object, no change.
             from .. import effect_operands
 
             new_controller = effect_operands.player_for(
@@ -1910,13 +1906,27 @@ class GainControlBySourceEffect(GameEffect):
             gain_control(context.state, self.source, activator_id)
             context.recompute()
             return
-        opponents = [p for p in players if p.id != controller.id and not p.has_lost]
-        if not opponents:
+        # RULE 608.2d: "an opponent" is chosen by the resolving ability's controller as it resolves. One living
+        # opponent is taken without asking; with several the engine asks and the rest of the resolution waits.
+        context.engine._request_effect_opponent(
+            controller, self.source, context.engine.EFFECT_OPPONENT_GAIN_CONTROL,
+            {"incarnation": context.resolving_source_incarnation},
+        )
+
+    def _hand_to(self, context: GameContext, new_controller_id: str, incarnation: Optional[int]) -> None:
+        """Give the source to ``new_controller_id`` once the controller has chosen them (RULE 400.7: only the visit of
+        the source that started the ability is handed away, also when the pick was asked in between)."""
+        source = self.source
+        if source is None or source.zone != Zone.BATTLEFIELD:
             return
-        idx = players.index(controller)
-        ordered = players[idx + 1:] + players[:idx]
-        recipient = next((p for p in ordered if p in opponents), opponents[0])
-        gain_control(context.state, self.source, recipient.id)
+        if incarnation is not None and source.zone_incarnation != incarnation:
+            return
+        recipient = context.state.player_by_id(new_controller_id)
+        if recipient is None or recipient.has_lost:
+            return
+        previous_controller = source.controller_id
+        if gain_control(context.state, source, recipient.id) and previous_controller != recipient.id:
+            TapEffect._remove_from_combat(context, source)  # RULE 506.4
         context.recompute()
 
 

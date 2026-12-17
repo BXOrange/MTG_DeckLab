@@ -550,7 +550,8 @@ class KeywordActionsMixin:
         player: Optional[Player],
         with_opponent: bool = True,
         source: Optional[GameObject] = None,
-    ) -> bool:
+        opponent: Optional[Player] = None,
+    ) -> Optional[bool]:
         """RULE 701.30: ``player`` clashes — reveals the top card of their
         library — and, for "clash with an opponent" (``with_opponent``, RULE
         701.30b), one opponent reveals theirs too. Returns whether ``player``
@@ -558,6 +559,12 @@ class KeywordActionsMixin:
         higher than every other card revealed in the clash), which the "if
         you win, `<effect>`. / otherwise, `<effect>`." branch reads back via
         `effects.ClashEffect` → `GameContext.clash_won`.
+
+        RULE 701.30b / 608.2d: "clash with an opponent" is "choose an opponent; you and that opponent each clash",
+        so only the chosen opponent reveals a card (the others' libraries stay untouched). ``opponent`` is that
+        choice; without it and with several living opponents the controller is asked first
+        (`_request_effect_opponent`) and this returns ``None`` -- the clash happens when the answer arrives
+        (`_apply_effect_opponent`), which also hands the outcome to the clauses that wait behind the question.
 
         After revealing, each player who revealed a card chooses whether it
         stays on top or goes on the bottom.  The choices are asked in APNAP
@@ -577,46 +584,47 @@ class KeywordActionsMixin:
         """
         if player is None:
             return False
+        if with_opponent and opponent is None:
+            living = [p for p in self.state.living_players() if p.id != player.id]
+            if len(living) > 1:
+                self._request_effect_opponent(player, source, self.EFFECT_OPPONENT_CLASH)
+                return None
+            opponent = living[0] if living else None
         top = player.library[-1] if player.library else None
         my_mv = top.mana_value if top is not None else -1
         revealed: list[tuple[Player, GameObject]] = []
         if top is not None:
             revealed.append((player, top))
         other_mvs: list[int] = []
-        #: RULE 701.30b: which opponent this clash was "with" — recorded so a
+        #: RULE 701.30b: which opponent this clash was "with" -- recorded so a
         #: following "if you win, `<X> that player <does Y>`" / "otherwise,
-        #: that player …" branch (Captivating Glance, Pollen Lullaby) has a
-        #: referent. **Documented simplification** (same as `GainControlBy
-        #: SourceEffect`): the first living opponent, not an interactive
-        #: "choose an opponent" pick — unambiguous in 1v1 goldfish/Replay,
-        #: auto-picked in multiplayer. Read back via `effects.ClashEffect`
-        #: → `GameContext.clashed_opponent`.
-        self._last_clash_opponent_id = None
-        if with_opponent:
-            for opp in self.state.living_players():
-                if opp.id == player.id:
-                    continue
-                if self._last_clash_opponent_id is None:
-                    self._last_clash_opponent_id = opp.id
-                opp_top = opp.library[-1] if opp.library else None
-                if opp_top is not None:
-                    other_mvs.append(opp_top.mana_value)
-                    revealed.append((opp, opp_top))
-                # RULE 701.30b is one opponent, not every opponent.  Choosing
-                # the first living one remains this engine's documented
-                # multiplayer simplification.
-                break
+        #: that player ..." branch (Captivating Glance, Pollen Lullaby) has a
+        #: referent. Read back via `effects.ClashEffect` -> `GameContext.clashed_opponent`.
+        self._last_clash_opponent_id = opponent.id if opponent is not None else None
+        if opponent is not None:
+            opp_top = opponent.library[-1] if opponent.library else None
+            if opp_top is not None:
+                other_mvs.append(opp_top.mana_value)
+                revealed.append((opponent, opp_top))
         won = top is not None and all(my_mv > mv for mv in other_mvs)
         for revealer, obj in revealed:
             self.state.reveal_card(obj, revealer.id)
         self.state.clash_revealed = [obj.instance_id for _, obj in revealed]
-        self.state.fire_event(GameEvent(
-            EventType.CLASHED, player_id=player.id, controller_id=player.id, won=won,
-        ))
-        if won:
+        # RULE 701.30b: "you and that opponent each clash", so both are announced (`CLASHED`, keyed by ``player_id``)
+        # and either can win (701.30d): the opponent wins by revealing a strictly higher mana value than the caster's
+        # card, or any card when the caster revealed none. The caster's own outcome (`won`) is unchanged.
+        outcomes = [(player, won)]
+        if opponent is not None:
+            opp_won = bool(other_mvs) and (top is None or other_mvs[0] > my_mv)
+            outcomes.append((opponent, opp_won))
+        for clasher, clasher_won in outcomes:
             self.state.fire_event(GameEvent(
-                EventType.WON_CLASH, player_id=player.id, controller_id=player.id,
+                EventType.CLASHED, player_id=clasher.id, controller_id=clasher.id, won=clasher_won,
             ))
+            if clasher_won:
+                self.state.fire_event(GameEvent(
+                    EventType.WON_CLASH, player_id=clasher.id, controller_id=clasher.id,
+                ))
         self._open_clash_choice(revealed, source=source)
         return won
 

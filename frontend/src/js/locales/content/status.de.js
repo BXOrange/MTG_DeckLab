@@ -237,7 +237,7 @@ export default [
               ['full', 'Zahlenwahl beim Eintritt beachtet gedruckte Grenzen; Zauberspruch-Trigger vergleichen nur den gewählten Manabetrag oder zusätzlich Stärke/Widerstandskraft'],
               ['full', 'scry (701.18, interaktiv: unterlegen + Reihenfolge)'],
               ['full', 'surveil (701.31, interaktiv: Friedhof + Reihenfolge)'],
-              ['full', 'fateseal (701.29) — scry auf der Bibliothek eines Gegners (Gegner automatisch gewählt)'],
+              ['full', 'fateseal (701.29) — scry auf der Bibliothek eines Gegners (der Beherrscher wählt den Gegner)'],
               ['full', 'Heilen / Heal (701.69) — alle markierten Schadenspunkte entfernen; plus die „Schaden wird zugefügt, aber aller andere Schaden wird geheilt"-Ersetzung (Wolverine, Fierce Fighter)'],
               ['full', 'Harness (701.64) — die „harnessed"-Kennzeichnung; die „∞"-Fähigkeit der Infinity Stones ist daran gebunden (The Mind Stone / The Soul Stone)'],
               ['full', 'Erkunden / explore (701.44) — Land auf die Hand, sonst +1/+1-Marke und optional auf den Friedhof; „~/es erkundet", „jene Kreatur", Ziel-Kreatur'],

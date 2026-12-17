@@ -546,17 +546,17 @@ class SearchMixin:
         the bottom of that library and the rest back on top in any order —
         scry, pointed at someone else's deck.
 
-        **Documented simplification**: ``opponent`` defaults to the first
-        living opponent of ``player`` (auto-picked, not an interactive
-        "choose an opponent" — unambiguous in 1v1 goldfish/Replay, the same
-        convention `GainControlBySourceEffect`/`RulesEngine.clash` use for
-        their own "an opponent"). With no opponent at all, nothing happens
-        but the `FATESEALED` event still fires with ``count`` 0.
+        RULE 608.2d: "an opponent's library" is not a target, so the controller chooses the opponent as the
+        effect resolves. ``opponent`` is that choice; without it one living opponent is taken without asking,
+        several open a question (`_request_effect_opponent`) and the fateseal happens once it is answered, and none
+        leaves the `FATESEALED` event with ``count`` 0. Only ``player`` sees the looked-at cards.
         """
         if opponent is None:
-            opponent = next(
-                (p for p in self.state.living_players() if p.id != player.id), None
-            )
+            if self._request_effect_opponent(
+                player, source, self.EFFECT_OPPONENT_FATESEAL, {"count": count},
+            ):
+                return
+            count = 0
         self._look_at_top(
             player, count, "fateseal", source=source, library_owner=opponent
         )
