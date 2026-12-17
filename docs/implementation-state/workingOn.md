@@ -50,29 +50,25 @@ Block template (do not change this, copy below the line, fill in there):
 
 ## PAR-339 · Cost modifiers, additional costs, optional payment, granted spell keywords
 
-- **Started / last update:** 2026-12-16 / 2026-12-16
-- **Goal of this run:** first batch on the spell-class reader of ENG-76, then stop.
+- **Started / last update:** 2026-12-16 / 2026-12-17 01:30
+- **Goal of this run:** close the ticket in batches, one commit per batch.
 - **Done:** "this spell costs ... <gate>" (`static_self_cost_gated`), its conditions and per-counts (PARSER_VERSION 1193).
-- **Next step:** re-scan (`find_fragments.py --axes`), list the cards that close in PAR-339, and start with granted spell
-  keywords: one engine hook "spells you cast of <class> have <keyword>", judged by `game/spell_class.py`.
+- **Next step:** batch 2, granted spell keywords: one engine hook "spells you cast of <class> have <keyword>", judged by
+  `game/spell_class.py`. Then batch 3 onwards from the list under *Residue*.
 - **Decisions:** a class of spells is always `spell_phrase.parse_spell_class` → `spell_filter`; no new `spell_*` key.
-- **Residue:**
+- **Baselines / artefacts:** scan of 2026-12-17 at v1193: 103 cards close here. Reproduce with `find_fragments.py --axes`.
+- **Known failures:** baseline at v1193 (30,044 passed): only
+  `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth`
+  (the Git-ignored `config.json` is missing on this machine); not ours.
+- **Residue:** (clusters of the 103 closing cards)
+  - Mandatory additional cast costs: discard / sacrifice / tap / exile / -1/-1 counter (Bankrupt in Blood, Goblin
+    Grenade, Magmatic Insight, Necrotic Fumes, Shared Discovery, Scarscale Ritual, Treacherous Greed, Scorched Earth).
+  - "Unless <player> pays": Erratic Portal, Rhystic Deluge, Plague Fiend, Nakaya Shade, Wild Might, Vaporous Djinn.
+  - Activated ability cost changes: Belt of Giant Strength, Ghostfire Blade, Hylda's Crown of Winter, Oppressive Rays.
+  - Remaining self-cost gates and counts: Bitter Downfall, Hollow One, Avenge, Thrasta, Shadow of Mortality.
   - Coloured reduction per count: Khalni Hydra, Demilich, Eluge.
   - "If it's bargained" and other gates on the spell's own cast state.
   - Optional additional cost that discounts per object: the March cycle, Gorex.
   - Taxes on activations that target a group: Kopala.
   - Plot, forecast and ninjutsu costs: Doc Aurlock.
   - Payments by another player or scaled by a count: Mind Whip, Umbilicus, Thelon's Chant, Extravagant Spirit.
-
-## BUG-101 · Trample floor ignores damage other attackers assign in the same step (RULE 702.19b)
-
-- **Started / last update:** 2026-12-17 / 2026-12-17 01:20
-- **Goal of this run:** close the ticket.
-- **Done:** nothing yet.
-- **In progress:** -
-- **Next step:** reproduce with a two-attackers-one-blocker test against `combat_damage_division`, then make the lethal
-  floor count same-step assignments of the other attackers.
-- **Decisions:** -
-- **Baselines / artefacts:** clean tree at 715bccd0 (PARSER_VERSION 1193).
-- **Known failures:** -
-- **Residue:** -
