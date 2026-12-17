@@ -283,7 +283,12 @@ class StateBasedActionsMixin:
             # same actions from the unchanged board, so the whole batch lands together.
             self._open_legend_rule_choice(self._legend_groups_awaiting_choice)
             return True
+        if self._battles_awaiting_protector:
+            # RULE 310.10 + 704.3: the same wait-and-recollect as the legend rule, for a battle's new protector.
+            self._open_battle_protector_choice(self._battles_awaiting_protector)
+            return True
         self.state.legend_rule_picks.clear()
+        self.state.battle_protector_picks.clear()
         losses = self._sba_collect_player_losses()
         if not actions and not losses:
             # RULE 903.9a is an offer, not an action: made only once the board has settled.
@@ -303,6 +308,7 @@ class StateBasedActionsMixin:
         actions: list[SbaAction] = []
         claimed: set[int] = set()
         self._legend_groups_awaiting_choice = []  # RULE 704.5j groups still needing a pick this sweep
+        self._battles_awaiting_protector = []  # RULE 310.10 battles whose controller still has to pick a protector
 
         def take(found: list[SbaAction]) -> None:
             for action in found:
@@ -527,12 +533,37 @@ class StateBasedActionsMixin:
             if not eligible:
                 found.append(self._departure(obj))
                 continue
-            # A single eligible player is no choice at all (RULE 310.10's
-            # "chooses" degenerates); with several, the same auto-pick this
-            # engine already makes for a non-interactive pick applies, since
-            # an SBA has no window to open a `pending_choice` in.
-            found.append(SbaAction(obj, lambda obj=obj, pick=eligible[0].id: setattr(obj, "protector_id", pick)))
+            # RULE 310.10: the battle's controller chooses the new protector. A single eligible player is no choice at
+            # all; with several, the controller's answer is stored and the sweep recollects (like the legend rule).
+            if len(eligible) == 1:
+                pick = eligible[0].id
+            else:
+                pick = self.state.battle_protector_picks.get(obj.instance_id)
+                if pick not in {p.id for p in eligible}:
+                    self._battles_awaiting_protector.append((obj, eligible))
+                    continue
+            found.append(SbaAction(obj, lambda obj=obj, pick=pick: setattr(obj, "protector_id", pick)))
         return found
+
+    def _open_battle_protector_choice(self, waiting: list) -> None:
+        """RULE 101.4: the earliest controller in turn order is asked first; later battles follow on the re-run sweep."""
+        order = {p.id: i for i, p in enumerate(self.state.living_players_apnap())}
+        obj, eligible = min(waiting, key=lambda w: order.get(w[0].controller_id, len(order)))
+        self.open_choice({
+            "kind": "battle_protector",
+            "player_id": obj.controller_id,
+            "battle_id": obj.instance_id,
+            "prompt": f"{obj.name}: Neuen Beschützer wählen (Regel 310.10)",
+            "options": [{"id": p.id, "label": p.name} for p in eligible],
+        })
+
+    @continuations.choice("battle_protector", answer=continuations.ANSWER_STR, rule="310.10")
+    def _resume_battle_protector(self, choice: dict[str, Any], answer: Optional[str]) -> None:
+        """Store the controller's pick; the SBA sweep that follows applies it with its batch."""
+        if answer not in {str(o["id"]) for o in choice["options"]}:
+            self.open_choice(choice)
+            raise ValueError("Choose one of the offered players")
+        self.state.battle_protector_picks[choice["battle_id"]] = str(answer)
 
     def _sba_collect_saga_completion(self) -> list[SbaAction]:
         """RULE 704.5s / 715.4: a Saga with lore counters >= its final chapter

@@ -944,25 +944,21 @@ class DrawDiscardMixin:
 
     def put_hand_card_on_bottom_then_draw(self, player: Player) -> None:
         """"You may put a card from your hand on the bottom of your library.
-        If you do, draw a card." (Volcanic Spite) — a pure card exchange
-        riding an already-resolved removal spell, so the "may" is auto-taken
-        whenever the hand isn't empty, the same "auto-pick, no chooser in
-        this MVP" idiom `discard`/`put_hand_cards_on_top` already use for a
-        value-neutral card selection; unlike `put_hand_cards_on_top`, the
-        card goes to library *index 0* (the bottom — "top of deck is the
-        list end", the same convention that method's own comment states).
+        If you do, draw a card." (Volcanic Spite) -- RULE 608.2d: "may" is the player's answer and so is which card
+        goes; the draw waits for the pick and happens only when a card was put. An empty hand asks nothing.
         """
         if not player.hand:
             return
-        obj = player.hand.pop()
-        obj.zone = Zone.LIBRARY
-        player.library.insert(0, obj)
-        self.draw(player, 1)
+        self._request_choose_objects(
+            player, list(player.hand), "hand_to_library_bottom", count=1, optional=True,
+            prompt="Wähle eine Handkarte, die unter die Bibliothek kommt (dann ziehst du eine Karte)",
+            then_specs=[{"type": "draw", "params": {"count": 1}}],
+        )
     def put_hand_card_on_top_of_library(self, obj: GameObject) -> None:
         """Put a specific card from its owner's hand on top of their
         library — MEC-30's Penance ("Put a card from your hand on top of
         your library: …"), the chosen-card cost-payment counterpart to
-        `put_hand_cards_on_top`'s auto-pick-off-the-back convention (a cost
+        `put_hand_cards_on_top`'s chooser (a cost
         is a genuine RULE 602.1 choice, resolved by `ActivationMixin.
         _resolve_put_hand_card_cost` the same way `discard_specific` backs
         a plain discard-N cost's own chosen card)."""

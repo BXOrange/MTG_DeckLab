@@ -641,12 +641,11 @@ class EmpowerJaceEffect(GameEffect):
 class AmassEffect(GameEffect):
     """RULE 701.48 Amass `<Type>` N: "If you don't control an Army creature,
     create a 0/0 black Army `<Type>` creature token first. Put N +1/+1
-    counters on an Army you control." (Orcish Bowmasters, MEC-42) —
-    auto-picks the first Army you control when one already exists and
-    there's more than one to choose from (RULE 701.48b does let the
-    amassing player choose), the same "no chooser for an equally-valid
-    pick" idiom this engine's other untargeted picks already use, since
-    nothing here differentiates otherwise-identical Army tokens.
+    counters on an Army you control." (Orcish Bowmasters, MEC-42)
+
+    With one Army the counters go on it, with none a fresh one is created first; with several the amassing player
+    chooses which one gets them (RULE 701.48b, RULE 608.2d): an `amass_army` pick (`RulesEngine._apply_chosen_object`
+    puts the counters on it and records it as the amassed Army), so the rest of the resolution waits for the answer.
     """
 
     def __init__(self, subtype: str = "Zombies", count: Any = 1, source: Optional["GameObject"] = None) -> None:
@@ -666,14 +665,18 @@ class AmassEffect(GameEffect):
             return
         if player is None or count <= 0:
             return
-        army = next(
-            (
-                o for o in context.state.battlefield
-                if o.controller_id == player.id and o.is_creature
-                and "army" in o.card.type_line.partition("—")[2].strip().lower().split()
-            ),
-            None,
-        )
+        armies = [
+            o for o in context.state.battlefield
+            if o.controller_id == player.id and o.is_creature
+            and "army" in o.card.type_line.partition("—")[2].strip().lower().split()
+        ]
+        if len(armies) > 1:
+            context.engine._request_choose_objects(
+                player, armies, "amass_army", count=1, source=self.source, entry_counters={"+1/+1": count},
+                prompt="Wähle die Armee, die die +1/+1-Marken erhält",
+            )
+            return
+        army = armies[0] if armies else None
         if army is None:
             card = synthesize_token_card(
                 self.subtype, power=0, toughness=0, colors=["B"],
@@ -688,14 +691,7 @@ class AmassEffect(GameEffect):
             context.created_objects.append(army)
         if army is not None:
             context.add_counters(army, count, "+1/+1", source=self.source)
-            # RULE 608.2h + 603.12 (MEC-172): the Army as it now is, kept as last-known information for a "When you do"
-            # payoff whose *target bound* reads it ("power less than or equal to the amassed Army's power", Grishnakh) --
-            # the reflexive trigger carries it (`enqueue_reflexive_trigger`), so it is readable while targets are announced.
-            from .. import cost_referents  # function-scoped: cost_referents imports `continuous`, which imports this package
-
-            context.recompute()
-            cost_referents.forget_referents(self.source, "amassed")
-            cost_referents.store_referents(self.source, "amassed", [cost_referents.referent_record(army)])
+            context.engine._record_amassed_army(self.source, army)
 
 
 class PayLifeEqualToOpponentsCombatDamagedDrawThatManyEffect(GameEffect):

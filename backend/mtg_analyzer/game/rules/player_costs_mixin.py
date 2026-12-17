@@ -213,7 +213,7 @@ class PlayerCostsMixin:
         if cost.forage:
             self.forage(player)
         if cost.blight:
-            # RULE 701.68 — auto-pick (payment can't pause for a chooser).
+            # RULE 701.68: the creature the caster announced (`GameState.blight_cost_choice`), validated before payment.
             self.blight(player, cost.blight, interactive=False)
         if source is not None and cost.add_counters_cost:
             # RULE 702.24a: "Cumulative upkeep—Put a -1/-1 counter on this creature" (Aboroth) is paid by putting the

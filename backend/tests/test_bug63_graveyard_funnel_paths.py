@@ -373,6 +373,7 @@ def test_first_draw_look_two_bin_under_rest_in_peace_is_exiled():
     effect = _first_draw_look_two_replacement({})
     effect.source = scion
     effect.replacement_fn(GameEvent(EventType.DRAW, player_id="p1"), engine.rules.context)
+    engine.resolve_pending_choice(str(second.instance_id))  # BUG-108: the controller names the binned card
     assert second in p1.exile and not p1.graveyard
 
 

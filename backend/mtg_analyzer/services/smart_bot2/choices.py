@@ -126,6 +126,10 @@ def fill_costs(ctx, action):
         best = sorted(options, key=lambda o: (ctx.value(o), stable(o)))[0]
         built['counter_choice'] = best['instance_id']
         built['counter_kind'] = best['counter_kind']
+    # BUG-108 (RULE 701.68 / 601.2b): "Blight N" as a cost -- the -1/-1 counters go on the creature that matters least.
+    blight = action.get('blight_cost')
+    if blight and blight.get('options'):
+        built['blight_choice'] = sorted(blight['options'], key=lambda o: (ctx.value(o), stable(o)))[0]['instance_id']
     # Crew has a power threshold rather than an exact count. Avoid tapping an
     # expensive future attacker if several disposable pilots can pay instead.
     if action.get('crew_cost'):

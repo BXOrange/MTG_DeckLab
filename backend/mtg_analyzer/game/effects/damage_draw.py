@@ -2470,7 +2470,7 @@ class ChooseHandCardToLibraryBottomEffect(GameEffect):
 class PutHandCardOnBottomThenDrawEffect(GameEffect):
     """"You may put a card from your hand on the bottom of your library. If
     you do, draw a card." (Volcanic Spite) — see `RulesEngine.put_hand_card_
-    on_bottom_then_draw` for why the "may" is auto-taken.
+    on_bottom_then_draw`: the player answers the "may" and picks the card.
     """
 
     def __init__(self, player: Any = None, source: Optional["GameObject"] = None) -> None:
@@ -2478,8 +2478,10 @@ class PutHandCardOnBottomThenDrawEffect(GameEffect):
         self.player = player
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        player = self.player or context.active_player
-        context.put_hand_card_on_bottom_then_draw(player)
+        # RULE 109.5: "you" is the spell's controller, not whoever's turn it is (Volcanic Spite is an instant).
+        player = self.player or _controller_of(self.source, context)
+        if player is not None:
+            context.put_hand_card_on_bottom_then_draw(player)
 
 
 #: The one RULE 601.2c mass "destroy/exile/return all X" name left (ENG-61): a group defined *relative to an earlier

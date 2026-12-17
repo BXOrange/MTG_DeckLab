@@ -15,30 +15,46 @@ from .core import EffectRegistry, GameContext, GameEffect, _controller_of
 class DestroyGreatestPowerPerOpponentEffect(GameEffect):
     """RULE 701.8: destroy one creature with the greatest power from each opponent's creatures.
 
-    Power is read after a RULE 613 recompute, since the layer engine owns derived power. Ties for the greatest power
-    are auto-picked (the first on the battlefield): the controller's own choice among tied creatures is not routed
-    through the `pending_choice` chooser. That is the same documented simplification `SacrificeEffect`'s
-    ``greatest_power`` makes, and a board with one creature at the top power is exact.
+    Power is read after a RULE 613 recompute, since the layer engine owns derived power. The controller chooses (RULE
+    608.2d) among the creatures tied for the greatest power of one opponent; a single leader, or an opponent without
+    creatures, asks nothing. The opponents are the ordinary `for_each` over `each_opponent` (one question per tied
+    opponent, in turn order, the whole loop one simultaneous instruction -- RULE 603.2c), whose body is this same
+    effect handed one opponent as its target.
     """
 
     def __init__(self, source: Optional[Any] = None) -> None:
         super().__init__(source)
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        from ...models.game.player import Player
+
+        opponent = next((t for t in (targets or []) if isinstance(t, Player)), None)
+        if opponent is None:
+            context.engine._apply_effect_specs(
+                [{"type": "for_each", "params": {
+                    "over": {"players": "each_opponent", "simultaneous": True},
+                    "effects": [{"type": "destroy_greatest_power_per_opponent", "params": {}}],
+                }}],
+                self.source,
+            )
+            return
         controller = _controller_of(self.source, context)
         if controller is None:
             return
         # RULE 613: derived power is only current after a layer recompute (see CLAUDE.md's derived-state invariant).
         continuous.recompute(context.state)
-        for opponent in context.state.living_players():
-            if opponent.id == controller.id:
-                continue
-            creatures = [o for o in context.state.battlefield if o.is_creature and o.controller_id == opponent.id]
-            if not creatures:
-                continue
-            top = max(int(o.power or 0) for o in creatures)
-            leaders = [o for o in creatures if int(o.power or 0) == top]
+        creatures = [o for o in context.state.battlefield if o.is_creature and o.controller_id == opponent.id]
+        if not creatures:
+            return
+        top = max(int(o.power or 0) for o in creatures)
+        leaders = [o for o in creatures if int(o.power or 0) == top]
+        if len(leaders) == 1:
             context.destroy(leaders[0], can_be_regenerated=True)
+            return
+        context.engine._request_choose_objects(
+            controller, leaders, "destroy", count=1, source=self.source,
+            prompt=f"Wähle eine Kreatur mit der größten Stärke von {opponent.name}",
+        )
 
 
 EffectRegistry.register(

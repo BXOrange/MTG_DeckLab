@@ -776,6 +776,18 @@ gameplay and rewind regressions live in
 - **Scope:** Pithing Spyglass names a keyword or ability word rather than a card and remains outside this card-name grammar. BUG-36 subsequently moved ordinary as-enters choices into `GameState`, preserving their entry continuation through clone/undo; see **State-owned as-enters choices**. Protector, Read Ahead and enter-as-copy choices retain separate engine-owned continuations. A typed name the game has never seen is accepted unchecked, as in PAR-203.
 - **Tests:** `tests/test_mec134_named_card_statics.py`.
 
+### Automatic picks (BUG-108, RULE 608.2d, 601.2b, 101.4; collect evidence and forage still open)
+
+- **What:** where a comment documented an "auto-pick", the engine chose for the player. Each place was reproduced with a real card; the stale
+  comments were corrected, the real ones ask now: which Army amass strengthens (Orcish Bowmasters), each opponent's creature for High Perfect
+  Morcant, the creature an Equipment found by Stonehewer Giant or Quest for the Holy Relic is attached to, whether and what to behold (Elven
+  Passage, Sarkhan, Dragon Ascendant), Volcanic Spite's hand card (it also asked the active player instead of the caster), ties for Highcliff
+  Felidar, the binned card of Scion of Halaster and Chains of Mephistopheles, and a Battle's new protector.
+- **How:** `_request_choose_objects` with three new engine actions (`attach_source`, `behold`, `amass_army`), `for_each` over the opponents,
+  and for the protector the legend rule's wait-and-recollect (`GameState.battle_protector_picks`). A "Blight N" cost refuses a creature the
+  player does not control before paying, and the smart bot announces one. No new effect type, param key or target kind.
+- **Tests:** `test_bug108_player_picks.py`.
+
 ### Choices representing different card types (RULE 205.2a–b)
 
 `distinct_card_types` accepts selected cards whenever each can represent a

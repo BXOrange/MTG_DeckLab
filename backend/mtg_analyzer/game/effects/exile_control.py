@@ -2119,12 +2119,9 @@ class MayBeholdThenUntapLinkedEffect(GameEffect):
     ``remember=True``, the O-Ring field); this untaps it when the behold
     succeeds.
 
-    **Documented simplification:** the "you may" is auto-taken whenever the
-    controller *can* behold (controls / holds a matching card) — beholding
-    reveals a card at no cost and the payoff is pure upside (a fetched land
-    untapped), the same "auto-pick, no chooser in this MVP" idiom
-    `collect_evidence` / `forage` / `blight` use for a value-neutral or
-    strictly-beneficial choice.
+    RULE 701.4a / 608.2d: "you may" is the controller's answer (`RulesEngine._offer_behold`), together with which
+    permanent or hand card is shown. The land is moved to the source's ``remembered_instance_id`` (the answer's "then"
+    outlives the search's link) and the "then" is an ordinary `tap` (untap) of that remembered object.
     """
 
     def __init__(self, quality: str = "Elf", source: Optional["GameObject"] = None) -> None:
@@ -2144,16 +2141,18 @@ class MayBeholdThenUntapLinkedEffect(GameEffect):
         player = _controller_of(self.source, context)
         if player is None:
             return
-        if context.engine.behold(player, self.quality, source=self.source):
-            context.engine.set_tapped(land, False)
+        self.source.remembered_instance_id = land.instance_id
+        context.engine._offer_behold(
+            player, self.quality, self.source,
+            [{"type": "tap", "params": {"untap": True, "target_operand": {"of": "remembered", "as": "self"}}}],
+        )
 
 
 class BeholdThenEffect(GameEffect):
     """"You may behold a(n) `<type>`. If you do, `<effects>`." (Sarkhan, Dragon Ascendant) — RULE 701.4a.
 
-    **Documented simplification**, shared with `MayBeholdThenUntapLinkedEffect`: the "you may" is taken
-    whenever the controller *can* behold (reveals a matching permanent or hand card at no cost), and the
-    payoff is then applied.
+    "You may" is the controller's answer, and so is which permanent or hand card is shown (`RulesEngine._offer_behold`);
+    the payoff runs once something was beheld, after the answer. Nothing to behold: nothing is asked.
     """
 
     def __init__(
@@ -2166,9 +2165,9 @@ class BeholdThenEffect(GameEffect):
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         player = _controller_of(self.source, context)
-        if player is None or not context.engine.behold(player, self.quality, source=self.source):
+        if player is None:
             return
-        context.engine._apply_effect_specs(self.inner_specs, self.source)
+        context.engine._offer_behold(player, self.quality, self.source, self.inner_specs)
 
 
 class StillExiledDamageEffect(GameEffect):
@@ -2901,13 +2900,11 @@ class TransformNamedTokensEffect(GameEffect):
 
 class EachOpponentCounterOwnCreatureEffect(GameEffect):
     """"Each opponent blights N. (They each put N -1/-1 counters on a
-    creature they control.)" (High Perfect Morcant) — RULE 122's per-
-    opponent fan-out: each opponent independently puts the counters on a
-    creature they control. **Documented simplification**: auto-picked (the
-    first creature found) rather than routed through a real per-opponent
-    chooser — the same "not worth a chooser for a single pick" convention
-    `SacrificeEffect.greatest_power` already uses; an opponent with no
-    creature simply gets nothing.
+    creature they control.)" (High Perfect Morcant) -- RULE 701.68 per opponent: each opponent, in APNAP order
+    (RULE 101.4), is asked which creature they control gets the counters (`RulesEngine.blight`'s own pick, a
+    `blight` choice answered by that opponent). The loop is the ordinary `for_each` over the opponents, so the
+    next opponent waits for the previous answer; an opponent with one creature is not asked, one with none
+    does nothing.
     """
 
     def __init__(
@@ -2921,16 +2918,13 @@ class EachOpponentCounterOwnCreatureEffect(GameEffect):
         return "harmful"
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        controller_id = getattr(self.source, "controller_id", None)
-        for player in context.state.living_players():
-            if player.id == controller_id:
-                continue
-            creatures = [o for o in context.state.permanents_controlled_by(player.id) if o.is_creature]
-            if creatures:
-                context.add_counters(creatures[0], self.amount, self.kind, source=self.source)
-
-
-
+        context.engine._apply_effect_specs(
+            [{"type": "for_each", "params": {
+                "over": {"players": "each_opponent"},
+                "effects": [{"type": "blight", "params": {"amount": self.amount, "target_kind": "player"}}],
+            }}],
+            self.source,
+        )
 
 
 class CantBeCounteredThisTurnEffect(GameEffect):

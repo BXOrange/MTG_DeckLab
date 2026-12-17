@@ -2070,10 +2070,8 @@ class SacrificeEffect(GameEffect):
 
     ``greatest_power`` narrows the choice to "a creature with the greatest
     power among creatures that player controls" (Professor Onyx again) —
-    still an auto-pick (`max()`) among the tied leaders rather than routed
-    through the chooser, since only a tie among several actually leaves
-    anything to decide and no shipped card sacrifices more than one this
-    way (recomputing "greatest" between interactive picks isn't modeled).
+    narrows the pool to the tied leaders, among whom that player chooses
+    (RULE 601.2c); one leader is sacrificed without asking.
 
     ``player`` also accepts a ``{"of": …, "as": "controller"|"owner"}``
     referent (PAR-117 — "whenever enchanted creature leaves the

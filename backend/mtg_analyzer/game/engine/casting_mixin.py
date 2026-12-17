@@ -4084,6 +4084,8 @@ class CastingMixin:
             return False  # RULE 406: nothing an opponent owns in exile to pay it with
         if cost.blight_required and not any(o.is_creature for o in self.state.permanents_controlled_by(player.id)):
             return False  # RULE 701.68: the -1/-1 counter needs a creature you control
+        if cost.blight and not self.rules._blight_choice_valid(player):
+            return False  # RULE 601.2b: the announced creature must be one the caster controls
         if cost.pay_life:
             amount = x if cost.pay_life == PAY_LIFE_X else cost.pay_life
             if player.life - getattr(obj, "_cast_pip_life_cost", 0) < amount:

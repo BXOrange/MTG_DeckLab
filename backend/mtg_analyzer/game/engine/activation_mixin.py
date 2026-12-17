@@ -809,8 +809,8 @@ class ActivationMixin:
             return False
         if cost.forage and not self.rules.forage_possible(player):
             return False
-        if cost.blight and not self.rules.blight_possible(player):
-            return False
+        if cost.blight and not (self.rules.blight_possible(player) and self.rules._blight_choice_valid(player)):
+            return False  # RULE 602.2b: the announced creature must be one the activator controls
         if cost.return_to_hand == RETURN_SELF_TO_HAND:
             if source not in self.state.battlefield:
                 return False

@@ -599,6 +599,9 @@ class GameState:
         #: keyed by `RulesEngine._legend_group_key`; the sweep re-collects from the unchanged board
         #: after each answer and reads these, then clears them once its batch is applied.
         self.legend_rule_picks: dict[str, int] = {}
+        #: RULE 310.10: the protector a battle's controller already chose in the current SBA sweep (battle instance id ->
+        #: player id), read and cleared exactly like `legend_rule_picks`.
+        self.battle_protector_picks: dict[int, str] = {}
         # Only serializable engine continuations use this replacement frame.
         self.replacement_continuation: Optional[dict[str, Any]] = None
         #: RULE 510.2/120.3f: the combat damage step being dealt. ``receipts`` are the damage events

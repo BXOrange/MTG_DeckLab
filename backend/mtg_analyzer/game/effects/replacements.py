@@ -1903,10 +1903,8 @@ def _discard_instead_of_non_first_draw_replacement(params: dict[str, Any]) -> Re
     replacement effects" loop terminates naturally once their hand empties
     (each recursive discard strictly shrinks it), at which point the
     "doesn't discard this way" branch mills instead of drawing. The
-    discard itself is the engine's ordinary non-interactive `RulesEngine.
-    discard` (auto-chosen, no chooser in MVP) — the same documented
-    simplification every other untargeted discard in this engine already
-    uses, not something new to this card.
+    discarding player picks the card (RULE 701.8, `RulesEngine.discard_choice`, a hand of one is not asked), and
+    the compensating draw waits for that pick.
     """
     effect = ReplacementEffect(
         event_type=EventType.DRAW,
@@ -1920,8 +1918,15 @@ def _discard_instead_of_non_first_draw_replacement(params: dict[str, Any]) -> Re
     def replace(event: GameEvent, context: GameContext) -> Optional[GameEvent]:
         player = context.state.player_by_id(event.get("player_id"))
         if player.hand:
-            context.discard(player, 1, cause=effect.source)
-            context.draw(player, 1)
+            # "If the player discards a card this way, they draw a card": the draw is the answer's "then", and "they"
+            # is the drawing player, not Chains' controller (RULE 109.5: the choice remembers who it resolves for).
+            outer = context.acting_player_id
+            context.acting_player_id = player.id
+            try:
+                context.engine.discard_choice(
+                    player, 1, source=effect.source, then_specs=[{"type": "draw", "params": {"count": 1}}])
+            finally:
+                context.acting_player_id = outer
         else:
             context.mill(player, 1)
         return None
@@ -1943,11 +1948,8 @@ def _first_draw_look_two_replacement(params: dict[str, Any]) -> ReplacementEffec
     on someone else's turn too), since the printed text says "each turn",
     not "each draw step".
 
-    Which of the two looked-at cards is binned is a genuine choice on the
-    printed card; modeled non-interactively (always the *second* card,
-    keeping the top card in place) — the same "auto-chosen, no chooser in
-    MVP" simplification `_discard_instead_of_non_first_draw_replacement`'s
-    own docstring already documents for an untargeted discard. Consumes the
+    Which of the two looked-at cards is binned is the controller's pick (RULE 608.2d, the ordinary object chooser
+    over the top two cards; a library of one card just draws it), and the draw waits for it. Consumes the
     original `DRAW` event (returns ``None``, same as every other per-card
     draw replacement in this file) and performs the look/bin/draw itself.
     Marks the turn tracker *before* issuing its own compensating draw, so
@@ -1975,8 +1977,14 @@ def _first_draw_look_two_replacement(params: dict[str, Any]) -> ReplacementEffec
         state.first_draw_replaced_this_turn.add(player.id)
         library = player.library  # bottom-first; library[-1] is the top card
         if len(library) >= 2:
-            binned = library.pop(-2)
-            context.engine._move_to_graveyard(binned)  # RULE 614.1; flags a commander (RULE 903.9a)
+            # The two cards are looked at by their owner only (the chooser's own pending choice); the one not binned
+            # stays on top, and the draw that follows takes it.
+            context.engine._request_choose_objects(
+                player, list(library[-2:]), "library_to_graveyard", count=1, source=src,
+                prompt="Wähle die Karte, die auf den Friedhof kommt (die andere bleibt oben und wird gezogen)",
+                then_specs=[{"type": "draw", "params": {"count": 1}}],
+            )
+            return None
         context.draw(player, 1)
         return None
 

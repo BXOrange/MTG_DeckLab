@@ -1402,10 +1402,10 @@ class SearchMixin:
         the Holy Relic's own "…put it onto the battlefield, **attach it to a
         creature you control**") attaches the found card, once it reaches
         the battlefield, to one of the searching player's own creatures —
-        auto-picked (the first eligible one found), the same "no chooser for
-        an equally-valid pick" idiom `put_hand_cards_on_top` already uses,
-        since real Equipment attachment has no RULE 115 target of its own
-        here (the printed line never says "target creature"). Silently
+        asked of the searcher through an `attach_source` object pick when
+        they control several (RULE 608.2d; no RULE 115 target, the printed
+        line never says "target creature"), taken without asking when there
+        is one. Silently
         stays unattached if the player controls no creature at all — RULE
         301.5c: an unattached Equipment is always legal to *have*, just
         does nothing. Ignored for any non-battlefield destination.
@@ -2341,20 +2341,20 @@ class SearchMixin:
                     str(extra_counters.get("kind", "+1/+1")),
                 )
             if attach_to_creature_you_control and dest in ("battlefield", "battlefield_tapped"):
-                # Stonehewer Giant/Quest for the Holy Relic: "…put it onto
-                # the battlefield, **attach it to a creature you control**"
-                # — auto-picks the first eligible creature (see
-                # `_request_search`'s docstring for why); silently stays
-                # unattached (RULE 301.5c-legal) if there is none.
-                host = next(
-                    (
-                        o for o in self.state.permanents()
-                        if o.is_creature and o.controller_id == player.id and o is not obj
-                    ),
-                    None,
-                )
-                if host is not None:
-                    self.attach_to_target(obj, host)
+                # Stonehewer Giant/Quest for the Holy Relic: "…put it onto the battlefield, attach it to a creature you
+                # control" -- RULE 608.2d: the searching player picks the creature (attaching is not targeting). One
+                # creature is taken without a question; none leaves the Equipment unattached (RULE 301.5c).
+                hosts = [
+                    o for o in self.state.permanents()
+                    if o.is_creature and o.controller_id == player.id and o is not obj
+                ]
+                if len(hosts) == 1:
+                    self.attach_to_target(obj, hosts[0])
+                elif hosts:
+                    self._request_choose_objects(
+                        player, hosts, "attach_source", count=1, source=obj,
+                        prompt=f"Wähle die Kreatur, an die {obj.name} angelegt wird",
+                    )
         if shuffle and not to_library:
             self.shuffle_library(player)
 

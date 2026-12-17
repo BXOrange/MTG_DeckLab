@@ -284,7 +284,7 @@ class SearchLibraryEffect(GameEffect):
         self.extra_counters = extra_counters
         #: "…put it onto the battlefield, **attach it to a creature you
         #: control**" (Stonehewer Giant/Quest for the Holy Relic) — see
-        #: `RulesEngine._finish_search`'s own docstring for the auto-pick.
+        #: `RulesEngine._finish_search`: the searcher picks when they control several.
         self.attach_to_creature_you_control = attach_to_creature_you_control
         self.then_specs = list(then_specs or [])
 

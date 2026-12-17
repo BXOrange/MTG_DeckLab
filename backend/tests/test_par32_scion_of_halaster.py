@@ -73,6 +73,10 @@ def test_first_draw_each_turn_looks_at_two_bins_one_keeps_other_draws():
     p1.library.extend([card_a, card_b, card_c])  # bottom-first: C is on top
 
     eng.rules.draw(p1, 1)
+    # BUG-108 / RULE 608.2d: which of the two looked-at cards is binned is the controller's pick, not the second one
+    # by default; the top two are the only options.
+    assert [o["label"] for o in st.pending_choice["options"]] == ["CardB", "CardC"]
+    eng.resolve_pending_choice(str(card_b.instance_id))
 
     # C (the top card) is kept and drawn; B (second from top) is binned;
     # A is untouched at the bottom.
@@ -98,6 +102,7 @@ def test_second_draw_same_turn_is_not_replaced_again():
     p1.library.extend([card_a, card_b, card_c])
 
     eng.rules.draw(p1, 1)  # first draw this turn: replaced
+    eng.resolve_pending_choice(str(card_b.instance_id))  # BUG-108: the controller names the binned card
     eng.rules.draw(p1, 1)  # second draw this turn: ordinary
 
     assert sorted(o.card.name for o in p1.hand) == ["CardA", "CardC"]

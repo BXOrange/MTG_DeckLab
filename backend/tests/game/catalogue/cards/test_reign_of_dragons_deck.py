@@ -269,6 +269,11 @@ def test_sarkhan_makes_a_treasure_only_if_it_can_behold_a_dragon(has_dragon, tre
     p1.mana_pool.add_many({"R": 1, "C": 1})
     engine.cast_spell(p1, sarkhan, targets=None, target_groups=None)
     engine.resolve_until_stable()
+    if has_dragon:
+        # BUG-108 / RULE 701.4a: "you may behold" is the player's answer (it used to be taken for them).
+        assert engine.state.pending_choice["action"] == "behold"
+        engine.resolve_pending_choice(next(o["id"] for o in engine.state.pending_choice["options"] if o["id"] != "decline"))
+        engine.resolve_until_stable()
     assert bool(_treasures(engine)) == treasure
 
 

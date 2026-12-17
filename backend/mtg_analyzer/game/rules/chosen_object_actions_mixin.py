@@ -17,6 +17,14 @@ from .misc_helpers import (
 
 class ChosenObjectActionsMixin:
     """Apply the closed vocabulary of chosen-object actions."""
+    def _record_amassed_army(self, source: Optional[GameObject], army: GameObject) -> None:
+        """RULE 608.2h + 603.12 (MEC-172): the Army as it now is, kept as last-known information for a "When you do"
+        payoff whose *target bound* reads it ("power less than or equal to the amassed Army's power", Grishnakh) -- the
+        reflexive trigger carries it (`enqueue_reflexive_trigger`), so it is readable while targets are announced."""
+        self.context.recompute()
+        cost_referents.forget_referents(source, "amassed")
+        cost_referents.store_referents(source, "amassed", [cost_referents.referent_record(army)])
+
     def _apply_chosen_object(
         self,
         player: Player,
@@ -226,6 +234,24 @@ class ChosenObjectActionsMixin:
                 )
         elif action == "select_referent":
             self.context.previous_targets = [obj]
+        elif action == "behold":
+            # RULE 701.4a: choose the permanent / reveal the hand card; the beheld object itself is unchanged.
+            if obj.zone == Zone.HAND:
+                self.state.reveal_card(obj, player.id)
+            self.state.fire_event(GameEvent(
+                EventType.BEHELD, player_id=player.id, controller_id=player.id, instance_id=obj.instance_id))
+        elif action == "amass_army":
+            # RULE 701.48b: the chosen Army receives the amass counters (``entry_counters`` carries N).
+            for kind, amount in (entry_counters or {}).items():
+                self.add_counters(obj, int(amount), kind, source=source)
+            self._record_amassed_army(source, obj)
+            frames = self.state.deferred_effects
+            if frames and frames[-1].get("kind") in (None, self.DEFERRED_TAIL) and frames[-1].get("source") is source:
+                # An answered pick runs outside the resolution that asked: the parked rest of it reads this list.
+                frames[-1]["created_objects"] = list(frames[-1].get("created_objects") or []) + [obj]
+        elif action == "attach_source" and source is not None:
+            # RULE 301.5c / 303.4: an effect (not equip) attaches the found Equipment to the creature the player chose.
+            self.attach_to_target(source, obj)
         elif action == "remember_source_coinflip":
             # Desperate Gambit, MEC-30: "Choose a source you control and
             # flip a coin. If you win the flip, ... double .... If you

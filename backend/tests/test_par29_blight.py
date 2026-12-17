@@ -15,6 +15,8 @@ Reference: game/rules/mana_counters_mixin.py (`blight`), game/effects/core.py
 
 from __future__ import annotations
 
+import pytest
+
 from mtg_analyzer.game.binding.core import bind_from_catalogue
 from mtg_analyzer.game.game_engine import GameEngine
 from mtg_analyzer.models.cards.card import Card
@@ -95,17 +97,20 @@ def test_blight_multiple_creatures_opens_choice():
     assert a.counters.get("-1/-1", 0) == 0
 
 
-def test_blight_choice_defaults_to_first_on_missing_answer():
+def test_blight_choice_refuses_a_missing_answer_and_stays_open():
+    # BUG-108 / RULE 701.68a: the player puts the counters on a creature of their choice; a missing answer used to
+    # fall back to the first creature, which chose for them. The question stays open until a listed creature is named.
     eng, state, p1 = _engine()
     a, b = _creature("A"), _creature("B")
     state.add_to_battlefield(a)
     state.add_to_battlefield(b)
 
     eng.rules.blight(p1, 2)
-    eng.resolve_pending_choice(None)
+    with pytest.raises(ValueError):
+        eng.resolve_pending_choice(None)
 
-    assert state.pending_choice is None
-    assert a.counters.get("-1/-1", 0) == 2
+    assert state.pending_choice["kind"] == "blight"
+    assert a.counters.get("-1/-1", 0) == 0 and b.counters.get("-1/-1", 0) == 0
 
 
 def test_blight_only_your_own_creatures():

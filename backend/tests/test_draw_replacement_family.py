@@ -236,6 +236,14 @@ def test_chains_discards_the_whole_hand_then_mills_on_a_non_first_draw():
     p2 = state.player_by_id("p2")
     library_before = len(p2.library)
     engine.rules.draw(p2, 1)
+    # BUG-108 / RULE 701.8: the drawing player picks each discarded card (a last card is not asked), and the
+    # compensating draw waits for the pick.
+    asked = 0
+    while state.pending_choice:
+        assert state.pending_choice["player_id"] == "p2" and state.pending_choice["kind"] == "choose_objects"
+        engine.resolve_pending_choice(str(state.pending_choice["options"][0]["id"]))
+        asked += 1
+    assert asked == 2
 
     # Every one of the 3 starting hand cards is discarded (each compensating
     # "draw a card" is itself replaced again, since it's still not the

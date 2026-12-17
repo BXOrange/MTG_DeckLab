@@ -1018,10 +1018,9 @@ class ManaCountersMixin:
         ``interactive=False`` (PAR-29 — "Blight N" paid as a *cost*, where
         payment is synchronous and can't pause for a chooser): the creature
         the player offered up front (`GameState.blight_cost_choice`, from the
-        action's ``blight_cost`` pool), else the creature with the highest
-        toughness, then highest power — the least-self-harm pick, the same
-        "auto-pick to minimise loss" documented simplification
-        `collect_evidence` uses.
+        action's ``blight_cost`` pool, checked before payment by
+        `_blight_choice_valid`), else -- only for a caller with nobody to ask --
+        the creature with the highest toughness, then highest power.
         """
         if amount <= 0:
             return
@@ -1057,12 +1056,14 @@ class ManaCountersMixin:
     @continuations.choice("blight", answer=continuations.ANSWER_INT, rule="701.68")
     def _resume_blight(self, choice: dict[str, Any], instance_id: Optional[int]) -> None:
         """Answer a pending `blight` choice: put the parked -1/-1 counters on
-        the chosen creature you control. A missing/unknown answer defaults to
-        the first offered creature (blight has no "you may" once you control
-        one — its optionality lives in the "you may blight N" wrapper, not
-        here)."""
+        the chosen creature you control. Only a listed creature is accepted (the question stays open otherwise):
+        the player picks it (RULE 701.68a), blight has no "you may" once you control one -- its optionality lives
+        in the "you may blight N" wrapper, not here."""
         offered = [opt["instance_id"] for opt in choice["options"]]
-        chosen_id = instance_id if instance_id in offered else (offered[0] if offered else None)
+        if instance_id not in offered:
+            self.open_choice(choice)
+            raise ValueError("Choose one of the offered creatures")
+        chosen_id = instance_id
         chosen = self._object_by_instance_id(chosen_id) if chosen_id is not None else None
         source_id = choice.get("source_id")
         source = self._object_by_instance_id(source_id) if source_id is not None else None
@@ -1074,6 +1075,16 @@ class ManaCountersMixin:
         i.e. controls at least one creature to put the -1/-1 counters on."""
         return any(
             obj.controller_id == player.id and getattr(obj, "is_creature", False)
+            for obj in self.state.battlefield
+        )
+
+    def _blight_choice_valid(self, player: Player) -> bool:
+        """RULE 601.2b / 602.2b: the creature the player announced for a "Blight N" cost (`GameState.blight_cost_choice`)
+        must be one they control; no announced pick (a non-interactive caller) is always fine. Checked before any part
+        of the cost is paid."""
+        chosen = self.state.blight_cost_choice
+        return chosen is None or any(
+            obj.instance_id == chosen and obj.controller_id == player.id and getattr(obj, "is_creature", False)
             for obj in self.state.battlefield
         )
     def earthbend(

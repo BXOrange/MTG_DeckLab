@@ -162,10 +162,12 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
-- **BUG-108 · Other automatic picks in effects.** Comments in `game/effects/` and `game/rules/` document picks the engine makes for a player
-  (grep "auto-pick", "no chooser"): among them cards put back or discarded, forage and collect evidence, the Army for amass, High Perfect
-  Morcant's creature, a Battle's protector. Check each one on the engine, as some comments may be stale; list the `MODELED` cards it
-  affects, then route the real ones through the existing object choice.
+- **BUG-108 · Other automatic picks in effects.** Open: collect evidence, forage, Kotis's graveyard cost, Dance with Calamity, The Master,
+  Gallifrey's End (see its block in `workingOn.md`).
+- **BUG-109 · "May" taken without asking on hand-authored cards.** Selvala, Heart of the Wilds draws with no question (reproduced; the choice is
+  the entering creature's controller's). Reported, not yet checked: Runic Armasaur, the copy-itself-from-the-graveyard spells (Increasing
+  Vengeance). Find every catalogue card and effect whose printed "may" reaches the player nowhere, check each on the engine, and route it
+  through the existing optional-effect choice.
 
 ## REL — Release & deployment
 

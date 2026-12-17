@@ -187,4 +187,10 @@ def test_battle_is_a_legal_damage_target():
     victim = filler(engine, 'Battle', type_line='Battle — Siege', player='p2', defense=5)
     activate(engine, source, 3, cards, victim)
     engine.resolve_until_stable()
+    # BUG-108 / RULE 310.10: with two eligible opponents in a three-player game the battle's controller picks the
+    # protector (a placed-by-fixture Siege has none yet), instead of the engine taking the first.
+    choice = engine.state.pending_choice
+    assert choice and choice['kind'] == 'battle_protector' and choice['player_id'] == 'p2'
+    engine.resolve_pending_choice('p1')
+    engine.resolve_until_stable()
     assert victim.counters.get('defense') == 2

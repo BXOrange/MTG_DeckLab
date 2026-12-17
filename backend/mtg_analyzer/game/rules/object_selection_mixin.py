@@ -193,6 +193,16 @@ class ObjectSelectionMixin:
             # revealed_with_ids`, read back by a following clause via the
             # ``"revealed_with_count"`` count_selector.
             "reveal",
+            # BUG-108 (Stonehewer Giant / Quest for the Holy Relic -- "put it onto the battlefield, attach it to a creature
+            # you control"): the pick is the host; the object that is attached is the choice's ``source`` (the found
+            # Equipment), so the question is the ordinary one-object chooser and survives clone / undo as data.
+            "attach_source",
+            # RULE 701.4a: "you may behold a <quality>" -- the pick is the beheld permanent or hand card (a hand card is
+            # revealed); declining is "you may" not.
+            "behold",
+            # RULE 701.48b: the Army that gets an amass instruction's +1/+1 counters when several are controlled
+            # (the counters are the choice's ``entry_counters``).
+            "amass_army",
         }
     )
     def _request_choose_objects(

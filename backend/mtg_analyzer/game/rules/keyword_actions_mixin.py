@@ -325,24 +325,38 @@ class KeywordActionsMixin:
         mirroring the existing `_ADDITIONAL_COST_PAY_LIFE_OR_MANA_RE`
         precedent): a spell casts whether or not the behold succeeds.
         """
-        revealed: Optional[GameObject] = None
-        for obj in self.state.battlefield:
-            if obj.controller_id == player.id and continuous.has_subtype(obj, quality):
-                revealed = obj
-                break
-        if revealed is None:
-            for card_obj in player.hand:
-                if continuous.has_subtype(card_obj, quality):
-                    revealed = card_obj
-                    break
-        if revealed is None:
+        candidates = self._behold_candidates(player, quality)
+        if not candidates:
             return False
+        revealed = candidates[0]
         self.state.fire_event(GameEvent(
             EventType.BEHELD,
             player_id=player.id, controller_id=player.id,
             instance_id=revealed.instance_id, quality=quality,
         ))
         return True
+
+    def _behold_candidates(self, player: Player, quality: str) -> list[GameObject]:
+        """RULE 701.4a: what ``player`` may behold for ``quality`` -- a permanent they control or a card in their hand
+        with it (permanents first). An effect that says "you may behold" offers exactly these (`_offer_behold`)."""
+        permanents = [o for o in self.state.battlefield
+                      if o.controller_id == player.id and continuous.has_subtype(o, quality)]
+        return permanents + [o for o in player.hand if continuous.has_subtype(o, quality)]
+
+    def _offer_behold(
+        self, player: Player, quality: str, source: Optional[GameObject], then_specs: list[dict[str, Any]],
+    ) -> None:
+        """RULE 701.4a + 608.2d: "You may behold a(n) <quality>. If you do, ..." -- the player chooses whether to, and
+        which permanent or hand card to show (a revealed hand card is public); ``then_specs`` wait for the answer and run
+        only when something was beheld. Nothing to behold means nothing is asked and nothing happens."""
+        candidates = self._behold_candidates(player, quality)
+        if not candidates:
+            return
+        self._request_choose_objects(
+            player, candidates, "behold", count=1, optional=True, source=source, then_specs=then_specs,
+            prompt=f"Vorzeigen: {quality} (Karte aus der Hand oder Permanent)",
+        )
+
     def time_travel(self, player: Player, times: int = 1) -> None:
         """"Time travel" (RULE 701.56a — Doctor Who): "For each suspended
         card you own and each permanent you control with a time counter on
