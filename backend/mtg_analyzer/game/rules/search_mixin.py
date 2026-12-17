@@ -250,7 +250,10 @@ class SearchMixin:
                                  sacrifice_unless_cast: bool = False,
                                  hand_remaining: Optional[list[int]] = None,
                                  if_not_cast_specs: Optional[list[dict]] = None,
-                                 source: Optional[GameObject] = None) -> None:
+                                 source: Optional[GameObject] = None, prompt: Optional[str] = None,
+                                 decline_label: Optional[str] = None,
+                                 after_specs: Optional[list[dict]] = None,
+                                 ends_word_of_command: bool = False) -> None:
         """RULE 608.2g: offer a cast/play from the specified zone during this resolution. ``repeat`` offers the pool
         again after each cast; ``max_casts`` caps how many ("cast up to two sorcery spells from among them").
 
@@ -259,7 +262,16 @@ class SearchMixin:
 
         ``if_not_cast_specs`` (PAR-336, "You may cast that card. If you don't, <effect>", Chandra, Torch of Defiance) are
         serialized `EffectSpec` dicts run for ``source`` when the offer closes without a cast, including when nothing
-        in the pool can be cast at all (RULE 608.2c: "if you don't" covers a card that cannot be cast)."""
+        in the pool can be cast at all (RULE 608.2c: "if you don't" covers a card that cannot be cast).
+
+        ``prompt`` and ``decline_label`` are written into the choice as it opens (never patched onto
+        ``state.pending_choice`` afterwards: no choice opens for an uncastable pool, so that slot may hold nothing).
+        ``after_specs`` (the discover "if the discovered card's mana value is less than 10, create Treasure tokens") run
+        for ``source`` once the offer has closed, whether the card was cast or not, after the spell is on the stack
+        (RULE 608.2c: a later instruction follows the whole casting sequence).
+
+        ``ends_word_of_command`` keeps the Word of Command control window (RULE 724: "You control that player until
+        ~ finishes resolving") open while the controlled player casts, and closes it when the offer closes."""
         if self.state.pending_choice or self.state.resolution_play_choice:
             raise ValueError("another resolution choice is already pending")
         zones = [zone] if isinstance(zone, str) else zone
@@ -276,6 +288,7 @@ class SearchMixin:
             if draw_if_no_cast_player_id:
                 self.draw(self.state.player_by_id(draw_if_no_cast_player_id), 1)
             self._apply_effect_specs(list(if_not_cast_specs or []), source)
+            self._apply_effect_specs(list(after_specs or []), source)
             return
         choice = {
             "kind": "play_during_resolution", "player_id": player.id, "mandatory": bool(mandatory),
@@ -300,12 +313,16 @@ class SearchMixin:
             "bottom_visits": dict(bottom_visits) if bottom_visits is not None else None,
             "instance_ids": [obj.instance_id for obj in cards],
             "zone_incarnations": {str(obj.instance_id): obj.zone_incarnation for obj in cards},
-            "options": [{"id": "decline", "label": "Decline"}],
+            "options": [{"id": "decline", "label": decline_label or "Decline"}],
+            "after_specs": [dict(spec) for spec in (after_specs or [])],
+            "ends_word_of_command": bool(ends_word_of_command),
             "prior_free": [obj.instance_id for obj in cards
                            if obj.instance_id in self.state.free_cast_instance_ids],
             "prior_timing": [obj.instance_id for obj in cards
                              if obj.instance_id in self.state.free_cast_ignore_timing_instance_ids],
         }
+        if prompt:
+            choice["prompt"] = prompt
         self.state.resolution_play_choice = choice
         self.state.resolution_play_waiting = True
         if free:
@@ -364,6 +381,8 @@ class SearchMixin:
                     self.lose_life(self.state.player_by_id(loss["owner_id"]), loss["amount"])
             choice["owner_life_losses"] = []
         self.state.resolution_play_choice = None
+        if choice.get("ends_word_of_command"):
+            self.state.word_of_command = None
         if choice.get("sacrifice_unless_cast"):
             # RULE 701.17: "...unless they cast it" -- a permanent still on the battlefield at the same visit it was
             # offered at was not cast (a cast moves it to the stack), so it is sacrificed now.
@@ -397,6 +416,10 @@ class SearchMixin:
             if played_id is None and choice.get("if_not_cast_specs"):
                 self._apply_effect_specs(
                     list(choice["if_not_cast_specs"]), self._object_by_instance_id(choice.get("if_not_cast_source_id")),
+                )
+            if choice.get("after_specs"):
+                self._apply_effect_specs(
+                    list(choice["after_specs"]), self._object_by_instance_id(choice.get("if_not_cast_source_id")),
                 )
 
     @continuations.choice("play_during_resolution", answer=continuations.ANSWER_STR, rule="608.2g")
@@ -2509,7 +2532,10 @@ class SearchMixin:
             # card without paying its mana cost" (RULE 118.9/601.3b) — the
             # same free-cast primitive cascade/discover use, just reached
             # from a genuine library search instead of an exile-until-hit.
-            self.cast_without_paying(player, obj)
+            # Back into the zone it was found in (the search pulled it out of the list), so an uncastable hit stays there
+            # for the search's own shuffle; a cast takes it from there. RULE 601.2 / 118.8: the ordinary cast.
+            player.add_to_zone(obj, obj.zone)
+            self._request_free_cast(player, obj)
         elif destination == "exile_free_cast":
             # "…exile that card…. You may cast that card without paying
             # its mana cost." (Bring to Light, MEC-41) — unlike
@@ -2901,15 +2927,27 @@ class SearchMixin:
             player.add_to_zone(obj, Zone.LIBRARY)
         self.shuffle_library(player)
         return len(hand_cards)
-    def _request_cascade(self, player: Player, max_mana_value: int) -> None:
-        """Cascade (RULE 702.85): exile from the top until a nonland spell
-        cheaper than the cascade spell, which its controller *may* cast for
-        free; the rest go to the bottom in a random order.
+    def _request_free_cast(self, caster: Player, obj: GameObject, *, mandatory: bool = True,
+                           ends_word_of_command: bool = False) -> None:
+        """RULE 118.9 / 601.2: "cast <that card> without paying its mana cost", the cast an effect instructs.
 
-        Exiles eagerly, then — if a hit was found — opens a "may cast" choice
-        through the ordinary immediate-play path. With no hit it bottoms
-        what it exiled. The bottoming is deferred to the choice so a card that is cast
-        leaves exile first (RULE 702.85a ordering).
+        Offers ``obj`` through the ordinary immediate-play path (`_request_resolution_play`), so the cast pays every
+        mandatory additional cost (RULE 118.8, 601.2b: "As an additional cost to cast this spell, ..."), chooses its
+        modes, targets and X = 0, honours cast permissions and prohibitions, and still pays a cost increase (RULE 118.9d,
+        601.2f). ``caster`` is who the effect names, paying with their own permanents. A card that cannot be cast opens
+        no choice and stays in the zone it is in; ``mandatory`` ("cast it", not "you may cast it") leaves the offer no
+        decline once a cast is possible (RULE 118.3c)."""
+        self._request_resolution_play(caster, [obj], zone=obj.zone.value, mandatory=mandatory,
+                                      ends_word_of_command=ends_word_of_command)
+
+    def _request_cascade(self, player: Player, max_mana_value: int) -> None:
+        """Cascade (RULE 702.85a): exile from the top until a nonland card cheaper than the cascade spell, which its
+        controller *may* cast for free; the rest go to the bottom in a random order.
+
+        Exiles eagerly, then offers the hit through the ordinary immediate-play path (`_request_resolution_play`), so
+        its mandatory additional costs, targets and cost increases are the ordinary cast's (RULE 118.8, 601.2b, 601.2f).
+        With no hit, or a hit that cannot be cast, no choice opens and everything exiled goes to the bottom. The
+        bottoming is deferred until the offer closes so a card that is cast leaves exile first (RULE 702.85a ordering).
         """
         criteria = {"max_mana_value": max_mana_value - 1}
         matched, exiled = self._exile_top_until(player, criteria, exclude_lands=True)
@@ -2919,24 +2957,9 @@ class SearchMixin:
         self._request_resolution_play(
             player, [matched], only_spells=True, max_mana_value=max_mana_value,
             bottom_remaining=[obj.instance_id for obj in exiled],
+            prompt=f"Cascade — {matched.name} kostenlos wirken?",
         )
-        self.state.pending_choice["prompt"] = f"Cascade — {matched.name} kostenlos wirken?"
-    @continuations.choice(
-        "cascade",
-        answer=continuations.ANSWER_FLAG,
-        yes="cast",
-        rule="702.85",
-    )
-    def _resume_cascade(self, choice: dict[str, Any], cast: bool = True) -> None:
-        """Finish a cascade: ``cast`` the hit for free (or not), then bottom
-        every still-exiled card from this cascade in a random order."""
-        player = self.state.player_by_id(choice["player_id"])
 
-        if cast:
-            obj = self._exiled_by_id(player, choice["exiled"], choice["matched_id"])
-            if obj is not None:
-                self.cast_without_paying(player, obj)
-        self._bottom_remaining(player, choice["exiled"])
     #: A mana-value bound no real card reaches, for a dig that has no cap on what it exiles ("until you exile a nonland card").
     UNBOUNDED_MANA_VALUE = 1_000_000
 
@@ -2944,70 +2967,41 @@ class SearchMixin:
         self, player: Player, max_mana_value: int, cast_limit: Optional[int] = None,
         treasures_below: Optional[int] = None, source: Optional[GameObject] = None,
     ) -> None:
-        """Discover N (RULE 702.164): exile from the top until a nonland spell
-        with mana value ≤ N; its controller either casts it for free **or**
-        puts it into their hand (never nothing). The rest go to the bottom.
+        """Discover N (RULE 701.57a): exile from the top until a nonland card with mana value N or less; its controller
+        either casts it for free or puts it into their hand (never nothing), and the rest go to the bottom in a random
+        order.
 
-        Unlike cascade this is *not* a yes/no — it's a two-way decision, so the
-        choice carries two positive options ("cast" / "hand") rather than a
-        decline.
+        The hit is offered through the ordinary immediate-play path (`_request_resolution_play`), so the cast pays every
+        mandatory additional cost and any cost increase (RULE 118.8, 601.2b, 601.2f). Declining the offer, or a hit that
+        cannot be cast at all (RULE 701.57a: "If you don't cast it"), puts it into the hand (``hand_remaining``); the
+        exiled rest is bottomed once the offer closes. ``treasures_below`` ("If the discovered card's mana value is less
+        than 10, create that many tapped Treasure tokens", Hit the Mother Lode) follows the whole sequence.
         """
         criteria = {"max_mana_value": max_mana_value}
         matched, exiled = self._exile_top_until(player, criteria, exclude_lands=True)
         if matched is None:
             self._bottom_exiled(player, exiled)
             return
+        rest_ids = [o.instance_id for o in exiled if o is not matched]
+        after_specs: list[dict] = []
+        if treasures_below is not None and matched.mana_value < treasures_below:
+            after_specs.append({"type": "create_token", "params": {
+                "token_name": "Treasure", "tapped": True, "count": treasures_below - matched.mana_value,
+            }})
         if cast_limit is not None and matched.mana_value > cast_limit:
             # "You may cast it without paying its mana cost if that spell's mana value is 8 or less. If you
             # don't, put that card into your hand." (Breaching Dragonstorm) — a too-big hit can only be taken.
             player.remove_from_zone(matched, Zone.EXILE)
             player.add_to_zone(matched, Zone.HAND)
-            self._bottom_remaining(player, [o.instance_id for o in exiled])
+            self._bottom_remaining(player, rest_ids)
+            self._apply_effect_specs(after_specs, source)
             return
-        self.open_choice({
-            "treasures_below": treasures_below,
-            "source_id": getattr(source, "instance_id", None),
-            "kind": "discover",
-            "player_id": player.id,
-            "optional": False,  # you must cast it or take it — never nothing
-            "description": f"Discover: {matched.name}",
-            "prompt": f"Discover — „{matched.name}“ kostenlos wirken oder auf die Hand?",
-            "matched_id": matched.instance_id,
-            "eligible": [{"instance_id": matched.instance_id, "name": matched.name}],
-            "options": [
-                {"id": "cast", "label": f"„{matched.name}“ kostenlos wirken",
-                 "instance_id": matched.instance_id},
-                {"id": "hand", "label": "Auf die Hand nehmen",
-                 "instance_id": matched.instance_id},
-            ],
-            "exiled": [o.instance_id for o in exiled],
-        })
-    @continuations.choice(
-        "discover",
-        answer=continuations.ANSWER_FLAG,
-        yes="hand",
-        rule="701.57",
-    )
-    def _resume_discover(self, choice: dict[str, Any], to_hand: bool = False) -> None:
-        """Finish a discover: cast the hit for free, or (``to_hand``) put it
-        into hand. Either way the card leaves exile; bottom the rest."""
-        player = self.state.player_by_id(choice["player_id"])
-
-        matched = self._exiled_by_id(player, choice["exiled"], choice["matched_id"])
-        if matched is not None:
-            if to_hand:
-                player.remove_from_zone(matched, Zone.EXILE)
-                player.add_to_zone(matched, Zone.HAND)
-            else:
-                self.cast_without_paying(player, matched)
-            # "If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens
-            # equal to the difference." (Hit the Mother Lode)
-            below = choice.get("treasures_below")
-            if below is not None and matched.mana_value < below:
-                self._apply_effect_specs([{"type": "create_token", "params": {
-                    "token_name": "Treasure", "tapped": True, "count": below - matched.mana_value,
-                }}], self.state.find_object(choice.get("source_id")))
-        self._bottom_remaining(player, choice["exiled"])
+        self._request_resolution_play(
+            player, [matched], only_spells=True, bottom_remaining=rest_ids, hand_remaining=[matched.instance_id],
+            after_specs=after_specs, source=source,
+            prompt=f"Discover — „{matched.name}“ kostenlos wirken oder auf die Hand?",
+            decline_label="Auf die Hand nehmen",
+        )
     def _exile_top_until(
         self, player: Player, criteria: Any, exclude_lands: bool
     ) -> tuple[Optional[GameObject], list[GameObject]]:
@@ -3711,7 +3705,7 @@ class SearchMixin:
             self._grant_temp_play_permission(obj, caster or player, obj.name, same_turn_only=True, mana_wildcard=None)
             return
         if destination == "cast_free":
-            self.cast_without_paying(caster or player, obj)
+            self._request_free_cast(caster or player, obj)  # an uncastable hit stays in its zone, among the rest
             return
         if destination == "cast_free_window":
             # "That player **may** cast that card without paying its mana

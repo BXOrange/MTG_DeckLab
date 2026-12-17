@@ -162,15 +162,6 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
-- **BUG-102 · Cascade crashes when the hit cannot be cast (RULE 702.85a).** `SearchMixin._request_cascade` writes the
-  prompt onto `state.pending_choice` after `_request_resolution_play`, which opens no choice for an uncastable hit, so
-  the game raises `TypeError` (Bloodbraid Elf into Village Rites or Goblin Grenade without a creature to sacrifice).
-  Done when the exiled cards go to the bottom without a choice, with an engine test.
-- **BUG-103 · Discover and other direct free casts skip mandatory additional costs (RULE 118.8, 601.2b).** Callers of
-  `RulesEngine.cast_without_paying` (`_resume_discover`, the `cast_free` destinations in `search_mixin.py` and
-  `chosen_object_actions_mixin.py`) neither check nor pay the cost: discover into Village Rites casts it with no creature
-  sacrificed, even without one. Cascade already uses the ordinary cast (`_request_resolution_play`); route these the
-  same way. Word of Command and Memory Vampire call the same method: check them too.
 - **BUG-104 · Trample over planeswalkers is read as plain trample (RULE 702.19c, 702.19e).** Thrasta, Tempest's Roar is
   `MODELED` since PARSER_VERSION 1198, but its "trample, trample over planeswalkers" line yields only `trample`: the second
   keyword is dropped without a trace, and damage past a planeswalker's loyalty cannot go to its controller. Done when the

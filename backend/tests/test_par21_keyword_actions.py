@@ -220,6 +220,6 @@ def test_discover_executes_and_opens_the_choice():
     eng.rules.resolve_top_of_stack()
 
     assert state.pending_choice is not None
-    assert state.pending_choice["kind"] == "discover"
-    eng.rules.resolve_choice("hand")
+    assert state.pending_choice["kind"] == "play_during_resolution"
+    eng.rules.resolve_choice("decline")  # RULE 701.57a: not cast, so into the hand
     assert any(o.name == "Small" for o in p1.hand)

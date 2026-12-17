@@ -57,11 +57,12 @@ class ResolutionChoicesMixin:
         A land → straight onto the battlefield under the target's control
         (`_put_searched_card`; a documented simplification of RULE 305's
         land-play special action — it doesn't consume the target's
-        land-for-turn). Anything else → `cast_without_paying` under the
-        target's control (the effect-driven free-cast primitive cascade/
-        discover use — no target selection, no mana paid; RULE 724's "only
-        land mana, only for that card" restriction is moot under the free
-        cast). Then the `word_of_command` window closes.
+        land-for-turn). Anything else → the ordinary free cast
+        (`_request_free_cast`, the path cascade uses: additional costs,
+        modes, targets and cost increases apply, and "if able" means a card
+        that cannot be cast stays in hand; RULE 724's "only land mana, only
+        for that card" restriction is moot under the free cast). Then the
+        `word_of_command` window closes.
         """
         woc = self.state.word_of_command
         if woc is None:
@@ -83,10 +84,13 @@ class ResolutionChoicesMixin:
                     target.remove_from_zone(obj, Zone.HAND)
                     self._put_searched_card(target, obj, "battlefield")
                 else:
-                    self.cast_without_paying(target, obj)
+                    # RULE 601.2: the target casts, paying with their own permanents; the Word of Command controller
+                    # makes the choices (RULE 724), so the window stays open until the offer closes.
+                    self._request_free_cast(target, obj, ends_word_of_command=True)
             except (ValueError, KeyError):
                 pass  # "if able" — a play that can't be made simply doesn't
-        self.state.word_of_command = None
+        if self.state.resolution_play_choice is None:
+            self.state.word_of_command = None
 
     def _request_villainous_choice(
         self,

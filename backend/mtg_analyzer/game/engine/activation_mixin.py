@@ -1424,7 +1424,15 @@ class ActivationMixin:
             # only if its controller can sacrifice it (RULE 701.17a).
             host = self._attached_host(source)
             return host if host is not None and host.controller_id == player.id else None
-        candidates = [
+        candidates = self._sacrifice_cost_candidates(player, source, what)
+        if chosen_id is not None:
+            return next((o for o in candidates if o.instance_id == chosen_id), None)
+        return candidates[0] if candidates else None
+
+    def _sacrifice_cost_candidates(self, player: Player, source: GameObject, what: str) -> list[GameObject]:
+        """Every permanent ``player`` could sacrifice to pay a plain "sacrifice a ``what``" cost (RULE 701.17a); the pool
+        a cast offer lists so the caster picks (RULE 601.2b) and `_sacrifice_candidate` validates against."""
+        return [
             obj
             for obj in self.state.permanents_controlled_by(player.id)
             if self._matches_sacrifice_type(obj, what, state=self.state, source=source)
@@ -1433,9 +1441,6 @@ class ActivationMixin:
             # ENG-51: "Sacrifice another creature" — never the source itself.
             and not (obj is source and _names_other(what))
         ]
-        if chosen_id is not None:
-            return next((o for o in candidates if o.instance_id == chosen_id), None)
-        return candidates[0] if candidates else None
     def _sacrifice_pair(
         self, player: Player, source: GameObject, cost: "ActivationCost", chosen_id: Optional[int] = None,
         chosen_second_id: Optional[int] = None,

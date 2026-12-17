@@ -491,6 +491,9 @@ def test_draw_reveal_cast_one_free_end_to_end_offers_a_choice():
     life_before = p1.life
     picked_id = int(choice["options"][0]["instance_id"])
     eng.resolve_pending_choice(str(picked_id))
+    # RULE 601.2: the free cast is the ordinary one, so the cast itself is the player's next action (BUG-103).
+    assert eng.state.pending_choice["kind"] == "play_during_resolution"
+    eng.play_resolution_card(p1, eng.state.find_object(picked_id))
     eng.resolve_until_stable()
     assert p1.life == life_before + 1  # the freely cast "gain 1 life" resolved
 

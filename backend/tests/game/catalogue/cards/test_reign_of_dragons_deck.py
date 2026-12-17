@@ -355,7 +355,7 @@ def test_hit_the_mother_lode_makes_treasures_equal_to_ten_minus_the_discovered_v
     p1.mana_pool.add_many({"R": 3, "C": 4})
     engine.cast_spell(p1, spell, targets=None, target_groups=None)
     engine.resolve_until_stable()
-    engine.resolve_pending_choice("hand")
+    engine.resolve_pending_choice("decline")  # RULE 701.57a: not cast, so into the hand
     engine.resolve_until_stable()
     treasures = [o for o in engine.state.battlefield if o.card.name == "Treasure" and o.controller_id == "p1"]
     assert hit in p1.hand
@@ -372,8 +372,8 @@ def test_breaching_dragonstorm_casts_or_takes_a_cheap_hit_and_only_takes_an_expe
     engine.cast_spell(p1, storm, targets=None, target_groups=None)
     engine.resolve_until_stable()
     choice = engine.state.pending_choice
-    assert choice and choice["kind"] == "discover"
-    engine.resolve_pending_choice("hand")
+    assert choice and choice["kind"] == "play_during_resolution"
+    engine.resolve_pending_choice("decline")
     engine.resolve_until_stable()
     assert cheap in p1.hand
 

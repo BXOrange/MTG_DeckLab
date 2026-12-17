@@ -40,12 +40,14 @@ from ..costs import (
     REMOVE_COUNTERS_X,
     RETURN_SELF_TO_HAND,
     SACRIFICE_COUNT_X,
+    SACRIFICE_ENCHANTED,
     SACRIFICE_COUNT_HALF,
     SACRIFICE_COUNT_ANY,
     TAP_OTHERS_X,
     ActivationCost,
     parse_activation_cost,
 )
+from ..cast_alt_cost_payment import SACRIFICE_SELF
 from ..effects.core import ActivatedAbility
 from ..mana_abilities import (
     hand_mana_abilities_for,
@@ -909,6 +911,19 @@ class LegalActionsMixin:
                         "count": 0, "count_max": sum(o.counters.get(kind, 0) for o in holders), "counter_kind": kind,
                         "options": [{"instance_id": o.instance_id, "name": o.name, "counters": o.counters.get(kind, 0)}
                                     for o in holders],
+                    }
+                if (paying_additional and additional_cost.sacrifice
+                        and additional_cost.sacrifice not in (SACRIFICE_SELF, SACRIFICE_ENCHANTED)
+                        and not additional_cost.sacrifice_also and additional_cost.either_alt is None
+                        and not (additional_cost.sacrifice_count or additional_cost.return_pick
+                                 or additional_cost.exile_creature or additional_cost.sacrifice_filter)):
+                    # RULE 601.2b: "As an additional cost to cast this spell, sacrifice a creature." -- which permanent
+                    # pays is the caster's pick, so every legal one is offered (a bot or the board answers with
+                    # ``sacrifice_choices``; `cast_spell` reads the single pick back as the cost's ``sacrifice_choice``).
+                    action["sacrifice_count_cost"] = {
+                        "count": 1,
+                        "options": [{"instance_id": c.instance_id, "name": c.name}
+                                    for c in self._sacrifice_cost_candidates(player, obj, additional_cost.sacrifice)],
                     }
                 if paying_additional and additional_cost.sacrifice_filter:
                     action["sacrifice_count_cost"] = {

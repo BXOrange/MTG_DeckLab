@@ -238,6 +238,9 @@ class GameEngine(
                         self._offer_cast(actions, player, obj)
                     elif self.can_cast(player, obj, face=face):
                         actions.append(self._cast_action(player, obj, face=face))
+        # RULE 601.2: an offer the cast would refuse (no legal target, an unpayable cost) is not an option -- the
+        # offer-time lock marks it, and a choice must never name a cast that cannot be carried out.
+        actions = [a for a in actions if not (a["type"] == "cast_spell" and a.get("locked"))]
         if choice.get("mandatory") and any(
             a["type"] == "cast_spell" and not a.get("auto_tap") for a in actions
         ):

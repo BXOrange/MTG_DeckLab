@@ -277,7 +277,11 @@ def test_rashmi_casts_a_cheaper_top_card_free_otherwise_it_goes_to_hand():
     engine.state.fire_event(GameEvent(EventType.SPELL_CAST, player_id="p1", controller_id="p1",
                                       instance_id=spell.instance_id, object=spell.name, mana_value=3))
     engine.resolve_until_stable()
-    _answer_all(engine)
+    _answer_all(engine, limit=1)  # the optional pick: the card to cast
+    # RULE 601.2: the free cast is the ordinary one, so the cast itself is the player's next action.
+    assert engine.state.pending_choice["kind"] == "play_during_resolution"
+    engine.play_resolution_card(p1, cheap)
+    engine.resolve_until_stable()
     assert cheap.zone in (Zone.STACK, Zone.BATTLEFIELD) and cheap not in p1.hand
 
 

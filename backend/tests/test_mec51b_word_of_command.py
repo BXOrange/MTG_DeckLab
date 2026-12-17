@@ -85,6 +85,10 @@ def test_caster_makes_the_target_play_the_chosen_creature_for_free():
     assert st.player_by_id("p2").mana_pool.total() == 0
 
     eng.resolve_pending_choice(str(bear.instance_id))
+    # RULE 601.2: the free cast is the ordinary one, offered to the target; the window stays open until it is made.
+    assert st.pending_choice["kind"] == "play_during_resolution" and st.pending_choice["player_id"] == "p2"
+    assert st.word_of_command is not None
+    eng.play_resolution_card(st.player_by_id("p2"), bear)
     eng.resolve_until_stable()
 
     assert bear.zone == Zone.BATTLEFIELD
@@ -127,6 +131,7 @@ def test_a_missing_answer_defaults_to_the_first_card():
     _cast_woc(eng, st)
 
     eng.resolve_pending_choice(None)   # decline / missing → first card
+    eng.play_resolution_card(st.player_by_id("p2"), first, targets=None)
     eng.resolve_until_stable()
     # Ancestral Recall (instant) was cast for free and is now in the graveyard
     assert first.zone in (Zone.GRAVEYARD, Zone.STACK)

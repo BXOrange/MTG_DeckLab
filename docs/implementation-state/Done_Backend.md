@@ -4607,6 +4607,20 @@ Tests: `tests/game/catalogue/cards/test_sans_soleil_deck.py`.
 - **What:** A real, separately-priced "choose all modes" upgrade offered alongside an ordinary single-mode modal cast, replacing the free `or_both` flag Tooth and Nail had…
 - **Files:** `game/binding/core.py`, `game/game_engine.py`, `services/game_session.py`
 
+### Every effect-driven free cast is the ordinary cast (BUG-102, BUG-103, no parser change)
+
+- **What:** "cast it without paying its mana cost" no longer bypasses the cast. Discover, searches and digs that cast
+  (Sunforger), picks that cast (Powerbalance, Rashmi), Word of Command and Memory Vampire go through
+  `SearchMixin._request_free_cast` / `_request_resolution_play`, as cascade does: additional costs, targets, modes and cost
+  increases apply (RULE 118.8, 601.2b-f). Before, discover cast Village Rites without a sacrifice.
+- **A hit that cannot be cast opens no choice** (cascade crashed on it): cascade bottoms it (RULE 702.85a), discover puts it
+  into the hand (RULE 701.57a), other effects leave it where it is. `resolution_play_actions` drops locked offers.
+- **Discover has no choice kind of its own any more:** one `play_during_resolution` offer whose decline means "into the hand".
+  `after_specs` runs what follows the cast (Hit the Mother Lode's Treasures).
+- **Plain "sacrifice a creature" costs offer the pick** (`sacrifice_count_cost`) in every cast; the engine used to take the
+  first creature. Without a pick it still does.
+- **Tests:** `test_bug102_103_free_casts.py`, `test_wyleth_equip_deck.py` (Sunforger), `frontend/tests/test_bug102_103_free_cast_offer.py`.
+
 ### Optional free cast offered, not forced (Tibalt's Trickery, Possibility Storm)
 
 - **What:** `dig_until`'s new `"cast_free_window"` destination grants the same exile-cast window Rebound/Beseech use, and `ReturnUncastExiledEffect` bottoms the card at the…

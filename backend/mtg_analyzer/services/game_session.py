@@ -2640,9 +2640,12 @@ class GameSession:
         actions = self.legal_actions(perspective)
         pc = state_dict.get("pending_choice")
         if pc and pc.get("kind") == "play_during_resolution":
+            # The choice words its own decline ("Auf die Hand nehmen" for a discover: RULE 701.57a, not casting it
+            # takes the card into the hand), so the board never shows a bare "Decline" for it.
+            decline_label = next((o.get("label") for o in pc.get("options") or [] if o.get("id") == "decline"), None)
             state_dict["pending_choice"] = {**pc, "options": [
                 {"id": "decline" if action["type"] == "decline" else f"play-{index}",
-                 "label": action.get("mode_description") or action.get("name") or "Decline",
+                 "label": action.get("mode_description") or action.get("name") or decline_label or "Decline",
                  "instance_id": action.get("instance_id"), "action": action}
                 for index, action in enumerate(actions)
             ]}

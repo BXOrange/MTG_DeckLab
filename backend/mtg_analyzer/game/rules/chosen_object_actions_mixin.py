@@ -473,7 +473,7 @@ class ChosenObjectActionsMixin:
             self._remove_from_current_zone(owner, obj)
             owner.add_to_zone(obj, Zone.LIBRARY)
         elif action == "cast_free":
-            self.cast_without_paying(player, obj)
+            self._request_free_cast(player, obj)  # RULE 601.2: the ordinary cast, additional costs included
         elif action == "grant_free_cast":
             # MEC-20: arm the pick's free-cast window without casting it —
             # see `CHOOSE_OBJECT_ACTIONS`'s own docstring for why this is

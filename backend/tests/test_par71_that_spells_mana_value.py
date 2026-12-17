@@ -325,6 +325,6 @@ def test_hurl_into_history_shaped_discover_reads_the_countered_spells_own_mana_v
 
     assert len(state.stack) == 0
     choice = state.pending_choice
-    assert choice is not None and choice["kind"] == "discover"
+    assert choice is not None and choice["kind"] == "play_during_resolution"
     hit = next(o for o in p1.exile if o.name == "Exact Hit")
-    assert choice["matched_id"] == hit.instance_id
+    assert choice["instance_ids"] == [hit.instance_id]

@@ -3114,6 +3114,14 @@ class CastingMixin:
             beaming = blitz is None and obj in player.graveyard and self._graveyard_cast_keyword(obj) == "beam_me_up"
             own_picks = paying and bool(additional.sacrifice_count or additional.return_pick or additional.exile_creature
                                          or additional.sacrifice_filter)
+            if (paying and additional.sacrifice and not own_picks and not beaming and sacrifice_choice is None
+                    and sacrifice_choices is not None and additional.sacrifice not in (SACRIFICE_SELF, SACRIFICE_ENCHANTED)
+                    and not additional.sacrifice_also and additional.either_alt is None):
+                # RULE 601.2b: a plain "sacrifice a <type>" additional cost has one permanent to pick; a cast offer
+                # lists the pool as `sacrifice_count_cost`, so its single answer arrives as ``sacrifice_choices``.
+                if len(sacrifice_choices) != 1:
+                    raise ValueError("Choose exactly one permanent to sacrifice for the additional cost")
+                sacrifice_choice, sacrifice_choices = sacrifice_choices[0], None
             beam_choices = sacrifice_choices if beaming and not own_picks else None
             beam_return = self._beam_me_up_return_selection(player, obj, beam_choices) if beaming else None
             if beaming and beam_return is None:

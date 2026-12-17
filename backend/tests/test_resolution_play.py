@@ -264,7 +264,7 @@ def test_resolution_mana_wildcard_is_scoped_and_restores_an_unplayed_prior_permi
 
 def test_paid_resolution_offer_can_use_an_ordinary_alternative_cost():
     engine, player, spell = _offer("Snuff Out")
-    engine.rules.resolve_choice("decline")
+    assert engine.state.pending_choice is None  # no creature to target yet: the free offer opens no choice (BUG-102)
     swamp = GameObject(CardDatabase(DB_PATH).get_card("Swamp"), owner_id=player.id, zone=Zone.BATTLEFIELD)
     engine.state.add_to_battlefield(swamp)
     victim = GameObject(Card(id="victim", name="Victim", type_line="Creature", is_creature=True,

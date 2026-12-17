@@ -270,9 +270,9 @@ def test_sunforger_unattaches_itself_and_free_casts_a_found_instant():
     sunforger = _bound_battlefield_obj(state, _card("Sunforger"))
     sunforger.attached_to = host.instance_id
     continuous.recompute(state)
-    state.active_player.library.append(
-        GameObject(_card("Swords to Plowshares"), owner_id="p1", zone=Zone.LIBRARY)
-    )
+    swords = GameObject(_card("Swords to Plowshares"), owner_id="p1", zone=Zone.LIBRARY)
+    bind_from_catalogue(swords)
+    state.active_player.library.append(swords)
     state.active_player.mana_pool.add("R", 1)
     state.active_player.mana_pool.add("W", 1)
 
@@ -288,9 +288,19 @@ def test_sunforger_unattaches_itself_and_free_casts_a_found_instant():
     found = next(o for o in choice["options"] if o.get("instance_id"))
     eng.rules.resolve_choice(found["instance_id"])
 
+    # RULE 601.2c: the free cast is the ordinary one, so it still needs its target (BUG-103).
+    assert state.pending_choice["kind"] == "play_during_resolution"
+    assert found["instance_id"] == swords.instance_id
+    actions = eng.resolution_play_actions(state.active_player)
+    assert [a["type"] for a in actions] == ["cast_spell"]  # "cast that card": no decline
+    assert actions[0]["requires_target"]
+    eng.play_resolution_card(state.active_player, swords, targets=[host])
     assert any(
         getattr(item.obj, "name", None) == "Swords to Plowshares" for item in state.stack
     )
+    eng.resolve_until_stable()
+    assert host.zone == Zone.EXILE and swords.zone == Zone.GRAVEYARD
+    assert swords not in state.active_player.library
 
 
 def test_nettlecyst_living_weapon_and_per_artifact_static():

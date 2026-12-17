@@ -20,7 +20,8 @@ class MemoryVampireCombatEffect(GameEffect):
     * "any number of target players" → every opponent mills ``amount``
       cards (the aggressive intent; a self-mill line isn't auto-taken).
     * "you may collect evidence 9. When you do, you may cast …" → the
-      collect and the follow-up cast are auto-taken when able, and the
+      collect is auto-taken when able, the follow-up cast is offered to the
+      controller as an ordinary free cast, and the
       RULE 115 "target nonland card" is the highest-mana-value nonland card
       in the damaged player's graveyard — the same "auto-pick the strongest
       line, no chooser in this MVP" idiom `collect_evidence` itself uses.
@@ -55,7 +56,9 @@ class MemoryVampireCombatEffect(GameEffect):
         if not candidates:
             return
         pick = max(candidates, key=lambda c: c.mana_value or 0)
-        context.engine.cast_without_paying(controller, pick)
+        # "you may cast target nonland card ... without paying its mana cost" (RULE 601.2): the ordinary cast, offered
+        # to the controller, who may decline; an uncastable card stays in the graveyard.
+        context.engine._request_free_cast(controller, pick, mandatory=False)
 
 
 EffectRegistry.register(

@@ -136,8 +136,9 @@ def test_discover_can_cast_the_hit_for_free():
     eng, p1 = engine_with_library(lib)
     small = next(o for o in p1.library if o.name == "Small")
     eng.rules._request_discover(p1, max_mana_value=3)  # mana value <= 3
-    assert eng.state.pending_choice["kind"] == "discover"
-    eng.rules.resolve_choice("cast")  # cast
+    # RULE 701.57a: the hit is offered through the ordinary immediate-play path (cast it, or take it into the hand).
+    assert eng.state.pending_choice["kind"] == "play_during_resolution"
+    eng.play_resolution_card(p1, small)  # cast
     eng.resolve_until_stable()
     assert small in eng.state.battlefield
     assert not p1.exile
@@ -147,7 +148,7 @@ def test_discover_declined_puts_the_hit_into_hand():
     lib = [land("Filler"), spell("Small", 3), land("TopLand")]
     eng, p1 = engine_with_library(lib)
     eng.rules._request_discover(p1, max_mana_value=3)
-    eng.rules.resolve_choice("hand")  # "put it into your hand"
+    eng.rules.resolve_choice("decline")  # "put it into your hand"
     assert any(o.name == "Small" for o in p1.hand)
     assert not eng.state.stack
     assert not p1.exile
@@ -196,13 +197,14 @@ def test_cascade_offers_a_cast_action_and_decline():
     assert eng.state.pending_choice["prompt"]
 
 
-def test_discover_offers_two_positive_options_not_a_decline():
+def test_discover_offers_a_cast_action_and_a_hand_option_never_nothing():
     lib = [land("Filler"), spell("Small", 3), land("TopLand")]
     eng, p1 = engine_with_library(lib)
     eng.rules._request_discover(p1, max_mana_value=3)
     choice = eng.state.pending_choice
-    assert [o["id"] for o in choice["options"]] == ["cast", "hand"]
-    assert choice["optional"] is False  # never "nothing"
+    assert [o["label"] for o in choice["options"]] == ["Auf die Hand nehmen"]  # declining takes the card
+    assert choice["prompt"].startswith("Discover")
+    assert {a["type"] for a in eng.resolution_play_actions(p1)} == {"cast_spell", "decline"}
 
 
 def test_engine_dispatch_discover_to_hand_and_cast():
@@ -210,12 +212,13 @@ def test_engine_dispatch_discover_to_hand_and_cast():
     lib = [land("Filler"), spell("Small", 3), land("TopLand")]
     eng, p1 = engine_with_library(lib)
     eng.rules._request_discover(p1, max_mana_value=3)
-    eng.resolve_pending_choice("hand")
+    eng.resolve_pending_choice("decline")
     assert any(o.name == "Small" for o in p1.hand)
 
     # cast path (fresh game)
     eng2, p2 = engine_with_library(lib)
     small2 = next(o for o in p2.library if o.name == "Small")
     eng2.rules._request_discover(p2, max_mana_value=3)
-    eng2.resolve_pending_choice("cast")
+    eng2.play_resolution_card(p2, small2)
+    eng2.resolve_until_stable()
     assert small2 in eng2.state.battlefield

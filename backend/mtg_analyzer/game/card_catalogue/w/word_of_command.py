@@ -15,10 +15,10 @@ def _word_of_command() -> list[AbilitySpec]:
     — MEC-51b (RULE 724): `WordOfCommandEffect` opens a `word_of_command`
     pending choice addressed to the caster over the target's hand;
     `GameEngine._resume_word_of_command` then has the target play the pick
-    (`play_land`, else `cast_without_paying`). The RULE 724 mana
-    restriction is moot under the free cast, and (like every effect-driven
-    free cast here — cascade/discover) the spell is cast without target
-    selection: documented simplifications.
+    (`play_land`, else the ordinary free cast, `_request_free_cast`: targets,
+    modes and additional costs apply, and this spell's controller decides).
+    Documented simplification: the RULE 724 mana restriction is moot under
+    the free cast.
     """
     return [
         AbilitySpec(

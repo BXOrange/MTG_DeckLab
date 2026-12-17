@@ -179,6 +179,7 @@ def test_cascade_rejects_land_or_expensive_back_face(name, threshold):
     p1 = engine.state.player_by_id("p1")
     p1.library.clear()
     hit = _card(engine, name, zone=Zone.LIBRARY)
+    _card(engine, "Lightning Bolt", zone=Zone.GRAVEYARD)  # a target for the front face, so the hit can be cast at all
     engine.rules._request_cascade(p1, threshold)
     actions = engine.resolution_play_actions(p1)
     assert not any(a.get("face") == "back" for a in actions)

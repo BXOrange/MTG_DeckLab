@@ -309,6 +309,10 @@ def test_memory_vampire_free_cast_from_defender_graveyard():
     ))
     eng.resolve_until_stable()
     assert p2_lib - len(p2.library) == 3  # milled "that many"
+    # RULE 601.2: "you may cast target nonland card ... without paying" is offered as the ordinary cast (BUG-103).
+    assert eng.state.pending_choice["kind"] == "play_during_resolution"
+    eng.play_resolution_card(p1, bomb)
+    eng.resolve_until_stable()
     assert bomb.zone == Zone.BATTLEFIELD
     assert bomb.controller_id == "p1"  # caster controls it
     assert bomb.owner_id == "p2"

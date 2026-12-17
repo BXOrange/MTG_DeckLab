@@ -4143,14 +4143,13 @@ class WordOfCommandEffect(GameEffect):
     revealed to them via `game_session`), listing the target's hand;
     `_resume_word_of_command` then has the target player play the
     chosen card — `play_land` if it's a land they can play, else
-    `cast_without_paying` (the same effect-driven free-cast primitive
-    cascade/discover use — see that method).
+    `_request_free_cast` (the ordinary free cast cascade/discover use —
+    see that method).
 
-    **Documented simplifications:** the card is cast *without its mana cost
+    **Documented simplification:** the card is cast *without its mana cost
     paid* (so the RULE 724 "only land mana, only for that card" restriction
-    is moot) and, like every effect-driven free cast in this engine, it is
-    cast without target selection (RULE 601.2c). "If able" is enforced only
-    for a land (`can_play_land`).
+    is moot); targets, modes and additional costs are chosen as usual.
+    A card that cannot be played or cast stays in hand ("if able").
     """
 
     def __init__(self, source: Optional["GameObject"] = None) -> None:
