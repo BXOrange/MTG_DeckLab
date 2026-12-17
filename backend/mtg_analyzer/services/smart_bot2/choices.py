@@ -79,6 +79,42 @@ def target_value(ctx, option, text='', polarity=None):
     return -value if own else value
 
 
+def fill_graveyard_exile(ctx, action, built):
+    """Announce every graveyard-exile cost of an offer in order, as one ``graveyard_exile_choices`` list (RULE 601.2b):
+    a flat count gives up the least valuable cards, "collect evidence N" the least value per point of mana value until the
+    total is reached, "forage" a Food when one is offered and the three least valuable cards otherwise. ``False`` when a
+    cost cannot be paid from what is offered."""
+    specs = action.get('graveyard_exile_costs') or [action['graveyard_exile_cost']]
+    ids = []
+    for spec in specs:
+        options = [o for o in spec.get('options', []) if o.get('instance_id') not in ids
+                   and not (spec.get('mana_value_equals_x') and number(o.get('mana_value')) != number(action.get('x')))]
+        if spec.get('forage') and spec.get('food_options'):
+            ids.append(sorted(spec['food_options'], key=stable)[0]['instance_id'])  # a Food is worth less than any card here
+            continue
+        if spec.get('minimum_mana_value') is not None:
+            # RULE 701.59a: any number of cards whose mana values total N or more.
+            needed, total, picked = int(spec['minimum_mana_value']), 0, []
+            for o in sorted((o for o in options if number(o.get('mana_value')) > 0),
+                            key=lambda o: (ctx.value(o) / number(o.get('mana_value')), stable(o))):
+                if total >= needed:
+                    break
+                picked.append(o['instance_id'])
+                total += number(o.get('mana_value'))
+            if total < needed:
+                return False
+            ids.extend(picked)
+            continue
+        count = spec.get('count', 1)
+        count = int(action.get('x', 0)) if str(count).casefold() == 'x' else int(count)
+        chosen = sorted(options, key=lambda o: (ctx.value(o), stable(o)))[:count]
+        if len(chosen) != count:
+            return False
+        ids.extend(o['instance_id'] for o in chosen)
+    built['graveyard_exile_choices'] = ids
+    return True
+
+
 def fill_costs(ctx, action):
     """Select only offered resources, respecting counts and target exclusions."""
     built = dict(action)
@@ -88,9 +124,7 @@ def fill_costs(ctx, action):
                         ('sacrifice_count_cost', 'sacrifice_choices'),
                         ('discard_cost', 'discard_choices'), ('tap_cost', 'tap_choices'),
                         ('exile_cost', 'hand_card_choices'), ('return_cost', 'return_choices'),
-                        ('reveal_cost', 'hand_card_choices'),
-                        # BUG-53: graveyard cards exiled as a cost -- the least valuable ones pay (RULE 602.2b)
-                        ('graveyard_exile_cost', 'graveyard_exile_choices')]:
+                        ('reveal_cost', 'hand_card_choices')]:
         spec = action.get(key)
         if not spec:
             continue
@@ -117,6 +151,9 @@ def fill_costs(ctx, action):
         else:
             built[output] = ids
         paid.update(ids)
+    # BUG-53 / BUG-108 (RULE 602.2b, 601.2b): the graveyard cards (or the Food) that pay -- the least valuable ones.
+    if action.get('graveyard_exile_cost') and not fill_graveyard_exile(ctx, action, built):
+        return None
     # PAR-247 (RULE 602.2b): "remove a counter from a permanent you control" -- take it off the cheapest holder.
     counter = action.get('counter_cost')
     if counter:
@@ -206,6 +243,14 @@ def choice(ctx, answers):
         if roles & {'draw', 'tokens', 'reanimate', 'clones'} and enough_energy and (not mana_cost or ctx.payable(mana_cost)):
             pay = next((o for o in options if str(o.get('option_id')) in ('yes', 'pay', 'accept', '0')), None)
             return pay or options[0]
+    if kind == 'choose_objects' and pending.get('minimum_total_mana_value') is not None:
+        # RULE 701.59a (BUG-108): finishing is offered once the total is reached -- take it, no card past the total is spent.
+        if decline:
+            return decline
+        real = [a for a in options if a.get('instance_id') is not None and number(a.get('mana_value')) > 0]
+        if real:
+            # The least value lost per point of mana value, so the fewest and cheapest cards make the total.
+            return min(sorted(real, key=stable), key=lambda a: ctx.value(a) / number(a.get('mana_value')))
     if kind == 'choose_objects' and pending.get('minimum_card_types'):
         picked = [ctx.obj({'instance_id': i}) for i in pending.get('picked', [])]
         types = lambda o: set(re.findall(r'\b(?:artifact|creature|enchantment|instant|sorcery|land|planeswalker|battle|kindred)\b',

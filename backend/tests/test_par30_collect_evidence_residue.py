@@ -267,6 +267,12 @@ def test_incinerator_board_damage():
         amount=4, combat=True, is_player=True,
     ))
     eng.resolve_until_stable()
+    # BUG-108 (RULE 107.3, 701.59a): X is the player's announcement and the exiled cards their pick, not "everything".
+    assert eng.state.pending_choice["kind"] == "pay_cost_then"
+    eng.resolve_pending_choice("pay_x:7")
+    for card_obj in list(p1.graveyard):
+        eng.resolve_pending_choice(str(card_obj.instance_id))
+    eng.resolve_until_stable()
     assert list(p1.graveyard) == []  # X = 7, all exiled
     assert v1.zone == Zone.GRAVEYARD  # 7 >= 6 toughness
     assert v2.zone == Zone.GRAVEYARD
@@ -308,8 +314,22 @@ def test_memory_vampire_free_cast_from_defender_graveyard():
         amount=3, combat=True, is_player=True,
     ))
     eng.resolve_until_stable()
+    # BUG-108 (RULE 115.1a): "any number of target players" is announced by the controller as the trigger goes on the stack.
+    assert eng.state.pending_choice["kind"] == "trigger_target_multi"
+    eng.resolve_pending_choice("p2")
+    eng.resolve_pending_choice("stop")
+    eng.resolve_until_stable()
     assert p2_lib - len(p2.library) == 3  # milled "that many"
-    # RULE 601.2: "you may cast target nonland card ... without paying" is offered as the ordinary cast (BUG-103).
+    # BUG-108 (RULE 701.59a): "you may collect evidence 9" is the player's payment and pick, then the reflexive cast offer.
+    assert eng.state.pending_choice["kind"] == "pay_cost_then"
+    eng.resolve_pending_choice("pay")
+    for card_obj in list(p1.graveyard):
+        eng.resolve_pending_choice(str(card_obj.instance_id))
+    eng.resolve_until_stable()
+    # RULE 603.12: the reflexive trigger's target is the player's own pick, then the free cast is offered (BUG-103).
+    assert eng.state.pending_choice["kind"] == "trigger_target"
+    eng.resolve_pending_choice(str(bomb.instance_id))
+    eng.resolve_until_stable()
     assert eng.state.pending_choice["kind"] == "play_during_resolution"
     eng.play_resolution_card(p1, bomb)
     eng.resolve_until_stable()

@@ -561,7 +561,7 @@ MANA_SOURCE_KINDS: frozenset[str] = frozenset({"treasure", "basic_land", "creatu
 #: fed this dict the same way it already accepts an `AbilitySpec.cost` dict.
 #: The single additional costs an "…or pay {N}" alternative (`additional_cost["or_mana"]`) may pair with the mana.
 _OR_MANA_COST_KEYS: frozenset[str] = frozenset(
-    {"sacrifice", "discard", "pay_life", "exile_from_graveyard", "reveal_from_hand", "tap_others"}
+    {"sacrifice", "discard", "pay_life", "exile_from_graveyard", "reveal_from_hand", "tap_others", "forage"}
 )
 #: PAR-285: the closed vocabulary of a qualified "sacrifice a <permanent>" cost word (RULE 701.17, 601.2b): main types
 #: (RULE 300.1), narrowing adjectives (colours RULE 105.1, supertypes RULE 205.4a, token / tapped state) and the

@@ -7,10 +7,8 @@ from ...card_registry.core import register
 # ===========================================================================
 # Dance with Calamity (MV-budget exile loop) — PAR-60
 # ===========================================================================
-# New `dance_with_calamity` effect. Documented simplification: the "as many
-# times as you choose" gamble is auto-resolved greedily (exile from the top
-# while running total MV stays <= 13), and every non-land card exiled gets a
-# this-turn free-cast window.
+# `dance_with_calamity` effect. BUG-108: the "as many times as you choose" gamble is the player's (a go-on-or-stop question after
+# every exiled card, `rules/exile_gamble_mixin.py`), and the casts are the ordinary resolution-time offer.
 
 
 def _dance_with_calamity() -> list[AbilitySpec]:

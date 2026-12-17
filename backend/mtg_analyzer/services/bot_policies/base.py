@@ -521,6 +521,48 @@ class Bot:
                 else int(division['total']))
 
     @staticmethod
+    def fill_graveyard_exile_cost(action: dict[str, Any], built: dict[str, Any]) -> bool:
+        """RULE 602.2b / 601.2b: announce the graveyard cards an offered "exile N cards" / "collect evidence N" cost takes.
+
+        Several costs on one cast (``graveyard_exile_costs``) are announced in order as one list; "forage" names a Food when one
+        is offered. A flat count takes the cheapest cards (nothing in a bot's own view says one is worth more); "collect evidence N"
+        (``minimum_mana_value``, RULE 701.59a) takes the highest mana values first so the fewest cards reach the total.
+        ``False`` when the pool cannot pay, so the offer is skipped rather than refused by the engine."""
+        specs = action.get("graveyard_exile_costs") or ([action["graveyard_exile_cost"]] if action.get("graveyard_exile_cost") else [])
+        if not specs:
+            return True
+        ids: list[int] = []
+        for spec in specs:
+            options = [o for o in spec.get("options") or [] if o["instance_id"] not in ids]
+            needed = spec.get("minimum_mana_value")
+            if spec.get("forage") and spec.get("food_options"):
+                ids.append(spec["food_options"][0]["instance_id"])  # RULE 701.61a: sacrifice a Food, keep the graveyard
+                continue
+            if needed is not None:
+                picked, total = [], 0
+                for option in sorted(options, key=lambda o: -int(o.get("mana_value") or 0)):
+                    if total >= int(needed):
+                        break
+                    picked.append(option["instance_id"])
+                    total += int(option.get("mana_value") or 0)
+                if total < int(needed):
+                    return False
+            else:
+                count = spec.get("count", 1)
+                if str(count).casefold() == "x":
+                    count = int(built.get("x", 0))
+                if spec.get("mana_value_equals_x"):
+                    options = [o for o in options if int(o.get("mana_value") or 0) == int(built.get("x", 0))]
+                if len({o.get("owner_id") for o in options}) > 1 and len(specs) == 1:
+                    return True  # "from a single graveyard" and the like: leave the engine's own pick (nothing here to judge)
+                if len(options) < int(count):
+                    return False
+                picked = [o["instance_id"] for o in sorted(options, key=lambda o: int(o.get("mana_value") or 0))[:int(count)]]
+            ids.extend(picked)
+        built["graveyard_exile_choices"] = ids
+        return True
+
+    @staticmethod
     def fill_damage_divisions(action: dict[str, Any], built: dict[str, Any]) -> bool:
         """RULE 601.2d: announce a deterministic positive split per target group."""
         built.pop("damage_divisions", None)

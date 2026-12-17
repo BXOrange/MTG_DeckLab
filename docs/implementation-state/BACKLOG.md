@@ -162,12 +162,13 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
-- **BUG-108 · Other automatic picks in effects.** Open: collect evidence, forage, Kotis's graveyard cost, Dance with Calamity, The Master,
-  Gallifrey's End (see its block in `workingOn.md`).
 - **BUG-109 · "May" taken without asking on hand-authored cards.** Selvala, Heart of the Wilds draws with no question (reproduced; the choice is
   the entering creature's controller's). Reported, not yet checked: Runic Armasaur, the copy-itself-from-the-graveyard spells (Increasing
   Vengeance). Find every catalogue card and effect whose printed "may" reaches the player nowhere, check each on the engine, and route it
   through the existing optional-effect choice.
+- **BUG-110 · Offers with an alternative cost leave out every additional cost.** Village Rites through Fist of Suns sacrifices the first creature
+  without asking; Kicker (Rite of Replication) and Bargain (Torch the Tower) cannot be paid on top (RULE 118.9d, 601.2b). `_cast_action` builds
+  the additional-cost part only for the printed cost; only "you may collect evidence N" is offered with both.
 
 ## REL — Release & deployment
 

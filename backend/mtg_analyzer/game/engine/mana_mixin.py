@@ -92,6 +92,7 @@ class ManaMixin:
         sacrifice_choice: Optional[int] = None,
         x: int = 0,
         cost_land: Optional[list[int]] = None,
+        hand_card_choices: Optional[list[int]] = None,
     ) -> dict[str, int]:
         """Activate one of a permanent's mana abilities (RULE 605) — the
         fast, no-stack path.
@@ -117,7 +118,9 @@ class ManaMixin:
         parameter existed. ``sacrifice_choice`` is the same cost choice
         `activate_ability` takes, for a "Sacrifice a creature: Add …"-shaped
         mana ability (Ashnod's Altar); ``None`` falls back to an auto-pick.
-        ``x`` is the announced X of an "Add X mana" ability (ENG-51 —
+        ``hand_card_choices`` carries the announced graveyard cards / Food of a "collect evidence N" or "forage" cost
+        (BUG-108; the session key is ``graveyard_exile_choices``), as `activate_ability` does; ``None`` falls back to the
+        engine's own pick. ``x`` is the announced X of an "Add X mana" ability (ENG-51 —
         Springjack Pasture's "Sacrifice X Goats"); ignored by any other.
         Returns the mana added.
         """
@@ -165,7 +168,7 @@ class ManaMixin:
             raise ValueError(f"{source.name}'s mana ability has already been activated this turn")
         if not self._can_pay_activation_cost(
             player, source, cost, x=x, tap_choices=tap_choices, sacrifice_choice=sacrifice_choice,
-            is_mana_ability=True,
+            is_mana_ability=True, hand_card_choices=hand_card_choices,
         ):
             raise ValueError(f"cannot pay {source.name}'s mana ability cost")
         if not ability.options:
@@ -189,7 +192,7 @@ class ManaMixin:
         with self.state.simultaneous():  # RULE 118.3 / 603.2c (BUG-76): one cost's objects leave together, one event
             self._pay_activation_cost(
                 player, source, cost, x=x, tap_choices=tap_choices, sacrifice_choice=sacrifice_choice,
-                is_mana_ability=True,
+                is_mana_ability=True, hand_card_choices=hand_card_choices,
             )
         # RULE 602.2 / 605.3b: activation completes before its immediate
         # resolution. Copy listeners remember the ability, not its produced mana.

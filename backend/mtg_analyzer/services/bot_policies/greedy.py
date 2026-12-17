@@ -100,7 +100,10 @@ class GreedyBot(Bot):
         if chosen is not None:
             return chosen
 
-        mana = [a for a in actions if a["type"] == "tap_for_mana" and not a.get("discards_hand")]
+        # BUG-108: a mana ability that exiles graveyard cards or sacrifices a Food (Cryptex, Thornvault Forager) is a spending
+        # decision, not a free tap -- this bot never makes it for the sake of mana.
+        mana = [a for a in actions if a["type"] == "tap_for_mana" and not a.get("discards_hand")
+                and not a.get("graveyard_exile_cost")]
         if mana:
             return self._tap_for_mana(view, mana[0])
         return None
@@ -278,6 +281,8 @@ class GreedyBot(Bot):
             if x <= 0 and action["type"] == "cast_spell":
                 return None  # an X spell for 0 is a card thrown away
             built["x"] = x
+        if not self.fill_graveyard_exile_cost(action, built):
+            return None
         return built if self.fill_damage_divisions(action, built) else None
 
     def rank_targets(

@@ -5,7 +5,7 @@ from typing import Any, Optional
 from ...models.game.events import EventType, GameEvent
 from ...models.game.game_object import GameObject, Zone
 from ...models.game.player import Player
-from ..costs import ActivationCost
+from ..costs import COLLECT_EVIDENCE_X, ActivationCost
 from ..effects.core import TriggeredAbility
 from .. import continuations, copy_mechanics, cost_referents
 from .misc_helpers import (
@@ -176,6 +176,7 @@ class PaymentChoicesMixin:
         captured_previous: Optional[list[Any]] = None,
         x_color: Optional[str] = None,
         x_cap: Optional[int] = None,
+        ask: bool = True,
     ) -> None:
         """Open the interactive "you may pay ``cost``. If you do, `<effect>`."
         choice (RULE 118.3-style optional payment mid-resolution).
@@ -208,6 +209,10 @@ class PaymentChoicesMixin:
         ``then_trigger_event`` is the *outer* trigger's event, carried so a
         payoff that names it ("that player") can read it back.
 
+        ``ask=False`` is for a "you may" that the ability already asked (an `AbilitySpec.optional` trigger): the cost is
+        paid at once, only the player's picks inside it (which cards to exile) are still asked, and the "if you do" half
+        waits for them.
+
         ``captured_previous`` (MEC-52 — Back from the Brink) bakes in the
         RULE 608.2 referent (`GameContext.previous_targets`, the graveyard
         card whose mana cost this ``cost`` was priced off) so the paid
@@ -221,7 +226,8 @@ class PaymentChoicesMixin:
         modal_trigger = dict(then_trigger_modes or {})
         # ENG-48 / RULE 107.3a: "you may pay {X}" — the payer announces X as
         # part of paying, so the offer is one option per affordable value.
-        x_max = self._max_payable_x(player, cost, source, x_color) if cost.mana.has_variable else None
+        announces_x = cost.mana.has_variable or cost.collect_evidence == COLLECT_EVIDENCE_X
+        x_max = self._max_payable_x(player, cost, source, x_color) if announces_x else None
         if x_max is not None and x_cap is not None:
             x_max = min(x_max, max(x_cap, 0))  # "X is less than or equal to the amount of life you gained"
         if not self._can_pay_player_cost(player, cost, source):
@@ -259,6 +265,9 @@ class PaymentChoicesMixin:
                                    else getattr(source, "zone_incarnation", None)),
             "revealed_card": self.context.revealed_card,
         }
+        if not ask:
+            self._resume_pay_cost_then({}, "pay")
+            return
         cost_label = cost.label()
         # A free "you may …" (no cost to name, e.g. a Tempting offer) reads Ja/Nein, not " bezahlen".
         if not cost_label:

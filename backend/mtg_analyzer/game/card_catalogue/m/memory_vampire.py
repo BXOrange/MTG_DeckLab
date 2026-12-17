@@ -14,9 +14,8 @@ def _memory_vampire() -> list[AbilitySpec]:
     graveyard without paying its mana cost.
 
     — PAR-30 (Collect Evidence / Forage / Blight residue). Flying parses;
-    the combat-damage trigger is hand-authored (`MemoryVampireCombatEffect`
-    — see its docstring for the multi-target-mill / collect-9 / free-cast
-    auto-pick simplifications).
+    the combat-damage trigger is hand-authored (`MemoryVampireCombatEffect`;
+    BUG-108: real targets for the mill and for the reflexive free cast, see its docstring).
     """
     return [
         AbilitySpec("keyword", [], keyword={"name": "flying"}),

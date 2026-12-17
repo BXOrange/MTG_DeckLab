@@ -46,7 +46,9 @@ class ManaMaximizerBot(Bot):
         land = next((a for a in actions if a["type"] == "play_land"), None)
         if land is not None:
             return land
-        mana = next((a for a in actions if a["type"] == "tap_for_mana" and not a.get("discards_hand")), None)
+        # BUG-108: never spends graveyard cards or a Food on mana (see `GreedyBot`'s same filter).
+        mana = next((a for a in actions if a["type"] == "tap_for_mana" and not a.get("discards_hand")
+                     and not a.get("graveyard_exile_cost")), None)
         if mana is not None:
             return self._tap_for_mana(view, mana)
         return None

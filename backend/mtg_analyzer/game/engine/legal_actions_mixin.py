@@ -61,6 +61,9 @@ from .. import mana_potential
 from ..cost_referents import ANNOUNCED_REMOVAL_SELECTOR
 from ..phases import GamePhase, GameStep, default_turn_sequence
 from ..rules_engine import RulesEngine
+from ..rules.graveyard_evidence_mixin import (
+    ALT_EVIDENCE_EXILE_SOURCE, EVIDENCE_EXILE_SOURCE, EVIDENCE_EXILE_SOURCES, FORAGE_EXILE_SOURCE, FORAGE_GRAVEYARD_CARDS,
+)
 from ..targeting import (
     TargetSpec,
     ability_target_specs,
@@ -317,6 +320,20 @@ class LegalActionsMixin:
                  "owner_id": card.owner_id}
                 for card in pool
             ]}
+        if ability.cost.collect_evidence > 0 and "graveyard_exile_cost" not in action:
+            # RULE 701.59a / 602.2b: "Collect evidence N" -- any number of graveyard cards whose mana values total N or
+            # more; answered with `graveyard_exile_choices`, short picks are refused with nothing paid.
+            _evidence_pool = self.rules._evidence_pool(player, exclude=source)
+            action["graveyard_exile_cost"] = {
+                "count": 0, "count_max": len(_evidence_pool), "minimum_mana_value": ability.cost.collect_evidence,
+                "options": [{"instance_id": card.instance_id, "name": card.name, "mana_value": card.mana_value,
+                             "owner_id": card.owner_id} for card in _evidence_pool],
+            }
+        if ability.cost.forage and "graveyard_exile_cost" not in action:
+            # RULE 701.61a / 602.2b: a Food to sacrifice or three other graveyard cards, the player's pick; answered with
+            # `graveyard_exile_choices` (a Food id alone, or the three card ids).
+            action["graveyard_exile_cost"] = self._cast_exile_cost_offer(
+                player, source, (FORAGE_EXILE_SOURCE, FORAGE_GRAVEYARD_CARDS, None))
         if ability.cost.put_opponent_exile_to_graveyard:
             # RULE 602.2b: which opponent-owned exiled card pays is the player's pick (`opponent_exile_choices`).
             action["opponent_exile_cost"] = self._opponent_exile_cost_choice(player)
@@ -544,6 +561,30 @@ class LegalActionsMixin:
                     for c in pool
                 ],
             }
+
+    def _cast_exile_cost_offer(self, player, obj, source) -> dict[str, Any]:
+        """The wire form of one graveyard-exile cost of a cast (`_cast_exile_cost_sources`): what the caster picks from."""
+        kind, count, exile_filter = source
+
+        def option(card):
+            return {"instance_id": card.instance_id, "name": card.name, "mana_value": card.mana_value,
+                    "owner_id": card.owner_id}
+
+        if kind in EVIDENCE_EXILE_SOURCES:
+            # RULE 701.59a / 601.2b: "collect evidence N" -- any number of other graveyard cards whose mana values total
+            # N or more (``minimum_mana_value``); finishing short of it is refused with nothing paid.
+            pool = self.rules._evidence_pool(player, exclude=obj)
+            return {"kind": kind, "count": 0, "count_max": len(pool), "minimum_mana_value": count,
+                    "options": [option(card) for card in pool]}
+        if kind == FORAGE_EXILE_SOURCE:
+            # RULE 701.61a / 601.2b: a Food to sacrifice (``food_options``) or three other graveyard cards.
+            pool = self.rules._forage_graveyard_pool(player, obj)
+            return {"kind": kind, "count": count, "forage": True,
+                    "food_options": [{"instance_id": f.instance_id, "name": f.name} for f in self.rules._forage_foods(player)],
+                    "options": [option(card) for card in pool] if len(pool) >= count else []}
+        return {"kind": kind, "count": count,
+                "options": [option(card) for card in self._graveyard_exile_cost_candidates(
+                    player, len(player.graveyard), exile_filter) if card is not obj]}
 
     @splice.with_splice
     @replicate_mechanic.offer_payments
@@ -793,6 +834,11 @@ class LegalActionsMixin:
                 )
                 if alt_cast_cost is not None:
                     action["alt_cost_label"] = alt_cast_cost.label()
+                    if alt_cast_cost.collect_evidence > 0:
+                        # RULE 118.9 / 701.59a: "collect evidence N rather than pay the mana cost" (Conspiracy Unraveler's
+                        # grant) -- the caster names the graveyard cards with the cast (`graveyard_exile_choices`).
+                        action["graveyard_exile_cost"] = self._cast_exile_cost_offer(
+                            player, obj, (ALT_EVIDENCE_EXILE_SOURCE, alt_cast_cost.collect_evidence, None))
             elif surge:
                 action["surge"] = True
                 surge_cost = self._surge_cost(obj)
@@ -912,7 +958,7 @@ class LegalActionsMixin:
                     obj, mode, 0, cast_additional, pay_additional, entwine=entwine)
             cast_paying = cast_additional is not None and (
                 not getattr(obj, "additional_cast_cost_optional", False) or pay_additional)
-            exile_sources = self._cast_exile_cost_sources(player, obj, cast_additional, cast_paying, pay_additional)
+            exile_sources = self._cast_exile_cost_sources(player, obj, cast_additional, cast_paying, pay_additional, alt_cost=alt_cost)
             if cast_paying and cast_additional.exile_from_graveyard == EXILE_FROM_GRAVEYARD_X:
                 # RULE 107.3 / 601.2h (Flash of Insight): "exile X blue cards" -- X is announced, the picks answer it.
                 pool = [card for card in self._graveyard_exile_cost_candidates(
@@ -925,14 +971,13 @@ class LegalActionsMixin:
                 if action.get("has_x"):
                     action["max_x"] = min(action.get("max_x", len(pool)), len(pool))
             if exile_sources:
-                _, exile_count, exile_filter = exile_sources[0]
-                action["graveyard_exile_cost"] = {
-                    "count": exile_count,
-                    "options": [{"instance_id": card.instance_id, "name": card.name,
-                                 "mana_value": card.mana_value, "owner_id": card.owner_id}
-                                for card in self._graveyard_exile_cost_candidates(
-                                    player, len(player.graveyard), exile_filter) if card is not obj],
-                }
+                offers = [self._cast_exile_cost_offer(player, obj, source) for source in exile_sources]
+                action["graveyard_exile_cost"] = offers[0]
+                if len(offers) > 1:
+                    # RULE 601.2b: several graveyard-exile costs on one cast (a standing permission and collect evidence);
+                    # one `graveyard_exile_choices` list answers them in this order, each cost taking its own count
+                    # (a forage one id for a Food or three, collect evidence the rest).
+                    action["graveyard_exile_costs"] = offers
             graveyard_keyword = self._graveyard_cast_keyword(obj) if obj in player.graveyard else None
             if obj.card.has_aftermath and obj in player.graveyard:
                 action["cast_from_graveyard"] = "aftermath"
@@ -1535,6 +1580,23 @@ class LegalActionsMixin:
             and self.can_cast(player, obj, alt_cost=True)
         ):
             actions.append(self._cast_action(player, obj, alt_cost=True))
+            _optional = getattr(obj, "additional_cast_cost", None)
+            if (
+                _optional is not None and _optional.collect_evidence > 0
+                and getattr(obj, "additional_cast_cost_optional", False)
+                and self.can_cast(player, obj, alt_cost=True, pay_additional=True)
+            ):
+                # RULE 118.9d: the spell's own "you may collect evidence N" on top of an alternative cost (Analyze the Pollen
+                # under Conspiracy Unraveler). Two evidence costs need the graveyard's mana value for both.
+                sources = self._cast_exile_cost_sources(player, obj, _optional, True, True, alt_cost=True)
+                if self.rules.collect_evidence_possible(
+                        player, sum(n for kind, n, _ in sources if kind in EVIDENCE_EXILE_SOURCES), exclude=obj):
+                    both = self._cast_action(player, obj, alt_cost=True)
+                    offers = [self._cast_exile_cost_offer(player, obj, source) for source in sources]
+                    both.update(pay_additional=True, additional_cost_label=_optional.label(), graveyard_exile_cost=offers[0])
+                    if len(offers) > 1:
+                        both["graveyard_exile_costs"] = offers
+                    actions.append(both)
         from ..blitz import costs_for
 
         for index, option in enumerate(costs_for(self.state, player, obj)):
@@ -1737,6 +1799,19 @@ class LegalActionsMixin:
                     # for a mana ability whose cost is a sacrifice (Ashnod's
                     # Altar-shaped).
                     action["sacrifice_cost"] = self._sacrifice_cost_choice(player, ability.cost, source)
+                if ability.cost.collect_evidence > 0:
+                    # BUG-108 / RULE 605.3, 602.2b: a mana ability skips the stack, not the player's choice of what pays
+                    # (Cryptex) -- the same offer an activated ability makes, answered with `graveyard_exile_choices`.
+                    pool = self.rules._evidence_pool(player, exclude=source)
+                    action["graveyard_exile_cost"] = {
+                        "count": 0, "count_max": len(pool), "minimum_mana_value": ability.cost.collect_evidence,
+                        "options": [{"instance_id": card.instance_id, "name": card.name, "mana_value": card.mana_value,
+                                     "owner_id": card.owner_id} for card in pool],
+                    }
+                elif ability.cost.forage:
+                    # BUG-108 / RULE 701.61a, 605.3: a Food or three graveyard cards, the player's pick (Thornvault Forager).
+                    action["graveyard_exile_cost"] = self._cast_exile_cost_offer(
+                        player, source, (FORAGE_EXILE_SOURCE, FORAGE_GRAVEYARD_CARDS, None))
                 actions.append(action)
 
         for source in list(player.hand):

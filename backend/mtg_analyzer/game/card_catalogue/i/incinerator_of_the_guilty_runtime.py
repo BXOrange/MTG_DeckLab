@@ -3,26 +3,31 @@
 from __future__ import annotations
 
 from typing import Any, Optional
+from ...costs import COLLECT_EVIDENCE_X, ActivationCost
 from ...effects.core import EffectRegistry, GameContext, GameEffect, _controller_of
 
 
+#: "…this creature deals X damage to each creature and planeswalker that player controls." -- the reflexive trigger's body, as
+#: data: ``"x"`` is bound to the announced X (`RulesEngine._resume_pay_cost_then`), "that player" is the damaged player the
+#: carried trigger event names (``group_player="event_player"``).
+_BOARD_DAMAGE_SPECS = [{"type": "damage", "params": {
+    "amount": "x", "group_player": "event_player",
+    "group": {"zone": "battlefield", "of": "you", "filter": {"card_type_any": ["creature", "planeswalker"]}},
+}}]
+
+
 class CollectEvidenceXThenBoardDamageEffect(GameEffect):
-    """Incinerator of the Guilty (PAR-30): "Whenever this creature deals
-    combat damage to a player, you may collect evidence X. When you do, this
-    creature deals X damage to each creature and planeswalker **that
-    player** controls."
+    """Incinerator of the Guilty (PAR-30): "Whenever this creature deals combat
+    damage to a player, you may collect evidence X. When you do, this
+    creature deals X damage to each creature and planeswalker that player
+    controls."
 
-    "That player" is the combat-damage recipient, read off the firing
-    `DAMAGE` event's ``target_id``.
-
-    **Documented simplification:** X — the player's choice of how much
-    evidence to collect — is taken as the maximum (every card in the
-    controller's graveyard is exiled), since a larger X is strictly better
-    for the payoff and costs nothing beyond those graveyard cards; the same
-    "auto-pick the strongest line" idiom `RulesEngine.collect_evidence`'s
-    own highest-MV-first exile already uses. The RULE 603.11 reflexive "when
-    you do" is folded in here rather than fired as its own trigger, because
-    the payoff takes no RULE 115 target (an untargeted mass selector).
+    BUG-108: the controller announces X (RULE 107.3, 601.2b-style: any total up to their graveyard's mana value) as part
+    of the optional payment, then picks the graveyard cards that make it (RULE 701.59a: total mana value X or more, any
+    number), through the ordinary `pay_cost_then` machinery (`_request_pay_cost_then`, ``COLLECT_EVIDENCE_X``). The
+    RULE 603.12 "When you do" is the reflexive trigger it enqueues once the cards are exiled, carrying the damage event
+    so "that player" is still the damaged player. Collecting evidence 0 is not offered (nothing to collect, nothing to
+    deal): an empty graveyard asks nothing.
     """
 
     def target_polarity(self) -> Optional[str]:
@@ -34,24 +39,14 @@ class CollectEvidenceXThenBoardDamageEffect(GameEffect):
             return
         controller = _controller_of(src, context)
         event = context.trigger_event or {}
-        victim = None
-        vid = event.get("target_id")
-        if vid is not None:
-            try:
-                victim = context.state.player_by_id(vid)
-            except (KeyError, ValueError):
-                victim = None
-        if controller is None or victim is None:
+        if controller is None or event.get("target_id") is None:
             return
-        x = sum(c.mana_value for c in controller.graveyard)
-        if x <= 0:
+        if sum(c.mana_value for c in controller.graveyard) <= 0:
             return
-        context.engine.collect_evidence(controller, x)  # exiles all; fires COLLECTED_EVIDENCE
-        for obj in list(context.state.battlefield):
-            if obj.controller_id == victim.id and (
-                getattr(obj, "is_creature", False) or getattr(obj, "is_planeswalker", False)
-            ):
-                context.deal_damage(obj, x, src)
+        context.engine._request_pay_cost_then(
+            controller, ActivationCost(collect_evidence=COLLECT_EVIDENCE_X), [], src,
+            prompt="Beweise sammeln X?", then_trigger_specs=_BOARD_DAMAGE_SPECS, then_trigger_event=event,
+        )
 
 
 EffectRegistry.register(

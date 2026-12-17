@@ -3,67 +3,74 @@
 from __future__ import annotations
 
 from typing import Any, Optional
+
+from ...costs import ActivationCost
 from ...effects.core import EffectRegistry, GameContext, GameEffect, _controller_of
+from ....models.game.game_object import Zone
+from ...targeting import TargetSpec
+
+
+#: Collect evidence 9 (RULE 701.59a), as printed.
+MEMORY_VAMPIRE_EVIDENCE = 9
+#: The reflexive trigger's target (RULE 115): a nonland card in the graveyard of the player the damage was dealt to.
+CAST_TARGET_KIND = "that_player_graveyard_nonland_card"
 
 
 class MemoryVampireCombatEffect(GameEffect):
     """Memory Vampire (PAR-30): "Whenever this creature deals combat damage
-    to a player, any number of target players each mill that many cards.
-    Then you may collect evidence 9. When you do, you may cast target
-    nonland card from defending player's graveyard without paying its mana
-    cost."
+    to a player, any number of target players each mill that many cards. Then
+    you may collect evidence 9. When you do, you may cast target nonland
+    card from defending player's graveyard without paying its mana cost."
 
     "That many" / "defending player" are read off the firing `DAMAGE`
     event (``amount`` / ``target_id``).
 
-    **Documented simplifications:**
-    * "any number of target players" → every opponent mills ``amount``
-      cards (the aggressive intent; a self-mill line isn't auto-taken).
-    * "you may collect evidence 9. When you do, you may cast …" → the
-      collect is auto-taken when able, the follow-up cast is offered to the
-      controller as an ordinary free cast, and the
-      RULE 115 "target nonland card" is the highest-mana-value nonland card
-      in the damaged player's graveyard — the same "auto-pick the strongest
-      line, no chooser in this MVP" idiom `collect_evidence` itself uses.
+    BUG-108: both halves are real targets. The trigger's own run (no ``target_kind``) announces "any number of target players"
+    (RULE 115.1a, zero allowed, yourself included) as it goes on the stack; resolving it mills each chosen player, then
+    offers the optional evidence payment (`_request_pay_cost_then`) where the player picks the graveyard cards that total 9
+    (RULE 701.59a). The paid cost enqueues the RULE 603.12 reflexive trigger, the ``target_kind`` run of this same effect, whose
+    own target is a nonland card in the damaged player's graveyard; the controller then casts it for free or declines.
     """
+
+    def __init__(self, target_kind: Optional[str] = None, source: Optional[Any] = None) -> None:
+        super().__init__(source)
+        #: Set on the reflexive trigger's run: the kind of card it targets (RULE 603.12). The trigger's own run targets players.
+        self.cast = target_kind is not None
+        self.target_spec = TargetSpec(
+            kind=target_kind or "player", any_number=target_kind is None, optional=True,
+        )
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         src = self.source
         if src is None:
             return
         controller = _controller_of(src, context)
+        if controller is None:
+            return
+        if self.cast:
+            # RULE 601.2 / 608.2g: "you may cast target ... without paying its mana cost" -- the ordinary cast of the
+            # chosen card; one that cannot be cast, or is no longer there, stays in the graveyard.
+            chosen = [o for o in (targets or []) if getattr(o, "zone", None) == Zone.GRAVEYARD]
+            context.engine._request_resolution_play(
+                controller, chosen, zone="graveyard", free=True, only_spells=True, mandatory=False,
+            )
+            return
         event = context.trigger_event or {}
         amount = int(event.get("amount") or 0)
-        victim = None
-        vid = event.get("target_id")
-        if vid is not None:
-            try:
-                victim = context.state.player_by_id(vid)
-            except (KeyError, ValueError):
-                victim = None
-        if controller is None or victim is None or amount <= 0:
-            return
-        for player in context.state.living_players():
-            if player.id != controller.id:
-                context.engine.mill(player, amount)
-        if not context.engine.collect_evidence_possible(controller, 9):
-            return
-        context.engine.collect_evidence(controller, 9)
-        candidates = [
-            c for c in list(victim.graveyard)
-            if not getattr(c.card, "is_land", False)
-        ]
-        if not candidates:
-            return
-        pick = max(candidates, key=lambda c: c.mana_value or 0)
-        # "you may cast target nonland card ... without paying its mana cost" (RULE 601.2): the ordinary cast, offered
-        # to the controller, who may decline; an uncastable card stays in the graveyard.
-        context.engine._request_free_cast(controller, pick, mandatory=False)
+        if amount > 0:
+            for player in targets or []:
+                if getattr(player, "id", None) is not None and not player.has_lost:
+                    context.engine.mill(player, amount)
+        context.engine._request_pay_cost_then(
+            controller, ActivationCost(collect_evidence=MEMORY_VAMPIRE_EVIDENCE),
+            [], src, then_trigger_specs=[{"type": "memory_vampire_combat", "params": {"target_kind": CAST_TARGET_KIND}}],
+            then_trigger_event=event,
+        )
 
 
 EffectRegistry.register(
-    # Memory Vampire (PAR-30): dynamic multi-target mill + collect evidence
-    # 9 + free-cast a nonland card from the defending player's graveyard.
+    # Memory Vampire (PAR-30): any number of target players mill + collect evidence 9 + free-cast a targeted nonland card
+    # from the damaged player's graveyard.
     "memory_vampire_combat",
-    lambda p: MemoryVampireCombatEffect(),
+    lambda p: MemoryVampireCombatEffect(target_kind=p.get("target_kind")),
 )

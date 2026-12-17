@@ -1269,6 +1269,9 @@ class GameSession:
             color_split=color_split, sacrifice_choice=sacrifice_choice,
             x=int(action.get("x", 0) or 0),
             cost_land=action.get('cost_land'),
+            # BUG-108: the graveyard cards / Food that pay a collect-evidence or forage mana ability (Cryptex, Thornvault Forager).
+            hand_card_choices=(None if action.get("graveyard_exile_choices") is None
+                               else self._resolve_hand_card_choices(action["graveyard_exile_choices"])),
         )
 
     def _dispatch_activate_hand_mana(self, action: dict[str, Any], active: Player) -> None:
@@ -2490,6 +2493,8 @@ class GameSession:
                             "option_id": opt["id"],
                             "name": opt.get("label"),
                             "instance_id": opt.get("instance_id"),
+                            # RULE 701.59a: a collect-evidence pick names each card's mana value (the total is the goal).
+                            **({"mana_value": opt["mana_value"]} if "mana_value" in opt else {}),
                         }
                     )
             if pending.get("kind") == "amount_payment" and pending.get("resource") == "mana":

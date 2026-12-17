@@ -238,6 +238,8 @@ class ObjectSelectionMixin:
         all_or_nothing: bool = False,
         record_referent: bool = False,
         distinct_names: bool = False,
+        minimum_total_mana_value: Optional[int] = None,
+        keyword_action: Optional[str] = None,
     ) -> None:
         """Open a "choose N of these objects" decision (RULE 601.2c-style).
 
@@ -348,6 +350,14 @@ class ObjectSelectionMixin:
 
         ``distinct_names`` (PAR-336, "any number of permanent cards with different names", Eerie Ultimatum) offers
         only objects whose name no earlier pick of this choice shares (RULE 201.2: names are compared as printed).
+
+        ``minimum_total_mana_value`` (BUG-108, RULE 701.59a, collect evidence N) is the mirror of ``total_mana_value_budget``:
+        the player picks any number of ``candidates`` (``count`` is only the pool size) whose mana values total N **or more**.
+        The pick may overshoot, it may not stop short -- finishing is offered only once the total is reached and an
+        under-total finish is refused -- and a pool that cannot reach N asks nothing.
+
+        ``keyword_action`` ("collect_evidence", "forage", `graveyard_evidence_mixin`) names the RULE 701 keyword action these
+        picks perform: when the last pick is made it fires that action's event (`_finish_keyword_action`).
         """
         if action not in self.CHOOSE_OBJECT_ACTIONS:
             raise ValueError(f"unknown choose-objects action {action!r}")
@@ -371,6 +381,12 @@ class ObjectSelectionMixin:
             # "…any number of creatures … with total power 4 or less" (Slaughter the Strong, Reunion of the House):
             # the picked objects' summed power may not exceed the budget, so only objects that still fit are offered.
             pool = [obj for obj in pool if int(self._power_for_budget(obj)) <= int(total_power_budget)]
+        if minimum_total_mana_value is not None:
+            total = sum(self._evidence_value(obj) for obj in pool)
+            if total < minimum_total_mana_value:
+                return  # RULE 701.59a: nothing the player could exile reaches the total, so there is no action to take
+            # No real choice only when every card is needed (dropping any one falls short): asking would be theatre.
+            force_choice = force_choice or any(total - self._evidence_value(obj) >= minimum_total_mana_value for obj in pool)
         if all_or_nothing and 0 < len(pool) < count:
             # RULE 608.2d: a set that cannot be completed cannot be chosen -- the "unless" cost goes unpaid.
             if else_specs:
@@ -409,6 +425,7 @@ class ObjectSelectionMixin:
                 taken_ids = {o.instance_id for o in pool}
                 unpicked_rest = [iid for iid in rest_ids if iid not in taken_ids]
                 self._handle_rest_inspected(player, unpicked_rest, rest_destination)
+            self._finish_keyword_action(player, keyword_action, minimum_total_mana_value or 0)
             self._apply_choose_objects_tail(
                 source, then_specs, then_specs_if_commander, commander_taken,
                 then_that_many, that_many_value,
@@ -435,6 +452,7 @@ class ObjectSelectionMixin:
             all_or_nothing=all_or_nothing,
             record_referent=referent_kind is not None,
             distinct_names=distinct_names,
+            minimum_total_mana_value=minimum_total_mana_value, keyword_action=keyword_action,
         ))
     def _pick_labels(self, obj: GameObject, pick_slots: Optional[list[dict[str, Any]]]) -> set:
         """What one pick can stand for in a "one card per slot" selection: its RULE 205.2a card types, or -- with
@@ -543,6 +561,8 @@ class ObjectSelectionMixin:
         all_or_nothing: bool = False,
         record_referent: bool = False,
         distinct_names: bool = False,
+        minimum_total_mana_value: Optional[int] = None,
+        keyword_action: Optional[str] = None,
     ) -> dict[str, Any]:
         """Build the serializable `choose_objects` `pending_choice`."""
         source = self._object_by_instance_id(source_id)
@@ -554,6 +574,14 @@ class ObjectSelectionMixin:
             for obj in pool
             if obj.instance_id not in picked
         ]
+        picked_total = 0
+        if minimum_total_mana_value is not None:
+            # RULE 701.59a: each card names its mana value; finishing is offered once the picks reach the total.
+            for option, obj in zip(options, [o for o in pool if o.instance_id not in picked]):
+                option["mana_value"] = self._evidence_value(obj)
+            picked_total = sum(self._evidence_value(o) for o in (self._object_by_instance_id(i) for i in picked) if o is not None)
+            if picked and picked_total >= minimum_total_mana_value:
+                options.append({"id": "decline", "label": "Auswahl abschließen"})
         if optional and not (all_or_nothing and picked):
             from ..continuous import card_types_of
 
@@ -580,7 +608,8 @@ class ObjectSelectionMixin:
             "selection_visits": ({str(o.instance_id): o.zone_incarnation for o in pool}
                                  if action in {"select_referent", "grant_temp_play_standing"} else None),
             "remaining": remaining,
-            "prompt": f"{label} (noch {remaining})" if count > 1 else label,
+            "prompt": (f"{label} (Manawert {picked_total}/{minimum_total_mana_value})" if minimum_total_mana_value is not None
+                       else f"{label} (noch {remaining})" if count > 1 else label),
             "prompt_base": label,
             "options": options,
             "then_specs": [dict(spec) for spec in (then_specs or [])],
@@ -632,6 +661,8 @@ class ObjectSelectionMixin:
             # MEC-171: whether each pick is recorded as a last-known referent on ``source`` (`_request_choose_objects`).
             "record_referent": bool(record_referent),
             "distinct_names": bool(distinct_names),
+            "minimum_total_mana_value": minimum_total_mana_value,
+            "keyword_action": keyword_action,
         }
     @continuations.choice("choose_objects", answer=continuations.ANSWER_INT, rule="601.2b")
     def _resume_choose_objects(self, choice: dict[str, Any], instance_id: Optional[int]) -> None:
@@ -654,7 +685,15 @@ class ObjectSelectionMixin:
             if len(selected_types) < choice["minimum_card_types"]:
                 self.state.pending_choice = choice
                 raise ValueError("Choose a set with enough card types, or cancel the selection")
-        if instance_id is None and (not choice.get("optional") or (choice.get("all_or_nothing") and picked)):
+        minimum_total = choice.get("minimum_total_mana_value")
+        if instance_id is None and minimum_total is not None:
+            # RULE 701.59a: the exile may overshoot the total but never fall short of it; nothing is refused after the fact
+            # because every pick before this one is exiled only as part of reaching it.
+            reached = sum(self._evidence_value(o) for o in (self._object_by_instance_id(i) for i in picked) if o is not None)
+            if not picked or reached < int(minimum_total):
+                self.state.pending_choice = choice
+                raise ValueError(f"Choose cards with a total mana value of at least {minimum_total}")
+        elif instance_id is None and (not choice.get("optional") or (choice.get("all_or_nothing") and picked)):
             self.state.pending_choice = choice
             raise ValueError("This choice is mandatory")
         offered = {o["instance_id"] for o in choice["options"] if "instance_id" in o}
@@ -738,6 +777,8 @@ class ObjectSelectionMixin:
             if self.state.pending_choice is choice:
                 self.state.pending_choice = None
             self.state.release_batches()
+            if player is not None:
+                self._finish_keyword_action(player, choice.get("keyword_action"), int(minimum_total or 0))
             if choice.get("rest_destination") and choice.get("rest_ids"):
                 if declined and choice.get("decline_leaves_untouched"):
                     pass
@@ -794,6 +835,7 @@ class ObjectSelectionMixin:
             all_or_nothing=bool(choice.get("all_or_nothing")),
             record_referent=bool(choice.get("record_referent")),
             distinct_names=bool(choice.get("distinct_names")),
+            minimum_total_mana_value=minimum_total, keyword_action=choice.get("keyword_action"),
         )
         next_choice["effect_controller_id"] = choice.get("effect_controller_id")
         next_choice["source_incarnation"] = choice.get("source_incarnation")

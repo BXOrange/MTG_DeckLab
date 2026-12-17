@@ -803,12 +803,15 @@ class ActivationMixin:
             player, chosen_id=sacrifice_choice
         ) is None:
             return False
-        if cost.collect_evidence and not self.rules.collect_evidence_possible(
-            player, cost.collect_evidence
-        ):
+        if cost.collect_evidence > 0 and self.rules._evidence_selection(
+            player, cost.collect_evidence, self._evidence_picks(cost, hand_card_choices), exclude=source,
+        ) is None:
+            return False  # RULE 701.59a / 602.2b: the announced cards must be the player's own and reach the total
+        if cost.forage and not self.rules.forage_possible(player, exclude=source):
             return False
-        if cost.forage and not self.rules.forage_possible(player):
-            return False
+        forage_picks = self._evidence_picks(cost, hand_card_choices) if cost.forage else None
+        if forage_picks is not None and self.rules._forage_selection_from_picks(player, forage_picks, exclude=source) is None:
+            return False  # RULE 701.61a / 602.2b: the announced Food or three cards must be the player's own
         if cost.blight and not (self.rules.blight_possible(player) and self.rules._blight_choice_valid(player)):
             return False  # RULE 602.2b: the announced creature must be one the activator controls
         if cost.return_to_hand == RETURN_SELF_TO_HAND:
@@ -1927,6 +1930,15 @@ class ActivationMixin:
         return [c for c in pool if c is not source
                 and (not cost.exile_from_graveyard_mana_value_x or c.mana_value == x)]
     @staticmethod
+    def _evidence_picks(cost: "ActivationCost", hand_card_choices: Optional[list[int]]) -> Optional[list[int]]:
+        """The announced graveyard cards of a "collect evidence N" cost (RULE 602.2b), carried in ``hand_card_choices`` like
+        every non-hand exile payment -- unless another cost component of the same ability already consumes that list."""
+        if (cost.put_hand_card_on_library or cost.exile_hand_cards or cost.reveal_x_color or cost.reveal_shared_color
+                or cost.exile_from_graveyard or cost.exile_from_graveyard_mana_value_x):
+            return None
+        return hand_card_choices
+
+    @staticmethod
     def _picks_graveyard_exile(cost: "ActivationCost") -> bool:
         """Whether the player chooses graveyard cards for this cost (RULE 602.2b).
 
@@ -2301,16 +2313,19 @@ class ActivationMixin:
                     break
                 cost_referents.store_referents(source, "exiled", [cost_referents.referent_record(player.library[-1])])  # RULE 608.2h
                 self.rules.exile(player.library[-1])
-        if cost.collect_evidence:
-            # RULE 701.59a — exile graveyard cards totalling `collect_evidence`
-            # mana value or more; `RulesEngine.collect_evidence` auto-picks
-            # and fires `EventType.COLLECTED_EVIDENCE`.
-            self.rules.collect_evidence(player, cost.collect_evidence)
+        if cost.collect_evidence > 0:
+            # RULE 701.59a — exile the graveyard cards the player announced (total mana value `collect_evidence` or
+            # more, validated by `_can_pay_activation_cost`); fires `EventType.COLLECTED_EVIDENCE`.
+            self.rules.collect_evidence(player, cost.collect_evidence, chosen=self.rules._evidence_selection(
+                player, cost.collect_evidence, self._evidence_picks(cost, hand_card_choices), exclude=source))
         if cost.forage:
-            # RULE 701.61a — `RulesEngine.forage` auto-picks between exiling
-            # three graveyard cards and sacrificing a Food, fires
-            # `EventType.FORAGED`.
-            self.rules.forage(player)
+            # RULE 701.61a — exile three graveyard cards or sacrifice a Food, fires `EventType.FORAGED`; the player's
+            # announced pick (validated by `_can_pay_activation_cost`), else the engine's Food-first fallback.
+            forage_picks = self._evidence_picks(cost, hand_card_choices)
+            forage_pick = (self.rules._forage_selection_from_picks(player, forage_picks, exclude=source)
+                           if forage_picks is not None else None)
+            self.rules.forage(player, food=forage_pick[0] if forage_pick else None,
+                              graveyard=forage_pick[1] if forage_pick else None)
         if cost.blight:
             # RULE 701.68 — put N -1/-1 counters on a creature you control;
             # `interactive=False` auto-picks (payment can't pause).

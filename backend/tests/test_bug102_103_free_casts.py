@@ -376,12 +376,29 @@ class TestOtherFreeCasts:
         eng.state.fire_event(GameEvent(EventType.DAMAGE, source_id=vampire.instance_id, target_id="p2",
                                        amount=1, combat=True, is_player=True))
         eng.resolve_until_stable()
+        # BUG-108 (RULE 115.1a): "any number of target players" is the controller's announcement; naming the damaged player.
+        assert eng.state.pending_choice["kind"] == "trigger_target_multi"
+        eng.resolve_pending_choice("p2")
+        eng.resolve_pending_choice("stop")
+        eng.resolve_until_stable()
+        # BUG-108 (RULE 701.59a): collecting evidence 9 is the player's own payment (one card holds all nine, so no pick).
+        assert eng.state.pending_choice["kind"] == "pay_cost_then"
+        eng.resolve_pending_choice("pay")
+        eng.resolve_until_stable()
         if castable:
+            # RULE 603.12: the reflexive trigger's "target nonland card" is announced first.
+            assert eng.state.pending_choice["kind"] == "trigger_target"
+            eng.resolve_pending_choice(str(card.instance_id))
+            eng.resolve_until_stable()
             choice = eng.state.pending_choice
             assert choice["kind"] == "play_during_resolution" and choice["player_id"] == "p1"
             assert "decline" in {a["type"] for a in eng.resolution_play_actions(p1)}  # "you may cast"
             eng.resolve_pending_choice("decline")
         else:
+            # RULE 115: a card can be targeted whether or not it can then be cast; the offer just does not open.
+            assert eng.state.pending_choice["kind"] == "trigger_target"
+            eng.resolve_pending_choice(str(card.instance_id))
+            eng.resolve_until_stable()
             assert eng.state.pending_choice is None
         assert card in p2.graveyard
 

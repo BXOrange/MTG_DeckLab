@@ -209,9 +209,10 @@ class PlayerCostsMixin:
         if cost.sacrifice_or_discard:
             self._pay_sacrifice_or_discard(player)
         if cost.collect_evidence:
-            self.collect_evidence(player, cost.collect_evidence)
+            # RULE 701.59a: the payer picks the graveyard cards; the "if you do" half waits for the pick (see the discard above).
+            self._request_collect_evidence(player, cost.collect_evidence, source)
         if cost.forage:
-            self.forage(player)
+            self._request_forage(player, source)  # RULE 701.61a: a Food or three cards, the payer's own pick
         if cost.blight:
             # RULE 701.68: the creature the caster announced (`GameState.blight_cost_choice`), validated before payment.
             self.blight(player, cost.blight, interactive=False)

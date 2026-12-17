@@ -56,6 +56,9 @@ PAY_ENERGY_X = -1
 
 #: RULE 601.2b's "exile X cards from your graveyard" additional cost.
 EXILE_FROM_GRAVEYARD_X = -1
+#: ``ActivationCost.collect_evidence`` when the evidence total is announced as payment (RULE 107.3: "collect evidence X", Incinerator of
+#: the Guilty) -- `_cost_with_x` binds it to the announced X, like the mana ``{X}`` of an optional payment.
+COLLECT_EVIDENCE_X = -1
 
 #: Sentinels for `ActivationCost.remove_counters`'s ``count`` half, mirroring
 #: `PAY_LIFE_X`'s idiom — the actual amount isn't a printed number, it's
@@ -316,8 +319,8 @@ class ActivationCost:
     #: RULE 701.61a (Forage, PAR-29 — Bloomburrow): a compound "exile three
     #: cards from your graveyard **or** sacrifice a Food" non-mana cost.
     #: A bool — the "N" is fixed at three. Charged by `RulesEngine.forage`
-    #: (auto-picks between the two halves) from `_pay_activation_cost` /
-    #: `_pay_player_cost`.
+    #: with the Food or the three cards the player announced (BUG-108) from
+    #: `_pay_activation_cost` / `_pay_player_cost`.
     forage: bool = False
     #: RULE 701.4a (Behold, PAR-29 — Tarkir: Dragonstorm): "as an additional
     #: cost to cast this spell, behold a `<type>` or pay {N}." — the type
@@ -983,7 +986,7 @@ class ActivationCost:
                              count, f"{self.exile_from_graveyard_filter.replace('_', ' ')} "
                              if self.exile_from_graveyard_filter else ""))
         if self.collect_evidence:
-            parts.append(f"Collect evidence {self.collect_evidence}")
+            parts.append(f"Collect evidence {'X' if self.collect_evidence == COLLECT_EVIDENCE_X else self.collect_evidence}")
         if self.forage:
             parts.append("Forage")
         if self.behold:

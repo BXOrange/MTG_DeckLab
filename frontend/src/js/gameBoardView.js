@@ -1647,6 +1647,13 @@ export function createGameBoardView(opts = {}) {
     );
     const selectedOption = action?.options?.find((option) => option.index === send.option_index);
     if (selectedOption?.cost_land) send.cost_land = selectedOption.cost_land;
+    if (!action?.tap_cost && action?.graveyard_exile_cost) {
+      // BUG-108 / RULE 605.3: a mana ability that exiles graveyard cards or sacrifices a Food (Cryptex, Thornvault Forager)
+      // skips the stack, not the player's choice of what pays -- the same picker as any other graveyard-exile cost.
+      castTargeting = { instanceId: send.instance_id, requirements: [], reqIndex: 0, targets: [], x: send.x || 0, send };
+      finishCastIfReady();
+      return;
+    }
     if (!action?.tap_cost) { act(send); return; }
     const count = action.tap_cost.count === 'x' ? send.x : action.tap_cost.count;
     castTargeting = {

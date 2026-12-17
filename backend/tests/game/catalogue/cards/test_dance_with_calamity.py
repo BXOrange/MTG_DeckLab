@@ -49,12 +49,11 @@ def test_exiles_up_to_budget_and_grants_free_casts():
     eng.rules._apply_effect_specs([{"type": "dance_with_calamity", "params": {}}], src)
     eng.resolve_until_stable()
 
-    # library was shuffled, so which cards get exiled depends on the shuffle,
-    # but the greedy loop never lets the exiled total mana value exceed 13
-    exiled_mv = sum(int(o.card.converted_mana_cost or 0) for o in p1.exile)
-    assert 1 <= len(p1.exile) <= 3
-    assert exiled_mv <= 13
-    assert len(p1.exile) + len(p1.library) == 3
-    for o in p1.exile:
-        assert o.instance_id in eng.state.free_cast_instance_ids
-        assert o.instance_id in eng.state.temp_play_permissions
+    # BUG-108: nothing is exiled until the player says so; each exile is its own "go on or stop" question. The library was
+    # shuffled, so which cards come up depends on the shuffle, but a stop within the budget offers every nonland card as a cast.
+    assert eng.state.pending_choice["kind"] == "exile_gamble" and not p1.exile
+    eng.resolve_pending_choice("exile")
+    eng.resolve_pending_choice("decline")
+    assert len(p1.exile) == 1 and len(p1.library) == 2
+    assert eng.state.pending_choice["kind"] == "play_during_resolution"
+    assert p1.exile[0].instance_id in eng.state.free_cast_instance_ids

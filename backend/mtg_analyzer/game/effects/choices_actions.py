@@ -2577,8 +2577,7 @@ class CollectEvidenceEffect(GameEffect):
         player = _controller_of(self.source, context)
         if player is None:
             return
-        if context.engine.collect_evidence_possible(player, self.amount):
-            context.engine.collect_evidence(player, self.amount)
+        context.engine._request_collect_evidence(player, self.amount, self.source)
 
 
 class RecordBendEffect(GameEffect):
@@ -2623,8 +2622,7 @@ class ForageEffect(GameEffect):
         player = _controller_of(self.source, context)
         if player is None:
             return
-        if context.engine.forage_possible(player):
-            context.engine.forage(player)
+        context.engine._request_forage(player, self.source)
 
 
 class VoteEffect(GameEffect):
@@ -2899,21 +2897,26 @@ class FaceVillainousChoiceEffect(GameEffect):
                 except (KeyError, ValueError):
                     facing = []
         elif self.subject == "opponent_with_most_life":
-            # "choose an opponent with the most life among your opponents"
-            # (The Master, Gallifrey's End) — RULE 701.55's pre-selection.
-            # Ties: the first in APNAP order (a documented simplification of
-            # the printed "your choice").
+            # "choose an opponent with the most life among your opponents" (The Master, Gallifrey's End) -- RULE 701.55's
+            # pre-selection. A tie is the controller's choice (RULE 608.2d), asked through the ordinary effect-opponent
+            # choice, which also takes a lone leader without asking.
             opps = [
                 p for p in context.state.living_players() if p.id != controller.id
             ]
             if opps:
                 most = max(p.life for p in opps)
-                start = context.state.active_player_index
-                n = len(context.state.players)
-                ordered = [
-                    context.state.players[(start + i) % n] for i in range(n)
-                ]
-                facing = [p for p in ordered if p in opps and p.life == most][:1]
+                leaders = [p for p in opps if p.life == most]
+                captured = list(context.previous_targets) if self.capture_previous else []
+                context.engine._request_effect_opponent(
+                    controller, self.source, context.engine.EFFECT_OPPONENT_VILLAINOUS,
+                    {
+                        "option_a": [dict(spec) for spec in self.option_a], "option_b": [dict(spec) for spec in self.option_b],
+                        "labels": list(self.labels) if self.labels else None,
+                        "captured_ids": [o.instance_id for o in captured if getattr(o, "instance_id", None) is not None],
+                    },
+                    candidates=leaders,
+                )
+            return
         if self.subject_min_life_lost > 0:
             facing = [
                 p for p in facing

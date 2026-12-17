@@ -66,13 +66,12 @@ def test_hedge_whisperer_is_hand_authored():
 
 
 def test_feed_the_cycle_forage_additional_cost():
-    # "As an additional cost to cast this spell, forage or pay {B}." — the
-    # forage half is modeled (`additional_cost={"forage": True}`), the
-    # "or pay {B}" alternative is the documented drop behold/blight share.
+    # "As an additional cost to cast this spell, forage or pay {B}." -- BUG-108: both halves are modeled, the way "discard a card or
+    # pay {5}" is (`or_mana`): the caster announces the forage or pays the extra {B}.
     r = parse_oracle(_db().get_card("Feed the Cycle"))
     assert r.coverage != UNMODELED, r.unclaimed
     carrier = next(s for s in r.specs if s.additional_cost is not None)
-    assert carrier.additional_cost == {"forage": True}
+    assert carrier.additional_cost == {"or_mana": {"cost": {"forage": True}, "mana": "{b}"}}
     assert any(e.type == "destroy" for s in r.specs for e in s.effects)
 
 

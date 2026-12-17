@@ -2132,7 +2132,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'megatron_sacrifice': (),
     'megatron_split_damage': ('amount', 'source_incarnation'),
     'meld': ('partner_name', 'result_name', 'tapped_attacking'),
-    'memory_vampire_combat': (),
+    'memory_vampire_combat': ('target_kind',),
     'mill': (
         'any_number_of_players', 'capture_milled', 'count', 'count_from_trigger_event', 'count_selector', 'half',
         'selector', 'target_kind',

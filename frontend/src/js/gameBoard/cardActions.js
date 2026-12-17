@@ -249,6 +249,11 @@ export function cardActionButtons(cardActions, attack) {
             buttons.push(
               `<button type="button" class="gf-card-action" data-sacrifice-choice-start='${escapeAttr(startInfo)}'>${text}</button>`
             );
+          } else if (a.graveyard_exile_cost) {
+            // BUG-108 / RULE 605.3: collect evidence / forage as the cost of a mana ability -- the picker runs first
+            // (`submitManaActivation`), the same start button the "X" mana abilities use.
+            const info = JSON.stringify({ iid: a.instance_id, ability_index: a.ability_index, option_index: opt.index });
+            buttons.push(`<button type="button" class="gf-card-action" data-tap-x='${escapeAttr(info)}'>${text}</button>`);
           } else {
             buttons.push(
               actionButton(

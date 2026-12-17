@@ -9,7 +9,7 @@ from ...models.game.game_state import GameState
 from ...models.mana.mana_cost import ManaCost
 from ...parser.oracle.catalogue.saga import all_chapter_numbers
 from .. import continuous
-from ..costs import ActivationCost
+from ..costs import COLLECT_EVIDENCE_X, ActivationCost
 
 
 #: MEC-117: the pending-choice kind for which planar-die face counts (Ichor Elixir's "ignore one").
@@ -36,6 +36,8 @@ def _cost_with_x(cost: ActivationCost, x: int, x_color: Optional[str] = None) ->
     {R}" (Leyline Tyrant): the cost is then just ``x`` pips of that colour instead of ``x`` generic mana."""
     from dataclasses import replace  # function-scoped: only this helper needs it
 
+    if cost.collect_evidence == COLLECT_EVIDENCE_X:
+        return replace(cost, collect_evidence=x)  # RULE 107.3: "collect evidence X" -- X is announced as part of paying
     if x_color:
         return replace(cost, mana=ManaCost.parse(f"{{{x_color.upper()}}}" * x if x else "{0}"))
     return replace(cost, mana=cost.mana.with_x(x))

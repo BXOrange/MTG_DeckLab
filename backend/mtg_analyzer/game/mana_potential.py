@@ -170,9 +170,11 @@ def _spends_more_than_a_tap(cost: Any) -> bool:
     """ENG-51's resource-consuming mana-ability costs, kept out of auto-tap
     for the same reason a sacrifice is: milling (Deranged Assistant),
     exiling a hand card (Cadaverous Bloom), exerting (Arena of Glory) or
-    sacrificing a counted group is a decision, not bookkeeping."""
+    sacrificing a counted group is a decision, not bookkeeping. BUG-108: so is collecting evidence or foraging (Cryptex,
+    Thornvault Forager) -- which graveyard cards or which Food pay is the player's own pick (RULE 602.2b, 605.3)."""
     return bool(
         cost.mill or cost.exile_hand_cards or cost.exert_self or cost.sacrifice_count
+        or cost.collect_evidence or cost.forage
         or (cost.remove_counters and cost.remove_counters[1] == REMOVE_COUNTERS_X)
     )
 

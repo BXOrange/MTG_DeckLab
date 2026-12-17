@@ -776,7 +776,7 @@ gameplay and rewind regressions live in
 - **Scope:** Pithing Spyglass names a keyword or ability word rather than a card and remains outside this card-name grammar. BUG-36 subsequently moved ordinary as-enters choices into `GameState`, preserving their entry continuation through clone/undo; see **State-owned as-enters choices**. Protector, Read Ahead and enter-as-copy choices retain separate engine-owned continuations. A typed name the game has never seen is accepted unchecked, as in PAR-203.
 - **Tests:** `tests/test_mec134_named_card_statics.py`.
 
-### Automatic picks (BUG-108, RULE 608.2d, 601.2b, 101.4; collect evidence and forage still open)
+### Automatic picks (BUG-108, RULE 608.2d, 601.2b, 101.4, 701.59, 701.61, PARSER_VERSION 1203)
 
 - **What:** where a comment documented an "auto-pick", the engine chose for the player. Each place was reproduced with a real card; the stale
   comments were corrected, the real ones ask now: which Army amass strengthens (Orcish Bowmasters), each opponent's creature for High Perfect
@@ -786,7 +786,20 @@ gameplay and rewind regressions live in
 - **How:** `_request_choose_objects` with three new engine actions (`attach_source`, `behold`, `amass_army`), `for_each` over the opponents,
   and for the protector the legend rule's wait-and-recollect (`GameState.battle_protector_picks`). A "Blight N" cost refuses a creature the
   player does not control before paying, and the smart bot announces one. No new effect type, param key or target kind.
-- **Tests:** `test_bug108_player_picks.py`.
+- **Collect evidence and forage:** the player names the graveyard cards (any number, total mana value N or more) or the Food, in every form.
+  - Effects ask through `_request_choose_objects` (`minimum_total_mana_value`, `keyword_action`); finishing is offered once the total is reached.
+  - Costs are announced in `graveyard_exile_choices` and checked before anything is paid: casts, Conspiracy Unraveler's alternative cost,
+    activations (Tenth District Hero, Camellia) and mana abilities (Cryptex, Thornvault Forager). Several exile costs of one cast
+    (`graveyard_exile_costs`) share one list in order (`_split_exile_picks`).
+  - Automatic mana payment no longer uses the two mana abilities: it sacrificed a Food through Thornvault Forager without asking.
+- **Feed the Cycle** was castable without foraging or paying the extra {B}; the parser now reads the either/or cost. A free cast owes the mana
+  of an additional cost too (RULE 118.9d).
+- **Single cards:** Dance with Calamity asks after every exiled card (`exile_gamble_mixin.py`); The Master, Gallifrey's End asks on a tie;
+  Memory Vampire has real targets for the mill and for the reflexive cast; Incinerator of the Guilty's X is announced.
+- **Vocabulary:** no new effect type or target kind. `memory_vampire_combat` takes the existing key `target_kind` (patient role). Model counts
+  unchanged: handler rows 1,082, static rows 187, line rows 81, effect types 807, param keys 782. Pool diff: only Feed the Cycle changed.
+- **Known limit:** an alternative cost plus an optional additional cost are offered together only for collect evidence (BUG-110).
+- **Tests:** `test_bug108_player_picks.py`, `test_bug108_graveyard_picks.py`, `frontend/tests/test_bug108_evidence_cost_board.py`.
 
 ### Choices representing different card types (RULE 205.2a–b)
 

@@ -1897,37 +1897,18 @@ class DanceWithCalamityEffect(GameEffect):
     those cards without paying their mana costs." (Dance with Calamity,
     PAR-60.)
 
-    Documented simplification: the "as many times as you choose" gamble is
-    auto-resolved greedily — exile from the top while the running total mana
-    value stays ``<= budget``, stop before the first card that would exceed
-    it — rather than an interactive stop/continue loop. Every non-land card
-    exiled this way gets a this-turn free-cast window from exile.
+    BUG-108: the gamble is the player's. After every exiled card they decide whether to go on (`exile_gamble`), and stopping
+    offers the free casts of the exiled spells during this resolution (RULE 608.2g) when the total mana value is within the
+    printed budget; see `rules/exile_gamble_mixin.py`.
     """
-
-    _BUDGET = 13  # RULE-neutral: the printed threshold.
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         player = _controller_of(self.source, context)
         if player is None:
             return
         context.engine.shuffle_library(player)
-        total = 0
-        name = self.source.name if self.source is not None else "Dance with Calamity"
-        while player.library:
-            top = player.library[-1]
-            mv = int(getattr(top, "mana_value", 0) or 0)
-            if total + mv > self._BUDGET:
-                break
-            total += mv
-            player.library.pop()
-            top.zone = Zone.EXILE
-            player.exile.append(top)
-            context.state.fire_event(GameEvent(
-                EventType.EXILE, player_id=player.id, object=top.name, from_zone="library",
-            ))
-            if not top.card.is_land:
-                context.engine._grant_temp_play_permission(top, player, name, True, None)
-                context.state.free_cast_instance_ids.add(top.instance_id)
+        context.engine._request_exile_gamble(player, self.source)
+
 
 
 

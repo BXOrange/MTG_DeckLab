@@ -70,6 +70,9 @@ from ..mana_abilities import (
 )
 from ..phases import GamePhase, GameStep, default_turn_sequence
 from ..rules_engine import RulesEngine
+from ..rules.graveyard_evidence_mixin import (
+    ALT_EVIDENCE_EXILE_SOURCE, EVIDENCE_EXILE_SOURCE, EVIDENCE_EXILE_SOURCES, FORAGE_EXILE_SOURCE, FORAGE_GRAVEYARD_CARDS,
+)
 from ..targeting import (
     TargetSpec,
     ability_target_specs,
@@ -1591,7 +1594,8 @@ class CastingMixin:
                 self.state, player, card, obj
             )):
                 return False
-            owed = self._free_cast_cost(player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback)
+            owed = self._free_cast_cost(player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback,
+                                        x=x, pay_additional=pay_additional)
             if owed is not None and not player.mana_pool.can_pay(owed, life_available=player.life):
                 return False  # RULE 118.9d: cost increases are still owed on a free cast
         elif alt_cost:
@@ -1736,7 +1740,7 @@ class CastingMixin:
             return None
         return [by_id[instance_id] for instance_id in chosen_ids]
 
-    def _cast_exile_cost_sources(self, player, obj, additional, paying, pay_additional, blitz=None, x=None):
+    def _cast_exile_cost_sources(self, player, obj, additional, paying, pay_additional, blitz=None, x=None, alt_cost=False):
         """The graveyard-exile costs of this cast as ``[(kind, count, filter_word)]`` (RULE 601.2h): a standing
         permission's ("grant"), Escape's (RULE 702.138b, "escape") and the spell's own additional cost
         ("additional"; an "exile X" count stays on the non-interactive fallback). One ``graveyard_exile_choices``
@@ -1756,6 +1760,16 @@ class CastingMixin:
                 count = x  # RULE 107.3: "Exile X blue cards" -- X is announced with the cast (MEC-187)
             if count and count != EXILE_FROM_GRAVEYARD_X:
                 sources.append(("additional", count, effective.exile_from_graveyard_filter))
+            if effective.forage:
+                # BUG-108 / RULE 701.61a, 601.2b: three graveyard cards, or one Food instead (its id leads the answer).
+                sources.append((FORAGE_EXILE_SOURCE, FORAGE_GRAVEYARD_CARDS, None))
+            if effective.collect_evidence > 0:
+                # BUG-108 / RULE 701.59a, 601.2b: "collect evidence N" -- the count is the total mana value to reach.
+                sources.append((EVIDENCE_EXILE_SOURCE, effective.collect_evidence, None))
+        alternative = alt_payment.announced_alt_cost(self, player, obj, {"alt_cost": alt_cost})
+        if alternative is not None and alternative.collect_evidence > 0:
+            # RULE 118.9 / 701.59a: "collect evidence N rather than pay the mana cost" (Conspiracy Unraveler's grant).
+            sources.append((ALT_EVIDENCE_EXILE_SOURCE, alternative.collect_evidence, None))
         return sources
 
     def _standing_graveyard_grant(self, player, obj):
@@ -3286,7 +3300,7 @@ class CastingMixin:
                     player, obj, additional, x, sacrifice_choices) is None:
                 raise ValueError("Choose the required number of distinct creatures to sacrifice")
             obj.sacrificed_cost_count = 0
-            exile_sources = self._cast_exile_cost_sources(player, obj, additional, paying, pay_additional, blitz, x)
+            exile_sources = self._cast_exile_cost_sources(player, obj, additional, paying, pay_additional, blitz, x, alt_cost=alt_cost)
             squad = obj.parametric_keywords.get("squad", {})
             squad_count = kicker_costs.kicked_count(kicked)
             squad_discard = squad_count * squad.get("discard", 0)
@@ -3301,15 +3315,37 @@ class CastingMixin:
             if graveyard_exile_choices is not None and not exile_sources:
                 raise ValueError("No graveyard exile cost applies to this cast")
             graveyard_exile_paid: dict[str, list] = {}
+            forage_paid = None
+            exile_picks = self.rules._split_exile_picks(player, exile_sources, graveyard_exile_choices)
             for index, (kind, count, filter_word) in enumerate(exile_sources):
-                victims = self._resolve_graveyard_cast_exile(
-                    player, obj, count, graveyard_exile_choices if index == 0 else None, filter_word,
-                    exclude=[v for claimed in graveyard_exile_paid.values() for v in claimed],
-                )
-                if victims is None:
-                    raise ValueError("Choose distinct other cards from your graveyard to pay the exile cost")
+                claimed = [v for earlier in graveyard_exile_paid.values() for v in earlier]
+                if kind in EVIDENCE_EXILE_SOURCES:
+                    # RULE 701.59a, 601.2h: any number of other graveyard cards with total mana value ``count`` or more;
+                    # the spell being cast is never one of them, nor a card an earlier exile cost claimed.
+                    victims = self.rules._evidence_selection(player, count, exile_picks[index], exclude=obj, claimed=claimed)
+                    if victims is None:
+                        raise ValueError(f"Choose other cards from your graveyard with a total mana value of at least {count}")
+                elif kind == FORAGE_EXILE_SOURCE:
+                    # RULE 701.61a, 601.2h: one Food to sacrifice or three other graveyard cards; the spell never pays.
+                    pick = exile_picks[index]
+                    if pick is None:
+                        forage_paid, victims = (None, None), []
+                    else:
+                        forage_paid = self.rules._forage_selection(
+                            player, pick[0] if len(pick) == 1 else None, pick if len(pick) != 1 else None,
+                            exclude=obj, claimed=claimed)
+                        if forage_paid is None:
+                            raise ValueError("Choose a Food to sacrifice or three other cards from your graveyard to forage")
+                        victims = list(forage_paid[1])
+                else:
+                    victims = self._resolve_graveyard_cast_exile(
+                        player, obj, count, exile_picks[index], filter_word, exclude=claimed,
+                    )
+                    if victims is None:
+                        raise ValueError("Choose distinct other cards from your graveyard to pay the exile cost")
                 graveyard_exile_paid[kind] = victims
             graveyard_exile_victims = graveyard_exile_paid.get("grant", [])
+            obj.alt_evidence_victims = graveyard_exile_paid.get(ALT_EVIDENCE_EXILE_SOURCE)  # read by `_pay_alt_cast_cost`
             # RULE 601.2c/601.2b ordering: X is announced *before* targets
             # are chosen, so a target requirement whose own bound reads {X}
             # ("target permanent with mana value X or less" — March of
@@ -3524,7 +3560,8 @@ class CastingMixin:
                 if getattr(obj, "free_cast_condition", None) is None and not self.state.has_free_cast_permission(obj):
                     # A standing "once during each of your turns" free-cast grant is spent by this cast.
                     continuous.note_free_cast_permission_used(self.state, player, obj.card, obj)
-                owed = self._free_cast_cost(player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback)
+                owed = self._free_cast_cost(player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback,
+                                        x=x, pay_additional=pay_additional)
                 if owed is not None:
                     life_spent = player.mana_pool.pay(owed, life_available=player.life)
                     if life_spent:
@@ -3658,6 +3695,8 @@ class CastingMixin:
                     pay_additional=(pay_additional or bool(self._escalate_discard_count(obj, mode))
                                     or bool(self._keyword_additional_costs(obj, kicked, buyback, entwine))),
                     graveyard_exile_victims=graveyard_exile_paid.get("additional"),
+                    evidence_victims=graveyard_exile_paid.get(EVIDENCE_EXILE_SOURCE),
+                    forage_victims=forage_paid,
                     reveal_pick=reveal_pick,
                     tap_choices=tap_choices,
                     hand_card_choices=None if reveal_pick is not None else hand_card_choices,
@@ -4096,7 +4135,11 @@ class CastingMixin:
                 return False
         # RULE 701.59: "you may collect evidence N" as an additional cost (Behind the Mask) needs graveyard
         # cards of total mana value N or more.
-        if cost.collect_evidence and not self.rules.collect_evidence_possible(player, cost.collect_evidence):
+        if cost.collect_evidence and not self.rules.collect_evidence_possible(player, cost.collect_evidence, exclude=obj):
+            return False
+        # RULE 701.61a: forage needs a Food to sacrifice or three other graveyard cards ("forage or pay {B}" only reaches
+        # this check in the forage branch, the mana branch returned above).
+        if cost.forage and not self.rules.forage_possible(player, exclude=obj):
             return False
         # "reveal a `<type>` card from your hand or pay {N}" (Daring Buccaneer): the revealing branch needs such a
         # card in hand besides the spell itself; the mana branch never reaches this check.
@@ -4224,6 +4267,8 @@ class CastingMixin:
         discard_choices: Optional[list[int]] = None,
         pay_additional: bool = False,
         graveyard_exile_victims: Optional[list[GameObject]] = None,
+        evidence_victims: Optional[list[GameObject]] = None,
+        forage_victims: Optional[tuple[Optional[GameObject], Optional[list[GameObject]]]] = None,
         reveal_pick: Optional[GameObject] = None,
         tap_choices: Optional[list[int]] = None,
         hand_card_choices: Optional[list[int]] = None,
@@ -4394,8 +4439,13 @@ class CastingMixin:
                     EventType.BEHELD, player_id=player.id, controller_id=player.id,
                     instance_id=item.instance_id, quality=cost.behold_count[1]))
         if cost.collect_evidence:
-            # RULE 701.59 / 601.2b: an additional cost that exiles graveyard cards (Behind the Mask's optional one).
-            self.rules.collect_evidence(player, cost.collect_evidence)
+            # RULE 701.59 / 601.2b: an additional cost that exiles graveyard cards (Behind the Mask's optional one), the
+            # caster's validated pick (`_evidence_selection`).
+            self.rules.collect_evidence(player, cost.collect_evidence, chosen=evidence_victims)
+        if cost.forage:
+            # RULE 701.61a / 601.2b: the caster's validated Food or three graveyard cards (`_forage_selection`).
+            food, cards = forage_victims if forage_victims is not None else (None, None)
+            self.rules.forage(player, food=food, graveyard=cards or None)
         exile_count = x if cost.exile_from_graveyard == EXILE_FROM_GRAVEYARD_X else cost.exile_from_graveyard
         if exile_count:
             # RULE 601.2b (PAR-41): `_can_pay_additional_cast_cost` already
@@ -4552,7 +4602,7 @@ class CastingMixin:
                 and not getattr(obj, "_replicate_alternative", False))
 
     def _free_cast_cost(self, player: Player, obj: GameObject, kicked: Any = 0, kicker_x: int = 0,
-                        buyback: bool = False) -> Optional["ManaCost"]:
+                        buyback: bool = False, x: int = 0, pay_additional: bool = False) -> Optional["ManaCost"]:
         """RULE 118.9d / 601.2f: what a cast "without paying its mana cost" still costs after cost increases (Thalia's
         {1}) and the optional additional costs it pays (RULE 118.9: Kicker 702.33a, Buyback 702.27a); ``None`` when nothing
         is owed. Reductions cannot push a zero cost below zero (RULE 118.7)."""
@@ -4561,6 +4611,13 @@ class CastingMixin:
         base = self._add_kicker_and_buyback_mana(
             ManaCost.parse("{0}").increase_generic(self.commander_tax(player, obj)), player, obj,
             kicked=kicked, kicker_x=kicker_x, buyback=buyback)
+        # RULE 118.9 / 601.2b: an additional cost's mana ("pay {B}" of "forage or pay {B}", a waterbend) is owed too.
+        add_cost = getattr(obj, "additional_cast_cost", None)
+        if add_cost is not None and add_cost.mana.symbols:
+            optional = getattr(obj, "additional_cast_cost_optional", False)
+            if (add_cost.sacrifice_or_mana and not pay_additional) or (
+                    not add_cost.sacrifice_or_mana and (not optional or pay_additional)):
+                base = base.add(add_cost.mana.with_x(x) if add_cost.mana.has_variable else add_cost.mana)
         cost = self._adjust_cost(base, player, obj)
         return cost if cost.symbols else None
 
@@ -4789,8 +4846,9 @@ class CastingMixin:
         for tapped in paid[alt_payment.TAP_OTHERS]:
             self.rules.set_tapped(tapped, True, tapper_id=player.id)
         if cost.collect_evidence:
-            # PAR-30 (Conspiracy Unraveler's granted alt cost).
-            self.rules.collect_evidence(player, cost.collect_evidence)
+            # PAR-30 (Conspiracy Unraveler's granted alt cost): the cards the caster announced (BUG-108); a caller with
+            # nobody to ask gets the highest mana values first.
+            self.rules.collect_evidence(player, cost.collect_evidence, chosen=getattr(obj, "alt_evidence_victims", None))
         return splice_payment
     def _return_to_hand_count_pool(self, player: Player, subtype: str) -> list[GameObject]:
         """Every permanent ``player`` controls that can be named for a counted "return N `<Type>`s" alt-cast cost

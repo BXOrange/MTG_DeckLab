@@ -371,13 +371,10 @@ _ADDITIONAL_COST_BLIGHT_RE = re.compile(
 _ADDITIONAL_COST_WATERBEND_RE = re.compile(
     r"^waterbend\s+\{(?P<n>\d+|x)\}$", re.IGNORECASE
 )
-#: RULE 701.61 (Forage, PAR-29 — Bloomburrow): "as an additional cost to
-#: cast this spell, forage [or pay {M}]." (Feed the Cycle). Same documented
-#: "or pay {M}" drop as `_ADDITIONAL_COST_BEHOLD_RE`/`_BLIGHT_RE` — the
-#: spell forages if it can and casts regardless. `ActivationCost.forage`
-#: (already charged by `_can`/`_pay_activation_cost`).
+#: RULE 701.61 (Forage, PAR-29 -- Bloomburrow): "as an additional cost to cast this spell, forage." A bare forage is
+#: `ActivationCost.forage`; "forage or pay {M}" (Feed the Cycle) is the `or_mana` shape (`_or_mana_inner_cost`).
 _ADDITIONAL_COST_FORAGE_RE = re.compile(
-    r"^forage(?:\s+or pay\s+(?:\{[^}]+\})+)?$", re.IGNORECASE
+    r"^forage$", re.IGNORECASE
 )
 #: PAR-30 / RULE 601.2b: the *optional* additional-cost prefix — "as an
 #: additional cost to cast this spell, **you may** <cost>." (Katara Seeking
@@ -825,6 +822,8 @@ def _qualified_sacrifice_word(text: str, phrase: str) -> Optional[str]:
 def _or_mana_inner_cost(text: str) -> Optional[dict[str, Any]]:
     """The non-mana half of an "… or pay {N}" additional cost — a closed vocabulary of single costs."""
     text = text.strip().lower()
+    if text == "forage":
+        return {"forage": True}  # RULE 701.61a: "forage or pay {B}" (Feed the Cycle)
     if re.fullmatch(r"discard a card", text):
         return {"discard": 1}
     life = _ADDITIONAL_COST_PAY_N_LIFE_RE.match(text)

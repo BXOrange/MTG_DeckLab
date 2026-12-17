@@ -77,6 +77,8 @@ from .rules.casting_mixin import CastingResolutionMixin
 from .rules.copies_mixin import CopiesMixin
 from .rules.damage_death_mixin import DamageDeathMixin
 from .rules.draw_discard_mixin import DrawDiscardMixin
+from .rules.exile_gamble_mixin import ExileGambleMixin
+from .rules.graveyard_evidence_mixin import GraveyardEvidenceMixin
 from .rules.mana_counters_mixin import ManaCountersMixin
 from .rules.misc_mixin import MiscSystemsMixin
 from .rules.opponent_target_mixin import OpponentTargetMixin
@@ -182,6 +184,8 @@ class RulesEngine(
     OpponentTargetMixin,
     RoomsRulesMixin,
     TypePicksRulesMixin,
+    GraveyardEvidenceMixin,
+    ExileGambleMixin,
 ):
     """Applies MTG rules to a `GameState`.
 

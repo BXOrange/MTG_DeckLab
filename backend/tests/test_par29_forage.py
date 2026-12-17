@@ -151,6 +151,10 @@ def test_forage_via_binder_on_etb_with_rider():
     # pay_cost_then choice: pay the forage cost
     assert state.pending_choice and state.pending_choice["kind"] == "pay_cost_then"
     eng.resolve_pending_choice("pay")
+    # BUG-108 (RULE 701.61a): which three of the four graveyard cards are exiled is the player's pick, not the oldest three.
+    assert state.pending_choice["kind"] == "choose_objects"
+    for card_obj in list(p1.graveyard)[1:]:
+        eng.resolve_pending_choice(str(card_obj.instance_id))
 
     assert len(p1.exile) == 3  # foraged
     assert len(p1.hand) == 1   # drew

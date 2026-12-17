@@ -44,6 +44,51 @@ export function createCastController(ctx) {
     wire,
   } = ctx;
 
+  // The graveyard-exile costs of one offer as one answer plan: the options every pick may name, how many picks at most, and
+  // the order the server reads the list in (`_split_exile_picks`): a flat cost its count, forage one Food id or three cards,
+  // collect evidence the rest (an earlier one of two: the picks up to its total).
+  function exilePlanOf(specs) {
+    const byId = new Map();
+    let slots = 0;
+    for (const spec of specs) {
+      for (const option of spec.options || []) byId.set(option.instance_id, option);
+      for (const food of spec.food_options || []) byId.set(food.instance_id, { ...food, mana_value: 0 });
+      slots += spec.minimum_mana_value != null ? spec.count_max : spec.forage ? Math.max(spec.options?.length >= spec.count ? spec.count : 0, spec.food_options?.length ? 1 : 0) : spec.count;
+    }
+    const foodIds = new Set(specs.flatMap((spec) => (spec.food_options || []).map((food) => food.instance_id)));
+    return { specs, options: [...byId.values()], slots, foodIds, valueOf: (id) => byId.get(id)?.mana_value || 0 };
+  }
+
+  // Whether the picks made so far are a complete answer to the plan, and whether nothing more could be added to it.
+  function exilePlanState(plan, picks) {
+    let index = 0;
+    let complete = true;
+    for (const [position, spec] of plan.specs.entries()) {
+      const rest = picks.slice(index);
+      if (spec.minimum_mana_value != null) {
+        // The last cost takes every pick left, an earlier collect evidence only the picks up to its total.
+        const last = position === plan.specs.length - 1;
+        let total = 0;
+        let take = 0;
+        while (take < rest.length && (last || total < spec.minimum_mana_value)) total += plan.valueOf(rest[take++]);
+        complete = complete && total >= spec.minimum_mana_value;
+        index += take;
+      } else if (spec.forage) {
+        if (rest.length && plan.foodIds.has(rest[0])) { index += 1; continue; }
+        const take = Math.min(spec.count, rest.length);
+        complete = complete && take === spec.count;
+        index += take;
+      } else {
+        const take = Math.min(spec.count, rest.length);
+        complete = complete && take === spec.count;
+        index += take;
+      }
+    }
+    complete = complete && index === picks.length;
+    const open = plan.specs.some((spec) => spec.minimum_mana_value != null);
+    return { complete, full: complete && !open };
+  }
+
   function finishCastIfReady() {
     if (!ctx.castTargeting) return;
     if (ctx.castTargeting.reqIndex < ctx.castTargeting.requirements.length) {
@@ -236,6 +281,32 @@ export function createCastController(ctx) {
       }
       payload.sacrifice_choices = [];
     }
+    const exileSpecs = action?.graveyard_exile_costs || (action?.graveyard_exile_cost ? [action.graveyard_exile_cost] : []);
+    if (!isGraveyardExileChoice && (exileSpecs.length > 1 || exileSpecs.some((spec) => spec.forage))) {
+      // RULE 601.2b / 701.61a: forage (a Food to sacrifice or three graveyard cards) and/or several graveyard-exile costs on
+      // one cast are answered as one `graveyard_exile_choices` list, in the offer's order (`exilePlan`): the player picks one
+      // card at a time and finishes once the picks are a complete answer; the server refuses anything else with nothing paid.
+      const exilePlan = exilePlanOf(exileSpecs);
+      ctx.castTargeting = { instanceId: ct.instanceId, send: payload, x,
+        requirements: Array.from({ length: exilePlan.slots }, () => ({ label: t('bd.exile.forageCostCard'), options: exilePlan.options, optional: true })),
+        reqIndex: 0, targets: [], excludePicked: true, isGraveyardExileChoice: true, finishOnSkip: true, exilePlan,
+      };
+      persistCastTargetingDraft();
+      render();
+      return;
+    }
+    if (!isGraveyardExileChoice && action?.graveyard_exile_cost?.minimum_mana_value != null) {
+      // RULE 701.59a: "collect evidence N" -- any number of graveyard cards whose mana values total N or more; finishing is
+      // offered only once the picks reach the total (`evidenceRequired`), the server refuses a short pick again.
+      const { options, count_max: maximum, minimum_mana_value: required } = action.graveyard_exile_cost;
+      ctx.castTargeting = { instanceId: ct.instanceId, send: payload, x,
+        requirements: Array.from({ length: maximum }, () => ({ label: t('bd.exile.evidenceCostCard'), options, optional: true })),
+        reqIndex: 0, targets: [], excludePicked: true, isGraveyardExileChoice: true, finishOnSkip: true, evidenceRequired: required,
+      };
+      persistCastTargetingDraft();
+      render();
+      return;
+    }
     if (!isGraveyardExileChoice && action?.graveyard_exile_cost) {
       const { options } = action.graveyard_exile_cost;
       const count = action.graveyard_exile_cost.count === 'x' ? (payload.x ?? x ?? 0) : action.graveyard_exile_cost.count;
@@ -416,6 +487,12 @@ export function createCastController(ctx) {
       finishCastIfReady();
       return;
     }
+    const plan = ctx.castTargeting.exilePlan;
+    if (plan && target !== null && exilePlanState(plan, ctx.castTargeting.targets.map((t) => t.instance_id)).full) {
+      ctx.castTargeting.reqIndex = ctx.castTargeting.requirements.length;  // nothing more could be added to a complete answer
+      finishCastIfReady();
+      return;
+    }
     ctx.castTargeting.reqIndex = target === null && (ctx.castTargeting.isSacrificeCountChoice || ctx.castTargeting.finishOnSkip || ctx.castTargeting.isPowerTapChoice || ctx.castTargeting.isExileValueChoice)
       ? ctx.castTargeting.requirements.length : ctx.castTargeting.reqIndex + 1;
     finishCastIfReady();
@@ -532,18 +609,24 @@ export function createCastController(ctx) {
       const hover = o.instance_id != null && !hiddenExile ? ` data-hover-card="${escapeHtml(o.name || '')}"${printingHoverAttr(o.card_id)}` : '';
       // VIS-13: who controls this candidate, so two same-named permanents
       // on different boards can be told apart.
-      const name = ctx.castTargeting.isPowerTapChoice ? `${o.name} (${o.power})` : ctx.castTargeting.isExileValueChoice ? `${o.name} (${o.mana_value})` : ctx.castTargeting.isCounterRemovalChoice ? `${o.name} (${remainingCounters(ctx.castTargeting, o)})` : (hiddenExile ? t('bd.hand.faceDownAlt') : o.name);
+      const name = ctx.castTargeting.isPowerTapChoice ? `${o.name} (${o.power})` : (ctx.castTargeting.isExileValueChoice || ctx.castTargeting.evidenceRequired != null || (ctx.castTargeting.exilePlan?.specs.some((spec) => spec.minimum_mana_value != null) && !ctx.castTargeting.exilePlan.foodIds.has(o.instance_id))) ? `${o.name} (${o.mana_value})` : ctx.castTargeting.isCounterRemovalChoice ? `${o.name} (${remainingCounters(ctx.castTargeting, o)})` : (hiddenExile ? t('bd.hand.faceDownAlt') : o.name);
       return `<button type="button"${hover} data-cast-target-pick='${escapeAttr(payload)}'>${modalGlyph} ${escapeHtml(name)}${targetControllerChipHtml(o)}</button>`;
     });
     const exileValuePaid = ctx.castTargeting.isExileValueChoice
       ? ctx.castTargeting.targets.reduce((sum, target) => sum + (req.options.find((o) => o.instance_id === target.instance_id)?.mana_value || 0), 0) : 0;
     const exileValueComplete = !ctx.castTargeting.isExileValueChoice || (ctx.castTargeting.targets.length > 0 && exileValuePaid === ctx.castTargeting.exileValueRequired);
-    if (req.optional && exileValueComplete && (!ctx.castTargeting.isPowerTapChoice || powerTapTotal(ctx.castTargeting) >= ctx.castTargeting.powerRequired)) {
+    const evidenceRequired = ctx.castTargeting.evidenceRequired;
+    const evidencePaid = evidenceRequired != null
+      ? ctx.castTargeting.targets.reduce((sum, target) => sum + (req.options.find((o) => o.instance_id === target.instance_id)?.mana_value || 0), 0) : 0;
+    const planDone = !ctx.castTargeting.exilePlan || exilePlanState(ctx.castTargeting.exilePlan, ctx.castTargeting.targets.map((t) => t.instance_id)).complete;
+    if (req.optional && exileValueComplete && planDone && (evidenceRequired == null || evidencePaid >= evidenceRequired) && (!ctx.castTargeting.isPowerTapChoice || powerTapTotal(ctx.castTargeting) >= ctx.castTargeting.powerRequired)) {
       const skip = JSON.stringify({ instance_id: iid, target: null });
       buttons.push(`<button type="button" class="gf-decline" data-cast-target-pick='${escapeAttr(skip)}'>${t(ctx.castTargeting.isSacrificeCountChoice || ctx.castTargeting.finishOnSkip || ctx.castTargeting.isPowerTapChoice || ctx.castTargeting.isExileValueChoice ? 'bd.cast.finishCostChoice' : 'bd.cast.noTarget')}</button>`);
     }
     const heading = isCostChoice ? t('bd.cast.payCosts') : t('bd.cast.chooseTarget');
-    const progress = ctx.castTargeting.isExileValueChoice
+    const progress = evidenceRequired != null
+      ? t('bd.cast.evidenceProgress', { value: evidencePaid, required: evidenceRequired })
+      : ctx.castTargeting.isExileValueChoice
       ? t('bd.cast.exileValueProgress', { value: exileValuePaid, required: ctx.castTargeting.exileValueRequired })
       : ctx.castTargeting.isPowerTapChoice
       ? t('bd.cast.tapPowerProgress', { power: powerTapTotal(ctx.castTargeting), required: ctx.castTargeting.powerRequired })

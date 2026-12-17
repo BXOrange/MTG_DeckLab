@@ -7,7 +7,7 @@ player faces a villainous choice — They lose 4 life, or you create a token
 that's a copy of that card."
 
 - `FaceVillainousChoiceEffect.subject == "opponent_with_most_life"` — RULE
-  701.55 pre-selection (ties → first in APNAP order).
+  701.55 pre-selection (a tie is the controller's choice, BUG-108).
 - `FaceVillainousChoiceEffect.capture_previous` — the just-exiled card is
   baked into the choice so option B's `copy_permanent` `referent="previous"`
   resolves once the choice is *answered*.
@@ -134,3 +134,42 @@ def test_a_token_artifact_creature_dying_does_not_trigger():
     eng.rules.destroy(art)
     eng.resolve_until_stable()
     assert st.pending_choice is None, "nontoken filter — a token doesn't trigger it"
+
+
+def test_a_tie_for_the_most_life_is_the_controllers_choice():
+    """BUG-108 (RULE 608.2d): "choose an opponent with the most life" -- among tied opponents the controller picks."""
+    eng, st = _engine(4)
+    st.player_by_id("p2").life = 30
+    st.player_by_id("p3").life = 30
+    st.player_by_id("p4").life = 10
+    _master(st)
+    art = _artifact_creature(st, name="Golem")
+
+    _run_dies_and_accept(eng, st, art)
+
+    choice = st.pending_choice
+    assert choice["kind"] == "choose_effect_opponent" and choice["player_id"] == "p1"
+    assert [o["id"] for o in choice["options"]] == ["p2", "p3"]  # the trailing opponent is not a leader
+    twin = GameEngine(st.clone())  # undo / clone keep the question
+    assert twin.state.pending_choice["kind"] == "choose_effect_opponent"
+    try:
+        eng.resolve_pending_choice("p4")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("an opponent without the most life must be refused")
+    assert st.pending_choice["kind"] == "choose_effect_opponent"
+    eng.resolve_pending_choice("p3")
+    assert st.pending_choice["kind"] == "villainous_choice" and st.pending_choice["player_id"] == "p3"
+    eng.resolve_pending_choice("1")  # the copy still resolves against the exiled card
+    eng.resolve_until_stable()
+    assert [o.card.name for o in st.battlefield if o.is_token] == ["Golem"]
+    assert st.player_by_id("p3").life == 30
+
+
+def test_a_lone_leader_is_taken_without_asking():
+    eng, st = _engine(4)
+    st.player_by_id("p3").life = 30
+    _master(st)
+    _run_dies_and_accept(eng, st, _artifact_creature(st))
+    assert st.pending_choice["kind"] == "villainous_choice" and st.pending_choice["player_id"] == "p3"

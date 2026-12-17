@@ -111,17 +111,23 @@ class SourceChoicesMixin:
     EFFECT_OPPONENT_GAIN_CONTROL = "gain_control"
     EFFECT_OPPONENT_FATESEAL = "fateseal"
     EFFECT_OPPONENT_CLASH = "clash"
+    #: "choose an opponent with the most life ... that player faces a villainous choice" (The Master, Gallifrey's End).
+    EFFECT_OPPONENT_VILLAINOUS = "villainous_choice"
 
     def _request_effect_opponent(
         self, player: Player, source: Optional[GameObject], then: str, payload: Optional[dict[str, Any]] = None,
+        candidates: Optional[list[Player]] = None,
     ) -> bool:
         """RULE 608.2d: "an opponent" without "target" is picked by the resolving ability's controller (``player``) as
         the effect resolves -- not by seating order and not by the active player. One living opponent is taken without
         asking, none does nothing (returns False); with several, a pending choice is opened and the rest of the
         resolution waits behind it (`_apply_effects_partitioned` parks the tail whenever a choice opens). Returns
-        whether an opponent exists at all. ``payload`` holds scalars only, so the choice survives clone / undo / wire."""
+        whether an opponent exists at all. ``payload`` holds scalars only, so the choice survives clone / undo / wire.
+        ``candidates`` narrows "an opponent" to the ones the text allows ("an opponent with the most life": a tie is the
+        controller's choice, RULE 608.2d)."""
         payload = dict(payload or {})
-        opponents = [p for p in self.state.living_players_apnap() if p.id != player.id]
+        opponents = [p for p in self.state.living_players_apnap() if p.id != player.id
+                     and (candidates is None or p.id in {c.id for c in candidates})]
         if not opponents:
             return False
         if len(opponents) == 1:
@@ -161,6 +167,14 @@ class SourceChoicesMixin:
             from ..effects.exile_control import GainControlBySourceEffect  # function-scoped: effects import the engine
             GainControlBySourceEffect(source=source)._hand_to(
                 self.context, opponent.id, payload.get("incarnation"))
+        elif then == self.EFFECT_OPPONENT_VILLAINOUS:
+            captured = [o for o in (self.state.find_object(i) for i in payload.get("captured_ids") or []) if o is not None]
+            self._request_villainous_choice(
+                source=source, controller_id=player.id, facing_ids=[opponent.id],
+                option_a=list(payload.get("option_a") or []), option_b=list(payload.get("option_b") or []),
+                labels=tuple(payload["labels"]) if payload.get("labels") else None,
+                captured_previous=captured or None,
+            )
         elif then == self.EFFECT_OPPONENT_CLASH:
             won = self.clash(player, with_opponent=True, source=source, opponent=opponent)
             # The clause after the clash reads these through the parked tail (`_apply_effects_partitioned` copies
