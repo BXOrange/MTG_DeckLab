@@ -1,10 +1,3 @@
-  Batch 3 (PARSER_VERSION 1195): mandatory additional cast costs. The additional-cost line reads the shared cost
-  grammar (`scan_cost_text`) into structured `additional_cost` keys (multi-key conjunct dicts); engine pays in
-  `casting_mixin` (`_can_pay`/`_pay`/pre-validation), pickers in `legal_actions_mixin`. 22 cards parsed + 4 hand-authored
-  (Treacherous Greed, Caller of the Hunt, Kaervek's Spite, Swallow Whole); per-object discount selector is
-  `announced_cost_object_count`. 47 newly covered, 0 lost. Tests: `tests/test_par339_additional_cast_costs.py`.
-- **Next step:** batch 5 "unless <player> pays", then the remaining self-cost gates and the batch 4 leftovers;
-  the batch 2 residue after that. `--full-cache` only when the ticket closes (user instruction).
 # Working on — resumable state of the ticket in progress
 
 **The working memory for a ticket that is being built right now.** It exists so that a
