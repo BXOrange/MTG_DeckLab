@@ -140,6 +140,9 @@ export default [
             rule: '601',
             items: [
               ['full', 'Additional costs to cast (601.2b/601.2h)'],
+              ['full', 'Cost changes apply to the total cost (601.2f): commander tax, kicker, buyback and an announced X count, cost floors come last; coloured reductions fall back to generic mana (118.7)'],
+              ['full', '"<effect> unless <player> pays <cost>" (118.12) — the controller, the owner or every player in turn order is asked on resolution'],
+              ['partial', 'Keywords granted to a class of spells (convoke, improvise, delve, cascade, storm, rebound and others); granted casualty, conspire and replicate costs open'],
               ['full', 'Modal spells (601.2b/700.2)'],
               ['full', '"Add one mana of any color" — interactive color choice on resolution, also with a variable amount (601.2b)'],
               ['full', 'Alternative costs "rather than pay the mana cost" (118.9) — Force of Will/Negation/Vigor/Daze; offered as its own option alongside the regular mana-cost cast'],

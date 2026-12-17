@@ -8281,13 +8281,44 @@ twelve static rows, each with its own `spell_*` keys, and judged in several plac
   none lost, 159 changed specs, each compared old against new.
 - **Tests:** `tests/test_eng76_spell_class.py`.
 
-### Cost gates of a spell's own discount (PAR-339, first batch, PARSER_VERSION 1193)
+### Costs: modifiers, additional costs, payments, granted spell keywords (PAR-339, PARSER_VERSION 1193 – 1198)
 
-- "This spell costs {N} less to cast if <condition>" is one row (`static_self_cost_gated`) for generic and coloured
-  amounts, with the gate before or after the discount; the condition goes through the shared `static_condition` table.
-- New condition wordings: a group controlled by an opponent, "an opponent has N or more ... than you"
-  (`opponent_has_more` with `margin`), and conditions joined by "and".
-- More "for each" counts of a self discount. The open rest is in the PAR-339 block of `workingOn.md`.
+Closed at zero open Commander-legal cards that close in it (103 at the start). One shared reader per question instead of a
+row per card:
+- **A spell's own discount:** `static_self_cost_gated`, with the condition from the shared `static_condition` table and the
+  target gate from `ability_cost_clause.parse_target_gate`. A gate on targets is judged on the chosen ones (RULE 601.2c
+  before 601.2f); the offer shows the best case of a discount and never assumes a tax. "Bargained" and "kicked" read the
+  choice being priced.
+- **An ability's cost change:** `catalogue/ability_cost_clause.py` ("this ability costs ... to activate <gate>"), shared by
+  activated abilities and equip lines; it replaced six regexes. Morph, plot, foretell and disguise costs use
+  `continuous.keyword_cost_changes`.
+- **Additional cast costs:** the line reads the activation-cost grammar (`cost_text.scan_cost_text`) into a structured
+  `additional_cost`, so the engine charges a real cost. Board pickers: `gameBoard/castExtraCosts.js`.
+- **"<effect> unless <player> pays <cost>":** one row (`effect_rows/unless_pays.py`) wraps any effect body in the existing
+  payment nodes; the same row reads "if any player pays".
+- **Keywords granted to a class of spells:** one hook, `spell_class.keyword_grant_instances`, behind `grant_spell_keyword`.
+- **Costs a permanent imposes on every spell** (Drought): `continuous.imposed_additional_cast_cost`, merged into
+  `GameObject.additional_cast_cost`, so offer, check and payment see one cost.
+
+Engine corrections that also change the price of older cards:
+- **Reductions reach an announced X** (RULE 107.3f, 601.2f): `ManaCost.reduce_generic`.
+- **A coloured reduction spills into generic mana** (RULE 118.7b/c) unless the card "reduces only the amount of colored mana
+  you pay" (`colored_only`: Morophon, Edgewalker, Ragemonger, Bard Class).
+- **Reductions apply to the total cost** (RULE 601.2f): tax, kicker, buyback, entwine, strive and the like are added first
+  (`_added_cast_costs`), then one `_adjust_cost`, floors last. Alternative costs take the same path, so evoke, bestow, surge and
+  mutate from the command zone pay commander tax.
+- **A pure floor** (Trinisphere) no longer carries a hidden "{1} less".
+- **A trigger subject that left the battlefield** still yields its last-known controller when the effect only concerns that
+  player (RULE 608.2h: Seizures, Repercussion on lethal damage).
+
+Metamodel: effect types 808 → 807 (`grant_help_pay_to_spells` retired), static rows 188 → 187, handler rows 1,081 → 1,082
+(`unless_pays`, 16 cards), param keys 780 → 782: `any_turn` (foretell on any player's turn) and `colored_only`;
+`per_target_value` replaced `per_target_plus_one_counter`. `from_stack` is a frame key only Kaervek's Torch uses. New closed
+values: payer `previous_target_owner`, scope `cast_additional`. The per-version details are in `PARSER_VERSION_HISTORY.md`.
+
+Known limit: Drought plus a spell whose own additional cost is a counted sacrifice of another kind is refused (fail closed).
+
+**Tests:** `test_par339_*.py` in `backend/tests` (seven files) and `frontend/tests` (two files, real browser).
 
 ### The growth gate sees every grammar table (ENG-77)
 

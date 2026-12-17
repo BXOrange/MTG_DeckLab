@@ -40,7 +40,7 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
 orders the work. Cards that are not Commander-legal (Un-sets, the Horde deck, banned and special printings) are no goal
 of these tickets; they stay counted in the parked packages.
 
-Scan at PARSER_VERSION 1193 (2026-12-16): **5,055 open Commander-legal cards**, 485 of them in the EDHREC top 5,000.
+Scan at PARSER_VERSION 1198 (2026-12-17): **4,927 open Commander-legal cards**, 471 of them in the EDHREC top 5,000.
 
 1. **One owner per package.** The scan files every open sentence in one package; `PACKAGE_OWNERS` in
    `.claude/skills/find-fragments/scripts/fragment_axes.py` names the one open ticket of each package, and
@@ -60,53 +60,49 @@ Scan at PARSER_VERSION 1193 (2026-12-16): **5,055 open Commander-legal cards**, 
 
 Counts below: closes / touched / only, then how many of the closing cards are in the top 5,000.
 
-- **PAR-339 · Cost modifiers, additional costs, optional payment, granted spell keywords.** **103 / 214 / 103, top
-  8.** ENG-76 built the shared "class of spells" reader (`spell_phrase.parse_spell_class`); extend it instead of
-  adding rows. Open slots: statics over a class that end ("until your next turn, ...", "this turn"); gates on the
-  spell's own state ("if it's bargained", "if it targets a <card in a graveyard>"); coloured reduction per count
-  (Khalni Hydra, Demilich, Eluge); "as an additional cost you may ... costs {2} less for each ... this way" (the March
-  cycle, Gorex); taxes on activations that target a group (Kopala); plot, forecast and ninjutsu costs (Doc Aurlock).
-  Granted spell keywords (convoke, cascade, affinity, improvise, demonstrate for a class of spells) read the same
-  phrase but need one engine hook for "spells you cast have <keyword>". Payments by another player or scaled by a
-  count: Mind Whip, Umbilicus, Thelon's Chant, Extravagant Spirit.
-- **PAR-340 · "This way" tallies, referents and amounts.** **85 / 365 / 84, top 10.** One tally mechanism: every
+- **PAR-340 · "This way" tallies, referents and amounts.** **88 / 369 / 88, top 10.** One tally mechanism: every
   producer (discard, mill, exile, sacrifice, counter, tap, phase out, dice, coins) records what it moved, and "for
   each ... this way", "that many" and "where X is ..." read the record. Missing producers: discard your hand (Balin),
   any number of cards (Rites of Refusal), drawn this way (Read the Runes), countered this way (Swift Silence), phased
   out this way. Amount phrases per `P1-B` vocabulary.
-- **PAR-341 · Replacements, conditional "instead" and conditions.** **428 / 782 / 382, top 36.** "If <condition>,
+- **PAR-341 · Replacements, conditional "instead" and conditions.** **410 / 780 / 380, top 35.** "If <condition>,
   <effect> instead" as one wrapper over any claimed effect, "would" replacements by event, "as long as / if / unless"
   vocabulary in `static_condition` (one function for statics, triggers and cost gates).
-- **PAR-342 · Static and quoted grants, P/T and keywords, characteristics, text changes.** **511 / 791 / 472, top
-  53.** Quoted ability grants to any group (the body goes through the normal parser), "has all activated abilities
+- **PAR-342 · Static and quoted grants, P/T and keywords, characteristics, text changes.** **487 / 769 / 455, top
+  48.** Quoted ability grants to any group (the body goes through the normal parser), "has all activated abilities
   of", keyword sharing (Odric), base P/T plus keyword in one sentence (the Mimic cycle: the duration must not stay
   glued to the keyword), colour/type/text changes, protection from a chosen quality.
-- **PAR-343 · Object filters, mass effects with exceptions, sacrifice and destroy.** **111 / 191 / 98, top 15.**
+- **PAR-343 · Object filters, mass effects with exceptions, sacrifice and destroy.** **110 / 191 / 99, top 14.**
   "Except for", "other than", "that isn't ...", shared-quality filters; edicts with several types, scaling or
   alternatives (Witch-king of Angmar); protection qualities the engine cannot judge yet
   (`combat.protection_qualities_cover`: spells and permanents cast this turn, mana value bounds, counter kinds;
   Emrakul, Reaver Titan).
-- **PAR-344 · Restrictions, combat, tapping, turn structure, phasing.** **387 / 555 / 326, top 33.** "Can't / must /
+- **PAR-344 · Restrictions, combat, tapping, turn structure, phasing.** **382 / 555 / 326, top 32.** "Can't / must /
   only" over a group and a window, attack and block requirements, divided combat damage, extra steps and phases, end
   the turn (Sundial of the Infinite, Discontinuity), untap locks, phasing groups.
-- **PAR-345 · Cast permissions, alternative costs, exile linkage.** **392 / 646 / 260, top 43.** "You may cast / play
+- **PAR-345 · Cast permissions, alternative costs, exile linkage.** **421 / 741 / 265, top 47.** "You may cast / play
   <class> from <zone> <window> <price>" as one permission frame, cards exiled with a source (Mimic Vat, The Darkness
   Crystal), exile all from a zone (Identity Crisis), copies of exiled cards.
-- **PAR-346 · Mana and energy.** **120 / 183 / 79, top 25.** Where-X amounts on any-colour hosts (Klauth, Sanctum of
+  Also the cost sentences of cards that need more than a cost: casualty / conspire / replicate granted to a class of spells
+  (Anhelo, Wort, Djinn Illuminatus, Hatchery Sliver: the additional cost is bound to the printed object at load, a granted
+  one must be offered by the engine), "the next <class> spell you cast this turn has <keyword>" (Dark Apostle, Yidris:
+  `next_spell_flash_grants` and `next_spell_cascade_grants` are separate records) and "that spell gains rebound" (Narset,
+  Taigam). Base: `spell_class.keyword_grant_instances`.
+- **PAR-346 · Mana and energy.** **118 / 181 / 77, top 23.** Where-X amounts on any-colour hosts (Klauth, Sanctum of
   Fruitful Harvest), mana for another player, "when that mana is spent" (Pyromancer's Goggles), mana that stays in the
   pool, spend restrictions as a spell class.
-- **PAR-347 · Player actions and choices.** **547 / 881 / 319, top 47.** Another player chooses or acts; modal
+- **PAR-347 · Player actions and choices.** **543 / 877 / 315, top 47.** Another player chooses or acts; modal
   variants ("choose up to X", "a mode that hasn't been chosen", modes on activated and chapter abilities), votes,
   piles, secret choices, random picks from a group, chosen qualities, bidding in turn order.
-- **PAR-348 · Library, graveyard, zone changes, draw and discard.** **729 / 835 / 377, top 57.** Look / reveal /
+- **PAR-348 · Library, graveyard, zone changes, draw and discard.** **729 / 835 / 380, top 57.** Look / reveal /
   put-the-rest frames, searches with a relation, mass and delayed returns, random discard with riders.
-- **PAR-349 · Trigger and cost heads, as-enters, face-down and transform.** **497 / 610 / 210, top 40.** Missing
+- **PAR-349 · Trigger and cost heads, as-enters, face-down and transform.** **497 / 610 / 212, top 40.** Missing
   trigger heads over the shared event vocabulary, multi-event heads, "as ~ enters, <action>" as a replacement (RULE
   614.1c), enters-with riders (kicked, per count), face-down groups and transform conditions.
 - **PAR-350 · Tokens, counters, copies, attachments, control.** **590 / 612 / 296, top 71.** Token characteristics
   from referents, several counter kinds in one instruction, counter moves, copy exceptions, attach to another object,
   control exchanges and "under an opponent's control".
-- **PAR-351 · Damage and life.** **339 / 347 / 201, top 22.** Divided totals ("X plus 1", power as the total), excess
+- **PAR-351 · Damage and life.** **336 / 344 / 199, top 22.** Divided totals ("X plus 1", power as the total), excess
   damage, damage redirection and prevention shapes, life exchanges and life set to a number.
 - **PAR-352 · Stack interaction and small families.** **196 / 197 / 108, top 23.** Counter / change target variants,
   keyword actions with a rider, dice and coins, game-end and special rules, table rows, small modifiers, wrapper-only

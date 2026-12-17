@@ -208,8 +208,8 @@ _FAMILY_RES = [(name, re.compile(pattern)) for name, pattern in FAMILY_PATTERNS]
 #: covered, so no package may be without an owner. `tests/test_par_package_owners.py` fails when a package has no owner
 #: or an owner is no longer open; on closing a ticket, give its packages to another one or delete the emptied package.
 PACKAGE_OWNERS: dict[str, str] = {
-    FAMILY_TICKET_PREFIX + "Kostenmodifikatoren und Zusatzkosten": "PAR-339",
-    FAMILY_TICKET_PREFIX + "Optionale Zahlung (you may pay/if you do)": "PAR-339",
+    FAMILY_TICKET_PREFIX + "Kostenmodifikatoren und Zusatzkosten": "PAR-345",
+    FAMILY_TICKET_PREFIX + "Optionale Zahlung (you may pay/if you do)": "PAR-345",
     TICKET_AMOUNTS: "PAR-340",
     TICKET_REFERENTS: "PAR-340",
     FAMILY_TICKET_PREFIX + "Zähl- und Prozessanweisungen": "PAR-340",

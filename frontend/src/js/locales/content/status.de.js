@@ -140,6 +140,9 @@ export default [
             rule: '601',
             items: [
               ['full', 'Zusatzkosten beim Wirken (601.2b/601.2h)'],
+              ['full', 'Kostenänderungen gelten für die Gesamtkosten (601.2f): Commander-Steuer, Kicker, Rückkauf und angesagtes X zählen mit, Mindestkosten zuletzt; farbige Nachlässe senken ersatzweise generisches Mana (118.7)'],
+              ['full', '„<Effekt>, es sei denn, <Spieler> bezahlt <Kosten>“ (118.12) — der Beherrscher, der Besitzer oder reihum jeder Spieler wird bei der Verrechnung gefragt'],
+              ['partial', 'Schlüsselwörter für eine Klasse von Zaubersprüchen (Einberufen, Improvisieren, Wühlen, Kaskade, Sturm, Rückprall u. a.); gewährte Casualty-, Conspire- und Replicate-Kosten offen'],
               ['full', 'Modale Zaubersprüche (601.2b/700.2)'],
               ['full', '„Add one mana of any color" — interaktive Farbwahl bei Auflösung, auch mit variabler Menge (601.2b)'],
               ['full', 'Alternative Kosten „anstatt der Manakosten" (118.9) — Force of Will/Negation/Vigor/Daze; eigenständiges Angebot neben dem regulären Manakosten-Wirken'],
