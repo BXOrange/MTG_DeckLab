@@ -697,6 +697,12 @@ def _battlefield_static_abilities(state: "GameState") -> list[StaticAbility]:
             for ab in getattr(obj, "static_effects", []):
                 if isinstance(ab, StaticAbility) and ab.params.get("from_command_zone"):
                     abilities.append(ab)
+    # RULE 113.6 / 601.2f: "As long as ~ is on the stack, spells that target it cost {2} more to cast." (Kaervek's Torch) is the
+    # other rare static that functions outside the battlefield; only the ``from_stack``-marked ability does, same isolation.
+    for item in state.stack:
+        for ab in getattr(getattr(item, "obj", None), "static_effects", []):
+            if isinstance(ab, StaticAbility) and ab.params.get("from_stack"):
+                abilities.append(ab)
     # RULE 611: continuous effects created by a *resolving* spell or ability
     # rather than printed on a permanent ("Until your next turn, creatures you
     # control get +1/+1"). They live on the state (`GameState.
@@ -1264,6 +1270,12 @@ def count_selector(
             # even after departure (Luxurious Locomotive, OTJ release notes).
             return (len(source.crewed_by_visits)
                     if source is not None and source.crewed_turn == state.internal_turn.number else 0)
+        if "events_this_turn" in selector:
+            # RULE 608.2h / 400.7: how many of this turn's events a trigger-shaped predicate matches ("for each spell your
+            # opponents have cast this turn"), the same predicate and window the "if ... this turn" conditions read.
+            from .static_conditions import _events_this_turn_matching  # function-scoped: static_conditions imports this module
+
+            return _events_this_turn_matching(state, selector["events_this_turn"], source, controller_id) if controller_id else 0
         if "terms" in selector:
             return _count_expression(state, controller_id, selector, source)
         if "players" in selector:
@@ -1559,14 +1571,18 @@ def count_selector(
         if controller_id is None:
             return 0
         return len((getattr(state, "opponents_attacked_this_combat", None) or {}).get(controller_id, ()))
-    if selector == "players_being_attacked":
+    if selector in ("players_being_attacked", "opponents_you_are_attacking"):
         # RULE 506.2 / 508.1a / 310.8d: "for each player being attacked" -- the distinct players the creatures attacking
         # right now are attacking: the player itself, a planeswalker's controller or a battle's protector (a bare swing
-        # with no defender names nobody).
+        # with no defender names nobody). "for each opponent you're attacking" (Astral Confrontation) counts only the
+        # attackers the asking player controls: another opponent's attack on a third player is not "you attacking".
         attacked: set[str] = set()
+        own_attackers_only = selector == "opponents_you_are_attacking"
         for attacker in state.battlefield:
             spec = getattr(attacker, "combat_defender", None)
             if not getattr(attacker, "attacking", False) or not spec:
+                continue
+            if own_attackers_only and attacker.controller_id != controller_id:
                 continue
             if spec.get("kind") == "player":
                 attacked.add(spec.get("id"))
@@ -1574,7 +1590,24 @@ def count_selector(
             target = state.find_object(spec.get("instance_id"))
             if target is not None:
                 attacked.add(target.protector_id if target.is_battle else target.controller_id)
-        return len(attacked - {None})
+        return len(attacked - {None, controller_id} if own_attackers_only else attacked - {None})
+    if selector == "opponents_you_have":
+        # RULE 102.2: every other player still in the game ("for each opponent you have", Avatar of Growth).
+        if controller_id is None:
+            return 0
+        return sum(1 for player in state.living_players() if player.id != controller_id)
+    if selector == "counters_among_players_and_permanents":
+        # RULE 122.1: each counter on each permanent plus each counter a player has (poison, energy, experience, ...) --
+        # "counter among players and permanents" (Lumbering Megasloth). Players are the only non-object holders.
+        on_permanents = sum(sum(max(0, n) for n in (perm.counters or {}).values()) for perm in state.battlefield)
+        on_players = sum(max(0, int(p.poison or 0)) + sum(max(0, n) for n in (p.counters or {}).values())
+                         for p in state.players)
+        return on_permanents + on_players
+    if selector == "starting_life_above_life_total":
+        # RULE 119.1 / 103.4: "where X is the difference" between the starting life total and the current one, only while
+        # the life total is the lower of the two (Shadow of Mortality); otherwise nothing is reduced.
+        player = state.player_by_id(controller_id) if controller_id else None
+        return max(0, int(player.starting_life) - int(player.life)) if player is not None else 0
     if selector == "dilemmas_faced_this_turn":
         # "…for each dilemma you've faced this turn." (Captain Benjamin Sisko) — RULE 700.17: one per spell/ability
         # that had modes chosen for it, tallied off the turn's `FACED_DILEMMA` events (`GameState.dilemmas_faced_this_turn`).
@@ -1803,7 +1836,7 @@ def count_selector(
         return sum(
             1 for o in graveyard
             if o.card.is_instant or o.card.is_sorcery
-            or o.has_subtype("adventure")
+            or o.has_subtype("adventure") or getattr(o.card, "is_adventure", False)  # a creature card printing an Adventure
         )
     if selector == "instant_or_sorcery_cards_in_your_graveyard":
         # "This spell costs {1} less to cast for each instant and sorcery
@@ -4584,21 +4617,71 @@ def _apply_sacrifice_prohibitions(state: "GameState", abilities: list[StaticAbil
             obj._sacrifice_prohibited_static = True
 
 
-def _cost_static_amount(ability: StaticAbility, state: "GameState", controller_id: Optional[str]) -> int:
+#: `per` selectors of a cost static that read the spell being cast (RULE 601.2f), not the board: they need the spell the
+#: cost is computed for, so `count_selector` never sees them.
+GRAVEYARD_CARDS_NAMED_LIKE_SPELL = "graveyard_cards_named_like_spell"
+CARD_TYPES_SHARED_WITH_LINKED_EXILE = "card_types_shared_with_linked_exile"
+
+
+def _spell_relative_count(
+    state: "GameState", controller_id: Optional[str], selector: str, source: Any, spell: Optional["GameObject"],
+) -> int:
+    """The count of a spell-relative ``per`` selector for ``spell``; 0 before there is a spell to judge (offer probe)."""
+    if spell is None or controller_id is None:
+        return 0
+    if selector == GRAVEYARD_CARDS_NAMED_LIKE_SPELL:
+        # RULE 201.2: "a card with the same name as that spell in your graveyard" (Locket of Yesterdays); the spell is on
+        # no graveyard yet, so it never counts itself.
+        names = set(spell.names)
+        return sum(1 for card in state.player_by_id(controller_id).graveyard if set(card.names) & names)
+    if selector == CARD_TYPES_SHARED_WITH_LINKED_EXILE:
+        # RULE 607.2a / 205.2: each card type the spell has that some card exiled with the source also has, counted once
+        # (Cemetery Prowler: two exiled creature cards still make one shared type).
+        from .linked_exile import linked_cards  # function-scoped: it imports the model layer
+
+        exiled_types = {t for card in linked_cards(state, source) for t in card_types_of(card)}
+        return len(set(card_types_of(spell)) & exiled_types)
+    return 0
+
+
+def _cost_per_count(
+    state: "GameState", controller_id: Optional[str], per: Any, source: Any, spell: Optional["GameObject"],
+) -> int:
+    if per in (GRAVEYARD_CARDS_NAMED_LIKE_SPELL, CARD_TYPES_SHARED_WITH_LINKED_EXILE):
+        return _spell_relative_count(state, controller_id, per, source, spell)
+    # ``source`` lets a self-referential selector ("for each +1/+1 counter on this creature") read its own permanent.
+    return count_selector(state, controller_id, per, source)
+
+
+def _cost_static_amount(
+    ability: StaticAbility, state: "GameState", controller_id: Optional[str], spell: Optional["GameObject"] = None,
+) -> int:
     """Signed generic-mana delta for one "cost" static (positive = reduction).
 
     ``params.get("per")`` is an optional `count_selector` name for a
     per-count scaling reduction (Delve's "for each card in your graveyard",
     Affinity's "for each artifact you control") — the same "multiply a base
     amount by a board count" shape a layer-7d anthem's ``_pt_mod_count``
-    already uses, reused here rather than reinvented.
+    already uses, reused here rather than reinvented. ``spell`` serves the selectors that read the spell itself.
     """
     amount = ability.params.get("generic", 0)
     per = ability.params.get("per")
     if per:
-        # ``source`` lets a self-referential selector ("for each +1/+1 counter on this creature") read its own permanent.
-        amount *= count_selector(state, controller_id, per, ability.source)
+        amount *= _cost_per_count(state, controller_id, per, ability.source, spell)
     return -amount if ability.params.get("increase") else amount
+
+
+def _colored_cost_amount(
+    ability: StaticAbility, state: "GameState", controller_id: Optional[str], spell: Optional["GameObject"] = None,
+) -> Optional[dict[str, int]]:
+    """RULE 601.2f: the coloured symbols of a "costs {G} less to cast for each green creature you control" static, once per
+    counted unit (``per``); a fixed amount ("costs {1}{U} less") counts once. ``None`` when the static has no colour."""
+    colored = ability.params.get("colored")
+    if not colored:
+        return None
+    per = ability.params.get("per")
+    units = _cost_per_count(state, controller_id, per, ability.source, spell) if per else 1
+    return {color: pips * units for color, pips in colored.items()}
 
 
 def _spell_type_matches(obj: "GameObject", spell_type: Union[str, list]) -> bool:
@@ -4675,7 +4758,7 @@ def cost_reduction_for(
             continue
         if not _spell_printing_matches(ability.params, obj.card if obj is not None else None):
             continue
-        if ability.params.get("scope") in ("activation", "keyword_cost"):
+        if ability.params.get("scope") in ("activation", "keyword_cost", SCOPE_CAST_ADDITIONAL):
             # Power Artifact-shaped — an *activated ability's* own cost, not
             # a spell's cast cost; see `activation_cost_reduction_for`.
             continue
@@ -4793,22 +4876,23 @@ def cost_reduction_for(
         # directly rather than through the ability-source-relative gate above.
         if ability.params.get("except_caster_own_turn") and state.active_player is player:
             continue
-        signed = _cost_static_amount(ability, state, player.id)
+        signed = _cost_static_amount(ability, state, player.id, obj)
         if per_target:
             signed *= matching_targets
         net += signed
-        # RULE 601.2f: "This effect reduces only the amount of colored mana you pay." (Morophon, the Boundless) -- a
-        # coloured channel beside the generic one: each listed colour removes that many pips of exactly that colour
-        # and leaves the generic part untouched (applied by `GameEngine._adjust_cost`, as for a spell's own
-        # coloured discount). Increases never carry it.
+        # RULE 601.2f / 118.7: a coloured channel beside the generic one: each listed colour removes that many pips of
+        # that colour and the excess comes off the generic part (118.7b/c), unless the static says "This effect reduces
+        # only the amount of colored mana you pay." (Morophon, the Boundless: ``colored_only``). Applied by
+        # `GameEngine._adjust_cost`, as for a spell's own coloured discount. Increases never carry it.
         # "White spells you cast cost {W} more to cast." (Alabaster Leech) adds the symbols instead.
-        colored = ability.params.get("colored")
+        colored = _colored_cost_amount(ability, state, player.id, obj)
         colored_key = "colored_increase" if ability.params.get("increase") else "colored"
         contributors.append(
             {
                 "source": _source_name(ability),
                 "amount": signed,
                 **({colored_key: colored} if colored else {}),
+                **({"colored_only": True} if colored and ability.params.get("colored_only") else {}),
                 "description": (
                     "Spells cost " + "".join(f"{{{c}}}" * n for c, n in colored.items())
                     + (" more" if ability.params.get("increase") else " less")
@@ -5516,11 +5600,20 @@ def _obj_matches_target_criteria(
         return False
     if controller == "not_you" and getattr(obj, "controller_id", None) == caster_id:
         return False
-    return combat.matches_object_filter(obj, crit) if crit else True
+    return combat.matches_object_filter(obj, crit, state=state, controller_id=caster_id or source_controller_id) if crit else True
+
+
+def _stack_item_of(state: "GameState", target: Any) -> Any:
+    """The `StackItem` a chosen target stands for: an ability's own item, or the item of a spell's object; ``None`` when
+    the target is not on the stack."""
+    if hasattr(target, "stack_id"):
+        return target
+    return next((item for item in state.stack if item.obj is target), None) if hasattr(target, "instance_id") else None
 
 
 def _spell_targets_hit(
     targets: list[Any], alternatives: list[dict[str, Any]], state: "GameState", source: Any,
+    controller_id: Optional[str] = None,
 ) -> bool:
     """Whether any of a spell's chosen ``targets`` is one a cost static's
     ``if_targets`` names (RULE 601.2f, after 601.2c's targets are chosen).
@@ -5531,11 +5624,22 @@ def _spell_targets_hit(
     `_obj_matches_target_criteria` dict whose ``controller`` may be
     ``"source_controller"`` ("a creature you control", read from the
     permanent's controller, not the caster's)."""
-    controller_id = getattr(source, "controller_id", None)
+    controller_id = controller_id if controller_id is not None else getattr(source, "controller_id", None)
     source_id = getattr(source, "instance_id", None)
     for target in targets:
         is_object = hasattr(target, "instance_id")
         for alt in alternatives:
+            inner = alt.get("stack_object_targets")
+            if inner is not None:
+                # "if it targets a spell or ability that targets <X>" (RULE 601.2c): the chosen target is a stack object
+                # (a spell's object, or an ability's `StackItem`), and the gate reads the targets *it* chose.
+                item = _stack_item_of(state, target)
+                if item is not None and any(
+                    _obj_matches_target_criteria(t, inner, state, caster_id=controller_id, source_controller_id=controller_id)
+                    for t in item.targets
+                ):
+                    return True
+                continue
             if alt.get("player") == "controller":
                 if not is_object and controller_id is not None and (
                     getattr(target, "id", target) == controller_id
@@ -5573,6 +5677,13 @@ def cast_life_tax_for(
     if not targets:
         return 0
     total = 0
+    # "This spell costs 3 life more to cast for each target." (Phyrexian Purge): the spell's own static, charged once per
+    # distinct target chosen (RULE 601.2c precedes 601.2f).
+    for ability in (getattr(obj, "static_effects", None) or []) if obj is not None else []:
+        if (isinstance(ability, StaticAbility) and ability.layer == "cost" and ability.affects == "self"
+                and ability.params.get("life") and ability.params.get("per_target")):
+            total += int(ability.params["life"]) * len(
+                {getattr(t, "instance_id", None) or getattr(t, "id", t) for t in targets})
     for ability in _battlefield_static_abilities(state):
         life = ability.params.get("life")
         if ability.layer != "cost" or not life:
@@ -5596,6 +5707,20 @@ def cast_life_tax_for(
             continue
         total += int(life)
     return total
+
+
+def _self_if_targets_ok(
+    ability: StaticAbility, obj: "GameObject", state: "GameState", caster_id: Optional[str], targets: Optional[list[Any]],
+) -> bool:
+    """RULE 601.2c precedes 601.2f: a spell's own "costs {N} less to cast if it targets <X>" (``if_targets``). With no
+    targets chosen yet (``None``, the offer-time probe) a discount is assumed (best case, like kicker or `help_pay`) and a
+    tax is not; "you control" reads from the caster, who controls the spell."""
+    alternatives = ability.params.get("if_targets")
+    if not alternatives:
+        return True
+    if targets is None:
+        return not ability.params.get("increase")
+    return _spell_targets_hit(targets, alternatives, state, obj, controller_id=caster_id)
 
 
 def self_cost_reduction_for(
@@ -5646,6 +5771,9 @@ def self_cost_reduction_for(
             # A *tax* "if it targets a `<criteria>`" (Dragon's Prey) needs the chosen targets; the offer-time
             # probe has none, and — unlike a discount — must not assume the worst case.
             continue
+        # The open vocabulary of "if it targets <X>" (`ability_cost_clause.parse_target_gate`): the ability-side OR-list.
+        if not _self_if_targets_ok(ability, obj, state, caster_id, targets):
+            continue
         if reduce_if_targets and targets is not None:
             if not any(
                 _obj_matches_target_criteria(t, reduce_if_targets, state, caster_id)
@@ -5657,7 +5785,7 @@ def self_cost_reduction_for(
             continue
         signed = _cost_static_amount(ability, state, controller_id)
         net += signed
-        colored = ability.params.get("colored")
+        colored = _colored_cost_amount(ability, state, controller_id)
         contributors.append(
             {
                 "source": _source_name(ability),
@@ -6079,14 +6207,18 @@ def activation_cost_changes(
 
 
 def additional_activation_costs(
-    state: "GameState", source: "GameObject", is_mana_ability: bool = False,
+    state: "GameState", source: "GameObject", is_mana_ability: bool = False, cost: Any = None,
 ) -> list[dict[str, Any]]:
     """The non-mana costs ("sacrifice a land", "N life") that "[activated | mana] abilities of <group> cost an additional ...
     to activate" statics add to ``source``'s ability right now (MEC-138, RULE 601.2f / 602.2b: the additional cost is part
     of the total cost the activator pays). Each entry is ``{"sacrifice": <type>}``, ``{"pay_life": <n>}`` or ``{"loyalty": <n>}`` (an extra [+N] on a loyalty ability).
 
     An activated ability includes a mana ability (RULE 605.1a), so an "activated" static reaches both kinds; a
-    ``mana_abilities_only`` static (Thran Portal) reaches only mana abilities."""
+    ``mana_abilities_only`` static (Thran Portal) reaches only mana abilities.
+
+    An addition naming ``per_symbol`` ("an additional 'sacrifice a Swamp' for each black mana symbol in their activation
+    costs", Drought) becomes one slot per symbol of that colour in ``cost``'s own mana (RULE 202.1, 601.2f), so it is
+    ``{"sacrifice": word, "count": n}`` and none at all when ``n`` is 0."""
     out: list[dict[str, Any]] = []
     for ability in _battlefield_static_abilities(state):
         if ability.layer != "cost" or ability.params.get("scope") != "activation":
@@ -6098,8 +6230,49 @@ def additional_activation_costs(
             continue
         if not _source_in_group(state, ability, source, ability.params.get("source_group") or {}):
             continue
-        out.append(dict(additional))
+        addition = dict(additional)
+        symbol = addition.pop("per_symbol", None)
+        if symbol is not None:
+            mana = getattr(cost, "mana", None)
+            addition["count"] = mana.symbol_count(str(symbol)) if mana is not None else 0
+            if not addition["count"]:
+                continue
+        out.append(addition)
     return out
+
+
+#: The `cost_reduction` ``scope`` of a static that adds a non-mana cost to every spell cast ("Spells cost an additional
+#: 'sacrifice a Swamp' to cast for each black mana symbol in their mana costs", Drought); `cost_reduction_for` skips it.
+SCOPE_CAST_ADDITIONAL = "cast_additional"
+
+
+def imposed_additional_cast_cost(state: "GameState", spell: "GameObject") -> Optional["ActivationCost"]:
+    """The additional cost the battlefield's `SCOPE_CAST_ADDITIONAL` statics impose on casting ``spell`` right now
+    (RULE 601.2b / 601.2f), as an `ActivationCost` the cast pays like the spell's own additional cost; ``None`` when no
+    static applies. One ``sacrifice`` slot per ``per_symbol``-coloured symbol of the spell's printed mana cost."""
+    from ..models.mana.mana_cost import ManaCost  # function-scoped: keep the module's import list as it was
+    from .costs import ActivationCost  # function-scoped: costs imports this module's siblings lazily
+
+    imposed: Optional[ActivationCost] = None
+    for ability in _battlefield_static_abilities(state):
+        if ability.layer != "cost" or ability.params.get("scope") != SCOPE_CAST_ADDITIONAL:
+            continue
+        additional = ability.params.get("additional_cost") or {}
+        word = additional.get("sacrifice")
+        if not word:
+            continue
+        count = int(additional.get("count", 1))
+        if additional.get("per_symbol") is not None:
+            count = ManaCost.from_card(spell.card).symbol_count(str(additional["per_symbol"]))
+        if count <= 0:
+            continue
+        if imposed is None:
+            imposed = ActivationCost(sacrifice_count=(count, str(word)))
+        elif imposed.sacrifice_count and imposed.sacrifice_count[1] == word:
+            imposed = ActivationCost(sacrifice_count=(imposed.sacrifice_count[0] + count, str(word)))
+        else:
+            imposed.additional_cost_unpayable = True  # two different imposed sacrifices: not representable, fail closed
+    return imposed
 
 
 def activation_cost_reduction_for(

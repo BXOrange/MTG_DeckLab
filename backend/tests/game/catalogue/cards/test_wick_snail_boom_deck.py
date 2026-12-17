@@ -298,7 +298,7 @@ def _crystal_shard_game(opponent_can_pay):
     engine.state.current_step = "main1"
     index = next(
         i for i, a in enumerate(shard.activated_abilities)
-        if "U" in str(getattr(getattr(a, "cost", None), "mana", ""))
+        if "U" in str(getattr(getattr(a, "cost", None), "mana", "")).upper()  # the parser spells its cost symbols lower-case
     )
     engine.activate_ability(p1, shard, index, targets=[victim])
     engine.resolve_until_stable()

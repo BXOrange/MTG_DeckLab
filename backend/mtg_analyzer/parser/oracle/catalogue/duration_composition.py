@@ -11,7 +11,7 @@ from .clause_hooks import parse_effect_body
 from .clause_primitives import EXCLUDES_SOURCE_PARAM
 
 from .duration_phrase import FIXED_DURATIONS, FIXED_DURATION_PATTERN, CONDITIONAL_DURATION_PATTERN, condition_phrase
-from .static_handlers import copy_exception_params
+from .static_handlers import copy_exception_params, static_effect_specs
 from .subgrammars import resolve_target_kind, target_kind_allowed, target_quality_filter
 _DURATION = rf'(?:{FIXED_DURATION_PATTERN}|for as long as {CONDITIONAL_DURATION_PATTERN})'
 _LEAD = re.compile(rf'(?P<duration>{_DURATION}), (?P<body>.+)', re.I | re.S)
@@ -74,6 +74,17 @@ def _retime(node, duration, condition):
         return None  # needs a player antecedent; never guess the effect controller
     return EffectSpec('grant_until', {**p, 'duration': duration,
                       **({'condition': condition} if condition else {})}, condition=node.condition)
+
+
+def timed_cost_modifier(body):
+    """RULE 601.2f / 611.2: "<spells> cost {N} more|less to cast" under a clock is the printed static cost modifier
+    parked as a floating static (`grant_until` with no subject), so the one cost grammar serves both the permanent's
+    own line and "until your next turn, spells your opponents cast cost {1} more" (Tax Collector, Elspeth Conquers Death)."""
+    found = static_effect_specs(body)
+    if not found or any(spec.type != 'cost_reduction' for spec in found):
+        return None
+    return [EffectSpec('grant_until', {'target_kind': None, 'static': {'type': spec.type, 'params': dict(spec.params)}})
+            for spec in found]
 
 
 _COPY_CLOCK_BEFORE_EXCEPTION = re.compile(
@@ -147,6 +158,8 @@ def duration_specs(text, reading):
         halves = [with_familiar_clock(part) for part in body.split(', and ')]
         if all(halves):
             specs = [spec for half in halves for spec in half]
+    if not specs:
+        specs = timed_cost_modifier(body)
     if not specs:
         return None
     out = [_retime(s, duration, condition) for s in specs]

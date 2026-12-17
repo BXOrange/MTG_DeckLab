@@ -91,7 +91,7 @@ _ATTACH_KEYWORDS = ATTACH_KINDS
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1197"
+PARSER_VERSION = "1198"
 
 
 def parser_source_hash() -> str:
@@ -2783,7 +2783,10 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
         return False
     if reads_linked_name(effect_specs) or any(kind in {'linked_exile_permission', 'linked_exile_move'} or
            (kind == 'cast_window_exiled_pool' and params.get('linked')) or
-           (kind == 'copy_for_duration' and params.get('template') == 'linked') for kind, params in nodes):
+           (kind == 'copy_for_duration' and params.get('template') == 'linked') or
+           # RULE 601.2f / 607.2a: a cost modifier counting the card types shared with the cards exiled with ~ reads the link.
+           (kind == 'cost_reduction' and params.get('per') == 'card_types_shared_with_linked_exile')
+           for kind, params in nodes):
         # A mana line is otherwise handled by the mana subsystem. Its unsupported
         # spend-to-exile rider cannot silently create a linked pool (Forger's Foundry).
         for line in normalized.splitlines():

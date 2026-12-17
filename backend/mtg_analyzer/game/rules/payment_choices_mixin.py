@@ -840,6 +840,10 @@ class PaymentChoicesMixin:
             if pending.get("prompt"):
                 # PAR-280: the free punisher choice has no cost to name -- a plain yes / no.
                 prompt, pay_label, decline_label = pending["prompt"], "Ja", "Nein"
+            elif not pending["effect_specs"]:
+                # "If any player pays <cost>, <effect>" (Rhystic Scrying): paying triggers the payoff, it prevents nothing.
+                prompt = f"{cost_label} bezahlen?"
+                pay_label, decline_label = f"{cost_label} bezahlen", "Nicht bezahlen"
             else:
                 prompt = f"{cost_label} bezahlen, um dies zu verhindern?"
                 pay_label, decline_label = f"{cost_label} bezahlen", "Nicht bezahlen"

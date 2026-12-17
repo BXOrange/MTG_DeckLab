@@ -655,6 +655,13 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
      lambda m: {"kind": "life_lost_this_turn", "scope": "any", "min": int(m.group("n"))}),
     (re.compile(r"you(?:'ve| have)? lost (?P<n>\d+) or more life this turn", re.I),
      lambda m: {"kind": "life_lost_this_turn", "scope": "you", "min": int(m.group("n"))}),
+    # RULE 508.1: "a player attacked you during their last turn" (Avenge) -- a declared attack against the controller in
+    # that player's own previous turn.
+    (re.compile(r"a player attacked you during their last turn", re.I),
+     lambda m: {"kind": "opponent_attacked_you_last_turn"}),
+    # RULE 700.4-adjacent history ("creature card put into your graveyard"): `GameState.creature_card_to_graveyard_this_turn`.
+    (re.compile(r"a creature card was put into your graveyard from anywhere this turn", re.I),
+     lambda m: {"kind": "creature_card_to_graveyard_this_turn"}),
     (re.compile(r"you lost life last turn", re.I),
      lambda m: {"kind": "life_lost_last_turn", "scope": "you", "min": 1}),
     (re.compile(r"an opponent lost life last turn", re.I),
@@ -1190,7 +1197,7 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
      ]}),
     # RULE 601.2b/702.143d: the spell's own cast-time records -- "if this spell was bargained / foretold / its
     # additional cost was paid" (Kellan's Lightblades, Starnheim Unleashed, Cinder Strike).
-    (re.compile(r"this spell was bargained", re.I), lambda m: {"kind": "flag", "flag": "bargained"}),
+    (re.compile(r"(?:this spell was|it'?s) bargained", re.I), lambda m: {"kind": "flag", "flag": "bargained"}),
     (re.compile(r"this spell was foretold", re.I), lambda m: {"kind": "flag", "flag": "foretold"}),
     (re.compile(r"this spell'?s additional cost was paid", re.I),
      lambda m: {"kind": "flag", "flag": "additional_cost_paid"}),

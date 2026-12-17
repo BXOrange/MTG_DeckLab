@@ -967,6 +967,13 @@ class GameState:
         #: cleanup (`GameEngine._step_cleanup`, RULE 514.2).
         self.turn_cost_reductions: list[dict[str, Any]] = []
 
+        #: RULE 602.2b / 608.2h: the permanents tapped this turn to pay the cost of an ability of one source -- "destroy
+        #: all Merfolk tapped this turn to pay for its abilities" (Vodalian War Machine). Keyed by the source's battlefield
+        #: visit ``(instance_id, zone_incarnation)`` so the record is still readable once the source has died (RULE 400.7:
+        #: the visit it left, last-known information); each entry is the ``(instance_id, zone_incarnation)`` of a tapped
+        #: permanent, so a creature that left and came back is no longer the one that was tapped. Reset at cleanup.
+        self.tapped_to_pay_this_turn: dict[tuple[int, int], list[tuple[int, int]]] = {}
+
         #: MEC-46 (RULE 701.38f): "You choose how each player votes this
         #: turn." (Illusion of Choice) — the id of the player who answers
         #: *every* seat's `vote` / `vote_object` choice for the rest of the
@@ -1747,6 +1754,17 @@ class GameState:
         if visit is not None and visit != obj.zone_incarnation:
             return False
         return True
+
+    def note_tapped_to_pay(self, source: Any, tapped: Any) -> None:
+        """Record that ``tapped`` (permanents) were tapped as part of the cost of an ability of ``source``."""
+        if tapped:
+            self.tapped_to_pay_this_turn.setdefault((source.instance_id, source.zone_incarnation), []).extend(
+                (obj.instance_id, obj.zone_incarnation) for obj in tapped)
+
+    def tapped_to_pay_for(self, source_visit: Any) -> set[tuple[int, int]]:
+        """The ``(instance_id, zone_incarnation)`` of every permanent tapped this turn to pay for an ability of the source
+        visit ``source_visit`` (``(instance_id, zone_incarnation)``)."""
+        return set(self.tapped_to_pay_this_turn.get(tuple(source_visit), ()))
 
     def clone(self) -> "GameState":
         """A deep, self-contained copy of the game — for undo/restart.

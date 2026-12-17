@@ -79,10 +79,9 @@ def test_multicolored_is_the_color_count_filter():
 
 @pytest.mark.parametrize("clause", [
     "sparkly spells you cast cost {1} less to cast",
-    "kicked spells you cast cost {1} less to cast",
 ])
 def test_unknown_or_stack_only_words_stay_fail_closed(clause):
-    assert static_effect_specs(clause) is None
+    assert static_effect_specs(clause) is None  # "kicked" is read by cost changes since PAR-339 (RULE 601.2b): test_eng76_spell_class
 
 
 def test_commander_designation_is_its_own_filter():

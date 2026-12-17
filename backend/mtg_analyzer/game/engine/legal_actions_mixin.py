@@ -810,7 +810,11 @@ class LegalActionsMixin:
             # UI can show "was {3}, now {1}" and the static-effects panel can
             # attribute it. Only attached when something actually changes the cost.
             reduction, contributors = continuous.cost_reduction_for(self.state, player, obj)
-            self_reduction, self_contributors = continuous.self_cost_reduction_for(obj, self.state)
+            priced = obj
+            if bargained:  # RULE 601.2b: the bargain choice is part of this offer
+                priced = copy.copy(obj)
+                priced.bargained = True
+            self_reduction, self_contributors = continuous.self_cost_reduction_for(priced, self.state)
             reduction += self_reduction
             contributors = contributors + self_contributors
             floor = continuous.cost_floor_for(self.state, player, obj)
@@ -820,7 +824,7 @@ class LegalActionsMixin:
                 or tax or graveyard_keyword or floor > cost.resolved_value or modal_extra_cost
             ) and cost.raw:
                 action["base_cost"] = cost.raw
-                action["effective_cost"] = self.effective_cast_cost(player, obj, mode=mode, warp=warp).raw
+                action["effective_cost"] = self.effective_cast_cost(player, obj, mode=mode, warp=warp, bargained=bargained).raw
                 if reduction or any(c.get("colored") or c.get("colored_increase") for c in contributors):
                     action["cost_reduction"] = contributors
                 if tax:
@@ -1037,7 +1041,7 @@ class LegalActionsMixin:
         if "effective_cost" not in action and not (free or alt_cost):
             action["effective_cost"] = self.effective_cast_cost(
                 player, obj, 0, mode=mode, evoke=evoke, warp=warp,
-                surge=surge, entwine=entwine, pay_additional=pay_additional,
+                surge=surge, entwine=entwine, pay_additional=pay_additional, bargained=bargained,
             ).raw
         if action.get("has_kicker") and not hasattr(obj, "_modal_announced_kicked"):
             # RULE 601.2b/c/d: preview the announced kicker before the

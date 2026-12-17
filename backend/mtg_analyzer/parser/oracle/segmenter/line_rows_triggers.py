@@ -8,7 +8,7 @@ from typing import Any, Optional
 from ..catalogue.cost_text import scan_cost_text
 from ..catalogue.spell_phrase import parse_spell_phrase
 from ..catalogue.effect_rows.draw_discard_cast import CYCLING_XX_TOKEN_RE, cycling_xx_token
-from ..catalogue.keywords import EQUIP_DASH_COST_RE, EQUIP_ONCE_EACH_TURN_RE, EQUIP_QUALIFIED_LINE_RE
+from ..catalogue.keywords import EQUIP_DASH_COST_RE, equip_dash_alternatives, EQUIP_ONCE_EACH_TURN_RE, EQUIP_QUALIFIED_LINE_RE
 from ..subtype_forms import subtype_set
 from ..spec import AbilitySpec, EffectSpec, ParserProvenance
 from .segment_types import Segment
@@ -103,7 +103,8 @@ def line_equip_dash(ctx: LineContext) -> Optional[Segment]:
     raw = ctx.raw
     equip_dash = EQUIP_DASH_COST_RE.fullmatch(raw.strip())
     if equip_dash is not None:
-        if scan_cost_text(equip_dash.group("cost").strip()).leftover is None:
+        if (scan_cost_text(equip_dash.group("cost").strip()).leftover is None
+                or equip_dash_alternatives(equip_dash.group("cost"), once=bool(equip_dash.group("once"))) is not None):
             return Segment(raw=raw, claimed=True, keyword_line=True)
         return Segment(raw=raw, claimed=False)
     return None

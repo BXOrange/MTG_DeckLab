@@ -5188,6 +5188,8 @@ EffectRegistry.register(
             **({"set_codes": list(p["set_codes"])} if p.get("set_codes") else {}),
             **({"card_name_from_source": True} if p.get("card_name_from_source") else {}),
             **({"colored": p["colored"]} if p.get("colored") else {}),
+            # "{U} (or {1}) less" (Eluge): each unit takes its colour's pip when the spell has one, else one generic.
+            **({"colored_only": True} if p.get("colored_only") else {}),
             "increase": bool(p.get("increase", False)),
             # Delve/Affinity-shaped "{N} less for each <count_selector>"
             # (`affects="self"`, printed on the spell itself) — see
@@ -5201,6 +5203,8 @@ EffectRegistry.register(
             # The Ur-Sphinx's Eminence: functions from the command zone too (`continuous._battlefield_static_abilities`),
             # and "other" spells excludes the source itself.
             **({"from_command_zone": True} if p.get("from_command_zone") else {}),
+            # Kaervek's Torch: the static functions while its own spell is on the stack.
+            **({"from_stack": True} if p.get("from_stack") else {}),
             **({"other_spells": True} if p.get("other_spells") else {}),
             # Cloud Key: the type is the one chosen as the source entered (`chosen_mode`).
             **({"spell_type_from_source_mode": True} if p.get("spell_type_from_source_mode") else {}),

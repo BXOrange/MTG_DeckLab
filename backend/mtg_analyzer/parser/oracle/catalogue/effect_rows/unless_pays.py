@@ -31,9 +31,13 @@ _PAYER_ANY = "any player"
 #: Payer phrases that name the controller of the object the body acts on.
 _PAYER_OBJECT_CONTROLLER = frozenset({"its controller", "that player", "their controller"})
 
+#: The inverse sweep, the same payment slot read the other way round: "if any player pays <cost>, <effect>" (Rhystic Scrying).
+#: The body is the payoff that runs once for the controller when the first player pays (`paid_effects`, "if a player does",
+#: RULE 608.2c), so it shares this row (and its payer vocabulary) instead of a row of its own.
 _UNLESS_PAYS_RE = compile_clause(
-    rf"(?P<body>[^.]+?) unless (?:(?P<you>you) pay|(?P<other>any player|its controller|that player|their controller) pays) "
+    rf"(?:(?P<body>[^.]+?) unless (?:(?P<you>you) pay|(?P<other>any player|its controller|that player|their controller) pays) "
     rf"(?P<cost>{_UNLESS_MANA})"
+    rf"|(?:then )?if any player pays (?P<paid_cost>{_UNLESS_MANA}), (?P<payoff>[^.]+))"
 )
 
 #: The `trigger_subject_referent` referents that hand the body one object the ability did not target.
@@ -121,7 +125,17 @@ def _names_owner(payer: str, body_text: str) -> bool:
     return last == "owner"
 
 
+def _if_any_player_pays(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    body = parse_effect_body(m.group("payoff").strip(), reading=reading)
+    if not body or any(spec.condition is not None or _announces_target(spec) for spec in body):
+        return None  # a payoff that announces a target would need it chosen with the spell (RULE 601.2c): fail closed
+    return [EffectSpec("all_players_decline_or", {
+        "cost": m.group("paid_cost"), "effects": [], "paid_effects": [s.to_dict() for s in body]})]
+
+
 def _unless_pays(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    if m.group("payoff") is not None:
+        return _if_any_player_pays(m, reading)
     body = parse_effect_body(_ADDITIONAL_PUMP_RE.sub(r"\1 ", m.group("body").strip()), reading=reading)
     if not body or any(spec.condition is not None or spec.type in _COUNTER_TYPES for spec in body):
         return None

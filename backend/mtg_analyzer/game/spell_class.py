@@ -55,6 +55,7 @@ def _as_cast(state: "GameState", event: Any) -> "Optional[GameObject]":
         return state.find_object(event.get("instance_id"))
     spell = GameObject(card, event.get("player_id"))
     spell.face_down = bool(event.get("cast_face_down"))
+    spell.kicker_count = int(event.get("kicker_count") or 0)
     return spell
 
 

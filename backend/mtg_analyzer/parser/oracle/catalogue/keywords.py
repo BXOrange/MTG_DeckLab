@@ -105,6 +105,18 @@ _CUMULATIVE_UPKEEP_PAYABLE_RE = re.compile(
 )
 
 
+def equip_dash_alternatives(cost_text: str, once: bool = False) -> Optional[list[str]]:
+    """The costs of a dash equip cost written "Pay <cost> or <cost>" (Bloodthorn Flail), each fully represented by the cost
+    grammar, or ``None`` for any other shape. "Activate only once each turn" (``once``) limits the one ability, which two
+    bound abilities would each get separately (RULE 602.5b), so that form stays unclaimed."""
+    if once:
+        return None
+    parts = re.split(r"\s+or\s+", cost_text.strip(), flags=re.I)
+    if len(parts) < 2 or any(scan_cost_text(part).leftover is not None for part in parts):
+        return None
+    return [re.sub(r"^pay\s+(?=\{)", "", part.strip(), flags=re.I) for part in parts]
+
+
 def cumulative_upkeep_dash_payable(cost_text: str) -> bool:
     """Whether a "Cumulative upkeep—<cost>" dash cost is one the engine pays per age counter (RULE 702.24b)."""
     return _CUMULATIVE_UPKEEP_PAYABLE_RE.fullmatch(cost_text.strip().rstrip(".")) is not None
@@ -876,6 +888,7 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
         names = [n for n in names if _in_base_text(n)]
     specs: list[AbilitySpec] = []
     seen: set[str] = set()
+    alternative_costs: list[str] = []
 
     for raw_name in names:
         slug = keyword_slug(str(raw_name))
@@ -926,7 +939,14 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
             # grammar fully represents it; otherwise no cost is recorded and the line stays unclaimed (never a free equip).
 
             param.pop("cost", None)
-            if scan_cost_text(dash.group("cost").strip()).leftover is None:
+            alternatives = equip_dash_alternatives(dash.group("cost"), once=bool(dash.group("once")))
+            if alternatives is not None:
+                # RULE 702.6a / 601.2b: "Equip--Pay {3} or discard a card" is one equip ability the activator pays either way;
+                # it is bound as two equip abilities with one cost each (the way the "or" between two activation costs is
+                # read everywhere else), so the activator picks the payment by picking the ability.
+                param["cost"] = alternatives[0]
+                alternative_costs = alternatives[1:]
+            elif scan_cost_text(dash.group("cost").strip()).leftover is None:
                 param["cost"] = dash.group("cost").strip()
             if dash.group("once"):
                 param["once_per_turn"] = True
@@ -974,5 +994,11 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
             # BUG-92: "protection from <a quality nothing judges>" is kept so the coverage gate can leave the line
             # unclaimed (`gate.spec_subtype_violations`) instead of crashing the parse.
             specs.append(spec)
+        for extra_cost in alternative_costs:
+            specs.append(AbilitySpec(
+                ability_kind="keyword", keyword={**param, "cost": extra_cost}, raw_text=spec.raw_text,
+                parser=ParserProvenance(version="1", source=f"rule:{kdef.rule}"),
+            ).validate())
+        alternative_costs = []
 
     return specs

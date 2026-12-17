@@ -107,6 +107,9 @@ _FILTER_TAILS: list[tuple[str, dict[str, Any]]] = [
     ("of the chosen color", {"color_from_source": True}),
     ("of the chosen type", {"subtype_from_source": True}),
     ("that has an adventure", {"has_adventure": True}),
+    # RULE 205.3m: a creature type the spell shares with the static's own source (Mistform Warchief); the filter reads the
+    # source as its ``reference``, as the spell-class evaluator passes it.
+    ("that shares a creature type with ~", {"shares_creature_type_with_reference": True}),
 ]
 
 
@@ -322,6 +325,7 @@ _CLASS_AND = re.compile(r"(?:, and/or |, and | and/or | and )")
 #: Relative clauses in the plural a static prints, and the singular wording the cast-trigger grammar reads.
 _CLASS_REWORDINGS = (
     (" that have an adventure", " that has an adventure"), (" that have ", " that has "),
+    (" that share a creature type with ", " that shares a creature type with "),
     (" from anywhere other than their hands", " from anywhere other than their hand"),
     (" but don't own", " you don't own"),
 )
@@ -343,8 +347,11 @@ def _class_member(text: str) -> Optional[dict[str, Any]]:
     return parse_spell_phrase(phrase)
 
 
-def parse_spell_class(text: str) -> Optional[SpellClass]:
+def parse_spell_class(text: str, *, cost_modifier: bool = False) -> Optional[SpellClass]:
     """The spells a static ability covers, read with the cast triggers' own phrase grammar, or ``None``.
+
+    ``cost_modifier``: the class is the target of a cost change, so a spell "kicked" is judged at RULE 601.2b (the kicker
+    is announced before the cost is determined, 601.2f); every other consumer judges the spell before that choice.
 
     Accepts the plural and the "each" / "the first ... each turn" forms, with "you cast" / "your opponents cast" /
     neither (every player's spells) anywhere in the phrase. Any unknown word fails the whole phrase."""
@@ -377,7 +384,7 @@ def parse_spell_class(text: str) -> Optional[SpellClass]:
     spell_filter = keys.pop("spell_filter", {})
     cast_from = tuple(keys.pop("spell_cast_from", ()))
     not_from_hand, not_owned = keys.pop("spell_not_cast_from_hand", False), keys.pop("spell_not_owned", False)
-    if keys or _STACK_ONLY_KEYS & set(spell_filter):
+    if keys or (not cost_modifier and _STACK_ONLY_KEYS & set(spell_filter)):
         return None  # an ordinal, target or {X} key only a SPELL_CAST event can answer
     return SpellClass(caster, spell_filter, cast_from, not_from_hand, not_owned, ordinal, your_turns)
 

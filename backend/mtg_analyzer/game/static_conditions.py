@@ -444,6 +444,7 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "opponent_was_dealt_damage_this_turn",  # + ``min``/``max``; one opponent
         "life_lost_this_turn",  # + ``scope`` (you/any), ``min``/``max``
         "life_lost_last_turn",  # + ``scope`` (you/opponents), ``min``/``max``
+        "opponent_attacked_you_last_turn",  # RULE 508.1: an opponent declared an attack against the controller (Avenge)
         "source_dealt_damage_to_opponent_this_turn",
         "source_damage_received_this_turn",  # + ``min``; includes damage before dying
         "opponent_poison_at_least",  # + ``amount`` — any one opponent
@@ -696,13 +697,24 @@ def _events_this_turn_matching(
     }
     count = 0
     window = state.events_this_combat() if scope == EVENT_SCOPE_COMBAT else state.events_this_turn()
+    counted_objects: set[Any] = set()
     for event in window:
         name = getattr(event.type, "name", str(event.type))
         if name not in predicates:
             continue
         predicate = predicates[name]
         if predicate is None or predicate(event, context):
-            count += max(0, int(event.get(sum_field) or 0)) if sum_field else 1
+            if sum_field:
+                count += max(0, int(event.get(sum_field) or 0))
+                continue
+            # "cycled or discarded": one card that fires both events is still one card, so a two-event trigger counts
+            # each object once (RULE 702.29: cycling discards the card as a cost).
+            instance_id = event.get("instance_id") if len(events) > 1 else None
+            if instance_id is not None:
+                if instance_id in counted_objects:
+                    continue
+                counted_objects.add(instance_id)
+            count += 1
     return count
 
 
@@ -1485,6 +1497,12 @@ def condition_holds(
     if kind == "spells_cast_this_turn":
         if controller_id is None:
             return False
+        if condition.get("scope") == "opponents":
+            # RULE 102.2: "an opponent cast 2 or more spells" is one opponent's own tally, never the sum of several.
+            return any(
+                _within(int((getattr(state, "spells_cast_this_turn", {}) or {}).get(other.id, 0)), condition)
+                for other in state.living_players() if other.id != controller_id
+            )
         return _within(
             int((getattr(state, "spells_cast_this_turn", {}) or {}).get(controller_id, 0)),
             condition,
@@ -1799,6 +1817,13 @@ def condition_holds(
             return any(_within(int(lost.get(p.id, 0) or 0), condition)
                        for p in state.living_players())
         return False
+    if kind == "opponent_attacked_you_last_turn":
+        # RULE 508.1 / 500.1: a declared attack against the controller in that player's own latest turn (the one
+        # `GameState.attacked_player_during_last_turn` reads for Weathered Sentinels' defender permission).
+        return controller_id is not None and any(
+            state.attacked_player_during_last_turn(other.id, controller_id)
+            for other in state.living_players() if other.id != controller_id
+        )
     if kind == "life_lost_last_turn":
         lost: dict[str, int] = {}
         for event in state.events_last_turn():

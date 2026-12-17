@@ -1933,6 +1933,12 @@ class GameObject:
         in a graveyard/exile, and on the stack for the cast that used it, `GameObject.cast_permission_cost`). ``None`` when
         there is none. Never charged for a cast from hand."""
         printed = self.__dict__.get("_additional_cast_cost")
+        imposed = self.__dict__.get("_imposed_cast_cost")
+        if imposed is not None:
+            # RULE 601.2b: a permanent's "Spells cost an additional ..." (Drought), stamped by the engine for this cast.
+            from ...game.costs import merge_imposed_cast_cost  # function-scoped: models must not import game/ at load
+
+            return merge_imposed_cast_cost(printed, imposed)
         if printed is not None:
             return printed
         # The stash is written by the engine (`CastingMixin._stamp_own_permission_cost`) only when this card's *own*

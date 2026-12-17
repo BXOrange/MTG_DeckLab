@@ -62,6 +62,7 @@ _PLAYER_VERBS: dict[str, "str | list[str]"] = {
 _YOU_CONTROL_THAT = re.compile(r"^you control (?P<object>(?:an?|\d+ or more) .+?) that (?P<verb>[a-z ]+)$")
 _NEGATION = re.compile(r"^you (?:haven't|didn't|have not|did not) ")
 _YOU = re.compile(r"^you(?:'ve| have)? ")
+_OTHER_SUBJECT = re.compile(r"^(?P<who>an opponent|a player) ")
 
 
 def _quantity(text: str) -> Optional[tuple[Optional[int], Optional[int], str]]:
@@ -135,8 +136,23 @@ def _singular_object(rest: str) -> Optional[str]:
     return singular if parse_object_phrase(singular) is not None else rest
 
 
-def _player_event(text: str, negated: bool) -> Optional[dict[str, Any]]:
-    """``you <verb> …`` (already stripped of "you" and any negation) → a condition."""
+#: Who a turn-history sentence is about: "you've cast ...", "an opponent cast ...", "a player cast ..." (RULE 102.2). The
+#: cast trigger's own subject condition (`segmenter.trigger_heads.cast_spell_trigger_condition`) and the head noun
+#: `parse_object_trigger_head` reads for the sacrifice / discard events.
+_SUBJECTS: dict[str, tuple[dict[str, Any], str]] = {
+    "you": ({"subject": "you"}, "you"),
+    "an opponent": ({"subject": "group", "controller": "not_you"}, "an opponent"),
+    "a player": ({"subject": "group"}, "a player"),
+}
+#: The present-tense verbs of the turn-history past tenses `_player_event` reads for a discard / sacrifice.
+_PRESENT_VERBS = {"discarded": "discard", "sacrificed": "sacrifice", "cycled or discarded": "cycle or discard"}
+
+
+def _player_event(text: str, negated: bool, who: str = "you") -> Optional[dict[str, Any]]:
+    """``<who> <verb> …`` (already stripped of the subject and any negation) → a condition."""
+    subject_condition, head_subject = _SUBJECTS[who]
+    if who != "you" and (negated or not re.match(r"^(?:cast|sacrificed) ", text)):
+        return None  # only the opponent / any-player readings the cost and count phrases print
     if text in ("created a token", "create a token"):
         # A token is created under its creator's control, so "you created a token" is "a token
         # entered the battlefield under your control" (a token put onto the battlefield for
@@ -170,17 +186,19 @@ def _player_event(text: str, negated: bool) -> Optional[dict[str, Any]]:
             return None
         if another:
             keys = {**keys, "spell_filter": {**keys.get("spell_filter", {}), "not_reference": True}}
-        trigger = {"event": "SPELL_CAST", "condition": {"subject": "you"}, **keys}
+        trigger = {"event": "SPELL_CAST", "condition": dict(subject_condition), **keys}
         return _condition(trigger, None if negated else low, 0 if negated else high)
-    m = re.match(r"^(?P<verb>discarded|sacrificed) (?P<rest>.+)$", text)
+    m = re.match(r"^(?P<verb>cycled or discarded|discarded|sacrificed) (?P<rest>.+)$", text)
     if m is not None:
         quantity = _quantity(m.group("rest"))
         if quantity is None:
             return None
         low, high, rest = quantity
-        present = "discard" if m.group("verb") == "discarded" else "sacrifice"
+        present = _PRESENT_VERBS[m.group("verb")]
+        if who != "you":
+            present = present + "s"  # "a player sacrifices a permanent"
         singular = _singular_object(rest)
-        head = parse_object_trigger_head(f"you {present} a {singular}") if singular else None
+        head = parse_object_trigger_head(f"{head_subject} {present} a {singular}") if singular else None
         if head is None:
             return None
         trigger = {"event": head.event, "condition": head.condition, **head.trigger}
@@ -217,8 +235,12 @@ def _combat_condition(text: str) -> Optional[dict[str, Any]]:
     return None
 
 
-def parse_history_condition(text: str) -> Optional[dict[str, Any]]:
-    """A "… this turn" condition phrase → an ``event_this_turn`` condition, or ``None``."""
+def parse_history_condition(text: str, *, tally: bool = False) -> Optional[dict[str, Any]]:
+    """A "… this turn" condition phrase → an ``event_this_turn`` condition, or ``None``.
+
+    ``tally`` also reads sentences about "an opponent" / "a player" -- only for a count ("for each spell your opponents
+    have cast"), where the events of all of them add up. As a *condition* "an opponent cast 2 or more spells" means one
+    opponent did, which a total over the event log cannot tell, so those stay with the per-player kinds."""
     text = text.strip().lower().rstrip(".")
     in_combat = _THIS_COMBAT.sub("", text)
     if in_combat != text:
@@ -235,6 +257,9 @@ def parse_history_condition(text: str) -> Optional[dict[str, Any]]:
         return _player_event(stripped[negation.end():], negated=True)
     if _YOU.match(stripped):
         return _player_event(_YOU.sub("", stripped, count=1), negated=False)
+    other = _OTHER_SUBJECT.match(stripped) if tally else None
+    if other is not None:
+        return _player_event(stripped[other.end():], negated=False, who=other.group("who"))
     return _object_event(stripped)
 
 
@@ -247,8 +272,13 @@ _COUNT_YOU_HAD_ENTER = re.compile(r"^(?P<object>.+?) you had enter the battlefie
 #: PAR-284: a spell count may name where the spell was cast from ("spell you've cast this turn from anywhere other
 #: than your hand", Surge of Brilliance), read as the spell phrase's own origin qualifier.
 _COUNT_YOUVE_RELATIVE = re.compile(
-    r"^(?P<object>[a-z-]+(?: [a-z-]+)*?) you've (?P<verb>discarded|cast|sacrificed)(?P<origin> from anywhere other than your hand)?$"
+    r"^(?P<object>[a-z-]+(?: [a-z-]+)*?) you've (?P<verb>cycled or discarded|discarded|cast|sacrificed)"
+    r"(?P<origin> from anywhere other than your hand)?$"
 )
+#: "spell your opponents have cast this turn" (Delightful Discovery), "other spell cast this turn" (Thrasta: any player),
+#: "permanent sacrificed this turn" (The Balrog: any player) -- the counted noun of someone else's turn history.
+_COUNT_OPPONENTS_HAVE = re.compile(r"^(?P<object>[a-z-]+(?: [a-z-]+)*?) your opponents have (?P<verb>cast|sacrificed)$")
+_COUNT_ANY_PLAYER = re.compile(r"^(?P<other>other )?(?P<object>[a-z-]+(?: [a-z-]+)*?) (?P<verb>cast|sacrificed)$")
 #: "instant and sorcery spell" is the union ("an instant or sorcery spell"): a spell is never both (RULE 205.2a).
 _AND_TYPE_UNION_RE = re.compile(r"\b(instant|sorcery|creature|artifact|enchantment) and (instant|sorcery|creature|artifact|enchantment)\b")
 #: "creature [card] put into your graveyard from the battlefield this turn" (Asmira, Fresh Meat): the owner-scoped
@@ -291,6 +321,13 @@ def parse_history_count(phrase: str) -> Optional[dict[str, Any]]:
     elif (had := _COUNT_YOU_HAD_ENTER.match(body)) is not None:
         noun = _singular_object(had.group("object")) or had.group("object")
         sentence = f"{_with_article(noun)} entered the battlefield under your control this turn"
+    elif (opponents := _COUNT_OPPONENTS_HAVE.match(body)) is not None:
+        noun = opponents.group("object")
+        sentence = f"an opponent {opponents.group('verb')} {_with_article(_singular_object(noun) or noun)} this turn"
+    elif (anyone := _COUNT_ANY_PLAYER.match(body)) is not None and youve is None:
+        noun = anyone.group("object")
+        article = "another" if anyone.group("other") else _ARTICLE_FOR.get(noun[:1], "a")
+        sentence = f"a player {anyone.group('verb')} {article} {_singular_object(noun) or noun} this turn"
     elif youve is not None:
         noun = youve.group("object")
         origin = youve.group("origin") or ""
@@ -302,7 +339,7 @@ def parse_history_count(phrase: str) -> Optional[dict[str, Any]]:
             sentence = f"you've {youve.group('verb')} {_with_article(_singular_object(noun) or noun)}{origin} this turn"
     else:
         return None
-    condition = parse_history_condition(sentence)
+    condition = parse_history_condition(sentence, tally=True)
     if condition is None or condition.get("kind") != "event_this_turn" or "max" in condition:
         return None
     return _snapshot_filters_only(condition["trigger"])

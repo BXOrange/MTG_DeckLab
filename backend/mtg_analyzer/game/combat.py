@@ -707,7 +707,7 @@ _FILTER_KEYS: frozenset[str] = frozenset(
         # RULE 700.9 "modified creatures you control" (PAR-134).
         "modified",
         # RULE 605 "creatures … with a mana ability" (Raggadragga, Goreguts Boss).
-        "has_mana_ability",
+        "has_mana_ability", "could_produce_mana",
         # "a black or red source"/"a source of the chosen colour"/"a creature
         # of the chosen type" (MEC-30 — Greater Realm of Preservation/Story
         # Circle/Prismatic Circle/Circle of Solace).
@@ -747,6 +747,9 @@ _FILTER_KEYS: frozenset[str] = frozenset(
         # filtering ability's own source) rather than requiring one.
         "without_instance_id",
         "without_object_visit",
+        # RULE 602.2b: "Merfolk tapped this turn to pay for its abilities" (Vodalian War Machine) -- the permanents
+        # `GameState.tapped_to_pay_this_turn` records for the reference's visit (``tapped_to_pay_for_visit`` pins it).
+        "tapped_to_pay_for_reference", "tapped_to_pay_for_visit",
         # "Equip commander {N}" (RULE 702.6e, Commander's Plate, MEC-43) —
         # RULE 903.4's designation, not a subtype/colour word, so it needs
         # its own key rather than reusing ``subtype``.
@@ -821,7 +824,7 @@ _FILTER_KEYS: frozenset[str] = frozenset(
         "attached_to_reference",
         # "target creature whose controller controls an Island" (Dwarven Sea Clan, MEC-131): the object's
         # *controller* controls a land with this subtype (RULE 305.6 basic land types are land subtypes).
-        "controller_controls_land_subtype",
+        "controller_controls_land_subtype", "controller_where",
     }
 )
 
@@ -1198,6 +1201,14 @@ def matches_object_filter(
             return False
     if filt.get("has_adventure") and not getattr(obj.card, "is_adventure", False):
         return False
+    # "land your opponents control that could produce {C}" (Obsidian Charmaw): RULE 106.7 hypothetical production, which
+    # ignores costs and includes replacements; needs ``state`` to read what the permanent's abilities could make.
+    could_produce = filt.get("could_produce_mana")
+    if could_produce is not None:
+        from .mana_abilities import mana_types_a_land_could_produce  # function-scoped: see `_has_subtype`
+
+        if state is None or could_produce not in mana_types_a_land_could_produce(obj, state):
+            return False
     # "sacrifice a **nontoken** blue creature" (Flare of Denial's own RULE
     # 118.9 alternative cost) — RULE 111.9's token/nontoken distinction,
     # composing with every other filter key here rather than a bespoke
@@ -1364,6 +1375,11 @@ def matches_object_filter(
             return False
         if [obj.instance_id, obj.zone_incarnation] == list(excluded_visit):
             return False
+    if filt.get("tapped_to_pay_for_reference"):
+        visit = filt.get("tapped_to_pay_for_visit") or (
+            None if reference is None else [reference.instance_id, reference.zone_incarnation])
+        if state is None or visit is None or (obj.instance_id, obj.zone_incarnation) not in state.tapped_to_pay_for(visit):
+            return False
     lt_selector = filt.get("power_lt_count_selector")
     if lt_selector is not None:
         if state is None or reference is None:
@@ -1419,6 +1435,14 @@ def matches_object_filter(
             land.controller_id == obj.controller_id and land.is_land and _has_subtype(land, str(controller_land))
             for land in state.permanents()
         ):
+            return False
+    # "…whose controller has 8 or more cards in their graveyard" (RULE 601.2f cost gate on a target, Lullmage's Domination):
+    # a state condition judged for the object's controller, right now.
+    controller_where = filt.get("controller_where")
+    if controller_where is not None:
+        from .static_conditions import condition_holds  # function-scoped: static_conditions imports this module
+
+        if state is None or not condition_holds(controller_where, state, obj, obj.controller_id):
             return False
     # RULE 301.5 / 303.4: count the host once, regardless of how many
     # matching attachments it has or who controls those attachments.

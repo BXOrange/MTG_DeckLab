@@ -80,9 +80,31 @@ Block template (do not change this, copy below the line, fill in there):
   only concerns a player (`GameContext.last_known_controller_id`); Goblin Flotilla hand-authored. Counter bodies keep their own
   rows. Tests: `tests/test_par339_unless_player_pays.py`, `frontend/tests/test_par339_unless_player_pays.py`.
   `crystal_shard.py` is now redundant: the parser reads the card.
-- **In progress:** batch 6.
-- **Next step:** batch 6: the remaining self-cost gates, the four batch 4 leftovers, the batch 5 residue cards; the batch 2
-  residue last (its cards close in later tickets). `--full-cache` only when the ticket closes (user instruction).
+- **Done, batch 6** (PARSER_VERSION 1198, uncommitted, all 43 cards + 3 side effects; full-pool diff vs 1197: 44 UNMODELED ->
+  MODELED, 0 lost; the four `colored_only` cards gained the flag). Gates on the chosen targets (`ability_cost_clause.parse_target_gate` ->
+  `if_targets` on a self `cost_reduction`, read by `continuous._self_if_targets_ok`), "if it's bargained" (601.2b,
+  `effective_cast_cost(bargained=)`), "kicked" for cost changes (`_adjust_cost(kicked=)`, cast event `kicker_count`),
+  counts (`{"events_this_turn": ...}`, named selectors, spell-relative `graveyard_cards_named_like_spell` /
+  `card_types_shared_with_linked_exile`), timed taxes (`duration_composition.timed_cost_modifier`), life tax per target,
+  "if any player pays" (same row as unless-pays), two equip abilities for "Pay {A} or <B>", Kaervek's Torch
+  hand-authored (key `from_stack`), Repercussion fix (`LAST_KNOWN_CONTROLLER_KEYS`),
+  `crystal_shard.py` removed, Frantic Firebolt's Adventure count fixed. Tests: `tests/test_par339_cost_gates.py` (64), `tests/test_bug1_equip_line.py`. "Activate only once each turn" on a two-cost equip stays unclaimed.
+- **Batch 6 review round (uncommitted):** (1) RULE 118.7b/c: a coloured reduction spills into generic by default
+  (`ManaCost.reduce_mana_of_type`, used by `_adjust_cost` and the activation path); `colored_only` (replaces
+  `colored_or_generic`, net zero) carries "This effect reduces only the amount of colored mana you pay" (Morophon hand-authored,
+  Edgewalker, Ragemonger, Bard Class parsed; the Defilers keep their own pip path). Eluge is parsed, hand-authored file removed.
+  (2) RULE 601.2f: `effective_cast_cost` adds tax, kicker, buyback, entwine, modal, strive, flash/additional mana
+  (`_added_cast_costs`) before the one `_adjust_cost` (Henzie, exile discount, Harmonize via `extra_reduction`); the
+  bestow/mutate/surge/evoke paths and granted alternative costs and free casts take the same order. Tests: `TestColouredReductionsSpill`,
+  `TestReductionsReachTheTotalCost`. (3) The last three cards, all closed: Drought (parser: `cost_reduction` `scope: cast_additional`
+  / `activation` with `additional_cost {sacrifice, per_symbol}`; `continuous.imposed_additional_cast_cost` stamped on the spell by
+  `_stamps_imposed_cast_cost` and merged in `GameObject.additional_cast_cost`; activation side `additional_activation_costs(cost=)`),
+  Not of This World (parser: `stack_object_targets` alternative; `_stack_item_of`), Vodalian War Machine (hand-authored;
+  `GameState.tapped_to_pay_this_turn`, filter key `tapped_to_pay_for_reference`). Tests `TestDrought`, `TestNotOfThisWorld`,
+  `TestVodalianWarMachine`, browser tests `drought` in `frontend/tests/test_par339_cast_cost_pickers.py`.
+  Limits: Drought plus a spell whose own additional cost is a counted sacrifice of another word is refused (fail closed,
+  `merge_imposed_cast_cost`); a spell that two different imposed sacrifices apply to likewise.
+- **Next step:** orchestrator closes batch 6 (commit, `--full-cache`); then the batch 2 residue (its cards close in later tickets).
 - **Decisions:** a class of spells is always `spell_phrase.parse_spell_class` → `spell_filter`; no new `spell_*` key.
 - **Baselines / artefacts:** scan of 2026-12-17 at v1193: 103 cards close here. Reproduce with `find_fragments.py --axes`.
 - **Known failures:** baseline at v1193 (30,044 passed): only
@@ -90,19 +112,10 @@ Block template (do not change this, copy below the line, fill in there):
   (the Git-ignored `config.json` is missing on this machine); not ours.
 - **Residue:** (clusters of the 103 closing cards)
   - Batch 3 residue: the free-cast gap is BUG-103, the cascade crash BUG-102.
-  - Batch 4 left UNMODELED: Drought (a static "additional sacrifice a Swamp per {B}" on every spell and ability: no
-    static additional cast cost exists, `ActivationCost.with_additional_costs` holds one extra slot), Not of This World
-    ("if it targets a spell or ability that targets a creature you control with power 7 or greater": the
-    `targets_any` stack classes have no power bound), Bloodthorn Flail ("Equip--Pay {3} or discard a card": an
-    alternative equip cost), Vodalian War Machine (a per-turn record of the creatures tapped to pay for its abilities).
-  - Remaining self-cost gates and counts: Bitter Downfall, Hollow One, Avenge, Thrasta, Shadow of Mortality.
-  - Coloured reduction per count: Khalni Hydra, Demilich, Eluge.
-  - "If it's bargained" and other gates on the spell's own cast state.
-  - March cycle siblings and Gorex: check which still open after batch 3.
-  - Forecast and ninjutsu costs.
   - Batch 5 residue: Mind Whip and Umbilicus ("may pay X. If they don't, Y": the else bodies need grammar), Thelon's Chant
-    (the cost is putting a counter), Extravagant Spirit (cost scaled by a count).
-  - Repercussion (older bug): lethal damage asks no controller, the DAMAGE event has `target_controller_id` only.
+    (the cost is putting a counter), Extravagant Spirit (cost scaled by a count). The v1197 scan assigns them elsewhere, not
+    to PAR-339: Mind Whip and Umbilicus to "P2 Spielerbezogene Aktionen" (plus "P2 Schaden" / "P2 Zonenwechsel"), Thelon's
+    Chant to "P2 Marken", Extravagant Spirit to "P1-B Mengen".
   - Batch 2 residue: casualty / conspire / replicate grants (Anhelo, Ashad, Raiding Schemes, Rassilon, Wort,
     Silverquill the Disputant, Djinn Illuminatus, Hatchery Sliver, Ian Chesterton, Threefold Signal): the additional
     cost is bound at load onto the printed object, so a granted one needs `additional_cast_cost` offered by the engine.

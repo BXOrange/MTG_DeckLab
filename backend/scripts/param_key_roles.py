@@ -44,7 +44,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         tokens trigger_related trigger_subject trigger_subject_key visits what what_kind
     """.split()),
     "source_zone": frozenset("""
-        any_graveyard from_command_zone from_exile from_graveyard from_hand
+        any_graveyard from_command_zone from_exile from_graveyard from_hand from_stack
         from_latest_exiled from_linked_exile from_zone graveyard include_graveyard not_from_hand off_battlefield
         outside_battlefield_self outside_game own_graveyard pool_zone pool_zones previous_zone
     """.split()),
@@ -157,6 +157,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         categories description descriptions labels note prompt reason result_name template
     """.split()),
     "rider": frozenset("""
+        colored_only
         abilities ability ability_from_trigger_event ability_kind ability_line act_on_chosen action
         add_ability_lines add_colors add_counters add_keywords add_subtypes add_subtypes_from_source add_types
         additional_cost after all_cards all_counters all_or_nothing allow_colorless allow_partial_division

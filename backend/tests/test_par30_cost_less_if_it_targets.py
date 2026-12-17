@@ -83,23 +83,28 @@ def test_spell_target_forms_parse():
     )[0].params["reduce_if_targets"] == {"card_type": "creature"}
 
 
-def test_counter_and_mv_cap_still_fail_closed():
-    assert match_static_line(
+def test_counter_and_mv_cap_are_read_by_the_open_target_vocabulary():
+    # PAR-339 batch 6: the counter qualifier and the mana-value cap are read by `parse_target_gate` (the same
+    # vocabulary the activated-ability side reads), as `if_targets` alternatives, not by the permanent-only criteria.
+    counter = match_static_line(
         "this spell costs {1} less to cast if it targets a creature you control "
         "with a +1/+1 counter on it"
-    ) is None
-    assert match_static_line(
+    )
+    assert counter[0].params["if_targets"] == [
+        {"card_type": "creature", "has_counter_kind": "+1/+1", "controller": "source_controller"}
+    ]
+    capped = match_static_line(
         "this spell costs {3} less to cast if it targets a creature card with "
         "mana value 3 or less"
-    ) is None
+    )
+    assert capped[0].params["if_targets"] == [{"card_type": "creature", "max_mana_value": 3}]
 
 
 def test_unrecognised_target_shape_falls_through_to_board_condition():
-    # "a creature card with mana value 3 or less" isn't a permanent criteria
-    # this vocabulary knows → the board-condition path takes over and (also
-    # not recognising it) fails closed.
+    # A target phrase outside both vocabularies (here a name) is not a permanent criteria the open target grammar knows
+    # either -> the board-condition path takes over and (also not recognising it) fails closed.
     specs = match_static_line(
-        "this spell costs {3} less to cast if it targets a creature card with mana value 3 or less"
+        "this spell costs {3} less to cast if it targets a creature named bob"
     )
     assert specs is None
 

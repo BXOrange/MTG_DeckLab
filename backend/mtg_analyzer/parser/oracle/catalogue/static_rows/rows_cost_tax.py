@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any, Optional
 from ..named_card_statics import named_card_static_specs
 from ...spec import EffectSpec
 from ..subgrammars import count_of
-from ..count_phrase import parse_amount_phrase, parse_count_phrase
+from ..count_phrase import NUMBER_WORD_PATTERN, number_value, parse_amount_phrase, parse_count_phrase
 from ..subtype_vocabulary import SUBTYPES
 from .anthem_patterns import CARD_TYPE_WORDS
 from ..subgrammars import COLOR_LETTERS
@@ -32,7 +33,7 @@ from .cost_patterns import (
     type_word_list,
 )
 from .static_conditions import static_condition
-from ..ability_cost_clause import activation_cost_reduction_selector, parse_ability_cost_clause
+from ..ability_cost_clause import activation_cost_reduction_selector, parse_ability_cost_clause, parse_target_gate
 from .matcher_types import DECLINE, StaticContext, StaticResult
 from ..characteristic_phrase import parse_object_phrase
 
@@ -408,10 +409,37 @@ _SELF_GROUP = "~"
 _ADDITIONAL_SACRIFICE_TYPES: frozenset[str] = frozenset({"land", "creature", "artifact", "enchantment"})
 
 
+#: "Spells cost an additional \"sacrifice a Swamp\" to cast for each black mana symbol in their mana costs." and the
+#: "Activated abilities cost an additional ... to activate for each black mana symbol in their activation costs." sibling
+#: (Drought): every spell / every activated ability, one extra slot per symbol of the colour in the cost being paid.
+_PER_SYMBOL_ADDITIONAL_RE = re.compile(
+    r"(?:(?P<spells>spells) cost an additional \"sacrifice an? (?P<sac_s>[a-z]+)\" to cast"
+    r"|activated abilities cost an additional \"sacrifice an? (?P<sac_a>[a-z]+)\" to activate)"
+    r" for each (?P<color>white|blue|black|red|green) mana symbol in their (?:mana|activation) costs\.?",
+    re.IGNORECASE,
+)
+#: The basic land types a counted "sacrifice a <type>" may name (RULE 205.3i).
+_BASIC_LAND_TYPES: frozenset[str] = frozenset({"plains", "island", "swamp", "mountain", "forest"})
+_COLOR_SYMBOL_LETTERS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+
+
+def _per_symbol_additional_cost(text: str) -> StaticResult:
+    m = _PER_SYMBOL_ADDITIONAL_RE.fullmatch(text)
+    if m is None:
+        return None
+    word = (m.group("sac_s") or m.group("sac_a")).lower()
+    if word not in _BASIC_LAND_TYPES:
+        return DECLINE
+    additional = {"sacrifice": word, "per_symbol": _COLOR_SYMBOL_LETTERS[m.group("color").lower()]}
+    if m.group("spells"):
+        return [EffectSpec("cost_reduction", {"scope": "cast_additional", "additional_cost": additional})]
+    return [EffectSpec("cost_reduction", {"scope": "activation", "additional_cost": additional, "source_group": {}})]
+
+
 def static_additional_activation_cost(ctx: StaticContext) -> StaticResult:
     m = _ADDITIONAL_ACTIVATION_COST_RE.fullmatch(ctx.text)
     if m is None:
-        return _additional_loyalty_cost(ctx.text)
+        return _per_symbol_additional_cost(ctx.text) or _additional_loyalty_cost(ctx.text)
     mana_only = m.group("kind").lower() == "mana"
     group_text = m.group("group").strip().lower()
     if group_text == _SELF_GROUP:
@@ -536,11 +564,24 @@ def static_self_cost_reduction_for_each(ctx: StaticContext) -> StaticResult:
     m = SELF_COST_REDUCTION_FOR_EACH_RE.fullmatch(text)
     if m is not None:
         selector = self_cost_per(m.group("phrase"))
-        if selector is not None:
-            return [EffectSpec("cost_reduction", {
-                "affects": "self", "generic": int(m.group("n")), "per": selector,
-            })]
+        if selector is None or not (m.group("n") or m.group("symbols")):
+            return None
+        params: dict[str, Any] = {"affects": "self", "generic": int(m.group("n") or 0), "per": selector}
+        symbols = re.findall(r"[WUBRG]", m.group("symbols").upper())
+        if symbols:
+            if len(set(symbols)) != 1:
+                return DECLINE  # `colored` on a self static is one colour
+            params["colored"] = {symbols[0]: len(symbols)}  # RULE 601.2f: removes that colour's pips only, once per unit
+        return [EffectSpec("cost_reduction", params)]
     return None
+
+
+#: RULE 102.2: "an opponent cast 2 or more spells this turn" (Ertai's Scorn) is one opponent's own tally of
+#: `GameState.spells_cast_this_turn`. Read only as a cost gate: as a free-cast condition the same words belong to the
+#: per-player key the cast-line rows already use (Mindbreak Trap).
+_OPPONENT_CAST_GATE_RE = re.compile(
+    rf"an opponent (?:has )?cast (?P<n>{NUMBER_WORD_PATTERN}) or more spells this turn", re.IGNORECASE,
+)
 
 
 def _cost_gate(text: str) -> "Optional[dict[str, Any]]":
@@ -553,12 +594,56 @@ def _cost_gate(text: str) -> "Optional[dict[str, Any]]":
     criteria = targets_reduction_criteria(rest)
     if criteria is not None:
         return {"reduce_if_targets": criteria}
+    opponent_cast = _OPPONENT_CAST_GATE_RE.fullmatch(rest.strip())
+    if opponent_cast is not None:
+        return {"active_if": {"kind": "spells_cast_this_turn", "scope": "opponents",
+                              "min": number_value(opponent_cast.group("n").lower())}}
+    gate = parse_target_gate(rest)  # RULE 601.2c precedes 601.2f: the open target vocabulary the ability side shares
+    if gate is not None:
+        return gate
     condition = static_condition(rest)
     return None if condition is None else {"active_if": condition}
 
 
+#: "...less to cast if you control an artifact and {1} less to cast if you control an enchantment." (Assassin's Ink) and
+#: "...if you control a Spirit. It also costs {1} less to cast if you control an enchantment." (Geistlight Snare): two
+#: independent self cost modifiers in one clause, each a whole sentence of the single-modifier reader.
+_SECOND_COST_MODIFIER_RE = re.compile(
+    r"^(?P<first>this spell costs .+? to cast if .+?)(?:\. it also costs| and) (?P<second>(?:\{[^}]+\})+ (?:less|more) to cast if .+)$",
+    re.IGNORECASE,
+)
+
+
+#: "If your life total is less than your starting life total, this spell costs {X} less to cast, where X is the
+#: difference." (Shadow of Mortality): the condition is the amount's own floor, so it is one named count.
+_LIFE_DIFFERENCE_RE = re.compile(
+    r"if your life total is less than your starting life total, this spell costs \{x\} less to cast, where x is the difference",
+    re.IGNORECASE,
+)
+
+
+#: "This spell costs 3 life more to cast for each target." (Phyrexian Purge): an additional life cost scaled by the number of
+#: targets chosen (RULE 601.2c precedes 601.2f), paid with the other costs (RULE 118.4).
+_LIFE_PER_TARGET_RE = re.compile(r"this spell costs (?P<n>\d+) life more to cast for each target")
+
+
 def static_self_cost_gated(ctx: StaticContext) -> StaticResult:
     """RULE 601.2f: "This spell costs <amount> less / more to cast <gate>", the gate before or after the amount."""
+    life = _LIFE_PER_TARGET_RE.fullmatch(ctx.text.strip().rstrip("."))
+    if life is not None:
+        return [EffectSpec("cost_reduction", {"affects": "self", "generic": 0, "life": int(life.group("n")),
+                                              "increase": True, "per_target": True})]
+    if _LIFE_DIFFERENCE_RE.fullmatch(ctx.text.strip().rstrip(".")):
+        return [EffectSpec("cost_reduction", {"affects": "self", "generic": 1, "per": "starting_life_above_life_total"})]
+    two = _SECOND_COST_MODIFIER_RE.fullmatch(ctx.text.strip().rstrip("."))
+    if two is not None:
+        halves = [
+            static_self_cost_gated(replace(ctx, text=sentence))
+            for sentence in (two.group("first"), "this spell costs " + two.group("second"))
+        ]
+        if any(not isinstance(half, list) for half in halves):
+            return DECLINE  # one unrecognised half must not leave the other half applying alone
+        return [spec for half in halves for spec in half]
     m = SELF_COST_GATED_RE.fullmatch(ctx.text)
     if m is None or bool(m.group("lead")) == bool(m.group("tail")) or not (m.group("n") or m.group("symbols")):
         return None

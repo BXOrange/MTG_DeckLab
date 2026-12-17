@@ -192,6 +192,30 @@ def parse_players_matching(text: str) -> Optional[dict[str, Any]]:
     return None
 
 
+#: RULE 715.1 / 205.2a: "card ... that's an instant card, a sorcery card, or a card that has an adventure" (Sailors' Bane) and
+#: "cards in your graveyard that are instant cards, sorcery cards, and/or have an adventure" (Hearth Elemental): one
+#: three-way union over the counted cards, the object filter's `any_of` of two card types and `has_adventure`.
+_INSTANT_SORCERY_OR_ADVENTURE_TAILS = (
+    " that's an instant card, a sorcery card, or a card that has an adventure",
+    " that are instant cards, sorcery cards, and/or have an adventure",
+)
+_INSTANT_SORCERY_OR_ADVENTURE = {"any_of": [{"card_type": "instant"}, {"card_type": "sorcery"}, {"has_adventure": True}]}
+
+
+def _with_filter(selector: Optional[dict[str, Any]], extra: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """``selector`` (one zone, or the two halves of ``terms``) with ``extra`` merged into its object filter; ``None``
+    when it already says what ``extra`` would say."""
+    if selector is None:
+        return None
+    if "terms" in selector:
+        halves = [_with_filter(term, extra) for term in selector["terms"]]
+        return None if None in halves else {**selector, "terms": halves}
+    present = selector.get("filter") or {}
+    if set(present) & set(extra):
+        return None
+    return {**selector, "filter": {**present, **extra}}
+
+
 def parse_count_phrase(text: str) -> Optional[dict[str, Any]]:
     """The words after "for each" / "the number of" → a structured selector, or ``None``."""
     text = text.strip().lower()
@@ -200,6 +224,9 @@ def parse_count_phrase(text: str) -> Optional[dict[str, Any]]:
     players = parse_players_matching(text)
     if players is not None:
         return players
+    union_tail = next((tail for tail in _INSTANT_SORCERY_OR_ADVENTURE_TAILS if text.endswith(tail)), None)
+    if union_tail is not None:
+        return _with_filter(parse_count_phrase(text[: -len(union_tail)]), _INSTANT_SORCERY_OR_ADVENTURE)
     # RULE 201.2: "differently named lands you control" counts distinct names -- the same selector as
     # "lands you control with different names" (Astute Terraformer, Deep Space Scan).
     if text.startswith(_DIFFERENTLY_NAMED_PREFIX):

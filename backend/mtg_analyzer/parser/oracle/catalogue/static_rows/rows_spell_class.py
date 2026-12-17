@@ -33,6 +33,9 @@ _THAT_TARGET_RE = re.compile(r"(?P<spells>.+?) that targets? (?P<target>.+)")
 _PER_TARGET = "target"
 #: "where X is ~'s power" / "equipped creature's power": `continuous.count_selector` names read off the static's source.
 _SOURCE_AMOUNTS = {"~'s power": "source_power", "equipped creature's power": "equipped_creature_power"}
+#: "<spells> cost {N} more for each artifact its controller controls" (Hum of the Radix): the per-count is the caster's, and
+#: the cost is computed once per caster (`continuous.cost_reduction_for` passes the caster to the selector).
+_CASTER_RELATIVE_PER = "artifact its controller controls"
 #: `cost_reduction`'s ``affects`` per caster scope; the controller's own spells are the effect's default.
 _AFFECTS = {"you": {}, "opponents": {"affects": "opponents_spells"}, "all": {"affects": "all_spells"}}
 #: Printed ordinals a per-turn discount names -> its gate. The first spell of a class counts only that class, so the
@@ -85,12 +88,23 @@ def _magnitude(m: "re.Match[str]", spells: SpellClass) -> Optional[dict[str, Any
     params: dict[str, Any] = {"increase": increase}
     mana = m.group("mana").lower()
     if _COLOR_SYMBOLS_RE.fullmatch(mana):
-        # RULE 118.7: without the "only colored mana" sentence a coloured reduction spills into the generic part, which
-        # the coloured channel does not do; an increase simply adds the symbols.
-        if m.group("per") or m.group("amount") or (not increase and not m.group("colored_only")):
+        # RULE 118.7b/c: a coloured reduction takes that colour's pips and spills the rest into the generic part (the
+        # default, `ManaCost.reduce_mana_of_type`); "This effect reduces only the amount of colored mana you pay" keeps
+        # the colour-only reading (``colored_only``); an increase simply adds the symbols.
+        if m.group("amount") or (increase and m.group("colored_only")):
             return None
         symbols = re.findall(r"[wubrg]", mana)
-        return {**params, "generic": 0, "colored": {c.upper(): symbols.count(c) for c in dict.fromkeys(symbols)}}
+        colored = {c.upper(): symbols.count(c) for c in dict.fromkeys(symbols)}
+        out: dict[str, Any] = {**params, "generic": 0, "colored": colored}
+        if m.group("colored_only"):
+            out["colored_only"] = True
+        per = (m.group("per") or "").strip().lower()
+        if per:
+            selector = self_cost_per(per) or parse_amount_phrase(per)
+            if increase or selector is None or spells.caster != "you":
+                return None
+            out["per"] = selector
+        return out
     if m.group("colored_only"):
         return None
     if mana == "{x}":
@@ -108,7 +122,9 @@ def _magnitude(m: "re.Match[str]", spells: SpellClass) -> Optional[dict[str, Any
         params["per_target"] = True
     elif per:
         selector = self_cost_per(per)
-        if selector is None or spells.caster != "you":
+        if per == _CASTER_RELATIVE_PER:
+            selector = "artifacts_you_control"  # counted for the caster the cost is computed for, whoever that is
+        elif selector is None or spells.caster != "you":
             return None
         params["per"] = selector
     return params
@@ -128,7 +144,7 @@ def static_spell_cost_modifier(ctx: StaticContext) -> StaticResult:
         phrase, params = targeted.group("spells"), target
     elif m.group("life"):
         return DECLINE  # the life tax is only charged against chosen targets (`continuous.cast_life_tax_for`)
-    spells = parse_spell_class(phrase)
+    spells = parse_spell_class(phrase, cost_modifier=True)
     if spells is None:
         return DECLINE
     class_params, magnitude = _class_params(spells), _magnitude(m, spells)

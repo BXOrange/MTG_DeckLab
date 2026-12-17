@@ -1177,6 +1177,12 @@ def _group_objects(
     reference, ok = group_reference_object(context, group, source)
     if not ok:
         return None
+    if (group.get("filter") or {}).get("tapped_to_pay_for_reference") and source is not None:
+        # RULE 400.7 / 608.2h: "tapped this turn to pay for its abilities" asks about the visit the source's trigger
+        # came from (a dies trigger: the battlefield visit the source left), not the graveyard object it is now.
+        incarnation = getattr(context, "resolving_source_incarnation", None)
+        group = {**group, "filter": {**group["filter"], "tapped_to_pay_for_visit": [
+            source.instance_id, source.zone_incarnation if incarnation is None else incarnation]}}
     controller = _controller_of(source, context)
     controller_id = controller.id if controller is not None else None
     if group_player is not None:

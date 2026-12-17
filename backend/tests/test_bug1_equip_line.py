@@ -191,9 +191,8 @@ def test_non_mana_equip_cost_is_carried_as_text(line, cost):
 
 
 @pytest.mark.parametrize("line", [
-    "Equip—Pay {3} or discard a card.",
-    "Equip—Pay {3} or remove a counter from this Equipment.",
     "Equip—Pay 1 life for each card in your hand.",
+    "Equip—Pay {3} or discard two cards and a land.",  # one alternative the cost grammar cannot represent
 ])
 def test_unrepresentable_equip_cost_fails_closed_and_never_binds_free(line):
     card = _dash_equipment(line)
@@ -203,6 +202,24 @@ def test_unrepresentable_equip_cost_fails_closed_and_never_binds_free(line):
     assert "cost" not in kw.keyword
     obj = _bf(_engine(), card)
     assert not [a for a in obj.activated_abilities if a.attach_kind == "equip"]
+
+
+@pytest.mark.parametrize("line,second", [
+    ("Equip—Pay {3} or discard a card.", "discard a card"),
+    ("Equip—Pay {3} or remove a counter from this Equipment.", "remove a counter from this Equipment"),
+])
+def test_a_choice_of_two_equip_costs_binds_two_paid_equip_abilities(line, second):
+    # PAR-339 batch 6 (RULE 702.6a): the activator pays either cost, so each is its own equip ability with its own cost;
+    # neither is ever free.
+    card = _dash_equipment(line)
+    result = parse_oracle(card)
+    assert result.coverage == "MODELED"
+    costs = [s.keyword["cost"] for s in result.specs if s.ability_kind == "keyword"]
+    assert costs == ["{3}", second]
+    obj = _bf(_engine(), card)
+    abilities = [a for a in obj.activated_abilities if a.attach_kind == "equip"]
+    assert len(abilities) == 2 and abilities[0].cost.mana.converted_mana_cost == 3
+    assert abilities[1].cost.mana.converted_mana_cost == 0 and abilities[1].cost != abilities[0].cost
 
 
 def test_sacrifice_equip_cost_is_paid_and_gates_the_activation():
@@ -277,8 +294,6 @@ def test_greatsword_binds_pay_life_and_once_per_turn():
 
 
 @pytest.mark.parametrize("name,line", [
-    ("Bloodthorn Flail", "Equip—Pay {3} or discard a card."),
-    ("Gavel of the Righteous", "Equip—Pay {3} or remove a counter from this Equipment."),
     ("Hand of Vecna", "Equip—Pay 1 life for each card in your hand.\nEquip {2}"),
     ("Cost-less", "Equip"),
 ])

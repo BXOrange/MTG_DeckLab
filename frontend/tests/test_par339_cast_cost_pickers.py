@@ -335,3 +335,59 @@ def test_magmatic_insight_discards_the_chosen_land():
         assert board.sent()['discard_choices'] == [land_b.instance_id]
         assert board.obj(land_b).zone == Zone.GRAVEYARD and board.obj(land_a).zone == Zone.HAND
         assert board.errors == []
+
+
+def drought_board():
+    engine = setup_game()
+    card(engine, 'Drought')
+    swamps = [card(engine, 'Swamp') for _ in range(3)]
+    for swamp in swamps:
+        swamp.tapped = True  # a tapped land never auto-pays, so the pool is the only mana
+    return engine, swamps
+
+
+def test_drought_asks_which_swamp_pays_a_spells_extra_cost():
+    engine, swamps = drought_board()
+    spell = card(engine, 'Doom Blade', zone=Zone.HAND)
+    victim = filler(engine, 'Victim', power=2, toughness=2, player='p2')
+    pool(engine, B=1, C=1)
+    with Board(engine) as board:
+        board.start_cast(spell)
+        board.pick('Victim')
+        board.shot('drought_spell_picker')
+        board.pick('Swamp', nth=1)
+        assert board.wait_result()['ok'] is True
+        assert board.sent()['sacrifice_choices'] == [swamps[1].instance_id]
+        assert [board.obj(s).zone for s in swamps] == [Zone.BATTLEFIELD, Zone.GRAVEYARD, Zone.BATTLEFIELD]
+        assert board.obj(spell).zone == Zone.STACK and board.errors == [] and victim.instance_id
+
+
+def test_drought_asks_for_two_swamps_for_two_black_symbols():
+    engine, swamps = drought_board()
+    spell = card(engine, 'Vampire Nighthawk', zone=Zone.HAND)
+    pool(engine, B=2, C=1)
+    with Board(engine) as board:
+        board.start_cast(spell)
+        board.shot('drought_two_swamps_picker')
+        board.pick('Swamp', nth=0)
+        board.pick('Swamp', nth=0)  # the first pick leaves the list
+        assert board.wait_result()['ok'] is True
+        assert len(board.sent()['sacrifice_choices']) == 2
+        assert sum(board.obj(s).zone == Zone.GRAVEYARD for s in swamps) == 2
+        assert board.obj(spell).zone == Zone.STACK and board.errors == []
+
+
+def test_drought_asks_for_a_swamp_for_every_black_symbol_of_an_activated_ability():
+    engine, swamps = drought_board()
+    knight = card(engine, 'Knight of Stromgald')
+    pool(engine, B=2)
+    with Board(engine) as board:
+        page = board.page
+        page.locator(f'[data-card-menu][data-instance-id="{knight.instance_id}"]').click(button='right')
+        page.locator('.gf-card-menu:popover-open [data-sacrifice-choice-start]').nth(1).click()  # the {B}{B} ability
+        board.shot('drought_ability_picker')
+        board.pick('Swamp', nth=0)
+        board.pick('Swamp', nth=0)
+        assert board.wait_result()['ok'] is True
+        assert len(board.sent()['tap_choices']) == 2
+        assert sum(board.obj(s).zone == Zone.GRAVEYARD for s in swamps) == 2 and board.errors == []

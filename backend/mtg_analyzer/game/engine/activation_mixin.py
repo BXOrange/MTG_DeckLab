@@ -631,7 +631,7 @@ class ActivationMixin:
         if reduction > 0:
             mana = mana.reduce_generic(reduction)
         for color, amount in colored_reduction.items():
-            mana = mana.reduce_colored(color, amount)
+            mana = mana.reduce_mana_of_type(color, amount)  # RULE 118.7b/c: the excess comes off the generic part
         if floor_total and mana.resolved_value < floor_total:
             mana = mana.increase_generic(floor_total - mana.resolved_value)
         return mana
@@ -660,7 +660,7 @@ class ActivationMixin:
         only an ordinary activation adds them here."""
         if is_mana_ability:
             return cost
-        return cost.with_additional_costs(continuous.additional_activation_costs(self.state, source))
+        return cost.with_additional_costs(continuous.additional_activation_costs(self.state, source, cost=cost))
 
     def _can_pay_activation_cost(
         self,
@@ -2055,6 +2055,7 @@ class ActivationMixin:
             count = x if count == TAP_OTHERS_X else count
             tapped = self._resolve_tap_others(player, source, count, subtype, tap_choices, exclude_source=cost.taps_self, shared_creature_type=cost.tap_shared_creature_type) or []
             cost_referents.store_referents(source, "tapped", cost_referents.snapshot_referents(tapped))  # RULE 608.2h
+            self.state.note_tapped_to_pay(source, tapped)  # RULE 602.2b: "tapped this turn to pay for its abilities"
             for obj in tapped:
                 self.rules.set_tapped(obj, True, tapper_id=player.id)
         if cost.untap_others:
@@ -2070,7 +2071,9 @@ class ActivationMixin:
             for card in self._resolve_reveal_cost(player, cost, x, hand_card_choices) or []:
                 self.state.reveal_card(card, player.id)
         if cost.tap_total_power is not None:
-            for obj in self._resolve_crew_cost(player, source, cost.tap_total_power, tap_choices, plain_power=True) or []:
+            paid_by = self._resolve_crew_cost(player, source, cost.tap_total_power, tap_choices, plain_power=True) or []
+            self.state.note_tapped_to_pay(source, paid_by)
+            for obj in paid_by:
                 self.rules.set_tapped(obj, True, tapper_id=player.id)
         if cost.crew_power:
             # RULE 702.122b: a creature "crews" a Vehicle exactly when

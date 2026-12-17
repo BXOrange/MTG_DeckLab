@@ -6,6 +6,7 @@ import re
 from typing import Optional
 from ..subgrammars import COLOR_LETTERS, COUNT
 from ..count_phrase import parse_amount_phrase, parse_count_phrase
+from ..history_phrase import parse_history_count
 from .anthem_patterns import CARD_TYPE_WORDS
 from ...subtype_forms import singular_subtype
 from ..subtype_vocabulary import SUBTYPES
@@ -177,7 +178,7 @@ EQUIP_SELF_COST_CLAUSE_RE = re.compile(
 # near-identical rows (attacking / history / party / graveyard / basic land
 # types) that differed only in which selector their phrase mapped to.
 SELF_COST_REDUCTION_FOR_EACH_RE = re.compile(
-    r"this spell costs \{(?P<n>\d+)\} less to cast for each (?P<phrase>.+?)\.?",
+    r"this spell costs (?:\{(?P<n>\d+)\})?(?P<symbols>(?:\{[WUBRG]\})*) less to cast for each (?P<phrase>.+?)\.?",
     re.IGNORECASE,
 )
 #: "This spell costs {X} less to cast, where X is the greatest power among creatures you control." (Ghalta, The Great
@@ -202,6 +203,16 @@ _SELF_COST_PER_PHRASES: dict[str, str] = {
     "creature that attacked this turn": "creatures_attacked_this_turn",
     "creature that died this turn": "creatures_died_this_turn",
     "opponent you attacked this turn": "opponents_attacked_this_turn",  # Battlefront
+    "opponent you're attacking": "opponents_you_are_attacking",  # RULE 506.2 (Astral Confrontation)
+    "opponent you have": "opponents_you_have",  # RULE 102.2 (Avatar of Growth)
+    # RULE 122.1: counters of every kind on every permanent and on every player (Lumbering Megasloth).
+    "counter among players and permanents": "counters_among_players_and_permanents",
+    # RULE 903.8: the caster's tally of commander casts from the command zone (`Player.commander_casts`; Font of Magic).
+    "time you've cast a commander from the command zone this game": "commander_casts_this_game",
+    # RULE 601.2f: the two counts that read the spell being cast (`continuous.GRAVEYARD_CARDS_NAMED_LIKE_SPELL`,
+    # `CARD_TYPES_SHARED_WITH_LINKED_EXILE`), only meaningful on a battlefield static that names a class of spells.
+    "card with the same name as that spell in your graveyard": "graveyard_cards_named_like_spell",
+    "card type they share with cards exiled with ~": "card_types_shared_with_linked_exile",
     # RULE 700.8: a bipartite Cleric/Rogue/Warrior/Wizard matching.
     "creature in your party": "creatures_in_your_party",
     "basic land type among lands you control": "basic_land_types_among_lands_you_control",
@@ -222,6 +233,10 @@ def self_cost_per(phrase: str) -> "Optional[str | dict]":
     if phrase in _SELF_COST_PER_PHRASES:
         return _SELF_COST_PER_PHRASES[phrase]
     selector = parse_count_phrase(phrase)
+    if selector is None:
+        history = parse_history_count(phrase)  # "for each spell your opponents have cast this turn": the turn's event log
+        if history is not None:
+            return {"events_this_turn": history}
     if selector is None:
         # "for each +1/+1 counter on ~", "each color among permanents you control" is "the number of <plural> ...".
         selector = parse_amount_phrase("the number of " + _PER_HEAD_NOUN_RE.sub(r"\1s", phrase, count=1))

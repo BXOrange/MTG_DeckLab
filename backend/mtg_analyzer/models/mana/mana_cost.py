@@ -26,6 +26,8 @@ from typing import Any, Optional
 
 #: The five colors plus generic colorless mana, as single-letter symbols.
 _COLORS: frozenset[str] = frozenset({"W", "U", "B", "R", "G"})
+#: The key a reduction uses for colourless mana ({C}, RULE 107.4c).
+COLORLESS_SYMBOL = "C"
 
 #: Regex capturing the contents of each ``{...}`` token in a mana string.
 _TOKEN_RE = re.compile(r"\{([^}]+)\}")
@@ -330,6 +332,35 @@ class ManaCost:
             else:
                 reduced.append(symbol)
         return ManaCost(reduced, raw=ManaCost(reduced).render())
+
+    def symbol_count(self, color: str) -> int:
+        """How many mana symbols of this cost are of ``color`` ("for each black mana symbol in its mana cost", RULE 202.1):
+        a coloured, hybrid or Phyrexian symbol counts once for each colour it names, so ``{B/G}`` is a black symbol and a
+        green one. Generic, colourless, snow and variable symbols are of no colour."""
+        return sum(1 for symbol in self.symbols if symbol.kind in (COLOR, HYBRID, PHYREXIAN) and color in symbol.colors)
+
+    def reduce_mana_of_type(self, color: str, amount: int) -> "ManaCost":
+        """A reduction by ``amount`` mana of one type, the default reading of "costs {U} less" (RULE 118.7b/c/d).
+
+        The pips of that colour (``"C"``: the colourless ones) come off first (RULE 118.7); whatever the cost has fewer of
+        than ``amount`` (none at all included, RULE 118.7b) reduces the generic component by the difference (RULE 118.7c,
+        118.7d), an announced {X} counted as generic (RULE 107.3f). Only "This effect reduces only the amount of colored
+        mana you pay" (Morophon) keeps `reduce_colored`'s colour-only reading."""
+        if amount <= 0:
+            return ManaCost(list(self.symbols), raw=self.raw)
+        if color == COLORLESS_SYMBOL:
+            remaining, kept = amount, []
+            for symbol in self.symbols:
+                if remaining and symbol.kind == COLORLESS:
+                    remaining -= 1
+                else:
+                    kept.append(symbol)
+            removed = amount - remaining
+            reduced = ManaCost(kept, raw=ManaCost(kept).render())
+        else:
+            reduced = self.reduce_colored(color, amount)
+            removed = len(self.symbols) - len(reduced.symbols)
+        return reduced.reduce_generic(amount - removed)
 
     def with_phyrexian_pips(self, color: str, amount: int) -> "ManaCost":
         """Turn up to ``amount`` plain ``{<color>}`` pips into ``{<color>/P}`` — pay that mana *or* 2 life

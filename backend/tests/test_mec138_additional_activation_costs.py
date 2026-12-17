@@ -6,6 +6,7 @@ from mtg_analyzer.config import DB_PATH
 from mtg_analyzer.models.game.game_object import Zone
 from mtg_analyzer.models.mana.mana_cost import ManaCost
 from mtg_analyzer.parser.oracle import parse_oracle
+from mtg_analyzer.parser.oracle.catalogue.static_handlers import static_effect_specs
 from mtg_analyzer.services.card_database import CardDatabase
 from mtg_analyzer.services.game_session import GameSession
 from tests.support.deck_batch import card, game, main_phase
@@ -51,9 +52,14 @@ def test_both_cards_are_modeled_and_carry_the_additional_cost():
     assert found["Thran Portal"][0]["mana_abilities_only"] is True
 
 
-def test_a_scaled_sacrifice_clause_stays_unclaimed():
-    # Drought's "for each black mana symbol" scaling is a different primitive: never claim a clause the engine ignores.
-    assert not parse_oracle(CardDatabase(DB_PATH).get_card("Drought")).modeled
+def test_a_scaled_sacrifice_clause_is_claimed_only_with_its_count():
+    # Drought's "for each black mana symbol" scaling is read as `per_symbol`; the engine adds one slot per symbol
+    # (`tests/test_par339_cost_gates.py::TestDrought`). A scaling it does not know stays unclaimed.
+    result = parse_oracle(CardDatabase(DB_PATH).get_card("Drought"))
+    assert result.modeled
+    additions = [e.params["additional_cost"] for s in result.specs for e in s.effects if e.params.get("additional_cost")]
+    assert additions == [{"sacrifice": "swamp", "per_symbol": "B"}] * 2
+    assert not static_effect_specs('spells cost an additional "sacrifice a swamp" to cast for each artifact in their mana costs')
 
 
 # --- Brutal Suppression -----------------------------------------------------------------------------------------

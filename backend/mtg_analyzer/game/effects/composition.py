@@ -385,6 +385,16 @@ class EntryEffect(SeqEffect):
     description = ""
 
 
+#: RULE 608.2h: the event field that holds the last-known controller of the object an event key names. A zone-change event
+#: names its object by ``instance_id`` and the controller by ``controller_id``; a damage event names the recipient by
+#: ``target_id`` / the source by ``source_id`` and carries ``target_controller_id`` / ``source_controller_id``.
+LAST_KNOWN_CONTROLLER_KEYS: dict[str, str] = {
+    "instance_id": "controller_id",
+    "target_id": "target_controller_id",
+    "source_id": "source_controller_id",
+}
+
+
 class TriggerSubjectReferentEffect(_CompositeEffect):
     """PAR-123: the object that fired a RULE 603.1 group trigger as the referent of "it"/"that
     creature" — and, given a body, the thing that body acts on.
@@ -489,7 +499,8 @@ class TriggerSubjectReferentEffect(_CompositeEffect):
         if firing is None and self.acting == "controller" and self.inner_specs and self._runs_without_subject():
             # RULE 608.2h: the subject left, but the body only hurts or asks a player ("deals 3 damage to that creature's
             # controller unless that player pays {3}"): that player is the controller it last had, off the event.
-            last_known = (context.trigger_event or {}).get("controller_id")
+            last_known = (context.trigger_event or {}).get(
+                LAST_KNOWN_CONTROLLER_KEYS.get(self.event_key, "controller_id"))
             if last_known is not None:
                 outer_acting, outer_known = context.acting_player_id, context.last_known_controller_id
                 context.acting_player_id, context.last_known_controller_id = last_known, last_known

@@ -1326,6 +1326,7 @@ class TurnLoopMixin:
         self.state.damage_prevention_disabled = False
         # "… you cast this turn cost {N} less" ends with the turn too.
         self.state.turn_cost_reductions = []
+        self.state.tapped_to_pay_this_turn = {}  # "tapped this turn to pay for its abilities" lapses with the turn
         # MEC-46 (RULE 701.38f): "You choose how each player votes this
         # turn." (Illusion of Choice) lapses on the same RULE 514.2 window.
         self.state.forced_vote_controller_id = None

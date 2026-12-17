@@ -92,17 +92,67 @@ def activation_cost_reduction_selector(what: str) -> "Optional[str | dict]":
     return None
 
 
+#: RULE 120.1 / 514.2: "creature that was dealt damage this turn" -- the `damaged_this_turn` object filter.
+_DEALT_DAMAGE_TAIL = " that was dealt damage this turn"
+#: "creature whose controller has 8 or more cards in their graveyard": a state predicate of the target's controller.
+_WHOSE_CONTROLLER_RE = re.compile(r"^(?P<head>.+?) whose controller (?P<predicate>.+)$")
+#: "attacking or tapped creature": two adjectives of one head noun, an OR of two whole phrases.
+_ADJECTIVE_UNION_RE = re.compile(r"^(?P<a>[a-z]+) or (?P<b>[a-z]+) (?P<noun>[a-z ]+)$")
+
+
+def _controller_predicate(predicate: str) -> "Optional[dict[str, Any]]":
+    """"has 8 or more cards in their graveyard" -> the static condition of "you have 8 or more cards in your graveyard",
+    read for the target's controller (`combat.matches_object_filter`'s ``controller_where``)."""
+    first, _, rest = predicate.partition(" ")
+    subject = {"has": "you have", "controls": "you control"}.get(first)
+    if subject is None:
+        return None
+    return static_condition(f"{subject} {rest}".replace(" their ", " your ").replace(" they ", " you "))
+
+
+#: "a spell or ability that targets <X>" (Not of This World): the chosen target is a stack object, judged by what it targets.
+_STACK_OBJECT_TARGETS_RE = re.compile(r"(?:spell|ability|spell or ability) that targets an? (?P<inner>.+)")
+
+
 def _target_alternative(phrase: str, plural: bool) -> "Optional[dict[str, Any]]":
-    """"creature with power 3 or less", "colorless creature", "creatures you control" -> one `_obj_matches_target_criteria`
-    alternative, or ``None`` outside the closed vocabulary (fail closed). "you control" reads from the ability source's
-    controller (``source_controller``), the only one a printed ability names."""
+    """"creature with power 3 or less", "colorless creature", "creatures you control", "creature that was dealt damage this
+    turn", "attacking or tapped creature", "creature whose controller has 8 or more cards in their graveyard", "instant or
+    sorcery spell" -> one `_obj_matches_target_criteria` alternative, or ``None`` outside the closed vocabulary (fail
+    closed). "you control" reads from the ability source's controller (``source_controller``), the only one a printed
+    ability names."""
+    phrase = phrase.strip().lower()
+    stack_object = _STACK_OBJECT_TARGETS_RE.fullmatch(phrase)
+    if stack_object is not None:
+        # RULE 115.1 / 601.2c: the target is a spell or ability on the stack; the gate asks what *it* targets.
+        inner = _target_alternative(stack_object.group("inner"), plural=False)
+        return None if inner is None else {"stack_object_targets": inner}
+    extra: dict[str, Any] = {}
+    if phrase.endswith(_DEALT_DAMAGE_TAIL):
+        phrase = phrase[: -len(_DEALT_DAMAGE_TAIL)]
+        extra["damaged_this_turn"] = True
+    whose = _WHOSE_CONTROLLER_RE.fullmatch(phrase)
+    if whose is not None:
+        condition = _controller_predicate(whose.group("predicate"))
+        if condition is None:
+            return None
+        phrase = whose.group("head")
+        extra["controller_where"] = condition
+    if phrase.endswith(" spell"):
+        phrase = phrase[: -len(" spell")] + " card"  # RULE 601.2c: a spell on the stack keeps its card's characteristics
+    union = _ADJECTIVE_UNION_RE.fullmatch(phrase)
+    if union is not None and parse_object_phrase(phrase, plural=plural) is None:
+        halves = [_target_alternative(f"{adjective} {union.group('noun')}", plural)
+                  for adjective in (union.group("a"), union.group("b"))]
+        return None if None in halves else {"any_of": halves, **extra}
     parsed = parse_object_phrase(phrase, plural=plural)
     if parsed is None:
         return None
     filt, controller = parsed
     if controller == "not_you":
         return None
-    return {**filt, **({"controller": "source_controller"} if controller else {})}
+    if set(filt) & set(extra):
+        return None
+    return {**filt, **extra, **({"controller": "source_controller"} if controller else {})}
 
 
 def parse_target_gate(condition: str) -> "Optional[dict[str, Any]]":

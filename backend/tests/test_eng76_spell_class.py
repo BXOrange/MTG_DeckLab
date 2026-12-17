@@ -30,13 +30,19 @@ def test_a_spell_class_is_one_filter(phrase, caster, spell_filter):
 
 
 @pytest.mark.parametrize("clause", [
-    "kicked spells you cast cost {1} less to cast",  # only a spell on the stack knows whether it was kicked
     "sparkly spells you cast cost {1} less to cast",
-    "spells you cast cost {u}{u} less to cast",  # RULE 118.7: the coloured part would have to spill into generic
     "spells your opponents cast cost {1} more to cast for each artifact you control",  # counted for the wrong player
 ])
 def test_unread_parts_fail_the_whole_clause(clause):
     assert static_effect_specs(clause) is None
+
+
+def test_a_kicked_class_is_read_for_cost_changes_only():
+    # RULE 601.2b: the kicker is announced before the total cost is determined (601.2f), so a cost change can judge it; every
+    # other consumer of a spell class (a cast limit, "can't be countered") judges the spell before that choice.
+    (spec,) = static_effect_specs("kicked spells you cast cost {1} less to cast")
+    assert spec.params["spell_filter"] == {"kicked": True}
+    assert parse_spell_class("kicked spells you cast") is None
 
 
 def test_animar_discounts_creature_spells_per_counter():
@@ -165,3 +171,12 @@ def test_anywhere_other_than_your_hand_includes_the_command_zone():
     in_hand = card(eng, "Grizzly Bears", zone=Zone.HAND)
     in_exile, commander = (card(eng, "Grizzly Bears", zone=zone) for zone in (Zone.EXILE, Zone.COMMAND))
     assert [_discount(eng, spell) for spell in (in_hand, in_exile, commander)] == [0, 2, 2]
+
+
+def test_a_coloured_reduction_is_read_and_spills_unless_only_colored_mana_is_reduced():
+    # RULE 118.7b/c: the spill into generic is the default; the sentence turns it off (``colored_only``).
+    [plain] = static_effect_specs("spells you cast cost {u}{u} less to cast")
+    assert plain.params["colored"] == {"U": 2} and "colored_only" not in plain.params
+    [only] = static_effect_specs(
+        "cleric spells you cast cost {w}{b} less to cast. this effect reduces only the amount of colored mana you pay")
+    assert only.params["colored"] == {"W": 1, "B": 1} and only.params["colored_only"] is True

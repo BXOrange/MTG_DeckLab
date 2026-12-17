@@ -449,7 +449,7 @@ def parse_characteristic_phrase(text: str) -> Optional[dict[str, Any]]:
 #: "with <qualifier>", or an "of the chosen <color|type>".
 _TAIL_MARKER = re.compile(
     r"\s(?=(?:" + "|".join(re.escape(t) for t, _ in CONTROLLER_TAILS)
-    + r"|with|without|named|owned by another player|of the chosen|that entered|that crewed|that dealt|that's|that are)\b)"
+    + r"|with|without|named|owned by another player|of the chosen|that entered|that crewed|that dealt|that could|that's|that are)\b)"
 )
 #: "creatures **without flying**" (Deluge, PAR-128) — the negated sibling of the
 #: "with `<keyword>`" tail: ``combat.matches_object_filter``'s ``without_keyword``.
@@ -484,6 +484,9 @@ _CHOSEN_TAILS = {
     # — `combat.matches_object_filter`'s ``entered_this_turn``.
     "that entered the battlefield this turn": {"entered_this_turn": True},
     "that entered this turn": {"entered_this_turn": True},
+    # RULE 106.1 / 106.7: "lands ... that could produce {C}" -- the mana types a permanent could produce, ignoring costs
+    # (`combat.matches_object_filter`'s ``could_produce_mana``); the six types are the closed vocabulary of mana.
+    **{f"that could produce {{{mana.lower()}}}": {"could_produce_mana": mana} for mana in "WUBRGC"},
 }
 
 

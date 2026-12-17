@@ -800,20 +800,28 @@ class ActivationCost:
                 if merged.loyalty is not None:
                     merged.loyalty += int(addition["loyalty"])
             elif "sacrifice" in addition:
-                word = str(addition["sacrifice"])
-                if any(getattr(merged, slot) for slot in _SACRIFICE_NO_EXTRA_SLOT_FIELDS) or (
-                    merged.sacrifice == SACRIFICE_ENCHANTED
-                ):
-                    merged.additional_cost_unpayable = True
-                elif merged.sacrifice == "self":
-                    # RULE 601.2f: "Sacrifice this creature" plus a land is two sacrifices -- the source joins the
-                    # group (`sacrifice_with_self`) and the added word is the one chosen slot.
-                    merged.sacrifice = word
-                    merged.sacrifice_with_self = True
-                elif not merged.sacrifice and not merged.sacrifice_count and not merged.sacrifice_with_self:
-                    merged.sacrifice = word
-                else:
-                    merged.sacrifice_more = (*merged.sacrifice_more, word)  # one more distinct permanent (RULE 701.17a)
+                # "for each black mana symbol in the cost" (Drought) is a ``count`` of identical slots (RULE 601.2f).
+                for _ in range(int(addition.get("count", 1))):
+                    merged = merged._with_one_more_sacrifice(str(addition["sacrifice"]))
+        return merged
+
+    def _with_one_more_sacrifice(self, word: str) -> "ActivationCost":
+        """A copy of this cost with one more "sacrifice a <word>" slot (RULE 601.2f, 701.17a), or flagged
+        `additional_cost_unpayable` when this cost's own sacrifice cannot take a companion."""
+        merged = replace(self)
+        if any(getattr(merged, slot) for slot in _SACRIFICE_NO_EXTRA_SLOT_FIELDS) or (
+            merged.sacrifice == SACRIFICE_ENCHANTED
+        ):
+            merged.additional_cost_unpayable = True
+        elif merged.sacrifice == "self":
+            # RULE 601.2f: "Sacrifice this creature" plus a land is two sacrifices -- the source joins the
+            # group (`sacrifice_with_self`) and the added word is the one chosen slot.
+            merged.sacrifice = word
+            merged.sacrifice_with_self = True
+        elif not merged.sacrifice and not merged.sacrifice_count and not merged.sacrifice_with_self:
+            merged.sacrifice = word
+        else:
+            merged.sacrifice_more = (*merged.sacrifice_more, word)  # one more distinct permanent (RULE 701.17a)
         return merged
 
     @property
@@ -1155,6 +1163,27 @@ class ActivationCost:
             "alternatives": [branch.to_dict() for branch in self.cast_alternatives],
             "label": self.label(),
         }
+
+
+def merge_imposed_cast_cost(printed: "Optional[ActivationCost]", imposed: "ActivationCost") -> "ActivationCost":
+    """RULE 601.2b / 601.2f: ``printed`` (the spell's own additional cost, or ``None``) plus ``imposed`` (what a static
+    adds to every spell, `continuous.imposed_additional_cast_cost`). The imposed sacrifice count joins the printed one when
+    both name the same permanent word; two different counted sacrifices cannot share the one slot, so that spell comes
+    back flagged `additional_cost_unpayable` (fail closed)."""
+    if printed is None:
+        return imposed
+    merged = replace(printed)
+    if imposed.additional_cost_unpayable:
+        merged.additional_cost_unpayable = True
+    if imposed.sacrifice_count:
+        count, word = imposed.sacrifice_count
+        if not merged.sacrifice_count:
+            merged.sacrifice_count = (count, word)
+        elif merged.sacrifice_count[1] == word and isinstance(merged.sacrifice_count[0], int):
+            merged.sacrifice_count = (merged.sacrifice_count[0] + count, word)
+        else:
+            merged.additional_cost_unpayable = True
+    return merged
 
 
 def parse_activation_cost(

@@ -1577,9 +1577,9 @@ def mana_abilities_for(obj: Any, state: Optional[Any] = None, *, resolve_amounts
         # MEC-138 (RULE 601.2f): "mana abilities of ~ cost an additional 1 life to activate" -- every mana ability the
         # object has, intrinsic land-type ones included, pays the addition as part of its cost, so tapping, the
         # legal-action offer and auto-tap's planning all see one honest cost.
-        additions = continuous.additional_activation_costs(state, obj, is_mana_ability=True)
-        if additions:
-            for ability in abilities:
+        for ability in abilities:
+            additions = continuous.additional_activation_costs(state, obj, is_mana_ability=True, cost=ability.cost)
+            if additions:
                 ability.cost = ability.cost.with_additional_costs(additions)
     return abilities
 

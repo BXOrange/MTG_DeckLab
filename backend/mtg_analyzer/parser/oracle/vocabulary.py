@@ -119,7 +119,7 @@ PLAYER_SCOPES: frozenset[str] = frozenset({
     "enchanted", "host", "chosen", "chosen_player", "attached_permanent", "event_controller",
     "attacked_by_source_this_turn",
     # Non-player words of the shared `scope` / `relation` keys.
-    "activation", "keyword_cost", "combat", "turn", "token", "creature", "permanent", "source", "more", "fewer",
+    "activation", "cast_additional", "keyword_cost", "combat", "turn", "token", "creature", "permanent", "source", "more", "fewer",
     "artifacts_and_creatures_you_control",
     # PAR-336 M3: `graveyard_redirect` scope, a card of another owner that the redirecting permanent's controller did not control.
     "opponent_uncontrolled",
@@ -343,7 +343,7 @@ PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
     "relation": frozenset({"fewer", "more", "opponent", "you"}),
     # scope: the many per-type consumers
     "scope": frozenset({
-        "activation", "active_player", "all", "any", "artifacts_and_creatures_you_control", "combat", "controller",
+        "activation", "active_player", "all", "any", "artifacts_and_creatures_you_control", "cast_additional", "combat", "controller",
         "creature", "each_opponent", "each_player", "enchanted", "event_player", "keyword_cost", "not_you", "opponent",
         "opponent_uncontrolled", "opponents", "permanent", "self", "source", "starting_with_you", "target",
         "target_opponent", "token", "turn", "you"

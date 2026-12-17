@@ -125,6 +125,17 @@ def _stamp_cast_permission_cost(cast):
     @wraps(cast)
     def stamp(self, player, obj, *args, **kwargs):
         self._stamp_own_permission_cost(player, obj, face=kwargs.get("face", "front"))
+        self._stamp_imposed_cast_cost(obj)
+        return cast(self, player, obj, *args, **kwargs)
+    return stamp
+
+
+def _stamps_imposed_cast_cost(cast):
+    """RULE 601.2b: before `can_cast` reads ``obj.additional_cast_cost``, record what the battlefield's "Spells cost an
+    additional ..." statics (Drought) impose on this spell now (`GameEngine._stamp_imposed_cast_cost`)."""
+    @wraps(cast)
+    def stamp(self, player, obj, *args, **kwargs):
+        self._stamp_imposed_cast_cost(obj)
         return cast(self, player, obj, *args, **kwargs)
     return stamp
 
@@ -906,6 +917,14 @@ class CastingMixin:
             )
         return False
 
+    def _stamp_imposed_cast_cost(self, obj) -> None:
+        """RULE 601.2b: set `GameObject._imposed_cast_cost` to what the "Spells cost an additional ..." statics on the
+        battlefield (`continuous.imposed_additional_cast_cost`) add to casting ``obj`` right now, so every reader of
+        `GameObject.additional_cast_cost` -- the offer, `can_cast`, the payment -- sees one cost."""
+        if obj.zone == Zone.BATTLEFIELD:
+            return
+        obj.__dict__["_imposed_cast_cost"] = continuous.imposed_additional_cast_cost(self.state, obj)
+
     def _stamp_own_permission_cost(self, player, obj, face="front") -> None:
         """RULE 601.2b: set `GameObject.cast_permission_cost` -- the extra cost of the card's own graveyard/exile cast
         permission -- only when no other permission covers the cast. Only a card sitting in a graveyard or exile is
@@ -922,6 +941,7 @@ class CastingMixin:
         obj.cast_permission_cost = own.parsed_additional_cost() if own is not None else None
 
     @_stamp_cast_permission_cost
+    @_stamps_imposed_cast_cost
     @splice.with_splice
     @replicate_mechanic.with_replicate
     def can_cast(
@@ -1526,7 +1546,7 @@ class CastingMixin:
                 player, obj, x, face=face, mode=mode, kicked=kicked, kicker_x=kicker_x, buyback=buyback,
                 mutate=mutate, entwine=entwine, blitz=blitz, evoke=evoke, warp=warp, surge=surge, exile_discount=exile_discount, targets=targets,
                 help_pay=help_pay, pay_additional=pay_additional,
-                tap_choices=tap_choices,
+                tap_choices=tap_choices, bargained=bargained,
             )
             allows_restriction = restriction_predicate_for_cast(obj, has_x=cost.has_variable)
             wildcard = (
@@ -1907,6 +1927,7 @@ class CastingMixin:
         pay_additional: bool = False,
         replicate: Optional[list[int]] = None,
         tap_choices: Optional[list[int]] = None,
+        bargained: bool = False,
     ) -> "ManaCost":
         """``obj``'s mana cost after static cost adjustments (RULE 601.2f/903.8).
 
@@ -1952,6 +1973,18 @@ class CastingMixin:
             return assist_payment["cost"].reduce_generic(assist_payment["amount"])
         harmonize_reduction = 0
         card = self._face_card(obj, face) or obj.card
+
+        def priced(alternative: "ManaCost") -> "ManaCost":
+            """An alternative cost that replaces the mana cost (RULE 118.9): additions and tax, then the reductions."""
+            total = self._added_cast_costs(
+                alternative, player, obj, x=x, face=face, mode=mode, kicked=kicked, kicker_x=kicker_x, buyback=buyback,
+                entwine=entwine, targets=targets, pay_additional=pay_additional,
+            )
+            adjusted = self._adjust_cost(
+                total, player, obj, targets=targets, card=card, bargained=bargained, kicked=kicked,
+            )
+            return self._undaunted_cost(adjusted, player, obj, card)
+
         if face == "bestow":
             # RULE 702.103a: the Bestow cost replaces the printed mana cost
             # (an alternative cost, the same substitution shape Mutate/Evoke
@@ -1959,7 +1992,7 @@ class CastingMixin:
             # `_adjust_cost` applies afterward.
             bestow_cost = self._bestow_cost(obj)
             if bestow_cost is not None:
-                return self._undaunted_cost(self._adjust_cost(bestow_cost, player, obj), player, obj, card)
+                return priced(bestow_cost)
         if mutate:
             # RULE 702.140b: the Mutate cost replaces the printed one — an
             # alternative cost, the same substitution shape Flashback/Escape
@@ -1967,14 +2000,14 @@ class CastingMixin:
             # reduction/tax applied afterwards).
             mutate_cost = self._mutate_cost(obj)
             if mutate_cost is not None:
-                return self._undaunted_cost(self._adjust_cost(mutate_cost, player, obj), player, obj, card)
+                return priced(mutate_cost)
         if surge:
             # RULE 702.117a: the Surge cost is paid rather than the mana cost
             # (an alternative cost, RULE 118.9) — still subject to the
             # reduction/tax applied by `_adjust_cost`.
             surge_cost = self._surge_cost(obj)
             if surge_cost is not None:
-                return self._undaunted_cost(self._adjust_cost(surge_cost, player, obj), player, obj, card)
+                return priced(surge_cost)
         if evoke:
             # RULE 702.74b: likewise a substitution, not an addition — a
             # printed keyword cost, or one granted by another permanent
@@ -1983,11 +2016,11 @@ class CastingMixin:
             # read.
             evoke_cost = self._evoke_cost(obj) or continuous.granted_evoke_cost_for(self.state, obj)
             if evoke_cost is not None:
-                return self._undaunted_cost(self._adjust_cost(evoke_cost, player, obj), player, obj, card)
+                return priced(evoke_cost)
             if self._evoke_exile_hand_color(obj) is not None:
                 # A non-mana alternative cost still receives commander tax
                 # and ordinary cost adjustments (RULE 118.9).
-                return self._undaunted_cost(self._adjust_cost(ManaCost.parse("{0}"), player, obj), player, obj, card)
+                return priced(ManaCost.parse("{0}"))
         override = self.state.exile_cast_cost_override.get(obj.instance_id)
         if face == "overload":
             if not getattr(card, "overload_payment", None):
@@ -2063,8 +2096,41 @@ class CastingMixin:
             # restriction` above/`ActivationCost.spend_only_chosen_color`).
             x_color = getattr(obj, "x_spend_color_restriction", None)
             cost = cost.with_x_colored(x, x_color) if x_color else cost.with_x(x)
-        if blitz is None:
-            cost = self._adjust_cost(cost, player, obj, targets=targets, extra_reduction=harmonize_reduction, card=card)
+        cost = self._added_cast_costs(
+            cost, player, obj, x=x, face=face, mode=mode, kicked=kicked, kicker_x=kicker_x, buyback=buyback,
+            entwine=entwine, targets=targets, pay_additional=pay_additional,
+        )
+        # RULE 601.2f: the total cost (mana cost or alternative cost, plus the additional costs and increases above) is
+        # reduced once, and a cost floor comes last. Every reduction that is not a payment (statics, the spell's own
+        # discounts, Henzie, the exile discount, Harmonize) therefore goes through the one `_adjust_cost`.
+        extra_reduction = harmonize_reduction
+        if blitz is not None:
+            extra_reduction += blitz_mechanic.reduction_for(self.state, player)
+        if exile_discount:
+            # March of Swirling Mist (MEC-42): "you may exile any number of blue cards from your hand. This spell costs
+            # {2} less to cast for each card exiled this way." -- RULE 601.2b announces it, 601.2f applies it.
+            spec = continuous.exile_discount_spec_for(obj)
+            if spec is not None:
+                extra_reduction += int(spec.get("generic_per_card", 2)) * exile_discount
+        cost = self._adjust_cost(
+            cost, player, obj, targets=targets, extra_reduction=extra_reduction, card=card, bargained=bargained,
+            kicked=kicked,
+        )
+        if help_pay and self._help_pay_keyword(obj) is not None:
+            # RULE 702.51/702.66/702.126 (PAR-23): the offer-time upper
+            # bound -- the *real* cast consumes only the minimum
+            # (`_consume_cast_help`), but `can_cast`/the displayed cost want
+            # the best case this help could reach.
+            cost = self._cast_help_capacity(player, obj, cost)
+        return self._undaunted_cost(cost, player, obj, card)
+
+    def _added_cast_costs(
+        self, cost: "ManaCost", player: Player, obj: GameObject, *, x: int, face: str, mode: Optional[Any], kicked: int,
+        kicker_x: int, buyback: bool, entwine: bool, targets: Optional[list[Any]], pay_additional: bool,
+    ) -> "ManaCost":
+        """RULE 601.2f: ``cost`` (the mana cost, or the alternative cost that replaces it) plus every mana addition to
+        the cast -- the commander tax (RULE 903.8), kicker (702.33b), buyback (702.27), a flash surcharge, an additional
+        mana cost, entwine (702.42a), a modal surcharge (spree, escalate), strive -- so that a reduction sees the total."""
         tax = self.commander_tax(player, obj)
         if tax:
             cost = cost.increase_generic(tax)
@@ -2129,31 +2195,7 @@ class CastingMixin:
             # Aerial Formation's "{2}{U} more").
             for _ in range(max(0, len(targets) - 1)):
                 cost = cost.add(strive_cost)
-        if exile_discount:
-            # March of Swirling Mist (MEC-42): "you may exile any number
-            # of blue cards from your hand. This spell costs {2} less to
-            # cast for each card exiled this way." — RULE 601.2b's
-            # announced-and-then-paid shape, the same "compute the
-            # adjusted cost before payment" treatment Kicker's own extra
-            # cost gets, just subtracted — `reduce_generic`, since
-            # this printed cost's only generic component is {X} itself.
-            spec = continuous.exile_discount_spec_for(obj)
-            if spec is not None:
-                cost = cost.reduce_generic(int(spec.get("generic_per_card", 2)) * exile_discount)
-        if help_pay and self._help_pay_keyword(obj) is not None:
-            # RULE 702.51/702.66/702.126 (PAR-23): the offer-time upper
-            # bound — the *real* cast consumes only the minimum
-            # (`_consume_cast_help`), but `can_cast`/the displayed cost want
-            # the best case this help could reach.
-            cost = self._cast_help_capacity(player, obj, cost)
-        if blitz is not None:
-            # RULE 601.2f: reductions and floors apply to the total cost.
-            # Combine Henzie with ordinary increases before reducing.
-            cost = self._adjust_cost(
-                cost, player, obj, targets=targets,
-                extra_reduction=blitz_mechanic.reduction_for(self.state, player), card=card,
-            )
-        return self._undaunted_cost(cost, player, obj, card)
+        return cost
 
     def _undaunted_cost(self, cost, player, obj, card):
         from .. import undaunted
@@ -2192,6 +2234,8 @@ class CastingMixin:
         extra_reduction: int = 0,
         offering_reduction=(),
         card: Optional[Card] = None,
+        bargained: bool = False,
+        kicked: int = 0,
     ) -> "ManaCost":
         """Apply the net static generic adjustment (reduce or increase).
 
@@ -2209,22 +2253,35 @@ class CastingMixin:
             if added is not None:
                 cost = cost.add(added)
         spell = obj if obj is None or card is None or card is obj.card else self._spell_as(obj, card)
+        if spell is not None and kicked and not getattr(spell, "kicker_count", 0):
+            # RULE 601.2b: kicker is announced before the total cost is determined (601.2f), so "kicked spell" reads the
+            # announcement being priced, not the count the cast stamps afterwards.
+            spell = copy.copy(spell)
+            spell.kicker_count = kicker_costs.kicked_count(kicked)
         reduction, static_contributors = continuous.cost_reduction_for(self.state, player, spell, targets=targets)
         reduction += extra_reduction
         self_contributors: list = []
         if obj is not None:
+            # RULE 601.2b: bargaining is chosen before the total cost is determined (601.2f), so "if it's bargained" reads
+            # the choice being priced, not the flag the cast stamps afterwards.
+            priced = copy.copy(obj) if bargained and not getattr(obj, "bargained", False) else obj
+            if priced is not obj:
+                priced.bargained = True
             self_reduction, self_contributors = continuous.self_cost_reduction_for(
-                obj, self.state, caster_id=player.id, targets=targets,
+                priced, self.state, caster_id=player.id, targets=targets,
             )
             reduction += self_reduction
         if reduction > 0:
             cost = cost.reduce_generic(reduction)
         elif reduction < 0:
             cost = cost.increase_generic(-reduction)
-        # RULE 601.2f: coloured-only discounts, from the spell itself and from battlefield statics (Morophon).
+        # RULE 601.2f / 118.7: coloured discounts, from the spell itself and from battlefield statics.
         for contributor in (*static_contributors, *self_contributors):
             for color, amount in contributor.get("colored", {}).items():
-                cost = cost.reduce_colored(color, amount)
+                # RULE 118.7b/c: a coloured reduction takes the pips of that colour and spills the rest into the generic
+                # part, unless the card says it "reduces only the amount of colored mana you pay" (Morophon).
+                cost = cost.reduce_colored(color, amount) if contributor.get("colored_only") \
+                    else cost.reduce_mana_of_type(color, amount)
             added = contributor.get("colored_increase")
             if added:
                 cost = cost.add(ManaCost.parse("".join(f"{{{color}}}" * amount for color, amount in added.items())))
@@ -2938,7 +2995,7 @@ class CastingMixin:
         cost = self.effective_cast_cost(
             player, obj, x, face=face, mode=mode, kicked=kicked, kicker_x=kicker_x, buyback=buyback, mutate=mutate,
             entwine=entwine, blitz=blitz, evoke=evoke, warp=warp, surge=surge, exile_discount=exile_discount, targets=targets, help_pay=help_pay,
-            pay_additional=pay_additional, tap_choices=tap_choices,
+            pay_additional=pay_additional, tap_choices=tap_choices, bargained=bargained,
         )
         reserved = []
         additional = getattr(obj, "additional_cast_cost", None)
@@ -3411,7 +3468,7 @@ class CastingMixin:
                     player, obj, x, mode=mode, kicked=kicked, kicker_x=kicker_x, buyback=buyback, mutate=mutate,
                     entwine=entwine, blitz=blitz, evoke=evoke, warp=warp, surge=surge, exile_discount=exile_discount, targets=targets,
                     pay_additional=pay_additional,
-                    tap_choices=tap_choices,
+                    tap_choices=tap_choices, bargained=bargained,
                 )
                 if help_pay and self._help_pay_keyword(obj) is not None:
                     # RULE 702.51/702.66/702.126 (PAR-23): spend the minimum
@@ -3595,6 +3652,9 @@ class CastingMixin:
             obj.cast_via_warp = warp
             if result.pending_cast_event is not None:
                 result.pending_cast_event.data["warped"] = warp
+                # RULE 702.33: how often the kicker was paid, so "the first kicked spell you cast each turn" can tell an
+                # earlier kicked cast from an unkicked one (`spell_class._as_cast`).
+                result.pending_cast_event.data["kicker_count"] = obj.kicker_count
             obj.cast_via_evoke = evoke
             # RULE 702.117: "if its surge cost was paid" — reassigned every
             # cast like ``cast_via_evoke``, so a later plain recast clears it.
@@ -3818,6 +3878,8 @@ class CastingMixin:
         """
         if cost is None:
             return True
+        if cost.additional_cost_unpayable:
+            return False  # an imposed cost the printed one cannot share a slot with (`merge_imposed_cast_cost`)
         if cost.sacrifices_a_group:
             return False  # PAR-232: a multi-permanent sacrifice is an activated ability's cost only
         if cost.cast_alternatives:
@@ -4300,8 +4362,9 @@ class CastingMixin:
         if not (getattr(cost, "granted", False) or printed):
             return cost
         # RULE 903.8: the commander tax is an additional cost whatever the cost basis, added once here as the ordinary path does.
-        mana = self._adjust_cost(cost.mana, player, obj).increase_generic(
-            self.commander_tax(player, obj) if tax is None else tax)
+        # RULE 601.2f: the tax is part of the total the reductions then lower.
+        mana = self._adjust_cost(
+            cost.mana.increase_generic(self.commander_tax(player, obj) if tax is None else tax), player, obj)
         adjusted = dataclasses.replace(cost, mana=mana)
         for carried in ("grant_key", "granted"):  # dynamic attributes `dataclasses.replace` does not copy
             if hasattr(cost, carried):
@@ -4319,7 +4382,7 @@ class CastingMixin:
         {1}); ``None`` when nothing is owed. Reductions cannot push a zero cost below zero (RULE 118.7)."""
         if replicate_mechanic.has_added_cost(obj):
             return None  # its added cost is priced and paid by the replicate branch
-        cost = self._adjust_cost(ManaCost.parse("{0}"), player, obj).increase_generic(self.commander_tax(player, obj))
+        cost = self._adjust_cost(ManaCost.parse("{0}").increase_generic(self.commander_tax(player, obj)), player, obj)
         return cost if cost.symbols else None
 
     def _can_pay_alt_cast_cost(
