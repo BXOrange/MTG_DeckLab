@@ -593,11 +593,11 @@ class CombatMixin:
         """Assign (RULE 510.1) and deal (RULE 510.2) one combat damage step. Returns True when the step is
         suspended on players dividing their creatures' damage (MEC-186, `combat_damage_division`): nothing is
         dealt until the last division is answered."""
-        # (target, amount, source) gathered before anything is dealt.
-        assignments: list[tuple[Any, int, GameObject]] = []
-        # MEC-186: sources with more than one legal division (RULE 510.1c-d), asked only when the session opts in.
-        decisions: list[dict[str, Any]] = []
         ask = self.state.interactive_combat_damage
+        # RULE 510.1: who assigns how much, and to whom, before anything is dealt. Each plan is
+        # (source, power, role, targets): role "blocked" (an attacker with blockers), "blocker" (a blocker's
+        # attackers) or "unblocked" (its defender, or nothing for a bare swing).
+        plans: list[tuple[GameObject, int, str, list[Any]]] = []
         # RULE 510.1: prohibited sources assign nothing, even if damage cannot be prevented.
         for attacker in self.attackers:
             if (getattr(attacker, "temp_assign_no_combat_damage", False)
@@ -619,16 +619,10 @@ class CombatMixin:
                     for b in (self.state.find_object(i) for i in attacker.blocked_by)
                     if b is not None and b in self.state.battlefield
                 ]
-                auto = self._assign_blocked_attacker(attacker, power, living)
-                decision = division.attacker_decision(self, attacker, power, living, auto) if ask else None
-                if decision is not None:
-                    decisions.append(decision)
-                else:
-                    assignments.extend(auto)
+                plans.append((attacker, power, "blocked", living))
             else:
                 defender = self._resolve_combat_defender(attacker.combat_defender)
-                if defender is not None:  # None → bare swing (solo goldfish)
-                    assignments.append((defender, power, attacker))
+                plans.append((attacker, power, "unblocked", [] if defender is None else [defender]))  # None: bare swing
 
         # Blockers strike the attacker(s) they're blocking (RULE 510.1c).
         for blocker in self.state.battlefield:
@@ -648,12 +642,55 @@ class CombatMixin:
                 for a in (self.state.find_object(i) for i in attacker_ids)
                 if a is not None and a in self.state.battlefield
             ]
-            auto = self._split_blocker_damage(blocker, power, blocked_attackers)
-            decision = division.blocker_decision(self, blocker, power, blocked_attackers, auto) if ask else None
-            if decision is not None:
-                decisions.append(decision)
+            plans.append((blocker, power, "blocker", blocked_attackers))
+
+        # RULE 702.19b / 510.1e: lethal damage to a blocker counts what other creatures assign it in this same step.
+        # ``possible`` is the most they could assign; the rows that are certain accumulate in ``certain`` as plans
+        # without a choice are settled. A trampling creature goes after every other plan so it sees all of those.
+        possible: dict[int, list[tuple[int, int, bool]]] = {}  # target id -> (source id, power, deathtouch)
+        for source, power, role, targets in plans:
+            if role != "unblocked":
+                for target in targets:
+                    possible.setdefault(target.instance_id, []).append(
+                        (source.instance_id, power, combat.has_deathtouch(source)))
+        # (target, amount, source) gathered before anything is dealt, kept in plan order.
+        rows_by_plan: dict[int, list[tuple[Any, int, GameObject]]] = {}
+        decisions: list[dict[str, Any]] = []
+
+        def others_to(target: GameObject, source: GameObject, rows: bool) -> list[tuple[int, bool]]:
+            if rows:  # certain: what already-settled plans assign it
+                return [(amount, combat.has_deathtouch(src)) for plan_rows in rows_by_plan.values()
+                        for t, amount, src in plan_rows if t is target and src is not source]
+            return [(amount, dt) for sid, amount, dt in possible.get(target.instance_id, []) if sid != source.instance_id]
+
+        def tramples(index: int) -> bool:
+            source, _, role, _ = plans[index]
+            return role == "blocked" and combat.has_trample(source)
+
+        for index in sorted(range(len(plans)), key=tramples):  # stable: False (no trample) first
+            source, power, role, targets = plans[index]
+            if role == "unblocked":
+                rows_by_plan[index] = [(targets[0], power, source)] if targets else []
+            elif role == "blocked":
+                certain = {b.instance_id: others_to(b, source, True) for b in targets}
+                auto = self._assign_blocked_attacker(source, power, targets, certain)
+                decision = division.attacker_decision(
+                    self, source, power, targets, auto,
+                    {b.instance_id: others_to(b, source, False) for b in targets}) if ask else None
+                if decision is not None:
+                    decisions.append(decision)
+                    rows_by_plan[index] = []
+                else:
+                    rows_by_plan[index] = auto
             else:
-                assignments.extend(auto)
+                auto = self._split_blocker_damage(source, power, targets)
+                decision = division.blocker_decision(self, source, power, targets, auto) if ask else None
+                if decision is not None:
+                    decisions.append(decision)
+                    rows_by_plan[index] = []
+                else:
+                    rows_by_plan[index] = auto
+        assignments = [row for index in range(len(plans)) for row in rows_by_plan[index]]
 
         if decisions:
             division.open_division(self, first_strike_step=first_strike_step, fixed=assignments, decisions=decisions)
@@ -706,7 +743,8 @@ class CombatMixin:
                 out.append((attacker, amount, blocker))
         return out
     def _assign_blocked_attacker(
-        self, attacker: GameObject, power: int, blockers: list[GameObject]
+        self, attacker: GameObject, power: int, blockers: list[GameObject],
+        shared: Optional[dict[int, list[tuple[int, bool]]]] = None,
     ) -> list[tuple[Any, int, GameObject]]:
         """The default division of a blocked attacker's ``power`` across its blockers, used whenever no player
         divides it (MEC-186: RULE 510.1c has no assignment order, the controller chooses freely): lethal-first
@@ -722,7 +760,12 @@ class CombatMixin:
         killing blockers efficiently before anything spills to the
         defender). Single-blocker blocks are unaffected either way: there
         is no order to choose between one recipient. (MEC-88)
+
+        ``shared`` (blocker instance id to the damage other creatures certainly assign it this step) lowers a
+        trampler's lethal floor (RULE 702.19b: damage from other creatures assigned during the same combat damage
+        step is taken into account), so none of its damage is wasted past lethal.
         """
+        shared = shared or {}
         out: list[tuple[Any, int, GameObject]] = []
         trample = combat.has_trample(attacker)
         if not blockers:
@@ -745,6 +788,7 @@ class CombatMixin:
             last = index == len(blockers) - 1
             lethal = combat.lethal_damage(blocker, attacker)
             if trample:
+                lethal = division.uncovered_lethal(lethal, shared.get(blocker.instance_id, []))
                 amount = min(remaining, lethal)
             else:
                 amount = remaining if last else min(remaining, lethal)

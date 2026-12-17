@@ -368,6 +368,44 @@ class BoardSmokeTest(unittest.TestCase):
         self.assertEqual(session.engine.state.player_by_id('p2').life, 40)
         self.assertEqual(self.errors, [])
 
+    def test_combat_damage_trample_dialog_accepts_the_floor_other_attackers_leave(self):
+        """BUG-101 / RULE 702.19b: a second attacker's 3 damage on the same blocker lowers the trampler's floor."""
+        forest = Card(id='forest', name='Forest', type_line='Basic Land — Forest', is_land=True)
+        engine = GameEngine.new_game([('p1', 'Human', [forest] * 10), ('p2', 'Bot', [forest] * 10)], starting_hand=0)
+
+        def put(name, power, toughness, owner, keywords=()):
+            obj = GameObject(Card(id=name, name=name, type_line='Creature — Bear', is_creature=True, power=power,
+                                  toughness=toughness, keywords=list(keywords)), owner_id=owner, zone=Zone.BATTLEFIELD)
+            obj.summoning_sick = False
+            engine.state.add_to_battlefield(obj)
+            return obj
+
+        trampler, pup, wall = put('Big Bear', 5, 5, 'p1', ['Trample']), put('Pup', 3, 3, 'p1'), put('Stone Wall', 0, 4, 'p2')
+        engine.recompute_continuous_effects()
+        engine.start()
+        session = GameSession(engine, mode='replay', require_setup=False)
+        while engine.state.current_step != 'declare_attackers':
+            engine.advance_step()
+        engine.declare_attackers(engine.state.active_player, [trampler, pup])
+        engine.advance_step()
+        wall.blocking, wall.additional_blocking = trampler.instance_id, [pup.instance_id]
+        for attacker in (trampler, pup):
+            attacker.is_blocked, attacker.blocked_by = True, [wall.instance_id]
+        while not engine.state.pending_choice:
+            engine.advance_step()
+        page = self.open_board(session)
+        page.locator('[data-combat-damage-input]').first.wait_for()
+        self.assertIn('1', page.locator('.gf-combat-damage label', has_text='Stone Wall').inner_text())
+        # 1 on the Wall (Pup's 3 make it lethal) and 4 to the player is sent, not refused client-side.
+        page.locator(f'[data-combat-damage-input="o{wall.instance_id}"]').fill('1')
+        page.locator('[data-combat-damage-input="pp2"]').fill('4')
+        page.locator('[data-combat-damage-confirm]').click()
+        page.wait_for_function('window.lastResult != null')
+        self.assertEqual(page.evaluate('actions')[0]['option_ids'], [f'o{wall.instance_id}:1', 'pp2:4'])
+        self.assertEqual(engine.state.player_by_id('p2').life, 36)  # replay boards start at 40
+        self.assertNotIn(wall, engine.state.battlefield)
+        self.assertEqual(self.errors, [])
+
     def test_combat_damage_default_button_answers_auto(self):
         session, *_ = self.division_position()
         page = self.open_board(session)

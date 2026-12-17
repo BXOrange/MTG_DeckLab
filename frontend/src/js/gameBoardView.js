@@ -1472,7 +1472,7 @@ export function createGameBoardView(opts = {}) {
       const total = shares.reduce((sum, [, n]) => sum + n, 0);
       const wholeNumbers = shares.every(([, n]) => Number.isInteger(n) && n >= 0);
       const toPlayer = shares.some(([r, n]) => r.defender && n > 0);
-      const lethalFirst = shares.every(([r, n]) => r.defender || !toPlayer || n >= r.lethal);
+      const lethalFirst = shares.every(([r, n]) => r.defender || !toPlayer || n >= (r.minimum ?? r.lethal));
       const error = root.querySelector('[data-combat-damage-error]');
       if (!wholeNumbers || total !== pending.power) { error.textContent = t('bd.combatDamage.invalidTotal', { total: pending.power }); return; }
       if (!lethalFirst) { error.textContent = t('bd.combatDamage.lethalFirst'); return; }

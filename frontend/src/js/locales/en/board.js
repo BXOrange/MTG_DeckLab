@@ -437,6 +437,7 @@ export default {
   'bd.combatDamage.auto': "Default division",
   'bd.combatDamage.defender': "attacked player or permanent",
   'bd.combatDamage.lethal': "lethal: {n}",
+  'bd.combatDamage.lethalShared': "lethal: {n} (at least {min} from this creature, others may assign the rest)",
   'bd.combatDamage.invalidTotal': "Divide exactly {total} damage using whole numbers.",
   'bd.combatDamage.lethalFirst': "Trample: every blocker must be assigned lethal damage before any goes to the player.",
   'bd.damage.invalidDistribution': "Divide all damage among the chosen targets using whole numbers.",

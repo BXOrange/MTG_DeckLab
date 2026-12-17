@@ -14,6 +14,12 @@ division, the step suspends in one pending ``combat_damage_division`` choice per
 (active player's creatures first, RULE 510.1 / 101.4 APNAP order) and deals everything at once
 (RULE 510.2) when the last one is answered. All partial state lives on
 ``GameState.combat_damage_division`` as ids and plain data, so clone/undo retain it.
+
+RULE 510.1e / 702.19b: "lethal" under trample counts damage other creatures assign to the same blocker in the
+same step, and the player's *total* assignment is what gets checked. Each prompt therefore only enforces what
+holds whatever the others assign (``minimum``: lethal less everything the others could assign, so the result never
+depends on the order the creatures are asked in); the exact check runs once every division is in (``_settle``) and
+sends an illegal total back to its player.
 """
 from __future__ import annotations
 
@@ -34,6 +40,18 @@ SHARE_SEPARATOR = ":"
 #: Recipient keys: ``o<instance_id>`` for a permanent, ``p<player_id>`` for a player.
 _OBJECT_KEY_PREFIX = "o"
 _PLAYER_KEY_PREFIX = "p"
+
+#: Damage another creature assigns to the same recipient this step, as ``(amount, source has deathtouch)``.
+SharedDamage = list[tuple[int, bool]]
+
+
+def uncovered_lethal(lethal: int, others: SharedDamage) -> int:
+    """RULE 702.19b / 702.2c: how much of ``lethal`` still has to come from the creature itself once ``others``
+    (damage other creatures assign to the same recipient this step) are counted. Any nonzero amount from a
+    deathtouch source is lethal (RULE 702.2c)."""
+    if lethal <= 0 or any(dt and amount > 0 for amount, dt in others):
+        return 0
+    return max(0, lethal - sum(amount for amount, _ in others))
 
 
 # -- Serialisable references ----------------------------------------------------------------
@@ -73,28 +91,35 @@ def deserialize_assignments(state: Any, rows: list[dict[str, Any]]) -> list[tupl
 # -- Planning: is there a real choice, and what is the default? -------------------------------
 
 
-def _recipient(target: Any, lethal: int, *, defender: bool = False) -> dict[str, Any]:
+def _recipient(target: Any, lethal: int, *, defender: bool = False, minimum: Optional[int] = None) -> dict[str, Any]:
     ref = _ref(target)
-    return {"key": _key(ref), "ref": ref, "name": target.name, "lethal": lethal, "defender": defender}
+    return {"key": _key(ref), "ref": ref, "name": target.name, "lethal": lethal, "defender": defender,
+            "minimum": lethal if minimum is None else minimum}
 
 
 def attacker_decision(engine: Any, attacker: "GameObject", power: int, blockers: list["GameObject"],
-                      auto: list[tuple[Any, int, Any]]) -> Optional[dict[str, Any]]:
+                      auto: list[tuple[Any, int, Any]],
+                      possible: Optional[dict[int, SharedDamage]] = None) -> Optional[dict[str, Any]]:
     """The RULE 510.1c division of a blocked attacker's ``power``, or None when only one division is legal
-    (one blocker and no trample spare, or no blocker left)."""
+    (one blocker and no trample spare, or no blocker left). ``possible`` maps a blocker's instance id to the
+    most the other creatures could assign it this step (RULE 702.19b counts that toward lethal)."""
     if not blockers:
         return None
     banded = len(blockers) > 1 and (
         combat.has_banding(attacker) or any(combat.has_banding(b) for b in blockers)
     )
-    recipients = [_recipient(b, combat.lethal_damage(b, attacker)) for b in blockers]
+    possible = possible or {}
+    recipients = [_recipient(b, combat.lethal_damage(b, attacker),
+                             minimum=uncovered_lethal(combat.lethal_damage(b, attacker),
+                                                      possible.get(b.instance_id, [])))
+                  for b in blockers]
     # RULE 702.19b: trample sends the excess past lethal-to-every-blocker on to the defender. RULE 702.22j: the
     # defending player's division among banding blockers is among "creatures blocking it" only.
     defender = None if banded or not combat.has_trample(attacker) else engine._resolve_combat_defender(
         attacker.combat_defender)
     if defender is not None:
         recipients.append(_recipient(defender, 0, defender=True))
-    if len(blockers) < 2 and not (defender is not None and power > recipients[0]["lethal"]):
+    if len(blockers) < 2 and not (defender is not None and power > recipients[0]["minimum"]):
         return None  # a single blocker without spare trample damage: exactly one legal division
     chooser = attacker.controller_id
     if banded:
@@ -122,7 +147,7 @@ def _decision(source: "GameObject", role: str, power: int, chooser_id: str,
     default = {_key(_ref(target)): amount for target, amount, _ in auto}
     return {
         "source": _ref(source), "source_name": source.name, "role": role, "power": power,
-        "chooser_id": chooser_id, "recipients": recipients, "default": default,
+        "trample": any(r["defender"] for r in recipients), "chooser_id": chooser_id, "recipients": recipients, "default": default,
         "auto": serialize_assignments(auto),
     }
 
@@ -149,7 +174,8 @@ def parse_shares(raw: Any) -> dict[str, int]:
 def validate_shares(decision: dict[str, Any], shares: dict[str, int]) -> None:
     """RULE 510.1c-e: the division must total the creature's damage, name only its blockers/attackers (plus
     the defender under trample), and under trample (RULE 702.19b) assign lethal damage to every blocker before
-    any goes to the defender. Raises ValueError; nothing has been dealt."""
+    any goes to the defender. Only the part of that floor which holds whatever the other creatures assign is
+    enforced here (``minimum``); ``shortfalls`` checks the whole assignment. Raises ValueError; nothing has been dealt."""
     by_key = {r["key"]: r for r in decision["recipients"]}
     for key, amount in shares.items():
         if key not in by_key:
@@ -161,9 +187,38 @@ def validate_shares(decision: dict[str, Any], shares: dict[str, int]) -> None:
     defender = next((r for r in decision["recipients"] if r["defender"]), None)
     if defender is not None and shares.get(defender["key"], 0) > 0:
         short = [r["name"] for r in decision["recipients"]
-                 if not r["defender"] and shares.get(r["key"], 0) < r["lethal"]]
+                 if not r["defender"] and shares.get(r["key"], 0) < r.get("minimum", r["lethal"])]
         if short:
             raise ValueError("trample needs lethal damage assigned to every blocker first: " + ", ".join(short))
+
+
+def shortfalls(state: Any, division: dict[str, Any]) -> dict[str, list[str]]:
+    """RULE 510.1e / 702.19b: the whole assignment checked. Maps the chooser of every trampling creature that
+    sends damage past a blocker not yet assigned lethal damage (counting damage other creatures assign to that
+    blocker this step, and deathtouch, RULE 702.2c) to the names of those blockers."""
+    rows = division["fixed"] + division["answered"]
+    out: dict[str, list[str]] = {}
+    for decision in division["all"]:
+        defender = next((r for r in decision["recipients"] if r["defender"]), None)
+        source = _deref(state, decision["source"])
+        if defender is None or source is None:
+            continue
+        mine = {_key(row["target"]): 0 for row in rows if row["source"] == decision["source"]}
+        for row in rows:
+            if row["source"] == decision["source"]:
+                mine[_key(row["target"])] += row["amount"]
+        if mine.get(defender["key"], 0) <= 0:
+            continue
+        for recipient in decision["recipients"]:
+            target = _deref(state, recipient["ref"])
+            if recipient["defender"] or target is None:
+                continue
+            others = [(row["amount"], combat.has_deathtouch(_deref(state, row["source"]) or source))
+                      for row in rows if row["source"] != decision["source"] and row["target"] == recipient["ref"]]
+            need = uncovered_lethal(combat.lethal_damage(target, source), others)
+            if mine.get(recipient["key"], 0) < need:
+                out.setdefault(decision["chooser_id"], []).append(recipient["name"])
+    return out
 
 
 # -- Suspension ------------------------------------------------------------------------------
@@ -178,24 +233,29 @@ def open_division(engine: Any, *, first_strike_step: bool, fixed: list[tuple[Any
     """Suspend the combat damage step on the first of ``decisions`` (active player's creatures first)."""
     state = engine.state
     rank = _apnap_rank(state)
-    queue = sorted(decisions, key=lambda d: rank.get(d["chooser_id"], len(rank)))  # stable: board order within a player
+    # Stable: board order within a player. A trampling creature is asked after the creatures whose damage it may
+    # lean on, so its prompt shows the most (RULE 702.19b); the answer never depends on that order (``_settle``).
+    queue = sorted(decisions, key=lambda d: (rank.get(d["chooser_id"], len(rank)), d["trample"]))
     state.combat_damage_division = {
         "first_strike_step": first_strike_step, "then_regular": False,
         "fixed": serialize_assignments(fixed), "queue": queue, "answered": [], "ready": False,
+        "all": list(queue),
     }
     _ask(engine.rules, queue[0])
 
 
-def _ask(rules: Any, decision: dict[str, Any]) -> None:
+def _ask(rules: Any, decision: dict[str, Any], error: Optional[str] = None) -> None:
     source_name, power = decision["source_name"], decision["power"]
     rules.open_choice({
         "kind": CHOICE_KIND, "player_id": decision["chooser_id"], "selection_id": uuid4().hex,
         "prompt": f"{source_name}: {power} Kampfschaden verteilen",
         "source_id": decision["source"]["id"], "creature_name": source_name, "role": decision["role"],
         "power": power, "default": decision["default"],
-        "recipients": [{"key": r["key"], "name": r["name"], "lethal": r["lethal"], "defender": r["defender"]}
+        "recipients": [{"key": r["key"], "name": r["name"], "lethal": r["lethal"], "defender": r["defender"],
+                        "minimum": r.get("minimum", r["lethal"])}
                        for r in decision["recipients"]],
         "options": [{"id": AUTO_OPTION_ID, "label": "Standardverteilung"}],
+        **({"error": error} if error else {}),
     })
 
 
@@ -223,8 +283,31 @@ def _resume_combat_damage_division(rules: Any, frame: dict[str, Any], answer: An
     division["queue"].pop(0)
     if division["queue"]:
         _ask(rules, division["queue"][0])
-    else:
+        return
+    refused = _settle(rules, division)
+    if decision["chooser_id"] in refused:
+        raise ValueError(refused[decision["chooser_id"]])  # the choice is already open again (RULE 510.1e)
+
+
+def _settle(rules: Any, division: dict[str, Any]) -> dict[str, str]:
+    """Every division is in: check the total (RULE 510.1e). Legal: the step is ready to deal. Otherwise the first
+    offending player (APNAP order) is returned to the moment before they began assigning -- their answers are
+    dropped and their creatures asked again, with the reason -- and ``{chooser_id: reason}`` is returned. Their
+    default division is always legal on its own, so this cannot loop without that player choosing it."""
+    short = shortfalls(rules.state, division)
+    if not short:
         division["ready"] = True
+        return {}
+    rank = _apnap_rank(rules.state)
+    chooser = min(short, key=lambda c: rank.get(c, len(rank)))
+    reason = ("trample needs lethal damage assigned to every blocker first (counting damage other creatures "
+              "assign it): " + ", ".join(short[chooser]))
+    redo = [d for d in division["all"] if d["chooser_id"] == chooser]
+    redo_sources = [d["source"] for d in redo]
+    division["answered"] = [row for row in division["answered"] if row["source"] not in redo_sources]
+    division["queue"] = redo
+    _ask(rules, redo[0], error=reason)
+    return {chooser: reason}
 
 
 def concede_chooser(rules: Any, player_id: str) -> None:
@@ -238,7 +321,7 @@ def concede_chooser(rules: Any, player_id: str) -> None:
         division["answered"].extend(decision["auto"])
     division["queue"] = [d for d in division["queue"] if d["chooser_id"] != player_id]
     if not division["queue"]:
-        division["ready"] = True
         rules.state.pending_choice = None
+        _settle(rules, division)
     elif (rules.state.pending_choice or {}).get("kind") != CHOICE_KIND:
         _ask(rules, division["queue"][0])

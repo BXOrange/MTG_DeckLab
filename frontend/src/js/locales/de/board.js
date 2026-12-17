@@ -437,6 +437,7 @@ export default {
   'bd.combatDamage.auto': "Standardverteilung",
   'bd.combatDamage.defender': "Spieler/Ziel des Angriffs",
   'bd.combatDamage.lethal': "mind. {n} tödlich",
+  'bd.combatDamage.lethalShared': "mind. {n} tödlich (hier mind. {min}, den Rest geben andere Kreaturen)",
   'bd.combatDamage.invalidTotal': "Bitte genau {total} Schaden in ganzen Zahlen verteilen.",
   'bd.combatDamage.lethalFirst': "Trample: Erst muss jeder Blocker tödlichen Schaden erhalten, bevor etwas an den Spieler geht.",
   'bd.damage.invalidDistribution': "Bitte den gesamten Schaden in ganzen Zahlen auf alle gewählten Ziele verteilen.",

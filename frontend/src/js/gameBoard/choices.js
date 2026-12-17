@@ -175,14 +175,18 @@ export function createChoiceRenderer(ctx) {
     }
     const values = ctx.combatDamageDraft.values;
     const rows = (pending.recipients || []).map((r) => {
-      const hint = r.defender ? t('bd.combatDamage.defender') : t('bd.combatDamage.lethal', { n: r.lethal });
+      // RULE 702.19b: damage other creatures assign the same blocker counts toward its lethal damage, so the floor
+      // this creature owes (`minimum`) can be below the blocker's lethal damage; the server checks the total.
+      const hint = r.defender ? t('bd.combatDamage.defender')
+        : r.minimum < r.lethal ? t('bd.combatDamage.lethalShared', { n: r.lethal, min: r.minimum })
+        : t('bd.combatDamage.lethal', { n: r.lethal });
       return `<label>${escapeHtml(r.name)} <small>(${escapeHtml(hint)})</small>
         <input type="number" min="0" max="${escapeAttr(pending.power)}" step="1" value="${escapeAttr(values[r.key] ?? 0)}"
           data-combat-damage-input="${escapeAttr(r.key)}" ${ctx.busy ? 'disabled' : ''} />
       </label>`;
     }).join('');
     return `<fieldset class="gf-combat-damage"><legend>${escapeHtml(pending.creature_name || '')} — ${escapeHtml(t('bd.damage.total', { total: pending.power }))}</legend>${rows}</fieldset>
-      <p data-combat-damage-error role="alert"></p>
+      <p data-combat-damage-error role="alert">${escapeHtml(pending.error || '')}</p>
       <div class="gf-choice-options">
         <button type="button" data-combat-damage-auto ${ctx.busy ? 'disabled' : ''}>${escapeHtml(t('bd.combatDamage.auto'))}</button>
         <button type="button" class="primary" data-combat-damage-confirm ${ctx.busy ? 'disabled' : ''}>${escapeHtml(t('bd.common.confirm'))}</button>
