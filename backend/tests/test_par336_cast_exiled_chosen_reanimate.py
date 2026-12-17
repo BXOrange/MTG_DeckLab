@@ -203,7 +203,7 @@ def test_wild_magic_sorcerer_gives_cascade_to_the_first_spell_cast_from_exile_ea
     eng = engine()
     sorcerer = put(eng, card("Wild-Magic Sorcerer"))
     parsed = parse_oracle(card("Wild-Magic Sorcerer"))
-    assert not parsed.modeled  # hand-authored: the grant is not a parser row
+    assert parsed.modeled  # PAR-339: the grant is the shared `grant_spell_keyword` row
     p1 = eng.state.player_by_id("p1")
 
     def cast_event(zone, instance_id):

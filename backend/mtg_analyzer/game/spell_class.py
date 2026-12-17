@@ -58,14 +58,22 @@ def _as_cast(state: "GameState", event: Any) -> "Optional[GameObject]":
     return spell
 
 
-def casts_this_turn(state: "GameState", player_id: str, params: dict[str, Any], source: Any = None) -> int:
-    """How many spells of the class ``params`` names ``player_id`` has already cast this turn."""
+def casts_this_turn(state: "GameState", player_id: str, params: dict[str, Any], source: Any = None,
+                    before: Any = None) -> int:
+    """How many spells of the class ``params`` names ``player_id`` has already cast this turn (``before``: only the casts
+    that precede that `SPELL_CAST` event, so a later cast never changes the verdict on an earlier spell)."""
     count = 0
-    for event in state.events_this_turn():
+    events = list(state.events_this_turn())  # newest first
+    if before is not None and any(event is before for event in events):
+        events = events[next(i for i, event in enumerate(events) if event is before) + 1:]
+    for event in events:
         if event.type != EventType.SPELL_CAST or event.get("player_id") != player_id:
             continue
         zones = params.get("spell_cast_from")
         if (zones and event.get("from_zone") not in zones) or (params.get("not_from_hand") and event.get("from_hand")):
+            continue
+        kind = params.get("mana_source_kind")
+        if kind and not event.get("mana_spent_by_source", {}).get(kind, 0):
             continue
         if params.get("spell_filter") and not matches_filter(_as_cast(state, event), params["spell_filter"], state, source):
             continue
@@ -98,3 +106,79 @@ def cast_limit_reached(state: "GameState", player_id: str, obj: "GameObject", ca
                 and casts_this_turn(state, player_id, ability.params, ability.source) >= ability.params["max_per_turn"]):
             return True
     return False
+
+
+#: Keywords a "spells you cast / control of <class> have <keyword>" static can give (``grant_spell_keyword``), each read
+#: by one engine consumer through `keyword_grant_instances`. Closed on purpose: a keyword whose behaviour the engine does
+#: not run for a printed spell is not listed, so the clause stays UNMODELED (`type_key_words`).
+#: Cost helpers (RULE 702.51 convoke, 702.126 improvise, 702.66 delve): `GameEngine._help_pay_keyword`.
+HELP_PAY_KEYWORDS = ("convoke", "improvise", "delve")
+#: Read once when the spell is cast: the cast triggers of RULE 702.85 cascade, 702.40 storm and 702.144 demonstrate (the
+#: `TriggersMixin` collectors) and RULE 702.88 rebound (`CastingMixin`, again at resolution).
+CAST_TIME_KEYWORDS = ("cascade", "storm", "demonstrate", "rebound")
+#: Flag keywords the spell carries while it is on the stack (`GameObject._granted_spell_keywords`, re-derived by
+#: `continuous.recompute`): damage by RULE 702.15 lifelink / 702.2 deathtouch and RULE 702.61 split second via `combat.has`.
+STACK_FLAG_KEYWORDS = ("lifelink", "deathtouch", "split_second")
+SPELL_KEYWORD_GRANTS = frozenset(HELP_PAY_KEYWORDS + CAST_TIME_KEYWORDS + STACK_FLAG_KEYWORDS)
+
+
+def _own_cast_event(state: "GameState", obj: "GameObject") -> Any:
+    """The `SPELL_CAST` event that put ``obj`` on the stack this turn, or ``None`` before it was cast or logged."""
+    if getattr(getattr(obj, "zone", None), "value", None) != "stack":
+        return None
+    for event in state.events_this_turn():
+        if (event.type == EventType.SPELL_CAST and event.get("instance_id") == obj.instance_id
+                and event.get("zone_incarnation", obj.zone_incarnation) == obj.zone_incarnation):
+            return event
+    return None
+
+
+def _grant_covers(params: dict[str, Any], obj: "GameObject", state: "GameState", player_id: str, source: Any,
+                  cast: Any) -> bool:
+    """RULE 601.2a: whether the spell ``obj`` (not yet cast, or announced by the event ``cast``) is in the class a
+    keyword grant names. A spell still in its origin zone is judged by that zone; a cast spell by the zone it left."""
+    if not matches_filter(obj, params.get("spell_filter"), state, source):
+        return False
+    if params.get("artifact_mana_spent") and not obj.mana_spent_to_cast_artifact:
+        return False  # "if mana from an artifact was spent to cast it": only a cast spell knows
+    kind = params.get("mana_source_kind")
+    if kind and (cast is None or not cast.get("mana_spent_by_source", {}).get(kind, 0)):
+        return False  # RULE 601.2h: which mana paid for the spell is known only once it is cast
+    origin = (cast.get("from_zone") if cast is not None
+              else getattr(getattr(obj, "zone", None), "value", None))
+    zones = params.get("spell_cast_from")
+    if zones and origin not in zones:
+        return False
+    if params.get("not_from_hand") and origin == "hand":
+        return False
+    if params.get("spell_not_owned") and obj.owner_id == player_id:
+        return False
+    # RULE 601.2: "the first <class> spell you cast each turn" counts the matching casts before this one -- those
+    # made before the source arrived included, which the event log already holds.
+    return not params.get("first_each_turn") or casts_this_turn(state, player_id, params, source, before=cast) == 0
+
+
+def keyword_grant_instances(state: "GameState", obj: "Optional[GameObject]", keyword: str,
+                            abilities: Optional[list] = None, cast: Any = None) -> int:
+    """How many "spells you cast / control of <class> have <keyword>" statics give the spell ``obj`` that keyword (one
+    instance per static and per repetition in its list, RULE 702.85c): the one hook behind every granted spell keyword.
+    ``obj`` is judged before its cast (a card in hand, for a cost helper) or while it is on the stack, from the same
+    `SPELL_CAST` event, so the answer does not change as later spells are cast. ``abilities``: the statics a
+    recompute pass already gathered; ``cast``: the `SPELL_CAST` event being collected, which the log may not hold yet."""
+    if obj is None:
+        return 0
+    from . import continuous, static_conditions  # function-scoped: continuous imports this module
+
+    cast = cast or _own_cast_event(state, obj)
+    # RULE 601.2: "spells you cast" belongs to whoever cast it, even if another player now controls the spell.
+    player_id, count = (obj.cast_by_player_id if cast is not None and obj.cast_by_player_id else obj.controller_id), 0
+    for ability in (abilities if abilities is not None else continuous._battlefield_static_abilities(state)):
+        source = ability.source
+        if (ability.layer != "spell_keyword" or keyword not in ability.params.get("keywords", ())
+                or getattr(source, "controller_id", None) != player_id or continuous._static_ability_ceased(ability)
+                or getattr(source, "loses_all_abilities", False)):
+            continue
+        if (static_conditions.condition_holds(ability.params.get("active_if"), state, source, player_id)
+                and _grant_covers(ability.params, obj, state, player_id, source, cast)):
+            count += list(ability.params["keywords"]).count(keyword)
+    return count

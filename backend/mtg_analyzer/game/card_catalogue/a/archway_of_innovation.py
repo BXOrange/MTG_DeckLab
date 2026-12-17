@@ -11,7 +11,7 @@ def _archway_of_innovation() -> list[AbilitySpec]:
     -- PAR-336. The enters-tapped clause and the mana ability are read off the oracle text by the land machinery
     (`land_tap_condition`, RULE 605), so only the second ability is authored. It is a one-shot Improvise grant
     (RULE 702.126a) on the existing next-spell record (`grant_flash_until_eot` ``next_only``, which Hardened
-    Berserker-style "next spell" riders already share); ``keyword`` is the same key `grant_help_pay_to_spells` uses
+    Berserker-style "next spell" riders already share); ``keyword`` is the same one `grant_spell_keyword` carries
     (Inspiring Statuary). The record is used up by the next cast and is not a flash permission.
     """
     return [

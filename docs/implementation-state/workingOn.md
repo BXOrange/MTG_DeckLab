@@ -50,11 +50,17 @@ Block template (do not change this, copy below the line, fill in there):
 
 ## PAR-339 · Cost modifiers, additional costs, optional payment, granted spell keywords
 
-- **Started / last update:** 2026-12-16 / 2026-12-17 01:30
+- **Started / last update:** 2026-12-16 / 2026-12-17 02:30
 - **Goal of this run:** close the ticket in batches, one commit per batch.
-- **Done:** "this spell costs ... <gate>" (`static_self_cost_gated`), its conditions and per-counts (PARSER_VERSION 1193).
-- **Next step:** batch 2, granted spell keywords: one engine hook "spells you cast of <class> have <keyword>", judged by
-  `game/spell_class.py`. Then batch 3 onwards from the list under *Residue*.
+- **Done:** batch 1: "this spell costs ... <gate>" (`static_self_cost_gated`), its conditions and per-counts (PARSER_VERSION 1193).
+  Batch 2 (PARSER_VERSION 1194): granted spell keywords. One hook `spell_class.keyword_grant_instances`
+  behind `grant_spell_keyword` (class keys = `cost_reduction`'s, plus `active_if`, `mana_source_kind`); row
+  `static_spell_class_keyword_grant`. Keywords: convoke, improvise, delve, cascade, storm, demonstrate, rebound, split
+  second, lifelink, deathtouch; "affinity for X" = class `cost_reduction`. Retired `grant_help_pay_to_spells` and the
+  `grant_keyword` `spells_you_cast` path. +21 cards modeled, 0 lost. Tests: `tests/test_par339_granted_spell_keywords.py`.
+- **Next step:** batch 3, mandatory additional cast costs (first cluster under *Residue*); then "unless <player> pays",
+  activated ability costs, the remaining self-cost gates; the batch 2 residue after that (its cards close in later
+  tickets). `--full-cache` only when the ticket closes (user instruction).
 - **Decisions:** a class of spells is always `spell_phrase.parse_spell_class` → `spell_filter`; no new `spell_*` key.
 - **Baselines / artefacts:** scan of 2026-12-17 at v1193: 103 cards close here. Reproduce with `find_fragments.py --axes`.
 - **Known failures:** baseline at v1193 (30,044 passed): only
@@ -72,3 +78,14 @@ Block template (do not change this, copy below the line, fill in there):
   - Taxes on activations that target a group: Kopala.
   - Plot, forecast and ninjutsu costs: Doc Aurlock.
   - Payments by another player or scaled by a count: Mind Whip, Umbilicus, Thelon's Chant, Extravagant Spirit.
+  - Batch 2 residue: casualty / conspire / replicate grants (Anhelo, Ashad, Raiding Schemes, Rassilon, Wort,
+    Silverquill the Disputant, Djinn Illuminatus, Hatchery Sliver, Ian Chesterton, Threefold Signal): the additional
+    cost is bound at load onto the printed object, so a granted one needs `additional_cast_cost` offered by the engine.
+    "The next <class> spell you cast this turn has <keyword>" (Dark Apostle, Sloppity Bilepiper, Wand of the Worldsoul,
+    Flockchaser Phantom, Saheeli, Don & Raph, Storm Force of Nature, Crackling Spellslinger, Smoldering Stagecoach,
+    TARDIS, Yidris): the next-spell records (`next_spell_flash_grants`, `next_spell_cascade_grants`) are separate.
+    One-shot "that spell gains rebound" triggers (Narset, Ojer, Taigam, Judith), Abaddon (amount), Bloodbraid Marauder
+    and Molten Disaster (self gates), Lo and Li (two subjects), Threefold Signal (replicate cost), Durnan (undaunted).
+    Cards whose granted clause now parses but whose other clauses stay open: Fallaji Wayfarer, Firesong and
+    Sunspeaker, Tezzeret, The Fifteenth Doctor, The Twelfth Doctor. `_help_pay_keyword` answers one help keyword per
+    spell. Rain of Riches / Hoarding Broodlord etc. stay hand-authored (other text).

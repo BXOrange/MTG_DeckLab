@@ -20,7 +20,6 @@ from . import wick_the_whorled_mind  # noqa: F401
 from . import wickersmith_s_tools  # noqa: F401
 from . import wild_growth  # noqa: F401
 from . import wild_swing  # noqa: F401
-from . import wildsear_scouring_maw  # noqa: F401
 from . import windbrisk_heights  # noqa: F401
 from . import windfall  # noqa: F401
 from . import winds_of_abandon  # noqa: F401
@@ -65,6 +64,5 @@ from . import walk_in_closet_forgotten_cellar  # noqa: F401
 from . import warp_speed  # noqa: F401
 from . import world_at_war  # noqa: F401
 from . import weight_of_conscience  # noqa: F401
-from . import wild_magic_sorcerer  # noqa: F401
 from . import witness_protection  # noqa: F401
 from . import wedding_ring  # noqa: F401

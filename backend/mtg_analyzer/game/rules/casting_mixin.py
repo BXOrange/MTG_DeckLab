@@ -37,7 +37,7 @@ from ...models.mana.mana_cost import ManaCost
 from ...models.game.player import Player
 from ...parser.oracle.catalogue.keywords import parse_keywords
 from ...parser.oracle.catalogue.saga import all_chapter_numbers
-from .. import card_registry, combat, continuous, copy_mechanics, dungeons, face_down, kicker_costs, variants
+from .. import card_registry, combat, continuous, copy_mechanics, dungeons, face_down, kicker_costs, spell_class, variants
 from ..combat import is_protected_from
 from ..costs import DISCARD_HAND, ActivationCost, parse_activation_cost
 from ..mana_abilities import restriction_predicate_for_cast
@@ -366,6 +366,12 @@ def _controls_check_type(state: Any, controller_id: Optional[str], types: list[s
 
 class CastingResolutionMixin:
     """Casting a spell onto the stack and resolving it, incl. RULE 614.1 entry-tapped/counters and every ETB interactive choice."""
+
+    def _has_rebound(self, obj: GameObject) -> bool:
+        """RULE 702.88a: whether ``obj`` has Rebound -- printed, or granted by a standing "<class> spells you control have
+        rebound" static (`spell_class.keyword_grant_instances`)."""
+        return bool(obj.has_rebound or "rebound" in obj.intrinsic_keywords
+                    or spell_class.keyword_grant_instances(self.state, obj, "rebound"))
 
     def _add_entry_counters(self, obj: GameObject, kind: str, amount: int) -> None:
         # RULE 614.12 / 101.2: an entrant's own counter prohibition also applies.
@@ -1063,9 +1069,7 @@ class CastingResolutionMixin:
         # graveyard, then reopen a free-cast window next upkeep" behaviour
         # `resolve_top_of_stack` checks for below — recast later from that
         # same window (zone already EXILE here), Rebound doesn't repeat.
-        obj.rebound_pending = obj.zone == Zone.HAND and (
-            obj.has_rebound or "rebound" in obj.intrinsic_keywords
-        )
+        obj.rebound_pending = obj.zone == Zone.HAND and self._has_rebound(obj)
         obj.was_cast_from_hand = obj.zone == Zone.HAND
         obj.was_cast_from_graveyard = obj.zone == Zone.GRAVEYARD  # RULE 601.2a (Ignite the Future's free-cast rider)
         # RULE 702.88b's own free-cast window (`ReboundFreeCastWindowEffect`)
@@ -1463,7 +1467,7 @@ class CastingResolutionMixin:
         cast_from_incarnation = obj.zone_incarnation
         obj.cast_from_zone = cast_from_zone
         obj.was_cast_from_hand = obj.zone == Zone.HAND
-        obj.rebound_pending = obj.was_cast_from_hand and (obj.has_rebound or "rebound" in obj.intrinsic_keywords)
+        obj.rebound_pending = obj.was_cast_from_hand and self._has_rebound(obj)
         obj.cast_from_exile = obj.zone == Zone.EXILE
         continuous.recompute(self.state)
         obj.greatest_creature_power_as_cast = continuous.count_selector(
@@ -2944,7 +2948,7 @@ class CastingResolutionMixin:
             # an Unsummon-style bounce uses.
             obj.buyback_paid = False
             self.return_to_hand(obj)
-        elif obj.rebound_pending and obj.zone == Zone.STACK:
+        elif obj.rebound_pending and obj.zone == Zone.STACK and self._has_rebound(obj):
             # RULE 702.88a: a Rebound spell cast from hand is exiled
             # instead of going to the graveyard, then a delayed trigger
             # reopens its free-cast window at the controller's next

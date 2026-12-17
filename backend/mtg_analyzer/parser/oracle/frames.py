@@ -341,7 +341,6 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'excess_then_trigger': ('rider', ('list',), None),
     'excess_to_controller': ('rider', ('bool',), None),
     'excess_to_controller_if_trample': ('rider', ('bool',), None),
-    'exclude_card_type': ('filter', ('str',), None),
     'exclude_card_types': ('filter', ('list',), None),
     'exclude_chosen': ('filter', ('bool',), None),
     'exclude_created': ('filter', ('bool',), None),
@@ -391,7 +390,7 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'fights_source': ('rider', ('bool',), None),
     'filter': ('filter', ('dict',), None),
     'first_each_turn': ('condition', ('bool',), None),
-    'first_matching_each_turn': ('condition', ('bool',), None),
+    'first_matching_each_turn': ('condition', (), None),
     'first_target_kind': ('patient', ('dict', 'str'), 'target_slot'),
     'first_targeting_own_creature': ('condition', ('bool',), None),
     'fixed_amount': ('amount', ('int',), None),
@@ -1921,7 +1920,6 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'nonbasic', 'object_filter', 'power_gt_selector', 'power_lt_selector', 'subtype', 'subtype_from_source',
         'tokens',
     ),
-    'grant_help_pay_to_spells': ('exclude_card_type', 'from_zone', 'include_card_type', 'keyword'),
     'grant_hexproof_ignored_until_eot': ('players', 'scope'),
     'grant_keyword': (
         'active_if', 'active_player_only', 'affects', 'card_name_from_source', 'card_type', 'card_types', 'color',
@@ -1970,7 +1968,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'grant_self_activated_ability': ('cost', 'effects'),
     'grant_self_adventure_cast_from_graveyard': (),
     'grant_skip_extra_turns': (),
-    'grant_spell_keyword': ('artifact_mana_spent', 'keywords', 'spell_filter'),
+    'grant_spell_keyword': (
+        'active_if', 'artifact_mana_spent', 'first_each_turn', 'keywords', 'mana_source_kind', 'not_from_hand',
+        'spell_cast_from', 'spell_filter', 'spell_not_owned',
+    ),
     'grant_static_ability': (
         'active_if', 'active_player_only', 'affects', 'card_name_from_source', 'card_type', 'color',
         'color_from_source', 'from_graveyard', 'has_counter_kind', 'level_counter', 'locked_group_tag', 'max_level',

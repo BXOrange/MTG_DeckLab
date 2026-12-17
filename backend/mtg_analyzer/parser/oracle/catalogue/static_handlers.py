@@ -93,8 +93,6 @@ from .static_rows.rows_self_and_cost import (
     static_quoted_self,
     static_quoted_tail,
     static_self_graveyard_shuffle,
-    static_storm_grant,
-    static_instant_sorcery_spell_damage_keyword,
     static_toughness_damage,
     static_trigger_doubler,
     static_turn_split_fixed_pt,
@@ -217,6 +215,7 @@ from .static_rows.rows_combat import (
 from .static_rows.rows_spell_class import (
     static_spell_class_cant_be_countered,
     static_spell_class_cast_limit,
+    static_spell_class_keyword_grant,
     static_spell_cost_modifier,
 )
 from .static_rows.rows_restrictions import (
@@ -296,9 +295,7 @@ STATIC_MATCHERS: tuple[Union[StaticMatcher, StaticRewrite], ...] = (
     StaticMatcher("blitz_graveyard_permission", static_blitz_graveyard_permission),
     StaticMatcher("match_2", static_match_2),
     StaticMatcher("pip_life_option", static_pip_life_option),
-    StaticMatcher("storm_grant", static_storm_grant),
     StaticMatcher("retain_mana", static_retain_mana),
-    StaticMatcher("instant_sorcery_spell_damage_keyword", static_instant_sorcery_spell_damage_keyword),
     StaticMatcher("during_other_turns_cost", static_during_other_turns_cost),
     StaticMatcher("trigger_doubler", static_trigger_doubler),
     StaticMatcher("extra_etb_counter_specs", static_extra_etb_counter_specs),
@@ -347,6 +344,7 @@ STATIC_MATCHERS: tuple[Union[StaticMatcher, StaticRewrite], ...] = (
     StaticMatcher("self_cost_reduction_for_each", static_self_cost_reduction_for_each),
     StaticMatcher("self_cost_gated", static_self_cost_gated),
     StaticMatcher("spell_class_cast_limit", static_spell_class_cast_limit),
+    StaticMatcher("spell_class_keyword_grant", static_spell_class_keyword_grant),
     StaticMatcher("extra_land_drop", static_extra_land_drop),
     StaticMatcher("no_max_hand_size", static_no_max_hand_size),
     StaticMatcher("reveal_hands", lambda ctx: reveal_hands_specs(ctx.text)),

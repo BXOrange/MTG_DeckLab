@@ -181,3 +181,49 @@ def static_spell_class_cast_limit(ctx: StaticContext) -> StaticResult:
     if spells.spell_filter:
         params["spell_filter"] = spells.spell_filter
     return [EffectSpec("cast_limit", params)]
+
+
+#: Keyword words a granted-keyword static may name -> the slug `spell_class.SPELL_KEYWORD_GRANTS` reads. Only keywords
+#: the engine runs for a printed spell; any other word leaves the clause unclaimed (fail closed).
+_GRANTED_KEYWORD_SLUGS = {"split second": "split_second", **{word: word for word in (
+    "convoke", "improvise", "delve", "cascade", "storm", "demonstrate", "rebound", "lifelink", "deathtouch")}}
+_KEYWORD_ALTERNATIVES = "|".join(sorted(_GRANTED_KEYWORD_SLUGS, key=len, reverse=True))
+#: "<class> spells you cast / control have <keyword>" (RULE 702, 611.3a): the class is `parse_spell_class`'s phrase, the
+#: keyword may repeat inside quotes ("cascade, cascade", RULE 702.85c).
+_SPELL_KEYWORD_GRANT_RE = re.compile(
+    rf"(?P<spells>(?!this spell\b)[^.\"]*?\bspells?\b[^.\"]*?) (?:have|has) \"?(?P<kw>{_KEYWORD_ALTERNATIVES})"
+    rf"(?P<repeat>(?:, (?P=kw))*)\.?\"?", re.IGNORECASE)
+_AFFINITY_GRANT_RE = re.compile(
+    r"(?P<spells>(?!this spell\b)[^.\"]*?\bspells?\b[^.\"]*?) (?:have|has) affinity for (?P<quality>artifacts|creatures)",
+    re.IGNORECASE)
+
+
+def _grant_class_params(phrase: str) -> Optional[dict[str, Any]]:
+    """The class keys of a granted-keyword static, or ``None`` when its caster, ordinal or window cannot be judged."""
+    spells = parse_spell_class(phrase.lower())
+    if spells is None or spells.caster != "you":
+        return None
+    params = _class_params(spells)
+    return None if params is None or "active_if" in params else params
+
+
+def static_spell_class_keyword_grant(ctx: StaticContext) -> StaticResult:
+    """RULE 702: "<class> spells you cast have <keyword>" / "the first <class> spell you cast each turn has <keyword>"
+    is one `grant_spell_keyword` (`spell_class.keyword_grant_instances`); "affinity for <quality>" is RULE 702.41a's own
+    "costs {1} less for each <quality> you control", so it is a `cost_reduction` over the same class."""
+    affinity = _AFFINITY_GRANT_RE.fullmatch(ctx.text)
+    if affinity is not None:
+        params = _grant_class_params(affinity.group("spells"))
+        per = self_cost_per(f"{affinity.group('quality')[:-1]} you control")
+        if params is None or per is None:
+            return DECLINE
+        return [EffectSpec("cost_reduction", {**params, "increase": False, "generic": 1, "per": per})]
+    m = _SPELL_KEYWORD_GRANT_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    params = _grant_class_params(m.group("spells"))
+    if params is None:
+        return DECLINE
+    slug = _GRANTED_KEYWORD_SLUGS[m.group("kw").lower()]
+    return [EffectSpec("grant_spell_keyword", {
+        "keywords": [slug] * (1 + m.group("repeat").count(",")), **params})]

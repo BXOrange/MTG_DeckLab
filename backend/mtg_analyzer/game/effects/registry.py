@@ -3894,16 +3894,6 @@ EffectRegistry.register(
     lambda p: ExileTopPlayUntilNextExileEffect(),
 )
 EffectRegistry.register(
-    # "Nonartifact spells you cast have improvise." (Inspiring Statuary) — read by `GameEngine._help_pay_keyword`.
-    "grant_help_pay_to_spells",
-    lambda p: StaticAbility("spell_help_pay_grant", affects="self", params={
-        "keyword": str(p.get("keyword", "improvise")),
-        **({"include_card_type": str(p["include_card_type"])} if p.get("include_card_type") else {}),
-        **({"exclude_card_type": str(p["exclude_card_type"])} if p.get("exclude_card_type") else {}),
-        **({"from_zone": str(p["from_zone"])} if p.get("from_zone") else {}),
-    }),
-)
-EffectRegistry.register(
     # "…gains indestructible until end of turn. Put ~'s counters on that creature and attach an Equipment that was attached to ~ to that
     # creature." (Zack Fair)
     "transfer_sacrificed_legacy",
@@ -6222,10 +6212,20 @@ EffectRegistry.register("grant_next_spell_cascade", lambda p: GrantNextSpellCasc
 
 EffectRegistry.register(
     "grant_spell_keyword",
+    # "<class> spells you cast / control have <keyword>": one static for every granted spell keyword, judged by
+    # `spell_class.keyword_grant_instances`. The class keys are `cost_reduction`'s own (ENG-76).
     lambda p: StaticAbility("spell_keyword", affects="spells_you_cast", params={
         "keywords": list(p.get("keywords", [])),
         "artifact_mana_spent": bool(p.get("artifact_mana_spent", False)),
         "spell_filter": dict(p.get("spell_filter") or {}),
+        **({"spell_cast_from": list(p["spell_cast_from"])} if p.get("spell_cast_from") else {}),
+        **({"not_from_hand": True} if p.get("not_from_hand") else {}),
+        **({"spell_not_owned": True} if p.get("spell_not_owned") else {}),
+        **({"first_each_turn": True} if p.get("first_each_turn") else {}),
+        # "During your turn, ..." / "as long as ...": the gate every static carries (`static_conditions`).
+        **({"active_if": dict(p["active_if"])} if p.get("active_if") else {}),
+        # "...that mana from a Treasure was spent to cast" (Rain of Riches): read off the cast event's mana tally.
+        **({"mana_source_kind": str(p["mana_source_kind"])} if p.get("mana_source_kind") else {}),
     }),
 )
 

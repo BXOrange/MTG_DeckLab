@@ -283,8 +283,10 @@ def test_spell_damage_keyword_static_parses_and_stays_narrow():
     assert got and got[0].params == {"keywords": ["deathtouch"],
                                      "spell_filter": {"card_type_any": ["instant", "sorcery"]}}
     assert static_effect_specs("instant and sorcery spells you control have flying") is None
-    assert static_effect_specs("creature spells you control have lifelink") is None
-    assert static_effect_specs("red instant and sorcery spells you control have lifelink") is None
+    assert static_effect_specs("instant and sorcery spells you control have first strike") is None
+    # PAR-339: the same grant now reads any class of spells (`spell_phrase.parse_spell_class`).
+    assert static_effect_specs("red instant and sorcery spells you control have lifelink")[0].params == {
+        "keywords": ["lifelink"], "spell_filter": {"card_type_any": ["instant", "sorcery"], "color": "R"}}
 
 
 # --- the rider also finishes the targeted sibling (Dire Fleet Daredevil, Nita, Forum Conciliator) ------------------

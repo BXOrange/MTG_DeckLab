@@ -1180,19 +1180,23 @@ class TriggerCollectionMixin:
         if event.type != EventType.SPELL_CAST:
             return
         obj = self.state.find_object(event.get("instance_id"))
-        if obj is None or obj.zone != Zone.STACK or not combat.has(obj, "demonstrate"):
+        if obj is None or obj.zone != Zone.STACK:
             return
         from ..effects.composition import OptionalEffect
 
-        ability = TriggeredAbility(
-            EventType.SPELL_CAST,
-            [OptionalEffect(
-                effects=[{"type": "demonstrate_copy", "params": {}}],
-                prompt="Demonstrate: Zauberspruch kopieren?", source=obj,
-            )],
-            source=obj, controller_id=obj.controller_id, description=f"{obj.name}: Demonstrate",
-        )
-        self._queue_firing(ability, event, obj, capture=False)
+        # RULE 702.144a + 113.2c: each instance, printed or granted ("creature spells you cast have demonstrate"), triggers.
+        instances = int(combat.has(obj, "demonstrate"))
+        instances += continuous.granted_cast_keyword_instances(self.state, obj, event, "demonstrate")
+        for _ in range(instances):
+            ability = TriggeredAbility(
+                EventType.SPELL_CAST,
+                [OptionalEffect(
+                    effects=[{"type": "demonstrate_copy", "params": {}}],
+                    prompt="Demonstrate: Zauberspruch kopieren?", source=obj,
+                )],
+                source=obj, controller_id=obj.controller_id, description=f"{obj.name}: Demonstrate",
+            )
+            self._queue_firing(ability, event, obj, capture=False)
 
     def _collect_cascade_triggers(self, event: GameEvent) -> None:
         """RULE 702.85a: "When you cast this spell, …" — one trigger per instance of cascade (RULE 702.85c).

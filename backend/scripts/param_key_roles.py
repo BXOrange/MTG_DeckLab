@@ -94,7 +94,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         creature_abilities_only creature_filter creature_only criteria criteria_each cycling_type
         defender_planeswalker distinct distinct_card_types distinct_controllers distinct_from_others
         distinct_keys distinct_mana_values distinct_names enters_with_counter entry_counters_by_type escape_only
-        even_mana_value event_type exact_group exact_mana_value exclude_card_type exclude_card_types
+        even_mana_value event_type exact_group exact_mana_value exclude_card_types
         exclude_chosen exclude_created exclude_creature exclude_existing_dest exclude_land exclude_legendary
         exclude_loyalty exclude_previous exclude_sacrificed exclude_subtype
         excludes_source excluding_trigger_subject excluding_trigger_subject_key exempt_own_attachment

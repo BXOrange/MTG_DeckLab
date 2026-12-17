@@ -26,11 +26,8 @@ def _hoarding_broodlord() -> list[AbilitySpec]:
     `Selfless Safewright`'s/`City on Fire`'s own catalogue entries already
     take, which note it "come[s] from the RULE 702 keyword catalogue
     automatically." The trailing "spells you cast from exile have
-    convoke" static grant is left unmodeled for the same reason (nothing
-    real to grant until Convoke itself is bound) — both are out of scope
-    for this single card's own coverage gate; a real RULE 702.51 build is
-    general enough to be worth its own ticket (119 cached cards print
-    Convoke).
+    convoke" static grant is the shared `grant_spell_keyword` (PAR-339); Convoke itself is bound
+    (`GameEngine._help_pay_keyword`).
     """
     return [
         AbilitySpec("keyword", [], keyword={"name": "convoke"}),
@@ -42,6 +39,10 @@ def _hoarding_broodlord() -> list[AbilitySpec]:
             })],
             trigger={"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}},
         ),
+        # "Spells you cast from exile have convoke." (PAR-339: the shared `grant_spell_keyword` static.)
+        AbilitySpec("static", [EffectSpec("grant_spell_keyword", {
+            "keywords": ["convoke"], "spell_cast_from": ["exile"],
+        })]),
     ]
 
 

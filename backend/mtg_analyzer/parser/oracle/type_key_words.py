@@ -59,6 +59,11 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     ('grant_cant_be_countered', 'scope'): frozenset({'all', 'you'}),
     ('grant_hexproof_ignored_until_eot', 'scope'): frozenset({'creature'}),
     ('grant_search_prohibited', 'scope'): frozenset({'all'}),
+    # RULE 702: the keywords a granted spell keyword has an engine consumer for (`game/spell_class.SPELL_KEYWORD_GRANTS`);
+    # casualty, conspire and replicate need a granted additional cost the engine cannot announce yet, so they stay open.
+    ('grant_spell_keyword', 'keywords'): frozenset({
+        'cascade', 'convoke', 'deathtouch', 'delve', 'demonstrate', 'improvise', 'lifelink', 'rebound', 'split_second',
+        'storm'}),
     ('grant_triggered_ability', 'recipient_relation'): frozenset({'opponent'}),
     ('graveyard_redirect', 'scope'): frozenset({'any', 'opponent', 'opponent_uncontrolled', 'self'}),
     ('group_put_from_hand', 'scope'): frozenset({'each_player', 'opponents'}),

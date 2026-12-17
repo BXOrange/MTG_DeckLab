@@ -4455,26 +4455,18 @@ def retarget_modes(modes: Optional[list[dict[str, Any]]], new_source: "GameObjec
 
 
 def _apply_spell_keyword_grants(state: "GameState", abilities: list) -> None:
-    """Re-derive static keyword grants to spells actually cast (RULE 611.3a)."""
-    from .combat import matches_object_filter  # function-scoped: combat imports the effects package
-    spells = [item for item in state.stack if item.kind == "spell" and item.obj is not None]
-    for item in spells:
-        item.obj._granted_spell_keywords.clear()
-    for ability in _in_layer(abilities, "spell_keyword"):
-        controller = getattr(ability.source, "controller_id", None)
-        for item in spells:
-            obj = item.obj
-            if obj.cast_by_player_id != controller or not obj.was_cast:
-                continue
-            if (ability.params.get("artifact_mana_spent")
-                    and not obj.mana_spent_to_cast_artifact):
-                continue
-            # "Instant and sorcery spells you control have lifelink." (Radiant Scrollwielder): the grant is narrowed to
-            # the spells whose characteristics fit the filter (RULE 611.3a, read while the spell is on the stack).
-            spell_filter = ability.params.get("spell_filter")
-            if spell_filter and not matches_object_filter(obj, spell_filter, reference=ability.source, state=state):
-                continue
-            obj._granted_spell_keywords.update(ability.params.get("keywords", []))
+    """Re-derive the flag keywords static grants give to spells on the stack (RULE 611.3a): the lifelink / deathtouch /
+    split second of "<class> spells you control have <keyword>", judged by `spell_class.keyword_grant_instances`."""
+    spells = [item.obj for item in state.stack if item.kind == "spell" and item.obj is not None]
+    for obj in spells:
+        obj._granted_spell_keywords.clear()
+    if not _in_layer(abilities, "spell_keyword"):
+        return
+    for obj in spells:
+        if obj.was_cast:
+            obj._granted_spell_keywords.update(
+                keyword for keyword in spell_class.STACK_FLAG_KEYWORDS
+                if spell_class.keyword_grant_instances(state, obj, keyword, abilities))
 
 
 def _apply_owned_card_types(state: "GameState", abilities: list) -> None:
@@ -7758,7 +7750,7 @@ _NON_RULE_613_LAYERS: frozenset[str] = frozenset(
      "mana_multiplier", "mana_type_override", "skip_step", "search_redirect",
      "cost_restriction", "life_gain_prohibition",
      "damage_prevention_prohibition", "global_wither", "attack_tax", "block_tax", "cant_lose_game", "opponents_cant_win", "player_keywords", "hexproof_ignored",
-     "mana_wildcard", "retain_mana", "unspent_mana_colorless", "spell_help_pay_grant", "entry_counters_self", "counter_placement_prohibition", "sacrifice_prohibition"}
+     "mana_wildcard", "retain_mana", "unspent_mana_colorless", "entry_counters_self", "counter_placement_prohibition", "sacrifice_prohibition"}
 )
 
 
@@ -8222,66 +8214,15 @@ def trigger_doubler_bonus(
 
 
 def granted_help_pay_keyword(state: "GameState", obj: Any) -> Optional[str]:
-    """"Nonartifact spells you cast have improvise." (Inspiring Statuary) — the Convoke/Delve/Improvise keyword a ``spell_help_pay_grant`` static gives the spell
-    ``obj`` its controller is casting (``exclude_card_type`` leaves out the named type), or ``None``."""
-    for ability in _battlefield_static_abilities(state):
-        if ability.layer != "spell_help_pay_grant":
-            continue
-        if getattr(ability.source, "controller_id", None) != getattr(obj, "controller_id", None):
-            continue
-        included = ability.params.get("include_card_type")
-        if included and not _has_card_type(obj, str(included)):
-            continue
-        excluded = ability.params.get("exclude_card_type")
-        if excluded and _has_card_type(obj, str(excluded)):
-            continue
-        # RULE 601.2a: the spell has not moved to the stack when help-pay
-        # permissions are queried; its current zone is the casting origin.
-        origin = ability.params.get("from_zone")
-        if origin and getattr(getattr(obj, "zone", None), "value", None) != origin:
-            continue
-        return str(ability.params.get("keyword") or "")
+    """"Nonartifact spells you cast have improvise." (Inspiring Statuary) -- the Convoke/Delve/Improvise keyword a
+    `grant_spell_keyword` static gives the spell ``obj`` its controller is casting (`spell_class`), or ``None``."""
+    for keyword in spell_class.HELP_PAY_KEYWORDS:
+        if spell_class.keyword_grant_instances(state, obj, keyword):
+            return keyword
     return None
 
 
 def granted_cast_keyword_instances(state, obj, event, keyword):
-    """Spell keyword grants are evaluated once the cast's mana is paid."""
-    from . import static_conditions
-    from ..models.game.events import EventType
-
-    instances = 0
-    for ability in _battlefield_static_abilities(state):
-        src = ability.source
-        if (ability.layer != "ability"
-                or ability.affects not in ("spells_you_cast", "instant_sorcery_spells_you_cast")
-                or keyword not in ability.params.get("keywords", [])
-                or getattr(src, "controller_id", None) != obj.controller_id
-                or getattr(src, "loses_all_abilities", False)):
-            continue
-        def matches(cast):
-            if cast.type != EventType.SPELL_CAST or cast.get("player_id") != obj.controller_id:
-                return False
-            if (ability.affects == "instant_sorcery_spells_you_cast"
-                    and not {"instant", "sorcery"}.intersection(cast.get("object_types", []))):
-                return False
-            # "Enchantment spells you cast from your hand have cascade." (Wildsear, Scouring Maw)
-            card_types = ability.params.get("card_types")
-            if card_types and not {str(t).lower() for t in card_types}.intersection(cast.get("object_types", [])):
-                return False
-            if ability.params.get("from_hand") and not cast.get("from_hand"):
-                return False
-            # RULE 601.2a: "...spell you cast from exile..." (Wild-Magic Sorcerer) reads the zone the spell was cast from.
-            if ability.params.get("from_zone") and cast.get("from_zone") != ability.params["from_zone"]:
-                return False
-            kind = ability.params.get("mana_source_kind")
-            return kind is None or cast.get("mana_spent_by_source", {}).get(kind, 0) > 0
-        if not matches(event):
-            continue
-        if (ability.params.get("first_matching_each_turn")
-                and any(e is not event and matches(e) for e in state.events_this_turn())):
-            continue
-        if not static_conditions.condition_holds(
-                ability.params.get("active_if"), state, src, obj.controller_id):
-            continue
-        instances += 1
-    return instances
+    """How many "<class> spells you cast have <keyword>" statics give the spell cast by ``event`` that keyword (read
+    once the cast's mana is paid, so a grant keyed to the mana spent sees it): `spell_class.keyword_grant_instances`."""
+    return spell_class.keyword_grant_instances(state, obj, keyword, cast=event)

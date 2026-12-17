@@ -10,7 +10,7 @@ def _dazzling_theater() -> list[AbilitySpec]:
     return [
         AbilitySpec(
             'static',
-            [EffectSpec('grant_help_pay_to_spells', {"keyword": 'convoke', "include_card_type": 'creature'})],
+            [EffectSpec('grant_spell_keyword', {"keywords": ['convoke'], "spell_filter": {"card_type": 'creature'}})],
             raw_text='',
         ),
     ]

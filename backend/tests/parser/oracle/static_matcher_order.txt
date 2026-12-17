@@ -4,9 +4,7 @@ blitz_cost_reduction
 blitz_graveyard_permission
 match_2
 pip_life_option
-storm_grant
 retain_mana
-instant_sorcery_spell_damage_keyword
 during_other_turns_cost
 trigger_doubler
 extra_etb_counter_specs
@@ -55,6 +53,7 @@ self_cost_reduction_where_x
 self_cost_reduction_for_each
 self_cost_gated
 spell_class_cast_limit
+spell_class_keyword_grant
 extra_land_drop
 no_max_hand_size
 reveal_hands
