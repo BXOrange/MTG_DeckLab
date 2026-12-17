@@ -406,6 +406,50 @@ class BoardSmokeTest(unittest.TestCase):
         self.assertNotIn(wall, engine.state.battlefield)
         self.assertEqual(self.errors, [])
 
+    def test_combat_damage_trample_over_planeswalkers_dialog_asks_loyalty_before_the_controller(self):
+        """BUG-104 / RULE 702.19c: the controller of the attacked planeswalker is its own row, after the loyalty."""
+        forest = Card(id='forest', name='Forest', type_line='Basic Land — Forest', is_land=True)
+        engine = GameEngine.new_game([('p1', 'Human', [forest] * 10), ('p2', 'Bot', [forest] * 10)], starting_hand=0)
+
+        def put(card, owner):
+            obj = GameObject(card, owner_id=owner, zone=Zone.BATTLEFIELD)
+            obj.summoning_sick = False
+            engine.state.add_to_battlefield(obj)
+            return obj
+
+        thrasta = put(Card(id='thrasta', name='Thrasta', type_line='Creature — Dinosaur', is_creature=True, power=7,
+                           toughness=7, oracle_text='Trample over planeswalkers', keywords=['Trample']), 'p1')
+        walker = put(Card(id='walker', name='Test Walker', type_line='Legendary Planeswalker — Test', loyalty=3), 'p2')
+        engine.recompute_continuous_effects()
+        engine.start()
+        session = GameSession(engine, mode='replay', require_setup=False)
+        while engine.state.current_step != 'declare_attackers':
+            engine.advance_step()
+        engine.declare_attackers(engine.state.active_player, [
+            {'attacker': thrasta, 'defender': {'kind': 'planeswalker', 'instance_id': walker.instance_id}}])
+        while not engine.state.pending_choice:
+            engine.advance_step()
+        page = self.open_board(session)
+        page.locator('[data-combat-damage-input]').first.wait_for()
+        self.assertEqual(page.locator('[data-combat-damage-input]').count(), 2)  # the planeswalker and its controller
+        walker_row = page.locator('.gf-combat-damage label', has_text='Test Walker')
+        self.assertIn('3', walker_row.inner_text())
+        self.assertIn('Bot', page.locator('.gf-combat-damage label', has_text='Bot').inner_text())
+        page.screenshot(path=str(SHOTS / 'division_trample_over_planeswalkers.png'))
+        # 2 on the planeswalker (below its loyalty) and 5 to its controller is refused before sending.
+        page.locator(f'[data-combat-damage-input="o{walker.instance_id}"]').fill('2')
+        page.locator('[data-combat-damage-input="pp2"]').fill('5')
+        page.locator('[data-combat-damage-confirm]').click()
+        self.assertIn('Trample', page.locator('[data-combat-damage-error]').inner_text())
+        self.assertEqual(page.evaluate('actions'), [])
+        self.assertEqual(engine.state.player_by_id('p2').life, 40)
+        page.locator(f'[data-combat-damage-input="o{walker.instance_id}"]').fill('3')
+        page.locator('[data-combat-damage-input="pp2"]').fill('4')
+        page.locator('[data-combat-damage-confirm]').click()
+        page.wait_for_function('!document.querySelector("[data-combat-damage-input]")')
+        self.assertEqual(engine.state.player_by_id('p2').life, 36)
+        self.assertNotIn(walker, engine.state.battlefield)
+
     def test_combat_damage_default_button_answers_auto(self):
         session, *_ = self.division_position()
         page = self.open_board(session)

@@ -1471,8 +1471,11 @@ export function createGameBoardView(opts = {}) {
       const shares = (pending.recipients || []).map(r => [r, Number(combatDamageDraft.values[r.key] ?? 0)]);
       const total = shares.reduce((sum, [, n]) => sum + n, 0);
       const wholeNumbers = shares.every(([, n]) => Number.isInteger(n) && n >= 0);
-      const toPlayer = shares.some(([r, n]) => r.defender && n > 0);
-      const lethalFirst = shares.every(([r, n]) => r.defender || !toPlayer || n >= (r.minimum ?? r.lethal));
+      // RULE 702.19b/c: a recipient past the blockers (the attacked player or permanent) may receive only once every
+      // blocker has its floor, and a planeswalker's controller only once the planeswalker has its loyalty too.
+      const tierOf = (r) => (r.controller ? 2 : r.defender ? 1 : 0);
+      const lethalFirst = shares.every(([r, n]) => n <= 0 || tierOf(r) === 0
+        || shares.every(([q, m]) => tierOf(q) >= tierOf(r) || m >= (q.minimum ?? q.lethal)));
       const error = root.querySelector('[data-combat-damage-error]');
       if (!wholeNumbers || total !== pending.power) { error.textContent = t('bd.combatDamage.invalidTotal', { total: pending.power }); return; }
       if (!lethalFirst) { error.textContent = t('bd.combatDamage.lethalFirst'); return; }

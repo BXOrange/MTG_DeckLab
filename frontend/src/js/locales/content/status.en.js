@@ -449,7 +449,7 @@ export default [
               ['full', 'Flying / Reach'],
               ['full', 'First Strike / Double Strike'],
               ['full', 'Deathtouch'],
-              ['full', 'Trample'],
+              ['full', "Trample (also over blockers onto the attacked planeswalker, RULE 702.19b) / trample over planeswalkers (702.19c-e: loyalty floor counting other creatures' damage, the rest to the planeswalker's controller)"],
               ['full', 'Vigilance'],
               ['full', 'Lifelink'],
               ['full', 'Menace'],

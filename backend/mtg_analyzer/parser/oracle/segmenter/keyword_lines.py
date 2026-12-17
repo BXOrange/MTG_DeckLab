@@ -59,7 +59,8 @@ def is_keyword_line(line: str) -> bool:
         return bool(RECOVER_LIFE_RE.fullmatch(stripped) or KEYWORDS["recover"].regex.fullmatch(stripped.rstrip(".")))
     if is_compound_keyword_line(stripped):
         return True
-    raw_tokens = [t.strip() for t in stripped.split(",") if t.strip()]
+    # Old printings separate keywords with a semicolon ("Flying; banding"): each part is a keyword of its own.
+    raw_tokens = [t.strip() for t in re.split(r"[,;]", stripped) if t.strip()]
     if not raw_tokens:
         return False
     tokens: list[str] = []

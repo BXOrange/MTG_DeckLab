@@ -16,7 +16,10 @@ from ..catalogue.keywords import (
     KEYWORDS_WITHOUT_BEHAVIOUR,
     KeywordShape,
     ECHO_DASH_RE,
+    keyword_slug,
+    resolve_keyword,
     cumulative_upkeep_dash_payable,
+    devour_sacrifice_what,
     echo_dash_payable,
 )
 from ..catalogue.subgrammars import COLOR_WORD_ALT
@@ -52,8 +55,19 @@ _KEYWORD_TOKEN_RE = re.compile(
     # ("Start Your Engines!", "For Mirrodin!") has no `\b` after its final
     # `!`, so `\b` wrongly rejected those whole keyword lines. The lookahead
     # still stops "fly" from matching inside "flyer".
-    r"^(?:" + "|".join(re.escape(d) for d in _KEYWORD_DISPLAYS) + r")(?![a-z0-9]).*$"
+    r"^(?P<keyword>" + "|".join(re.escape(d) for d in _KEYWORD_DISPLAYS) + r")(?![a-z0-9])(?P<tail>.*)$"
 )
+#: BUG-104: the only tails a flag keyword may carry on a keyword line: Partner's named variants ("Partner--Friends forever",
+#: "Partner--Survivors", RULE 702.124), which only matter at deckbuilding time (`services/commander_legality.py`), and the
+#: alias spellings whose own parameter is the rest of the token ("Partner with <name>", "Bands with other <type>").
+_FLAG_TAIL_RES: dict[str, re.Pattern[str]] = {
+    "partner": re.compile(r"^\s*[—–-]\s*\S"),
+    "partner with": re.compile(r"^\s+\S"),
+    "bands with other": re.compile(r"^\s+\S"),
+}
+#: A number keyword's parameter: its N, or X (the "X, where X is ..." definition is read by `_VARIABLE_N_LINE_RE`).
+_NUMBER_TAIL_RE = re.compile(r"^\s*(?:\d+|x)\s*\.?\s*$")
+_DEVOUR_QUALITY_TAIL_RE = re.compile(r"^\s+(?P<quality>[a-z]+)\s+\d+\s*\.?\s*$")
 #: BUG-75: a keyword-line token that opens on a keyword the engine has no behaviour for (`KEYWORDS_WITHOUT_BEHAVIOUR`), in
 #: any shape the line rows accept that opens with the keyword’s display word.
 _INERT_KEYWORD_TOKEN_RE = re.compile(
@@ -227,6 +241,32 @@ def keyword_line_has_unmodeled_rider(stripped: str) -> bool:
     return _CARRIED_KEYWORD_RIDER_RE.match(stripped) is None
 
 
+def keyword_tail_is_read(display: str, tail: str) -> bool:
+    """BUG-104: whether the text after a keyword word on a keyword line is that keyword's own parameter.
+
+    A flag keyword has none (except the closed `_FLAG_TAIL_RES`) and a number keyword takes N or X, so anything else after
+    them is a part the keyword line cannot read. Keywords with a cost or quality parameter keep their own extractors."""
+    rest = tail.strip(" .")
+    if not rest:
+        return True
+    kdef = KEYWORDS.get(keyword_slug(display)) or resolve_keyword(keyword_slug(display))
+    if kdef is None:
+        return True
+    if kdef.shape is KeywordShape.FLAG:
+        pattern = _FLAG_TAIL_RES.get(display) or _FLAG_TAIL_RES.get(kdef.slug)
+        return pattern is not None and pattern.match(tail) is not None
+    if kdef.shape is KeywordShape.NUMBER:
+        if _NUMBER_TAIL_RE.match(tail) is not None:
+            return True
+        if kdef.slug == "devour":
+            # RULE 702.82a: "Devour [quality] N" -- the quality must be one the sacrifice can name.
+            quality = _DEVOUR_QUALITY_TAIL_RE.match(tail)
+            return quality is not None and devour_sacrifice_what(quality["quality"]) is not None
+        # A carried rider ("Crew 1. Activate only once each turn."): `parse_keywords` reads it into the keyword's parameter.
+        return _CARRIED_KEYWORD_RIDER_RE.match(f"{display}{tail}") is not None
+    return True
+
+
 def is_keyword_token(tok: str) -> bool:
     # MEC-109: a cost-adjustment sentence is an ability, not a keyword line.
     if tok.startswith("blitz costs ") or _KEYWORD_SENTENCE_RE.match(tok):
@@ -249,8 +289,13 @@ def is_keyword_token(tok: str) -> bool:
         # An un-card's "Gift a Rhystic Study": recognising the keyword would claim a gift the
         # engine cannot give, so the line stays unclaimed and the card UNMODELED.
         return False
+    keyword = _KEYWORD_TOKEN_RE.match(tok)
+    if keyword is not None and not keyword_tail_is_read(keyword["keyword"], keyword["tail"]):
+        # BUG-104: the keyword word opens the token but something follows it that no parameter of that keyword represents
+        # ("trample over planeswalkers" before the variant had a row): claiming the token would drop the rest unseen.
+        return False
     return bool(
-        _KEYWORD_TOKEN_RE.match(tok)
+        keyword
         or _CYCLING_TOKEN_RE.match(tok)
         # RULE 702.14 landwalk, incl. the multi-word variants Scryfall names
         # ("legendary landwalk", "nonbasic landwalk", "snow forestwalk",

@@ -47,3 +47,16 @@ Block template (do not change this, copy below the line, fill in there):
 ```
 
 ---
+
+## BUG-105 · Keywords with a non-mana cost lose it (RULE 601.2b, 118.8)
+
+- **Started / last update:** 2026-12-17 / 2026-12-17
+- **Goal of this run:** close the ticket.
+- **Done:** nothing yet.
+- **In progress:** delegated to `ticket-worker`.
+- **Next step:** find where the keyword cost extractor stops at the mana symbols; store the whole cost; then the payers per keyword.
+- **Decisions:** none.
+- **Baselines / artefacts:** PARSER_VERSION 1199; suite 30,500 passed, full-cache run 31,017 passed.
+- **Known failures:** only `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth`
+  (the Git-ignored `config.json` is missing on this machine); not ours.
+- **Residue:** none.

@@ -3584,12 +3584,13 @@ class CastingResolutionMixin:
         """
         # RULE 614.12 / 702.82a: use the prospective entrant's own keyword
         # after copying or turning face down has settled its characteristics.
-        devour = obj.parametric_keywords.get("devour", {}).get("n")
+        devour_params = obj.parametric_keywords.get("devour", {})
+        devour = devour_params.get("n")
         if not obj.enter_choice_effects and devour is not None and not obj.devour_entry_prepared:
             from ..effects.devour_entry import DevourEntryEffect
 
             obj.devour_entry_prepared = True
-            obj.enter_choice_effects = [DevourEntryEffect(devour, source=obj)]
+            obj.enter_choice_effects = [DevourEntryEffect(devour, source=obj, quality=devour_params.get("quality"))]
         # RULE 614.12 / 702.38a: Amplify's reveal is an as-enters choice, offered once per entry like Devour's
         # (they share the per-entry flag: no card has both).
         amplify = obj.parametric_keywords.get("amplify", {}).get("n")

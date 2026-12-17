@@ -162,11 +162,13 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
-- **BUG-104 · Trample over planeswalkers is read as plain trample (RULE 702.19c, 702.19e).** Thrasta, Tempest's Roar is
-  `MODELED` since PARSER_VERSION 1198, but its "trample, trample over planeswalkers" line yields only `trample`: the second
-  keyword is dropped without a trace, and damage past a planeswalker's loyalty cannot go to its controller. Done when the
-  keyword exists in the parser and in `combat_damage_division` (loyalty floor counting other creatures' damage, RULE 702.19c;
-  the planeswalker removed from combat, RULE 702.19e), and a keyword line never drops a part it cannot read.
+- **BUG-105 · Keywords with a non-mana cost lose it (RULE 601.2b, 118.8).** "Flashback—{1}{U}, Pay 3 life" keeps only the mana
+  (Deep Analysis, Acorn Harvest, Twinned Vision: too cheap); "Buyback—Sacrifice a land", "Kicker—Sacrifice a creature", "Cycling—Pay
+  2 life", "Morph—Discard a card" lose the whole cost, so the option is never offered (Constant Mists, Vicious Offering, Street
+  Wraith, Gathan Raiders, Dread Return). About 68 `MODELED` cards: flashback, kicker, morph, buyback, splice, ward, entwine, replicate,
+  cycling, eternalize, freerunning, unearth, madness. Same cause, smaller: Elite Inquisitor has protection from Vampires but not from
+  Werewolves and Zombies; Bane's Invoker's "Wind Walk — {8}:" reads as a landwalk. Done when every such cost is parsed whole and
+  paid by the engine, or the card is not `MODELED`, with a pool-wide guard test.
 
 ## REL — Release & deployment
 

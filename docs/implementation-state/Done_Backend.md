@@ -2142,6 +2142,15 @@ Test: `test_revival_trance_deck.py` (Shadow's actual combat trigger).
   result does not depend on the question order; `shortfalls` checks the whole assignment at the end and asks the offending
   player again. The default division leans only on damage that is certain, so it is always legal and wastes nothing. Tests:
   `test_bug101_trample_shared_blocker.py`, `frontend/tests/test_board_smoke.py`.
+- **Trample over planeswalkers (BUG-104, RULE 702.19c-f, PARSER_VERSION 1199):** its own keyword (`trample_over_planeswalkers`, the
+  one new vocabulary value: a distinct CR keyword ability), read by `combat.tramples`; `has_trample` stays the plain ability.
+  Recipients have a `tier` (blocker, attacked, planeswalker's controller); a higher tier needs the lower ones' `minimum`, which for a
+  planeswalker is its loyalty less other creatures' damage (deathtouch does not count). Unblocked attackers divide too.
+- **Why it was missed:** the keyword token pattern claimed any text after a keyword word. `keyword_tail_is_read` now accepts a tail only
+  where the keyword's shape has one. Of the `MODELED` pool, Thrasta and three Devour cards are now read whole ("Devour land/Food/artifact N" sacrificed
+  creatures before); Arcbound Wanderer ("Modular—Sunburst") became `UNMODELED`, as Sunburst has no engine behaviour. Model counts are
+  unchanged. Cost keywords are not covered: BUG-105. Known limit: the smart bot's attack heuristic values only plain trample.
+- **Tests:** `test_bug104_trample_over_planeswalkers.py`, `test_bug104_keyword_line_parts.py`, `test_mec147_devour.py`, `frontend/tests/test_board_smoke.py`.
 
 ### "Can't be sacrificed" scopes — MEC-183 (PARSER_VERSION 1191, +2, 0 regressed)
 

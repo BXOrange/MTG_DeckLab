@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from ..spec import AbilitySpec, ParserProvenance, SpecValidationError
 from .subgrammars import COLOR_LETTERS
+from .subtype_vocabulary import SUBTYPES
 from .cost_text import scan_cost_text
 from .levels import leveler_base_text
 
@@ -158,7 +159,8 @@ def _slug(name: str) -> str:
 
 _SPECIAL_REGEX: dict[str, re.Pattern[str]] = {
     # RULE 702.82a: an ability on the entrant, never one mentioned in an effect.
-    "devour": re.compile(r"^devour[ \t]+(?P<n>\d+)(?=[ \t]*(?:\(|[,.]|$))", re.I | re.M),
+    # RULE 702.82a: "Devour [quality] N" sacrifices that quality instead of creatures (Famished Worldsire: "Devour land 3").
+    "devour": re.compile(r"^devour[ \t]+(?:(?P<quality>[a-z]+)[ \t]+)?(?P<n>\d+)(?=[ \t]*(?:\(|[,.]|$))", re.I | re.M),
     # RULE 702.185a: the card's own Warp cost is on its keyword line.
     # A preceding grant ("cards in your hand have warp {3}") must not
     # replace that cost; a non-mana rider must not be silently discarded.
@@ -360,6 +362,9 @@ _TABLE: list[tuple[str, KeywordShape, str]] = [
     ("Reach", _F, "702.17"),
     ("Shroud", _F, "702.18"),
     ("Trample", _F, "702.19"),
+    # RULE 702.19c: a variant of trample (its own keyword ability, redundant only with itself, 702.19g) that lets the excess past
+    # a planeswalker's loyalty go to that planeswalker's controller. Scryfall folds it into "Trample" in its keyword array.
+    ("Trample over planeswalkers", _F, "702.19"),
     ("Vigilance", _F, "702.20"),
     ("Ward", _C, "702.21"),
     ("Banding", _F, "702.22"),
@@ -721,6 +726,39 @@ def _equip_plain_line(text: str) -> str:
 _REMINDER_RE = re.compile(r"\([^)]*\)")
 
 
+def devour_sacrifice_what(quality: str) -> Optional[str]:
+    """RULE 702.82a: the sacrifice type word (`RulesEngine._sacrifice_candidates`) for a Devour quality, or ``None`` when
+    the word is not a card type the engine can sacrifice or a subtype of the closed vocabulary (the line then stays
+    unclaimed). "Devour land 3" sacrifices lands, "Devour food 3" Foods (a subtype), plain "Devour 2" creatures."""
+    word = quality.strip().lower()
+    if word in DEVOUR_SACRIFICE_TYPES:
+        return word
+    return f"subtype:{word}" if any(word == subtype.lower() for subtype in SUBTYPES) else None
+
+
+#: The card types a Devour quality may name: the permanent types `_matches_permanent_type` can sacrifice.
+DEVOUR_SACRIFICE_TYPES: frozenset[str] = frozenset({"artifact", "creature", "enchantment", "land", "planeswalker", "battle"})
+
+
+#: A keyword-line part opens on a RULE 702 keyword word (any display, alias spelling or ``<type>walk``).
+_OPENS_ON_KEYWORD_RE = re.compile(
+    r"^(?:" + "|".join(re.escape(d.lower()) for d in sorted([k.display for k in KEYWORDS.values()] + list(ALIAS_DISPLAYS),
+                                                           key=len, reverse=True)) + r"|[a-z-]*walk)(?![a-z0-9])"
+)
+
+
+def keyword_line_prints(text: str, display: str) -> bool:
+    """Whether a keyword line of ``text`` names the keyword ``display`` as one of its comma/semicolon-separated parts.
+
+    Every part of the line must open on a keyword word, so a grant ("creatures you control have flying, trample over
+    planeswalkers") is not a printed keyword."""
+    for line in text.splitlines():
+        parts = [part.strip(" .") for part in re.split(r"[,;]", _REMINDER_RE.sub("", line).strip().casefold())]
+        if display.casefold() in parts and all(_OPENS_ON_KEYWORD_RE.match(part) for part in parts):
+            return True
+    return False
+
+
 def _printed_instances(text: str, display: str) -> int:
     """How many times a flag keyword is printed on its own keyword line.
 
@@ -779,6 +817,8 @@ def _extract_param(kdef: KeywordDef, text: str, forced_quality: Optional[str]) -
                 param["cost"] = re.sub(r"\s+", "", groups["cost"])
             if groups.get("quality"):
                 param["quality"] = groups["quality"].strip()
+                if kdef.slug == "devour":
+                    param["quality"] = param["quality"].lower()  # a vocabulary word ("Food" -> "food")
             if groups.get("controller"):
                 # "Enchant creature **you control**" vs "… **you don't
                 # control**"/"… **an opponent controls**" (RULE 303.4c) —
@@ -856,6 +896,14 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
     # "Enchant" above rather than trusting the shared array either way.
     # Beam me up (RULE 702.196) is cross-checked the same way: a cache pulled before Scryfall listed the keyword has an empty
     # ``keywords`` array, and the printed line is the ground truth for the cost.
+    # RULE 702.19c: Scryfall's array folds "Trample over planeswalkers" into "Trample" (Thrasta lists Haste and Trample), so the
+    # variant is read off the printed keyword line, which is the ground truth.
+    if keyword_line_prints(text, "trample over planeswalkers") and not any(
+        keyword_slug(str(n)) == "trample_over_planeswalkers" for n in names
+    ):
+        names.append("Trample over planeswalkers")
+        if not keyword_line_prints(text, "trample"):
+            names = [n for n in names if keyword_slug(str(n)) != "trample"]  # only the variant is printed (Kevin)
     for kw_name in ("Daybound", "Nightbound", "Beam me up", "Overload", "Prototype"):
         slug = keyword_slug(kw_name)
         if not any(keyword_slug(str(n)) == slug for n in names) and re.search(

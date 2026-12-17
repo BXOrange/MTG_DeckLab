@@ -55,6 +55,7 @@ COMBAT_KEYWORDS: frozenset[str] = frozenset(
         "double_strike",
         "deathtouch",
         "trample",
+        "trample_over_planeswalkers",
         "vigilance",
         "lifelink",
         "menace",
@@ -113,7 +114,10 @@ _ORACLE_PATTERNS: dict[str, re.Pattern[str]] = {
         "first_strike": "first strike",
         "double_strike": "double strike",
         "deathtouch": "deathtouch",
-        "trample": "trample",
+        # RULE 702.19c: "trample over planeswalkers" is its own keyword ability, not a plain trample with a tail, so the plain
+        # pattern refuses it ("loses trample" or a plain-trample check must not see the variant, and the other way round).
+        "trample": "trample(?! over planeswalkers)",
+        "trample_over_planeswalkers": "trample over planeswalkers",
         "vigilance": "vigilance",
         "lifelink": "lifelink",
         "menace": "menace",
@@ -188,14 +192,19 @@ def keywords_of(card: "Card") -> frozenset[str]:
         scan_text = raw_text
 
     found: set[str] = set()
+    text = scan_text.lower()
+    # RULE 702.19c: Scryfall lists a card printing only "Trample over planeswalkers" under "Trample"; it has the variant only.
+    only_variant_printed = (_ORACLE_PATTERNS["trample_over_planeswalkers"].search(text) is not None
+                            and _ORACLE_PATTERNS["trample"].search(text) is None)
     for kw in getattr(card, "keywords", None) or []:
         slug = _normalize(str(kw))
         if slug not in COMBAT_KEYWORDS:
             continue
+        if slug == "trample" and only_variant_printed:
+            continue
         if is_leveler and not re.search(rf"\b{re.escape(str(kw))}\b", scan_text, re.I):
             continue
         found.add(slug)
-    text = scan_text.lower()
     if text:
         for slug, pattern in _ORACLE_PATTERNS.items():
             if pattern.search(text):
@@ -359,6 +368,17 @@ def has_deathtouch(obj: "GameObject") -> bool:
 
 def has_trample(obj: "GameObject") -> bool:
     return "trample" in _obj_keywords(obj)
+
+
+def has_trample_over_planeswalkers(obj: "GameObject") -> bool:
+    return "trample_over_planeswalkers" in _obj_keywords(obj)
+
+
+def tramples(obj: "GameObject") -> bool:
+    """RULE 702.19b/c: whether ``obj``'s combat damage may go past its blockers to what it attacks. Trample over planeswalkers
+    "is a variant of trample" whose damage is assigned "as described in rule 702.19b", so it needs no plain trample beside it;
+    only its planeswalker exception (RULE 702.19c) is extra. `has_trample` stays the plain ability ("has trample")."""
+    return has_trample(obj) or has_trample_over_planeswalkers(obj)
 
 
 def has_vigilance(obj: "GameObject") -> bool:
@@ -2174,6 +2194,7 @@ def display_keywords(
         "double_strike": "Double Strike",
         "deathtouch": "Deathtouch",
         "trample": "Trample",
+        "trample_over_planeswalkers": "Trample over planeswalkers",
         "vigilance": "Vigilance",
         "lifelink": "Lifelink",
         "menace": "Menace",

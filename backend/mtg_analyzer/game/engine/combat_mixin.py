@@ -653,6 +653,12 @@ class CombatMixin:
                 for target in targets:
                     possible.setdefault(target.instance_id, []).append(
                         (source.instance_id, power, combat.has_deathtouch(source)))
+            # RULE 702.19c: damage other creatures assign the attacked planeswalker counts toward its loyalty. An
+            # unblocked attacker can assign it all of its damage, a blocked one only if it tramples.
+            walker = self._attacked_planeswalker(source) if role != "blocker" else None
+            if walker is not None and (role == "unblocked" or combat.tramples(source)):
+                possible.setdefault(walker.instance_id, []).append(
+                    (source.instance_id, power, combat.has_deathtouch(source)))
         # (target, amount, source) gathered before anything is dealt, kept in plan order.
         rows_by_plan: dict[int, list[tuple[Any, int, GameObject]]] = {}
         decisions: list[dict[str, Any]] = []
@@ -663,20 +669,27 @@ class CombatMixin:
                         for t, amount, src in plan_rows if t is target and src is not source]
             return [(amount, dt) for sid, amount, dt in possible.get(target.instance_id, []) if sid != source.instance_id]
 
-        def tramples(index: int) -> bool:
+        def leans_on_others(index: int) -> bool:
+            """Whether the division depends on what the other creatures assign: a trampling attacker's blocker floors
+            (RULE 702.19b) and a planeswalker's loyalty floor (RULE 702.19c, also for an unblocked attacker)."""
             source, _, role, _ = plans[index]
-            return role == "blocked" and combat.has_trample(source)
+            return role != "blocker" and combat.tramples(source) and (
+                role == "blocked" or combat.has_trample_over_planeswalkers(source))
 
-        for index in sorted(range(len(plans)), key=tramples):  # stable: False (no trample) first
+        for index in sorted(range(len(plans)), key=leans_on_others):  # stable: False (no trample) first
             source, power, role, targets = plans[index]
-            if role == "unblocked":
+            if role == "unblocked" and not leans_on_others(index):
                 rows_by_plan[index] = [(targets[0], power, source)] if targets else []
-            elif role == "blocked":
-                certain = {b.instance_id: others_to(b, source, True) for b in targets}
-                auto = self._assign_blocked_attacker(source, power, targets, certain)
+            elif role in ("blocked", "unblocked"):
+                walker = self._attacked_planeswalker(source)
+                reach = targets if role == "blocked" else []  # the blockers; an unblocked attacker has none
+                certain = {b.instance_id: others_to(b, source, True) for b in reach}
+                if walker is not None:
+                    certain[walker.instance_id] = others_to(walker, source, True)
+                auto = self._assign_blocked_attacker(source, power, reach, certain)
                 decision = division.attacker_decision(
-                    self, source, power, targets, auto,
-                    {b.instance_id: others_to(b, source, False) for b in targets}) if ask else None
+                    self, source, power, reach, auto,
+                    {t.instance_id: others_to(t, source, False) for t in reach + ([walker] if walker else [])}) if ask else None
                 if decision is not None:
                     decisions.append(decision)
                     rows_by_plan[index] = []
@@ -767,14 +780,11 @@ class CombatMixin:
         """
         shared = shared or {}
         out: list[tuple[Any, int, GameObject]] = []
-        trample = combat.has_trample(attacker)
+        trample = combat.tramples(attacker)
         if not blockers:
-            # Every blocker gone: only trample leaks to the defender.
-            if trample:
-                defender = self._resolve_combat_defender(attacker.combat_defender)
-                if defender is not None:
-                    out.append((defender, power, attacker))
-            return out
+            # Every blocker gone (RULE 702.19d), or none was ever there (an unblocked attacker that trample over
+            # planeswalkers still divides, RULE 702.19c/e): only trample reaches what it attacks.
+            return self._assign_trample_excess(attacker, power, shared) if trample else out
 
         if len(blockers) > 1 and (
             combat.has_banding(attacker) or any(combat.has_banding(b) for b in blockers)
@@ -796,10 +806,28 @@ class CombatMixin:
                 out.append((blocker, amount, attacker))
                 remaining -= amount
         if trample and remaining > 0:
-            defender = self._resolve_combat_defender(attacker.combat_defender)
-            if defender is not None:
-                out.append((defender, remaining, attacker))
+            out += self._assign_trample_excess(attacker, remaining, shared)
         return out
+
+    def _assign_trample_excess(
+        self, attacker: GameObject, amount: int, shared: dict[int, list[tuple[int, bool]]]
+    ) -> list[tuple[Any, int, GameObject]]:
+        """The default division of the ``amount`` a trampling attacker has left past its blockers (RULE 702.19b). What it
+        attacks takes it all, except that a planeswalker attacked by a creature with trample over planeswalkers takes
+        only the loyalty the other creatures leave (``shared``, RULE 702.19c) and its controller the rest: the one
+        division that is always legal and uses the keyword."""
+        targets = division.excess_recipients(self, attacker)
+        if not targets:
+            return []
+        first, rest = targets[0][0], targets[1:]
+        to_first = amount
+        if rest:
+            loyalty = max(0, first.counters.get("loyalty", 0))
+            to_first = min(amount, division.uncovered_loyalty(loyalty, shared.get(first.instance_id, [])))
+        rows = [(first, to_first, attacker)] if to_first > 0 else []
+        if rest and amount - to_first > 0:
+            rows.append((rest[0][0], amount - to_first, attacker))
+        return rows
 
     def _assign_blocked_attacker_evenly(
         self, attacker: GameObject, power: int, blockers: list[GameObject]
@@ -835,6 +863,15 @@ class CombatMixin:
         ordering choice suspends part of the step (the ledger lives on ``GameState``).
         """
         self.rules.deal_combat_damage(assignments)
+    def _attacked_planeswalker(self, attacker: GameObject) -> Optional[GameObject]:
+        """The planeswalker ``attacker`` is attacking, or None: it attacks a player or a battle, or the planeswalker has
+        left combat (RULE 506.4: it left the battlefield or is no longer a planeswalker)."""
+        spec = attacker.combat_defender or {}
+        if spec.get("kind") != "planeswalker":
+            return None
+        walker = self._resolve_combat_defender(spec)
+        return walker if walker is not None and walker.is_planeswalker else None
+
     def _resolve_combat_defender(self, spec: Optional[dict[str, Any]]) -> Optional[Any]:
         """Turn a stored ``combat_defender`` spec back into the live target.
 

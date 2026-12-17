@@ -449,7 +449,7 @@ export default [
               ['full', 'Flying / Reach'],
               ['full', 'First Strike / Double Strike'],
               ['full', 'Deathtouch'],
-              ['full', 'Trample'],
+              ['full', "Trample (auch über Blocker auf den angegriffenen Planeswalker, 702.19b) / Trample over planeswalkers (702.19c-e: Loyalitätsgrenze unter Anrechnung fremden Schadens, der Rest an den Kontrolleur des Planeswalkers)"],
               ['full', 'Vigilance'],
               ['full', 'Lifelink'],
               ['full', 'Menace'],

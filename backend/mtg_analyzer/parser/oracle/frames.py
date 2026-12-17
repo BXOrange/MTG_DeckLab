@@ -1582,7 +1582,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'destroy_specific': (),
     'destroy_unless_pay': ('cost',),
     'detain': ('count', 'optional', 'target_kind'),
-    'devour_entry': ('multiplier', 'visits'),
+    'devour_entry': ('multiplier', 'quality', 'visits'),
     'die_to_exile': ('create_token', 'description', 'nontoken_only', 'subject', 'then_trigger'),
     'die_to_exile_this_turn': ('subject',),
     'dies_return_as_enchantment': (),

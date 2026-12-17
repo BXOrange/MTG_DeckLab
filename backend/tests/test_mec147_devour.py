@@ -159,3 +159,18 @@ def test_simultaneous_tokens_each_get_their_own_devour_choice_after_clone():
     assert second.devoured_creature_visits == ()
     assert "+1/+1" not in second.counters
     assert engine.state.find_object(two.instance_id).zone == Zone.BATTLEFIELD
+
+
+def test_devour_land_sacrifices_lands_and_scales_by_the_printed_multiplier():
+    """BUG-104 / RULE 702.82a: "Devour land 3" (Famished Worldsire) sacrifices lands, never creatures."""
+    land = Card(id="forest", name="Forest", type_line="Basic Land — Forest", is_land=True)
+    engine, source = _setup("Famished Worldsire", "Devour land 3")
+    forest, other = _put(engine, land), _put(engine, land)
+    creature = _put(engine)
+    _cast(engine, source)
+    offered = {o["instance_id"] for o in engine.state.pending_choice["options"] if "instance_id" in o}
+    assert offered == {forest.instance_id, other.instance_id}  # not the creature
+    engine.resolve_pending_choice(str(forest.instance_id))
+    engine.resolve_pending_choice(str(other.instance_id))
+    assert source.counters["+1/+1"] == 6 and creature.zone == Zone.BATTLEFIELD
+    assert forest.zone == other.zone == Zone.GRAVEYARD

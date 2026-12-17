@@ -177,7 +177,12 @@ export function createChoiceRenderer(ctx) {
     const rows = (pending.recipients || []).map((r) => {
       // RULE 702.19b: damage other creatures assign the same blocker counts toward its lethal damage, so the floor
       // this creature owes (`minimum`) can be below the blocker's lethal damage; the server checks the total.
-      const hint = r.defender ? t('bd.combatDamage.defender')
+      // RULE 702.19c: trample over planeswalkers owes the attacked planeswalker its loyalty (`loyalty`) before any goes to
+      // that planeswalker's controller (`controller`); the controller's row is the only one that is not a floor.
+      const hint = r.controller ? t('bd.combatDamage.controller')
+        : r.loyalty ? (r.minimum < r.lethal ? t('bd.combatDamage.loyaltyShared', { n: r.lethal, min: r.minimum })
+          : t('bd.combatDamage.loyalty', { n: r.lethal }))
+        : r.defender ? t('bd.combatDamage.defender')
         : r.minimum < r.lethal ? t('bd.combatDamage.lethalShared', { n: r.lethal, min: r.minimum })
         : t('bd.combatDamage.lethal', { n: r.lethal });
       return `<label>${escapeHtml(r.name)} <small>(${escapeHtml(hint)})</small>
