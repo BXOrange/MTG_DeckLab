@@ -99,7 +99,6 @@ def test_shared_counter_grammar(text, expected):
 
 
 @pytest.mark.parametrize('text', [
-    'remove a counter from target permanent unless its controller pays {1}',
     'remove a counter from target permanent and draw a card',
     'remove a counter from target spell',
 ])

@@ -1044,6 +1044,7 @@ defending_player_exiles_own
 defending_player_sacrifices_then
 unless_defending_player_sacrifices
 walker_token
+unless_pays
 prevent_combat_damage_to_and_by_target
 prevent_combat_damage_to_and_by_self
 prevent_combat_damage_to_and_by_previous

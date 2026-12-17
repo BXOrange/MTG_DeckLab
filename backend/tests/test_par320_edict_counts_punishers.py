@@ -112,7 +112,6 @@ def test_fraction_edicts_carry_divisor_and_the_printed_rounding(clause, divisor,
 @pytest.mark.parametrize("text", [
     "Each player sacrifices half the creatures they control of their choice.",  # no printed rounding: not claimed
     "Each player sacrifices half the creatures you control of their choice, rounded down.",  # two different players
-    "Each opponent sacrifices a permanent of their choice unless you pay {1}.",  # payer is not the sacrificer
     "You sacrifice a permanent unless they discard a card.",
 ])
 def test_near_misses_are_not_claimed(text):

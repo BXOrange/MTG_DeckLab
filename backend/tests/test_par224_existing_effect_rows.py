@@ -96,7 +96,6 @@ def test_shared_library_object_phrase_executes(position):
 
 @pytest.mark.parametrize('text', [
     'target player takes an extra turn after this 1 if you win a coin flip',
-    'you skip your next turn unless you pay {3}',
     'activate no more than twice each turn for each opponent',
     "put target creature on top of its owner's library at random",
     "put target imaginary creature on top of its owner's library",

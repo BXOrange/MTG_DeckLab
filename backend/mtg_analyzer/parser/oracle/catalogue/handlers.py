@@ -51,6 +51,7 @@ from .effect_rows import end_of_combat
 from .effect_rows import delayed_steps
 from .effect_rows import duration_bodies
 from .effect_rows import defending_player_chooses
+from .effect_rows import unless_pays
 from .duration_composition import duration_specs
 from .filter_slots import peel_filter_slots
 from .clause_primitives import EXCLUDES_SOURCE_PARAM, TARGET_PARAM_KEYS
@@ -270,6 +271,7 @@ HANDLERS: list[EffectHandler] = [
     *life_floor.ROWS,  # PAR-294: RULE 614.1a turn-long damage life floor (Angel of Grace)
     *loss_instead.ROWS,  # PAR-294: RULE 614.1a one-shot "next time you would lose the game this turn, instead"
     *defending_player_chooses.ROWS,  # PAR-317: RULE 506.2 -- the defending player's own pick
+    *unless_pays.ROWS,  # PAR-339: RULE 118.12 -- "<effect> unless <player> pays <cost>", after every older unless row
     # PAR-216: last, so it only ever claims clauses no older row reads (the older en-Kor redirect row keeps its IR).
     *damage_prevention.ROWS,
     # PAR-217: last, so it only claims the "becomes" clauses the older animation rows decline (their IR is unchanged).

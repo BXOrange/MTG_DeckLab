@@ -433,6 +433,19 @@ class TriggerSubjectReferentEffect(_CompositeEffect):
             return []
         return [spec for effect in _build(self.inner_specs, self.source) for spec in effect.target_specs]
 
+    def _runs_without_subject(self) -> bool:
+        """Whether no instruction of the body acts on the firing object itself (a leaf announcing an object target, as
+        "destroy it" does): such a body still has a meaning once the object is gone only if it concerns a player."""
+        def acts_on_object(specs: list[dict[str, Any]]) -> bool:
+            for spec in specs:
+                if any(effect.target_specs for effect in _build([spec], self.source)):
+                    return True
+                params = spec.get("params") or {}
+                if acts_on_object(_as_spec_dicts(params.get("effects"))) or acts_on_object(_as_spec_dicts(params.get("else_effects"))):
+                    return True
+            return False
+        return not acts_on_object(self.inner_specs)
+
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         if self.acting in ("event_player", "active_player"):
             # "Whenever a player attacks …, **that attacking player** creates a Treasure token"
@@ -473,6 +486,18 @@ class TriggerSubjectReferentEffect(_CompositeEffect):
                 and firing.zone_incarnation != incarnation):  # a player referent has no incarnation
             firing = None
         context.previous_targets = [firing] if firing is not None else []
+        if firing is None and self.acting == "controller" and self.inner_specs and self._runs_without_subject():
+            # RULE 608.2h: the subject left, but the body only hurts or asks a player ("deals 3 damage to that creature's
+            # controller unless that player pays {3}"): that player is the controller it last had, off the event.
+            last_known = (context.trigger_event or {}).get("controller_id")
+            if last_known is not None:
+                outer_acting, outer_known = context.acting_player_id, context.last_known_controller_id
+                context.acting_player_id, context.last_known_controller_id = last_known, last_known
+                try:
+                    self._run(self.inner_specs, context, [])
+                finally:
+                    context.acting_player_id, context.last_known_controller_id = outer_acting, outer_known
+            return
         if firing is None or not self.inner_specs:
             return
         if self.acting is None:

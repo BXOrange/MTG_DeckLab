@@ -115,7 +115,7 @@ PLAYER_SCOPES: frozenset[str] = frozenset({
     "controller", "owner", "chooser", "subject", "you_control", "starting_with_you", "active_player",
     # Event / iteration references.
     "event_player", "defending", "defending_player", "defending_players", "player_or_planeswalker", "facing", "source_controller",
-    "previous_controller", "previous_target_controller", "iteration_item_controller", "trigger_subject_controller",
+    "previous_controller", "previous_target_controller", "previous_target_owner", "iteration_item_controller", "trigger_subject_controller",
     "enchanted", "host", "chosen", "chosen_player", "attached_permanent", "event_controller",
     "attacked_by_source_this_turn",
     # Non-player words of the shared `scope` / `relation` keys.
@@ -322,7 +322,7 @@ PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
     # payer: `PayCostThenEffect` and the keyword-cost reduction scan (`you` / `opponents` / `any`)
     "payer": frozenset({
         "any", "attached_permanent", "controller", "defending_player", "event_controller", "event_player",
-        "opponents", "previous_target_controller", "target", "target_controller",
+        "opponents", "previous_target_controller", "previous_target_owner", "target", "target_controller",
         "trigger_subject_controller", "you"
     }),
     # per_player: `targeting.PER_PLAYER_SCOPES`

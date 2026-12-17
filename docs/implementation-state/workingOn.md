@@ -50,7 +50,7 @@ Block template (do not change this, copy below the line, fill in there):
 
 ## PAR-339 · Cost modifiers, additional costs, optional payment, granted spell keywords
 
-- **Started / last update:** 2026-12-16 / 2026-12-17 (batch 4)
+- **Started / last update:** 2026-12-16 / 2026-12-17 (batch 5)
 - **Goal of this run:** close the ticket in batches, one commit per batch.
 - **Done:** batch 1: "this spell costs ... <gate>" (`static_self_cost_gated`), its conditions and per-counts (PARSER_VERSION 1193).
   Batch 2 (PARSER_VERSION 1194): granted spell keywords. One hook `spell_class.keyword_grant_instances`
@@ -74,8 +74,14 @@ Block template (do not change this, copy below the line, fill in there):
   ability each turn, equip slots, keyword costs (morph, plot, foretell, disguise), Glamdring, Thaumaton, Draco, Carth.
   Cards left: Drought, Not of This World, Bloodthorn Flail, Vodalian War Machine (see Residue). Tests:
   `tests/test_par339_x_cost_reduction.py`, `tests/test_par339_ability_cost_changes.py`.
-- **In progress:** batch 5 "unless <player> pays".
-- **Next step:** finish batch 5; then batch 6 the remaining self-cost gates and the four batch 4 leftovers; the batch 2
+- **Done, batch 5** (PARSER_VERSION 1197, 16 cards). One row `catalogue/effect_rows/unless_pays.py` composes "<effect> unless
+  <player> pays <cost>" from `pay_cost_then` / `all_players_decline_or` (key `unless` announces the body's target); payer value
+  `previous_target_owner` (Cut the Tethers); a departed trigger subject still asks its last-known controller when the body
+  only concerns a player (`GameContext.last_known_controller_id`); Goblin Flotilla hand-authored. Counter bodies keep their own
+  rows. Tests: `tests/test_par339_unless_player_pays.py`, `frontend/tests/test_par339_unless_player_pays.py`.
+  `crystal_shard.py` is now redundant: the parser reads the card.
+- **In progress:** batch 6.
+- **Next step:** batch 6: the remaining self-cost gates, the four batch 4 leftovers, the batch 5 residue cards; the batch 2
   residue last (its cards close in later tickets). `--full-cache` only when the ticket closes (user instruction).
 - **Decisions:** a class of spells is always `spell_phrase.parse_spell_class` → `spell_filter`; no new `spell_*` key.
 - **Baselines / artefacts:** scan of 2026-12-17 at v1193: 103 cards close here. Reproduce with `find_fragments.py --axes`.
@@ -89,13 +95,14 @@ Block template (do not change this, copy below the line, fill in there):
     ("if it targets a spell or ability that targets a creature you control with power 7 or greater": the
     `targets_any` stack classes have no power bound), Bloodthorn Flail ("Equip--Pay {3} or discard a card": an
     alternative equip cost), Vodalian War Machine (a per-turn record of the creatures tapped to pay for its abilities).
-  - "Unless <player> pays": Erratic Portal, Rhystic Deluge, Plague Fiend, Nakaya Shade, Wild Might, Vaporous Djinn.
   - Remaining self-cost gates and counts: Bitter Downfall, Hollow One, Avenge, Thrasta, Shadow of Mortality.
   - Coloured reduction per count: Khalni Hydra, Demilich, Eluge.
   - "If it's bargained" and other gates on the spell's own cast state.
   - March cycle siblings and Gorex: check which still open after batch 3.
   - Forecast and ninjutsu costs.
-  - Payments by another player or scaled by a count: Mind Whip, Umbilicus, Thelon's Chant, Extravagant Spirit.
+  - Batch 5 residue: Mind Whip and Umbilicus ("may pay X. If they don't, Y": the else bodies need grammar), Thelon's Chant
+    (the cost is putting a counter), Extravagant Spirit (cost scaled by a count).
+  - Repercussion (older bug): lethal damage asks no controller, the DAMAGE event has `target_controller_id` only.
   - Batch 2 residue: casualty / conspire / replicate grants (Anhelo, Ashad, Raiding Schemes, Rassilon, Wort,
     Silverquill the Disputant, Djinn Illuminatus, Hatchery Sliver, Ian Chesterton, Threefold Signal): the additional
     cost is bound at load onto the printed object, so a granted one needs `additional_cast_cost` offered by the engine.

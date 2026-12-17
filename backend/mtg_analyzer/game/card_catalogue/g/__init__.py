@@ -41,6 +41,7 @@ from . import glowing_one  # noqa: F401
 from . import go_for_the_throat  # noqa: F401
 from . import goblin_diplomats  # noqa: F401
 from . import goblin_engineer  # noqa: F401
+from . import goblin_flotilla  # noqa: F401
 from . import goblin_matron  # noqa: F401
 from . import goblin_rabblemaster  # noqa: F401
 from . import goblin_recruiter  # noqa: F401

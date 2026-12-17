@@ -1205,8 +1205,13 @@ class PayCostThenEffect(GameEffect):
         x_cap_from_trigger_event: Optional[str] = None,
         x_cap_selector: Optional[str] = None,
         effects_as_payer: bool = False,
+        unless: bool = False,
     ) -> None:
         super().__init__(source)
+        #: PAR-339 (RULE 118.12, 601.2c): "<effect> unless <player> pays <cost>" -- ``else_effects`` *is* the main effect, so its
+        #: targets are announced with the ability (`target_specs`) and judged again when it resolves: a main effect whose
+        #: sole target became illegal asks nobody (RULE 608.2b). The paid branch is empty.
+        self.unless = bool(unless)
         #: PAR-298 (RULE 608.2d): the paid / declined branch runs as the payer, so its untargeted "they" is that player
         #: ("that player may pay {2}. If they do, they draw a card", Unifying Theory); `GameContext.acting_player_id`.
         self.effects_as_payer = bool(effects_as_payer)
@@ -1293,8 +1298,9 @@ class PayCostThenEffect(GameEffect):
         # do" payoff lives in then_trigger_specs and announces nothing here.
         from .composition import _build
 
+        branches = self.inner_specs + (self.else_specs if self.unless else [])
         return super().target_specs + [
-            spec for effect in _build(self.inner_specs, self.source)
+            spec for effect in _build(branches, self.source)
             for spec in effect.target_specs
         ]
 
@@ -1378,6 +1384,16 @@ class PayCostThenEffect(GameEffect):
                 if prev and getattr(prev[0], "controller_id", None)
                 else None
             )
+            if player is None and not prev and context.last_known_controller_id is not None:
+                # RULE 608.2h: the trigger's subject is gone; its last-known controller is still the one asked.
+                player = context.state.player_by_id(context.last_known_controller_id)
+        elif self.payer == "previous_target_owner":
+            # "For each Spirit, return it to its owner's hand unless that player pays {3}" (Cut the Tethers): "that
+            # player" is the owner the clause just named (RULE 108.3: an owner never changes, so it reads the same for
+            # a referent that already moved), not the controller.
+            prev = list(context.previous_targets)
+            owner_id = getattr(prev[0], "owner_id", None) if prev else None
+            player = context.state.player_by_id(owner_id) if owner_id is not None else None
         elif self.payer == "attached_permanent":
             # "At the beginning of the upkeep of enchanted creature's
             # controller, that player may pay …" (MEC-43 round 4F — Dance
@@ -1520,8 +1536,14 @@ class RequestAllPlayersDeclineOrEffect(GameEffect):
         opponents_only: bool = False,
         prompt: Optional[str] = None,
         acceptor_is_target: bool = False,
+        unless: bool = False,
     ) -> None:
         super().__init__(source)
+        #: PAR-339 (RULE 118.12, 601.2c): "<effect> unless any player pays <cost>" -- ``effects`` *is* the main effect, so
+        #: its targets are announced with the ability and the payment sweep (turn order, the first payment ends it) judges
+        #: them again on resolution: an effect whose sole target became illegal asks nobody (RULE 608.2b). The effect then
+        #: runs on those announced targets, not on the controller.
+        self.unless = bool(unless)
         self.cost_text = str(cost)
         #: PAR-280: the question put to each player for a free "may have you <benefit>" choice.
         self.prompt = str(prompt) if prompt else None
@@ -1533,16 +1555,42 @@ class RequestAllPlayersDeclineOrEffect(GameEffect):
         #: PAR-208: "any opponent may ..." -- the ability's controller is not asked.
         self.opponents_only = bool(opponents_only)
 
+    @property
+    def target_specs(self) -> list[TargetSpec]:
+        if not self.unless:
+            return super().target_specs
+        from .composition import _build  # function-scoped: effects<->composition cycle
+
+        return super().target_specs + [
+            spec for effect in _build(self.inner_specs, self.source) for spec in effect.target_specs
+        ]
+
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         from ..costs import parse_activation_cost  # function-scoped: import cycle
 
         controller = _controller_of(self.source, context)
         if controller is None:
             return
+        body_targets: Optional[list[Any]] = [] if self.unless else None
+        if self.unless and self.target_specs:
+            from ..targeting import legal_targets  # function-scoped: effects<->targeting cycle
+
+            # RULE 608.2b: the announced target is judged again on resolution; with none left nobody is asked.
+            legal_ids = {
+                option.get("instance_id", option.get("player_id", option.get("stack_id")))
+                for spec in self.target_specs
+                for option in legal_targets(
+                    context.state, controller.id, spec, source=self.source, trigger_event=context.trigger_event,
+                )
+            }
+            body_targets = [t for t in (targets or []) if
+                            getattr(t, "instance_id", getattr(t, "id", getattr(t, "stack_id", None))) in legal_ids]
+            if not body_targets:
+                return
         context.engine._request_all_players_decline_or(
             parse_activation_cost(self.cost_text), self.inner_specs, self.source, controller.id,
             paid_effect_specs=self.paid_specs, opponents_only=self.opponents_only,
-            prompt=self.prompt, acceptor_is_target=self.acceptor_is_target,
+            prompt=self.prompt, acceptor_is_target=self.acceptor_is_target, body_targets=body_targets,
         )
 
 

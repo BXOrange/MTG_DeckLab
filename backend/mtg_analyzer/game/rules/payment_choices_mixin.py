@@ -367,6 +367,9 @@ class PaymentChoicesMixin:
         self.context.resolving_source_incarnation = pending.get("source_incarnation")
         outer_revealed = self.context.revealed_card
         outer_revealed_incarnation = self.context.revealed_card_incarnation
+        outer_selector = self.context.previous_selector
+        if pending.get("previous_selector") is not None:
+            self.context.previous_selector = pending["previous_selector"]
         self.context.revealed_card = pending.get("revealed_card")
         if pending.get("revealed_card_incarnation") is not None:
             self.context.revealed_card_incarnation = pending["revealed_card_incarnation"]
@@ -386,6 +389,7 @@ class PaymentChoicesMixin:
             self.context.revealed_card = outer_revealed
             self.context.revealed_card_incarnation = outer_revealed_incarnation
             self.context.resolving_source_incarnation = outer_incarnation
+            self.context.previous_selector = outer_selector
 
     def _finish_paid_cost_then(self, pending: dict[str, Any]) -> None:
         """The paid half of a `pay_cost_then`: the "if you do" effects, then the reflexive trigger."""
@@ -745,6 +749,7 @@ class PaymentChoicesMixin:
         opponents_only: bool = False,
         prompt: Optional[str] = None,
         acceptor_is_target: bool = False,
+        body_targets: Optional[list[Any]] = None,
     ) -> None:
         """RULE 118.3-adjacent multi-player tax: "Any player may pay
         `<cost>`. If no one does, `<effect>`." (Rhystic Circle, MEC-30).
@@ -759,6 +764,11 @@ class PaymentChoicesMixin:
         turn order is asked whether to have the controller take the benefit (``paid_effect_specs``); the first to
         say yes ends the sweep, and with ``acceptor_is_target`` that player is the paid branch's "that player".
         The effects see the cards the clause had already produced (``previous_targets`` / the revealed card).
+
+        PAR-339 (RULE 118.12): ``body_targets`` (a list, empty when the main effect announced none) marks the "unless" form: the targets the main effect announced ("<effect> unless any player
+        pays <cost>", Wild Might's pump, Icy Prison's sacrifice): when nobody pays, ``effect_specs`` runs on them instead
+        of on the controller. Whoever pays is the first player in turn order who can and chooses to; one payment stops
+        the effect (RULE 118.12), and a player who cannot pay is not asked.
 
         Every living player, starting with the active player and
         proceeding in turn order, is asked in turn whether to pay ``cost``.
@@ -802,8 +812,11 @@ class PaymentChoicesMixin:
             "then_trigger_event": self.context.trigger_event,
             "revealed_card": self.context.revealed_card,
             "captured_previous": list(getattr(self.context, "previous_targets", None) or []),
+            # RULE 608.2c: "they" in the unpaid effect is the group the clause before it acted on.
+            "previous_selector": getattr(self.context, "previous_selector", None),
             "prompt": prompt,
             "acceptor_is_target": bool(acceptor_is_target),
+            "body_targets": None if body_targets is None else list(body_targets),
         }
         self._advance_all_decline_or()
     def _advance_all_decline_or(self) -> None:
@@ -830,9 +843,14 @@ class PaymentChoicesMixin:
             else:
                 prompt = f"{cost_label} bezahlen, um dies zu verhindern?"
                 pay_label, decline_label = f"{cost_label} bezahlen", "Nicht bezahlen"
+            source = pending["source"]
             self.open_choice({
                 "kind": "all_decline_or",
                 "player_id": player.id,
+                # RULE 118.12: any player may be asked, so the prompt must say which effect they are paying to stop.
+                "source_id": source.instance_id if source is not None else None,
+                "source_name": source.name if source is not None else None,
+                "cost_label": cost_label,
                 "prompt": prompt,
                 "options": [
                     {"id": "pay", "label": pay_label},
@@ -848,7 +866,9 @@ class PaymentChoicesMixin:
             return
         # PAR-280: the "if no player does" branch reads the same captured referents as the paid one.
         self._apply_pay_cost_branch(
-            {**pending, "targets": [controller], "acting_player_id": controller.id}, pending["effect_specs"],
+            {**pending, "targets": [controller] if pending.get("body_targets") is None else pending["body_targets"],
+             "acting_player_id": controller.id},
+            pending["effect_specs"],
         )
     @continuations.choice("all_decline_or", answer=continuations.ANSWER_STR, rule="118.3")
     def _resume_all_decline_or(self, choice: dict[str, Any], answer: Optional[str]) -> None:

@@ -174,6 +174,10 @@ class GameContext:
         #: whitelist of effect types (`_PREVIOUS_SELECTOR_EFFECT_TYPES`),
         #: same save/reset/restore idiom as `previous_targets`.
         self.previous_selector: Optional[str] = None
+        #: RULE 608.2h: the controller of a trigger's subject as it last existed on the battlefield, set only while a
+        #: `trigger_subject_referent` body runs for a subject that has since left (and the body acts on a player, not on
+        #: that object). `pay_cost_then`'s `previous_target_controller` payer reads it when `previous_targets` is empty.
+        self.last_known_controller_id: Optional[str] = None
         #: The card a `reveal_top` clause earlier in this same resolution
         #: revealed (RULE 701.20), still in its owner's library — the
         #: referent behind "**it**" / "that card" in "reveal the top card …

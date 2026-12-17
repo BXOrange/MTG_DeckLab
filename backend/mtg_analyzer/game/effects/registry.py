@@ -2004,6 +2004,7 @@ EffectRegistry.register(
         x_cap_from_trigger_event=p.get("x_cap_from_trigger_event"),
         x_cap_selector=p.get("x_cap_selector"),
         effects_as_payer=bool(p.get("effects_as_payer", False)),
+        unless=bool(p.get("unless", False)),
     ),
 )
 EffectRegistry.register(
@@ -2036,6 +2037,7 @@ EffectRegistry.register(
         opponents_only=bool(p.get("opponents_only", False)),
         prompt=p.get("prompt"),
         acceptor_is_target=bool(p.get("acceptor_is_target", False)),
+        unless=bool(p.get("unless", False)),
     ),
 )
 EffectRegistry.register(
