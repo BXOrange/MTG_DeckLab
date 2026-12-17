@@ -873,9 +873,51 @@ class LegalActionsMixin:
                 # discarded there. ``DISCARD_HAND`` ("discard your hand") isn't
                 # a choice, so it's excluded.
                 paying_additional = (not add_optional) or pay_additional
-                if paying_additional and additional_cost.tap_others and additional_cost.tap_others[1] == "conspire":
+                if paying_additional and additional_cost.tap_others:
+                    # RULE 601.2b / 602.1: which permanents are tapped is the caster's pick, never an engine auto-pick.
                     action["tap_cost"] = self._tap_cost_choice(player, obj, additional_cost)
-                    action["additional_cost_label"] = "Conspire"
+                    if additional_cost.tap_others[0] == SACRIFICE_COUNT_ANY:
+                        # RULE 107.1c: "any number of" -- announced from zero up to the whole pool.
+                        action["tap_cost"].update(count=0, count_max=len(action["tap_cost"]["options"]))
+                    if additional_cost.tap_others[1] == "conspire":
+                        action["additional_cost_label"] = "Conspire"
+                if paying_additional and additional_cost.exile_creature:
+                    # RULE 601.2b: the creature exiled is the caster's pick (answered with `sacrifice_choices`).
+                    action["sacrifice_count_cost"] = {
+                        "count": 1, "verb": "exile",
+                        "options": [{"instance_id": c.instance_id, "name": c.name}
+                                    for c in self.state.permanents_controlled_by(player.id) if c.is_creature],
+                    }
+                if paying_additional and additional_cost.exile_hand_cards == SACRIFICE_COUNT_ANY:
+                    pool = self._cast_hand_exile_pool(player, obj, additional_cost)
+                    action["hand_exile_cost"] = {
+                        "count": 0, "count_max": len(pool),
+                        "options": [{"instance_id": c.instance_id, "name": c.name} for c in pool],
+                    }
+                if (paying_additional and additional_cost.remove_counters
+                        and additional_cost.remove_counters[1] == REMOVE_COUNTERS_ANY):
+                    kind = additional_cost.remove_counters[0]
+                    holders = [o for o in self.state.permanents_controlled_by(player.id)
+                               if continuous.matches_permanent_word(o, additional_cost.remove_counters_from)
+                               and o.counters.get(kind, 0) > 0]
+                    # RULE 601.2b: one pick per counter removed; a holder is offered as many times as it has counters.
+                    action["counter_removal_cost"] = {
+                        "count": 0, "count_max": sum(o.counters.get(kind, 0) for o in holders), "counter_kind": kind,
+                        "options": [{"instance_id": o.instance_id, "name": o.name, "counters": o.counters.get(kind, 0)}
+                                    for o in holders],
+                    }
+                if paying_additional and additional_cost.sacrifice_filter:
+                    action["sacrifice_count_cost"] = {
+                        "count": 1,
+                        "options": [{"instance_id": c.instance_id, "name": c.name}
+                                    for c in self._cast_sacrifice_filter_pool(player, additional_cost)],
+                    }
+                if paying_additional and additional_cost.choose_creature_type:
+                    # RULE 601.2b: the creature type is announced with the cast (answered with ``chosen_type``).
+                    from ...models.cards.creature_types import CREATURE_SUBTYPES
+                    action["chosen_type_cost"] = {"options": sorted(CREATURE_SUBTYPES)}
+                if paying_additional and additional_cost.put_opponent_exile_to_graveyard:
+                    action["opponent_exile_cost"] = self._opponent_exile_cost_choice(player)
                 if paying_additional and additional_cost.sacrifice_count:
                     count, kind = additional_cost.sacrifice_count
                     if kind == "casualty":
@@ -918,7 +960,7 @@ class LegalActionsMixin:
                     # validated by `cast_spell`.
                     discard_n = 0
                 if paying_additional and discard_n and discard_n != DISCARD_HAND and not additional_cost.discard_random:
-                    pool = self._discard_cost_pool(player, exclude=obj)
+                    pool = self._discard_cost_pool(player, exclude=obj, filter_word=additional_cost.discard_filter)
                     action["discard_cost"] = {
                         "count": discard_n,
                         "options": [

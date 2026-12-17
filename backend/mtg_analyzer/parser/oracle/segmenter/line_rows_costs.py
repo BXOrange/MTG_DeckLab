@@ -6,7 +6,7 @@ import re
 from typing import Optional
 from ..catalogue.count_phrase import NUMBER_WORD_PATTERN, number_value
 from ..catalogue.sacrifice_clause import (
-    ANNOUNCED_SACRIFICE_COUNT_SELECTOR, COUNT_ANY, OTHER_SACRIFICED_THIS_TURN_SELECTOR,
+    ANNOUNCED_COST_OBJECT_COUNT_SELECTOR, COUNT_ANY, OTHER_SACRIFICED_THIS_TURN_SELECTOR,
 )
 from ..catalogue.static_handlers import static_condition
 from ..catalogue.subgrammars import resolve_color_word
@@ -545,25 +545,49 @@ def line_collect_evidence_discount(ctx: LineContext) -> Optional[Segment]:
     return None
 
 
+def _announces_any_number(cost: dict) -> bool:
+    """RULE 107.1c / 601.2b: a cost whose count the caster announces (zero allowed), so declining it is announcing zero."""
+    return any((cost.get(key) or [None])[0] == COUNT_ANY for key in ("sacrifice_count", "tap_others")) or any(
+        isinstance(cost.get(key), dict) and cost[key].get("count") == "any" for key in ("exile_from_hand", "remove_counters"))
+
+
+def _announced_cost_noun_ok(cost: dict, verb: str, noun: str) -> bool:
+    """Whether "for each <noun> <verb> this way" names the objects the any-number ``cost`` announces: the permanents
+    it sacrifices or taps, the cards it exiles from hand, the counters it removes (RULE 601.2f)."""
+    if verb == "sacrificed":
+        counted = cost.get("sacrifice_count")
+        if counted is None or counted[0] != COUNT_ANY:
+            return False
+        word = counted[1]
+        return noun in ("permanent", word.replace("_", " ")) or (
+            noun == "artifact or creature" and word == "artifact_or_creature")
+    if verb == "tapped":
+        counted = cost.get("tap_others")
+        return counted is not None and counted[0] == COUNT_ANY and noun in ("permanent", counted[1].replace("_", " "))
+    if verb == "exiled":
+        return "exile_from_hand" in cost and noun == "card"
+    return "remove_counters" in cost and noun == "counter"
+
+
 def _additional_sacrifice_with_reduction(raw, provenance, match) -> Segment:
-    """MEC-173: "<additional sacrifice cost>. This spell costs {N} less to cast for each <X> sacrificed this way [and {M}
-    less ... other artifact or creature you've sacrificed this turn]." -- the any-number cost and its reduction as two
-    specs. The reduction's noun must name what the cost sacrifices (or be "permanent"), else the line stays unclaimed."""
+    """MEC-173 / PAR-339: "<additional any-number cost>. This spell costs {N} less to cast for each <X> <sacrificed /
+    tapped / exiled / removed> this way [and {M} less ... other artifact or creature you've sacrificed this turn]." -- the
+    cost and its reduction as two specs. The noun must name what the cost announces (or be "permanent" for a
+    sacrifice / tap), else the line stays unclaimed. The caster's picks are known before the total cost is locked
+    (RULE 601.2b, 601.2f), so the reduction reads the announced count."""
     head = match.group("head").strip()
     optional = ADDITIONAL_COST_OPTIONAL_PREFIX_RE.match(head)
     cost = additional_cost_dict(optional.group("cost") if optional else head)
-    counted = cost.get("sacrifice_count") if cost else None
-    if counted is None or counted[0] != COUNT_ANY:
+    if cost is None:
         return Segment(raw=raw)
-    word = counted[1]
+    verb = match.group("verb").lower()
     noun = match.group("what").strip().lower()
-    if noun != "permanent" and noun != word.replace("_", " ") and not (
-            noun == "artifact or creature" and word == "artifact_or_creature"):
+    if not _announced_cost_noun_ok(cost, verb, noun):
         return Segment(raw=raw)
-    if match.group("n2") and word != "artifact_or_creature":
+    if match.group("n2") and not (verb == "sacrificed" and cost["sacrifice_count"][1] == "artifact_or_creature"):
         return Segment(raw=raw)
     reductions = [EffectSpec("cost_reduction", {
-        "affects": "self", "generic": int(match.group("n")), "per": ANNOUNCED_SACRIFICE_COUNT_SELECTOR})]
+        "affects": "self", "generic": int(match.group("n")), "per": ANNOUNCED_COST_OBJECT_COUNT_SELECTOR})]
     if match.group("n2"):
         reductions.append(EffectSpec("cost_reduction", {
             "affects": "self", "generic": int(match.group("n2")), "per": OTHER_SACRIFICED_THIS_TURN_SELECTOR}))
@@ -597,7 +621,7 @@ def line_additional_cost_line(ctx: LineContext) -> Optional[Segment]:
             effects=[],
             additional_cost=cost,
             additional_cost_optional=(
-                (is_optional and (cost.get("sacrifice_count") or [None])[0] != COUNT_ANY)
+                (is_optional and not _announces_any_number(cost))
                 or "sacrifice_or_mana" in cost or "or_mana" in cost
             ),  # "either": both branches mandatory
             raw_text=raw,

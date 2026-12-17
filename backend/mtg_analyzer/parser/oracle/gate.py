@@ -91,7 +91,7 @@ _ATTACH_KEYWORDS = ATTACH_KINDS
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1194"
+PARSER_VERSION = "1195"
 
 
 def parser_source_hash() -> str:
@@ -1383,7 +1383,7 @@ _COST_REFERENT_COST_TEXT: dict[str, str] = {
     "excess": r"\bexcess\b",  # MEC-172: ... nor is the excess damage a spell dealt before its reflexive trigger
 }
 _COST_REFERENT_ADDITIONAL_KEYS: dict[str, frozenset[str]] = {
-    "discarded": frozenset({"discard"}), "exiled": frozenset({"exile_from_graveyard"}),
+    "discarded": frozenset({"discard"}), "exiled": frozenset({"exile_from_graveyard", "exile_creature"}),
     "tapped": frozenset({"tap_others"}), "revealed": frozenset({"reveal_from_hand"}),
     "sacrificed": frozenset({"sacrifice", "sacrifice_count"}),
     "amassed": frozenset(), "excess": frozenset(),

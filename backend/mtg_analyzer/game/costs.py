@@ -29,6 +29,11 @@ from ..parser.oracle.vocabulary import ATTACH_KINDS
 from ..parser.oracle.catalogue.sacrifice_clause import ANY_COLOR_PREFIX, COUNT_ANY, NAMED_PREFIX
 from ..parser.oracle.catalogue.cost_text import (
     NUMBER_WORDS as _NUMBER_WORDS,
+    permanent_word as _permanent_word,
+    sacrifice_count_kind as _sacrifice_count_kind,
+    sacrifice_kind as _sacrifice_kind,
+    singularize as _singularize,
+    tap_others_kind as _tap_others_kind,
     WARD_X_SELECTOR_PHRASES as _WARD_X_SELECTOR_PHRASES,
     scan_cost_text,
 )
@@ -108,6 +113,27 @@ def discard_filter_matches(filter_word: str, type_line: str) -> bool:
         elif word in line:
             return True
     return False
+#: RULE 105.1: the colour words a discard filter may name, and the colour letter each reads off a card's colours.
+_DISCARD_COLOUR_LETTERS: dict[str, str] = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+
+
+def discard_filter_matches_card(filter_word: str, card: Any) -> bool:
+    """`discard_filter_matches` for a hand card, reading colours off its actual colours (RULE 105.2: multicolour and
+    devoid included) -- "a red or green card" (Surge of Strength), "a nonblack card"; every other word is the type line's."""
+    for word in filter_word.split("_or_"):
+        negated = word.startswith("non") and word[len("non"):] in _DISCARD_COLOUR_LETTERS
+        colour = word[len("non"):] if negated else word
+        if colour in _DISCARD_COLOUR_LETTERS:
+            if (_DISCARD_COLOUR_LETTERS[colour] in (card.colors or ())) != negated:
+                return True
+        elif colour == "colorless":
+            if (not card.colors) != negated:
+                return True
+        elif discard_filter_matches(word, card.card.type_line or ""):
+            return True
+    return False
+
+
 #: ENG-51: `ActivationCost.pay_life` sentinel for "Pay half your life, rounded
 #: up" (Lurking Evil) — the amount depends on the life total at payment.
 PAY_LIFE_HALF_UP = -2
@@ -138,27 +164,11 @@ def _word_to_int(word: str) -> int:
     return _NUMBER_WORDS.get(word, 1)
 
 
-def _permanent_word(*parts: Optional[str]) -> str:
-    """Join a cost's permanent-phrase parts into the one ``_``-separated word
-    `continuous.matches_permanent_word` reads (every part must hold) — e.g.
-    ``("other", "black", None, "creature")`` → ``other_black_creature``."""
-    return "_".join(part.lower() for part in parts if part)
-
-
 def _permanent_phrase(word: str) -> str:
     """`_permanent_word`'s encoding read back as words, for a cost label."""
     return (word.replace("_or_", " or ").replace("other_", "other ").replace("named:", "named ")
             .replace("chosentype", "of the chosen type").replace("counter:", "with a counter of kind ")
             .replace("_", " "))
-
-
-def _singularize(word: str) -> str:
-    """A plural creature type → singular ("elves"→"elf", "goblins"→"goblin")."""
-    if word.endswith("ves"):
-        return word[:-3] + "f"
-    if word.endswith("s"):
-        return word[:-1]
-    return word
 
 
 #: MEC-138: sacrifice shapes an added "sacrifice a <type>" cannot join: an alternative to a mana/discard payment, a
@@ -354,6 +364,14 @@ class ActivationCost:
     #: False)` (auto-picks the highest-toughness creature — payment can't
     #: pause for a chooser).
     blight: int = 0
+    #: PAR-339 / RULE 701.17: "sacrifice all permanents you control" -- every permanent the caster controls, none chosen.
+    sacrifice_all_permanents: bool = False
+    #: PAR-339 / RULE 601.2b: "as an additional cost to cast this spell, choose a creature type" (Caller of the Hunt) --
+    #: the announced type is stamped on the spell (`GameObject.chosen_type`) as it is cast.
+    choose_creature_type: bool = False
+    #: PAR-339: the blight was printed as "put a -1/-1 counter on a creature you control" with no "or pay {M}"
+    #: alternative, so a caster with no creature cannot pay it (RULE 601.2b); `blight` alone never blocks a cast.
+    blight_required: bool = False
     #: "Tap N untapped <type>s you control" (Birchlore Rangers, Heritage
     #: Druid) — ``(count, singular type word)``; taps *other* permanents
     #: instead of the source. Not limited by the tapped permanents' own
@@ -730,6 +748,10 @@ class ActivationCost:
     exile_graveyard_top: Optional[str] = None
     #: ENG-51: "Exile N cards from your hand" (Cadaverous Bloom).
     exile_hand_cards: int = 0
+    #: PAR-339: the quality ("black", "creature") the ``exile_hand_cards`` must have -- "exile any number of black cards
+    #: from your hand" (March of Wretched Sorrow); ``None`` = any card. A count of `SACRIFICE_COUNT_ANY` is the caster's
+    #: announcement (RULE 107.1c), zero allowed.
+    exile_hand_filter: Optional[str] = None
     #: RULE 406 / 118.3: "Put a card an opponent owns from exile into that player's graveyard" (Cryptic Cruiser,
     #: Oracle of Dust, Void Attendant) -- one exiled card owned by an opponent, moved to its owner's graveyard.
     put_opponent_exile_to_graveyard: bool = False
@@ -811,6 +833,8 @@ class ActivationCost:
             or self.sacrifice_all_lands
             or self.sacrifice_with_self
             or self.exile_creature
+            or self.sacrifice_all_permanents
+            or self.choose_creature_type
             or self.pay_life
             or self.others_gain_life
             or self.pay_energy
@@ -954,7 +978,8 @@ class ActivationCost:
             parts.append(f"Blight {self.blight}")
         if self.tap_others:
             count, subtype = self.tap_others
-            parts.append(f"Tap {'X' if count == TAP_OTHERS_X else count} untapped {_permanent_phrase(subtype)}(s) you control")
+            amount = "X" if count == TAP_OTHERS_X else "any number of" if count == SACRIFICE_COUNT_ANY else count
+            parts.append(f"Tap {amount} untapped {_permanent_phrase(subtype)}(s) you control")
             if self.tap_shared_creature_type:
                 parts[-1] += ' that share a creature type'
         if self.untap_others:
@@ -984,6 +1009,10 @@ class ActivationCost:
             parts.append("Exile ~")
         if self.sacrifice_all_lands:
             parts.append('Sacrifice all lands you control')
+        if self.sacrifice_all_permanents:
+            parts.append('Sacrifice all permanents you control')
+        if self.choose_creature_type:
+            parts.append('Choose a creature type')
         if self.exile_instant_or_sorcery_spell:
             parts.append('Exile an instant or sorcery spell you control')
         if self.exile_others:
@@ -1031,7 +1060,9 @@ class ActivationCost:
         if self.exile_graveyard_top:
             parts.append(f"Exile the top {self.exile_graveyard_top} of your graveyard")
         if self.exile_hand_cards:
-            parts.append(f"Exile {self.exile_hand_cards} card(s) from your hand")
+            amount = "any number of" if self.exile_hand_cards == SACRIFICE_COUNT_ANY else self.exile_hand_cards
+            quality = f"{self.exile_hand_filter} " if self.exile_hand_filter else ""
+            parts.append(f"Exile {amount} {quality}card(s) from your hand")
         if self.put_opponent_exile_to_graveyard:
             parts.append("Put a card an opponent owns from exile into that player's graveyard")
         if self.tap_attached:
@@ -1073,6 +1104,7 @@ class ActivationCost:
             "behold_exile": self.behold_exile,
             "behold_two_shared_type": self.behold_two_shared_type,
             "blight": self.blight,
+            "blight_required": self.blight_required,
             "tap_others": list(self.tap_others) if self.tap_others else None,
             "tap_shared_creature_type": self.tap_shared_creature_type,
             "help_pay_kind": self.help_pay_kind,
@@ -1208,8 +1240,10 @@ def parse_activation_cost(
         discard = cost["discard"]
         if isinstance(discard, dict):
             parsed.discard_random = bool(discard.get("random"))
+            if discard.get("filter"):
+                parsed.discard_filter = str(discard["filter"])  # PAR-339: "discard X creature cards"
             discard = discard.get("count", 0)
-        parsed.discard = DISCARD_X if discard == "x" else int(discard)
+        parsed.discard = DISCARD_X if discard == "x" else DISCARD_HAND if discard == "hand" else int(discard)
     if 'discard_mana_value_x' in cost:
         parsed.discard_mana_value_x = bool(cost['discard_mana_value_x'])
     if 'discard_filter' in cost:
@@ -1267,9 +1301,23 @@ def parse_activation_cost(
         parsed.behold_two_shared_type = True
     if cost.get("blight"):
         parsed.blight = int(cost["blight"])
+    if cost.get("blight_required"):
+        # PAR-339 / RULE 701.68: "put a -1/-1 counter on a creature you control" with no "or pay" alternative.
+        parsed.blight = int(cost["blight_required"])
+        parsed.blight_required = True
+    if cost.get("exile_creature"):
+        parsed.exile_creature = True
+    if cost.get("sacrifice_all"):
+        parsed.sacrifice_all_permanents = True
+    if cost.get("choose_creature_type"):
+        parsed.choose_creature_type = True
     if cost.get("tap_others"):
         count, subtype = cost["tap_others"]
         parsed.tap_others = (int(count), str(subtype))
+    if isinstance(cost.get("exile_from_hand"), dict):
+        # PAR-339: "exile any number of <quality> cards from your hand" -- the count is the caster's announcement.
+        parsed.exile_hand_cards = SACRIFICE_COUNT_ANY
+        parsed.exile_hand_filter = cost["exile_from_hand"].get("filter")
     if 'tap_shared_creature_type' in cost:
         parsed.tap_shared_creature_type = bool(cost['tap_shared_creature_type'])
     if cost.get("sacrifice_fraction"):
@@ -1287,7 +1335,14 @@ def parse_activation_cost(
     if cost.get("add_counters_cost"):
         kind, count = cost["add_counters_cost"]
         parsed.add_counters_cost = (str(kind), int(count))
-    if cost.get("remove_counters"):
+    if isinstance(cost.get("remove_counters"), dict):
+        # PAR-339 / RULE 601.2b: "remove any number of +1/+1 counters from among creatures you control" (the additional
+        # cast cost of Hierophant Bio-Titan): the counters come off the controlled permanents the caster names.
+        removal = cost["remove_counters"]
+        parsed.remove_counters = (str(removal["kind"]), REMOVE_COUNTERS_ANY)
+        parsed.remove_counters_from = str(removal["from"])
+        parsed.remove_counters_among = True
+    elif cost.get("remove_counters"):
         kind, count = cost["remove_counters"]
         parsed.remove_counters = (str(kind), int(count))
     if cost.get("mana_per_source_counter"):
@@ -1489,20 +1544,9 @@ def _parse_text(text: str) -> ActivationCost:
             # ENG-51: "Sacrifice enchanted creature" (Betrothed of Fire).
             cost.sacrifice = SACRIFICE_ENCHANTED
         else:
-            # ENG-51: the qualified phrase joined into one permanent word —
-            # "another black creature" → ``other_black_creature``, "a Goblin
-            # creature" → ``goblin_creature``, "a creature with defender" →
-            # ``defender_creature`` (`continuous.matches_permanent_word`).
-            kind = _permanent_word(
-                "other" if sac.group("article").lower() == "another" else None,
-                sac.group("qual"), sac.group("kw"), sac.group("type") or "permanent",
-                sac.group("tail"),
-            )
-            if sac.group("alt"):
-                # ENG-49: "an artifact or creature" — either type pays it; the
-                # engine's sacrifice matchers split the word on ``_or_``.
-                kind = f"{kind}_or_{sac.group('alt').lower()}"
-            cost.sacrifice = kind
+            # ENG-51: the qualified phrase joined into one permanent word -- "another black creature" ->
+            # ``other_black_creature``, "an artifact or creature" -> ``artifact_or_creature``.
+            cost.sacrifice = _sacrifice_kind(sac)
     sac_clause = hits.get("sacrifice_clause")
     if sac_clause is not None:
         # PAR-232: the wider "Sacrifice <list>" grammar (`catalogue.sacrifice_clause`): distinct single objects fill
@@ -1533,11 +1577,7 @@ def _parse_text(text: str) -> ActivationCost:
         count = SACRIFICE_COUNT_X if amount == "x" else _word_to_int(amount)
         # "ten nonland permanents" (Bolas's Citadel), "three white creatures"
         # (Teysa, Orzhov Scion), "two other creatures" (Eater of Hope).
-        kind = _permanent_word(
-            sac_count.group("other"), sac_count.group("qual"), None,
-            _singularize(sac_count.group("type").lower()),
-        )
-        cost.sacrifice_count = (count, kind)
+        cost.sacrifice_count = (count, _sacrifice_count_kind(sac_count))
 
     life = hits.get("pay_life")
     if life:
@@ -1653,23 +1693,7 @@ def _parse_text(text: str) -> ActivationCost:
     tap_others = hits.get("tap_others")
     if tap_others:
         amount = tap_others.group("n").lower()
-        count = TAP_OTHERS_X if amount == "x" else _word_to_int(amount)
-        qual = tap_others.group("qual")
-        if qual and tap_others.group("qual2"):
-            # "white and/or blue creatures" (Sky Hussar): one colour-pair word, any of the colours (RULE 105.1).
-            qual = f"{ANY_COLOR_PREFIX}{qual.lower()},{tap_others.group('qual2').lower()}"
-        kind = _permanent_word(
-            "other" if amount == "another" or tap_others.group("other") or tap_others.group("other_than") else None, qual,
-            tap_others.group("kw"), _singularize(tap_others.group("type").lower()),
-            f"{NAMED_PREFIX}~" if tap_others.group("named") else None,  # "named ~": the source's own name
-        )
-        if tap_others.group("tail"):
-            # PAR-267: "artifact creatures" -- both words must hold (RULE 205.2a), like "noncreature artifact".
-            kind = f"{kind}_{_singularize(tap_others.group('tail').lower())}"
-        if tap_others.group("alt"):
-            # ENG-51: "artifacts and/or creatures" — either type.
-            kind = f"{kind}_or_{_singularize(tap_others.group('alt').lower())}"
-        cost.tap_others = (count, kind)
+        cost.tap_others = (TAP_OTHERS_X if amount == "x" else _word_to_int(amount), _tap_others_kind(tap_others))
 
     untap_others = hits.get("untap_others")
     if untap_others:

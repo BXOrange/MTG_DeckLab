@@ -151,6 +151,7 @@ from . import sunbird_s_invocation  # noqa: F401
 from . import sunforger  # noqa: F401
 from . import suppression_field  # noqa: F401
 from . import surge_to_victory  # noqa: F401
+from . import swallow_whole  # noqa: F401
 from . import swan_song  # noqa: F401
 from . import swans_of_bryn_argoll  # noqa: F401
 from . import swift_reconfiguration  # noqa: F401

@@ -581,6 +581,14 @@ MODIFIED_CREATURE_WORD = "modified_creature"
 _POWER_TOKEN_RE = re.compile(re.escape(POWER_AT_LEAST_PREFIX) + r"\d+")
 
 
+#: PAR-339: the additional-cost components that may be paid together ("discard a card and sacrifice a creature"); each is
+#: one plain payment with no alternative branch.
+ADDITIONAL_COST_CONJUNCT_KEYS: frozenset[str] = frozenset({
+    "discard", "sacrifice", "sacrifice_count", "tap_others", "exile_creature", "blight_required",
+    "put_opponent_exile_to_graveyard", "sacrifice_all",
+})
+
+
 def additional_cost_sacrifice_word_ok(word: Any, allow_subtype: bool = False) -> bool:
     """A listed type word, or (PAR-285) a qualified permanent word built only from the vocabulary above
     ("legendary_creature", "creature_power>=4", "nonland_permanent"); anything else fails the spec closed."""
@@ -1121,21 +1129,70 @@ class AbilitySpec:
                 "'additional_cost' is only supported on spell_effect abilities"
             )
         cost = self.additional_cost
-        if not isinstance(cost, dict) or len(cost) != 1:
-            raise SpecValidationError("'additional_cost' must be a single-key dict")
+        if not isinstance(cost, dict) or not cost:
+            raise SpecValidationError("'additional_cost' must be a non-empty dict")
+        if len(cost) > 1:
+            # PAR-339 / RULE 601.2b: "discard a card and sacrifice a creature" -- every part is paid. Only the plain
+            # single-object components combine; the either/or and alternative shapes stay single-key.
+            if not set(cost) <= ADDITIONAL_COST_CONJUNCT_KEYS:
+                raise SpecValidationError("'additional_cost' lists more than one cost that cannot be combined")
+            for part_key, part_value in cost.items():
+                self._validate_additional_cost_part(part_key, part_value)
+            return
         key, value = next(iter(cost.items()))
+        self._validate_additional_cost_part(key, value)
+
+    def _validate_additional_cost_part(self, key: str, value: Any) -> None:
+        """One cost component of an ``additional_cost`` (the single key of a plain dict, or one part of a combined one)."""
         if key == "discard" and isinstance(value, dict):
-            if set(value) != {"count", "random"} or value["random"] is not True:
+            # PAR-339: {"count", "filter"?, "random"?} -- "discard X creature cards", "discard a red or green card".
+            if "count" not in value or not set(value) <= {"count", "random", "filter"}:
+                raise SpecValidationError("invalid discard cost")
+            count = value["count"]
+            if count != "x" and (isinstance(count, bool) or not isinstance(count, int) or count < 1):
+                raise SpecValidationError("invalid discard count")
+            if "random" in value and value["random"] is not True:
                 raise SpecValidationError("invalid random discard cost")
-            value = value["count"]
-            if value != "x" and (isinstance(value, bool) or not isinstance(value, int) or value < 1):
-                raise SpecValidationError("invalid random discard count")
+            if "filter" in value and (not isinstance(value["filter"], str) or not value["filter"]):
+                raise SpecValidationError("invalid discard filter")
+            return
+        if key in ("exile_creature", "put_opponent_exile_to_graveyard", "choose_creature_type"):
+            if value is not True:
+                raise SpecValidationError(f"'additional_cost' {key} must be True")
+            return
+        if key == "sacrifice_all":
+            if value != "permanent":
+                raise SpecValidationError("'additional_cost' sacrifice_all must be 'permanent'")
+            return
+        if key == "sacrifice_filter":
+            # PAR-339 / RULE 601.2b: "sacrifice a creature that dealt damage this turn" -- an `object_filter` of a main
+            # type plus the damage-dealer state.
+            if (not isinstance(value, dict) or not value or not set(value) <= {"card_type", "dealt_damage_this_turn"}
+                    or value.get("card_type", "creature") not in PERMANENT_COST_TYPE_WORDS
+                    or value.get("dealt_damage_this_turn", "any") != "any"):
+                raise SpecValidationError("'additional_cost' sacrifice_filter must be {card_type, dealt_damage_this_turn?}")
+            return
+        if key == "blight_required":
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise SpecValidationError("'additional_cost' blight_required must be a positive int")
             return
         if key == "tap_others":
             if (not isinstance(value, (list, tuple)) or len(value) != 2
-                    or isinstance(value[0], bool) or not isinstance(value[0], int) or value[0] < 1
+                    or isinstance(value[0], bool) or not isinstance(value[0], int) or (value[0] < 1 and value[0] != -2)
                     or not isinstance(value[1], str) or not value[1]):
-                raise SpecValidationError("'additional_cost' tap_others must be [positive int, non-empty str]")
+                # -2 is `sacrifice_clause.COUNT_ANY`: "tap any number of untapped creatures you control" (PAR-339).
+                raise SpecValidationError("'additional_cost' tap_others must be [positive int or -2, non-empty str]")
+        elif key == "exile_from_hand":
+            # PAR-339 / RULE 601.2b: "exile any number of black cards from your hand" -- {count: "any", filter?}.
+            if (not isinstance(value, dict) or not set(value) <= {"count", "filter"} or value.get("count") != "any"
+                    or ("filter" in value and (not isinstance(value["filter"], str) or not value["filter"]))):
+                raise SpecValidationError("'additional_cost' exile_from_hand must be {count: 'any', filter?}")
+        elif key == "remove_counters":
+            # PAR-339 / RULE 601.2b, 122.1: "remove any number of +1/+1 counters from among creatures you control".
+            if (not isinstance(value, dict) or set(value) != {"kind", "count", "from"} or value["count"] != "any"
+                    or not all(isinstance(value[k], str) and value[k] for k in ("kind", "from"))
+                    or not additional_cost_sacrifice_word_ok(value["from"])):
+                raise SpecValidationError("'additional_cost' remove_counters must be {kind, count: 'any', from}")
         elif key == "sacrifice":
             if not additional_cost_sacrifice_word_ok(value):
                 raise SpecValidationError(
@@ -1160,7 +1217,7 @@ class AbilitySpec:
         elif key == "sacrifice_count":
             if (not isinstance(value, (list, tuple)) or len(value) != 2
                     or isinstance(value[0], bool) or not isinstance(value[0], int)
-                    or value[0] < -2 or not additional_cost_sacrifice_word_ok(value[1], allow_subtype=value[0] == -2)):
+                    or value[0] < -2 or not additional_cost_sacrifice_word_ok(value[1], allow_subtype=True)):
                 raise SpecValidationError("sacrifice_count must contain a count and supported permanent type")
         elif key == "sacrifice_mana_value_x":
             # MEC-169 (Nahiri's Sacrifice): "sacrifice <permanent> with mana value X" -- X is announced with the cast and
@@ -1212,7 +1269,7 @@ class AbilitySpec:
                 raise SpecValidationError("'additional_cost' sacrifice_or_mana mana must be a mana cost")
         elif key == "discard":
             valid_int = isinstance(value, int) and not isinstance(value, bool) and value > 0
-            if value != "x" and not valid_int:
+            if value not in ("x", "hand") and not valid_int:
                 raise SpecValidationError("'additional_cost' discard count must be a positive int or 'x'")
         elif key == "pay_land_drops":
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:

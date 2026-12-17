@@ -3,6 +3,7 @@ from . import cabal_ritual  # noqa: F401
 from . import cait_sith_fortune_teller  # noqa: F401
 from . import call_for_unity  # noqa: F401
 from . import call_of_the_ring  # noqa: F401
+from . import caller_of_the_hunt  # noqa: F401
 from . import calming_licid  # noqa: F401
 from . import canopy_gargantuan  # noqa: F401
 from . import captain_sisay  # noqa: F401

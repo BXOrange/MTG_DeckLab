@@ -129,26 +129,52 @@ def _stamp_cast_permission_cost(cast):
     return stamp
 
 
-def _announce_sacrifice_count(cast):
-    """RULE 601.2b / 601.2f: while a cast is announced, the permanents the caster picked for an "any number of" sacrifice
-    are known before the total cost is locked, so a spell's own "costs {N} less for each <permanent> sacrificed this
-    way" reads them (`continuous`' ``announced_sacrifice_count`` selector). The announcement is scoped to this cast."""
+def _announced_cost_objects(additional, arguments):
+    """RULE 107.1c / 601.2b: the picks a caster announced for an additional cost whose count is "any number of" -- the
+    sacrificed or tapped permanents, the cards exiled from hand, one entry per counter removed -- or ``None`` when the
+    spell's additional cost announces no such count."""
+    if additional is None:
+        return None
+    if additional.sacrifice_count and additional.sacrifice_count[0] == SACRIFICE_COUNT_ANY:
+        return arguments.get("sacrifice_choices")
+    if additional.tap_others and additional.tap_others[0] == SACRIFICE_COUNT_ANY:
+        return arguments.get("tap_choices")
+    if additional.exile_hand_cards == SACRIFICE_COUNT_ANY:
+        return arguments.get("hand_card_choices")
+    if additional.remove_counters and additional.remove_counters[1] == REMOVE_COUNTERS_ANY:
+        return arguments.get("counter_choices")
+    return None
+
+
+def _announces_any_number(additional) -> bool:
+    return additional is not None and (
+        bool(additional.sacrifice_count and additional.sacrifice_count[0] == SACRIFICE_COUNT_ANY)
+        or bool(additional.tap_others and additional.tap_others[0] == SACRIFICE_COUNT_ANY)
+        or additional.exile_hand_cards == SACRIFICE_COUNT_ANY
+        or bool(additional.remove_counters and additional.remove_counters[1] == REMOVE_COUNTERS_ANY))
+
+
+def _announce_cost_object_count(cast):
+    """RULE 601.2b / 601.2f: while a cast is announced, the objects the caster picked for an "any number of" additional
+    cost are known before the total cost is locked, so a spell's own "costs {N} less to cast for each <object> sacrificed /
+    tapped / exiled / removed this way" reads them (`continuous`' ``announced_cost_object_count`` selector). The
+    announcement is scoped to this cast."""
     signature = inspect.signature(cast)
 
     @wraps(cast)
     def announce(self, player, obj, *args, **kwargs):
         additional = getattr(obj, "additional_cast_cost", None)
-        if additional is None or not additional.sacrifice_count or additional.sacrifice_count[0] != SACRIFICE_COUNT_ANY:
+        if not _announces_any_number(additional):
             return cast(self, player, obj, *args, **kwargs)
         bound = signature.bind(self, player, obj, *args, **kwargs)
         bound.apply_defaults()
-        choices = bound.arguments.get("sacrifice_choices")
-        previous = obj.announced_sacrifice_count
-        obj.announced_sacrifice_count = len(choices) if choices is not None else 0
+        choices = _announced_cost_objects(additional, bound.arguments)
+        previous = obj.announced_cost_object_count
+        obj.announced_cost_object_count = len(choices) if choices is not None else 0
         try:
             return cast(self, player, obj, *args, **kwargs)
         finally:
-            obj.announced_sacrifice_count = previous
+            obj.announced_cost_object_count = previous
 
     return announce
 
@@ -2229,6 +2255,9 @@ class CastingMixin:
         additional = getattr(obj, "additional_cast_cost", None)
         if additional is not None and additional.sacrifice_count and additional.sacrifice_count[0] == SACRIFICE_COUNT_X:
             bound = max(bound, len(self._sacrifice_count_pool(player, additional.sacrifice_count[1], obj)))
+        if additional is not None and additional.discard == DISCARD_X:
+            # RULE 601.2b: "discard X creature cards" -- X is bounded by the cards that can be discarded, not by mana.
+            bound = max(bound, len(self._discard_cost_pool(player, exclude=obj, filter_word=additional.discard_filter)))
         if additional is not None and additional.sacrifice_count_mana_value_x:
             # RULE 601.2b: X is a sacrificed permanent's mana value, not something the mana pays for.
             bound = max([bound, *(int(o.mana_value or 0)
@@ -2252,7 +2281,7 @@ class CastingMixin:
     @_choose_cast_pip_life_payment
     @splice.with_splice
     @replicate_mechanic.with_replicate
-    @_announce_sacrifice_count
+    @_announce_cost_object_count
     def cast_spell(
         self,
         player: Player,
@@ -2294,6 +2323,8 @@ class CastingMixin:
         replicate: Optional[list[int]] = None,
         alt_cost_choices: Optional[list[int]] = None,
         hand_card_choices: Optional[list[int]] = None,
+        counter_choices: Optional[list[int]] = None,
+        chosen_type: Optional[str] = None,
     ):
         """Cast a spell after validating timing, payability and targets (RULE 601).
 
@@ -2487,7 +2518,7 @@ class CastingMixin:
                     target_groups=target_groups, free=free, alt_cost=alt_cost, mutate=mutate,
                     transformed_cast_face=face if face == "overload" else None, mutate_under=mutate_under, bargained=bargained, entwine=entwine, blitz=blitz, evoke=evoke, warp=warp, surge=surge, exile_discount=exile_discount,
                     sacrifice_choice=sacrifice_choice, sacrifice_choices=sacrifice_choices, graveyard_sacrifice_choice=graveyard_sacrifice_choice, graveyard_exile_choices=graveyard_exile_choices, discard_choices=discard_choices, help_pay=help_pay,
-                    pay_additional=pay_additional, teamwork=teamwork, teamwork_choices=teamwork_choices, tap_choices=tap_choices, hand_card_choices=hand_card_choices,
+                    pay_additional=pay_additional, teamwork=teamwork, teamwork_choices=teamwork_choices, tap_choices=tap_choices, hand_card_choices=hand_card_choices, counter_choices=counter_choices, chosen_type=chosen_type,
                 )
             except Exception:
                 obj.prototyped = False
@@ -2514,7 +2545,7 @@ class CastingMixin:
                 target_groups=target_groups, free=free, alt_cost=alt_cost, mutate=mutate,
                 mutate_under=mutate_under, bargained=bargained, entwine=entwine, blitz=blitz, evoke=evoke, warp=warp, surge=surge, exile_discount=exile_discount,
                 sacrifice_choice=sacrifice_choice, sacrifice_choices=sacrifice_choices, graveyard_sacrifice_choice=graveyard_sacrifice_choice, graveyard_exile_choices=graveyard_exile_choices, discard_choices=discard_choices, help_pay=help_pay,
-                pay_additional=pay_additional, teamwork=teamwork, teamwork_choices=teamwork_choices, tap_choices=tap_choices, hand_card_choices=hand_card_choices,
+                pay_additional=pay_additional, teamwork=teamwork, teamwork_choices=teamwork_choices, tap_choices=tap_choices, hand_card_choices=hand_card_choices, counter_choices=counter_choices, chosen_type=chosen_type,
             )
         finally:
             if hasattr(obj, "_announced_division_effects"):
@@ -2934,6 +2965,8 @@ class CastingMixin:
         tap_choices: Optional[list[int]] = None,
         transformed_cast_face: Optional[str] = None,
         hand_card_choices: Optional[list[int]] = None,
+        counter_choices: Optional[list[int]] = None,
+        chosen_type: Optional[str] = None,
     ):
         """The common cast body, reading whatever `obj.card` currently is.
 
@@ -2976,7 +3009,10 @@ class CastingMixin:
                     reveal_pick = next((card for card in options if card.instance_id == hand_card_choices[0]), None)
                 if reveal_pick is None:
                     raise ValueError("Choose one eligible card in hand to reveal")
-            elif hand_card_choices is not None:
+            elif hand_card_choices is not None and not (
+                    additional is not None
+                    and (additional.put_opponent_exile_to_graveyard or additional.exile_hand_cards == SACRIFICE_COUNT_ANY)
+                    and (pay_additional or not getattr(obj, "additional_cast_cost_optional", False))):
                 raise ValueError("This cast does not require revealing a card")
             escalate_choices = (None if not escalate_count and additional is not None
                                 and additional.tap_others else tap_choices)
@@ -2994,13 +3030,39 @@ class CastingMixin:
             # ``sacrifice_choices`` (the shared one-permanent cost picker) unless the spell's own additional cost
             # already consumes that list, in which case the beam return is auto-picked.
             beaming = blitz is None and obj in player.graveyard and self._graveyard_cast_keyword(obj) == "beam_me_up"
-            own_picks = paying and bool(additional.sacrifice_count or additional.return_pick)
+            own_picks = paying and bool(additional.sacrifice_count or additional.return_pick or additional.exile_creature
+                                         or additional.sacrifice_filter)
             beam_choices = sacrifice_choices if beaming and not own_picks else None
             beam_return = self._beam_me_up_return_selection(player, obj, beam_choices) if beaming else None
             if beaming and beam_return is None:
                 raise ValueError("Choose a legal creature to return for the beam me up cost")
+            if paying and additional.exile_creature and self._cast_exile_creature_selection(
+                    player, sacrifice_choices) is None:
+                raise ValueError("Choose a creature you control to exile for the additional cost")
+            if paying and additional.tap_others and additional.tap_others[0] == SACRIFICE_COUNT_ANY and self._any_number_pick(
+                    self._tap_others_pool(player, obj, additional.tap_others[1]), tap_choices) is None:
+                raise ValueError("Choose distinct untapped permanents you control to tap for the additional cost")
+            if paying and additional.exile_hand_cards == SACRIFICE_COUNT_ANY and self._any_number_pick(
+                    self._cast_hand_exile_pool(player, obj, additional), hand_card_choices) is None:
+                raise ValueError("Choose distinct cards in hand to exile for the additional cost")
+            if paying and additional.remove_counters and additional.remove_counters[1] == REMOVE_COUNTERS_ANY and not (
+                    self._cast_counter_removal_valid(player, additional, counter_choices)):
+                raise ValueError("Choose counters on permanents you control to remove for the additional cost")
+            if counter_choices is not None and not (paying and additional.remove_counters):
+                raise ValueError("No counter removal cost applies to this cast")
+            if paying and additional.put_opponent_exile_to_graveyard and self._resolve_pool_cost(
+                    self._opponent_exile_pool(player), 1, hand_card_choices) is None:
+                raise ValueError("Choose a card an opponent owns in exile for the additional cost")
+            if paying and additional.sacrifice_filter and self._resolve_pool_cost(
+                    self._cast_sacrifice_filter_pool(player, additional), 1, sacrifice_choices) is None:
+                raise ValueError("Choose a permanent that fits the sacrifice cost")
+            if chosen_type is not None and not (paying and additional.choose_creature_type):
+                raise ValueError("No creature type is chosen for this cast")
+            if paying and additional.choose_creature_type:
+                self._announced_creature_type(player, chosen_type)  # RULE 601.2b: refuse an unknown type before paying
             if sacrifice_choices is not None and not (beaming and not own_picks) and (
-                not paying or not (additional.sacrifice_count or additional.return_pick)
+                not paying or not (additional.sacrifice_count or additional.return_pick or additional.exile_creature
+                                   or additional.sacrifice_filter)
             ):
                 raise ValueError("No multiple-sacrifice cost applies to this cast")
             if paying and additional.return_pick and self._cast_return_selection(
@@ -3383,6 +3445,9 @@ class CastingMixin:
                     graveyard_exile_victims=graveyard_exile_paid.get("additional"),
                     reveal_pick=reveal_pick,
                     tap_choices=tap_choices,
+                    hand_card_choices=None if reveal_pick is not None else hand_card_choices,
+                    counter_choices=counter_choices,
+                    chosen_type=chosen_type,
                 )
                 if graveyard_victim is not None:
                     # RULE 601.2h: this mandatory permission cost is independent
@@ -3620,6 +3685,71 @@ class CastingMixin:
         count = x if cost.return_pick_count is None else cost.return_pick_count
         return self._resolve_pool_cost(self._sacrifice_count_pool(player, cost.return_pick, spell), count, choices)
 
+    @staticmethod
+    def _any_number_pick(pool: list[GameObject], choices: Optional[list[int]]) -> Optional[list[GameObject]]:
+        """RULE 107.1c / 601.2b: the objects a caster announced for an "any number of" cost -- distinct members of ``pool``,
+        none when no pick was named (an affordability probe, a non-interactive caster). ``None`` when a pick is illegal."""
+        if not choices:
+            return []
+        by_id = {o.instance_id: o for o in pool}
+        if len(set(choices)) != len(choices) or any(i not in by_id for i in choices):
+            return None
+        return [by_id[i] for i in choices]
+
+    def _cast_hand_exile_pool(self, player: Player, spell: GameObject, cost: "ActivationCost") -> list[GameObject]:
+        """The cards in hand that may pay an "exile <quality> cards from your hand" additional cost: any card but the
+        spell itself that has the quality (RULE 105.1 colours, RULE 205.2 types)."""
+        return [c for c in player.hand if c is not spell
+                and (not cost.exile_hand_filter or continuous.matches_permanent_word(c, cost.exile_hand_filter))]
+
+    def _cast_counter_removal_valid(self, player: Player, cost: "ActivationCost", choices: Optional[list[int]]) -> bool:
+        """RULE 601.2b: every counter an "any number of" removal names comes off a permanent the caster controls that has
+        enough of that kind (one entry per counter, so a holder named twice gives up two)."""
+        kind = cost.remove_counters[0]
+        holders = {o.instance_id: o for o in self.state.permanents_controlled_by(player.id)
+                   if continuous.matches_permanent_word(o, cost.remove_counters_from)}
+        named: dict[int, int] = {}
+        for holder_id in choices or []:
+            named[holder_id] = named.get(holder_id, 0) + 1
+        return all(holder_id in holders and holders[holder_id].counters.get(kind, 0) >= n for holder_id, n in named.items())
+
+    def _cast_sacrifice_filter_pool(self, player: Player, cost: "ActivationCost") -> list[GameObject]:
+        """The permanents ``player`` controls that fit a "sacrifice a <qualified> permanent" cost's `object_filter` (RULE
+        601.2b), e.g. a creature that dealt damage this turn; read against the game state so damage history counts."""
+        return [o for o in self.state.permanents_controlled_by(player.id)
+                if not o.cant_be_sacrificed_this_turn
+                and combat.matches_object_filter(o, cost.sacrifice_filter, state=self.state, controller_id=player.id)]
+
+    def _announced_creature_type(self, player: Player, chosen: Optional[str]) -> str:
+        """RULE 601.2b / 205.3m: the creature type announced for a "choose a creature type" cost (lowercase, as
+        `chosen_type` is everywhere): the caster's own pick if it names a real creature type, else -- a non-interactive
+        caster -- the type most common among the creatures they control, then the first type in the vocabulary."""
+        from ...models.cards.creature_types import CREATURE_SUBTYPES
+
+        known = {t.lower(): t for t in CREATURE_SUBTYPES}
+        if chosen is not None:
+            if chosen.lower() not in known:
+                raise ValueError(f"{chosen!r} is not a creature type")
+            return chosen.lower()
+        counts: dict[str, int] = {}
+        for permanent in self.state.permanents_controlled_by(player.id):
+            for word in continuous.derived_subtype_words(permanent):
+                if word.lower() in known:
+                    counts[word.lower()] = counts.get(word.lower(), 0) + 1
+        return max(counts, key=counts.__getitem__) if counts else sorted(known)[0]
+
+    def _cast_exile_creature_selection(
+        self, player: Player, choices: Optional[list[int]],
+    ) -> Optional[GameObject]:
+        """RULE 601.2b / 601.2h: the one creature an "exile a creature you control" additional cost exiles -- the caster's
+        pick (``choices``, validated against the creatures they control), else the first one for a non-interactive
+        caller. ``None`` when there is no creature or the pick is illegal."""
+        if choices is None:
+            return self._exile_creature_candidate(player)
+        if len(choices) != 1:
+            return None
+        return self._exile_creature_candidate(player, choices[0])
+
     def _cast_reveal_candidates(self, player, obj, quality):
         from ...models.cards.card_colors import effective_colors
 
@@ -3701,14 +3831,30 @@ class CastingMixin:
         discard_count = x if cost.discard == DISCARD_X else cost.discard
         if discard_count and cost.discard != DISCARD_HAND:
             if self._resolve_discard_cost(
-                player, discard_count, discard_choices, exclude=obj
+                player, discard_count, discard_choices, exclude=obj, filter_word=cost.discard_filter
             ) is None:
                 return False
+        if (pay_additional and cost.behold and not cost.sacrifice_or_mana
+                and self._behold_exile_candidate(player, obj, cost.behold) is None):
+            # RULE 701.4a / 601.2b: an optional "you may behold" (no "or pay" branch) is offered only to a caster who
+            # controls a matching permanent or holds a matching card, so declining is the only way out otherwise.
+            return False
+        if cost.sacrifice_filter and not self._cast_sacrifice_filter_pool(player, cost):
+            return False  # RULE 601.2b: nothing the caster controls fits the sacrifice
+        if cost.sacrifice_all_permanents and any(
+                o.cant_be_sacrificed_this_turn for o in self.state.permanents_controlled_by(player.id)):
+            return False  # RULE 701.17: a permanent that cannot be sacrificed makes "sacrifice all" unpayable
+        if cost.exile_creature and self._exile_creature_candidate(player) is None:
+            return False  # RULE 601.2b: no creature to exile, so the spell cannot be cast
+        if cost.put_opponent_exile_to_graveyard and not self._opponent_exile_pool(player):
+            return False  # RULE 406: nothing an opponent owns in exile to pay it with
+        if cost.blight_required and not any(o.is_creature for o in self.state.permanents_controlled_by(player.id)):
+            return False  # RULE 701.68: the -1/-1 counter needs a creature you control
         if cost.pay_life:
             amount = x if cost.pay_life == PAY_LIFE_X else cost.pay_life
             if player.life - getattr(obj, "_cast_pip_life_cost", 0) < amount:
                 return False
-        if cost.tap_others:
+        if cost.tap_others and cost.tap_others[0] != SACRIFICE_COUNT_ANY:  # "any number of" is announced, zero allowed
             count, subtype = cost.tap_others
             if self._resolve_tap_others(player, obj, count, subtype, tap_choices) is None:
                 return False
@@ -3835,6 +3981,9 @@ class CastingMixin:
         graveyard_exile_victims: Optional[list[GameObject]] = None,
         reveal_pick: Optional[GameObject] = None,
         tap_choices: Optional[list[int]] = None,
+        hand_card_choices: Optional[list[int]] = None,
+        counter_choices: Optional[list[int]] = None,
+        chosen_type: Optional[str] = None,
     ) -> None:
         """Pay a spell's additional cast cost (RULE 601.2b), assumed already
         checked payable by `_can_pay_additional_cast_cost`/`can_cast` (with
@@ -3915,7 +4064,7 @@ class CastingMixin:
                     chosen = random.sample(pool, min(discard_count, len(pool)))
                 else:
                     chosen = self._resolve_discard_cost(
-                        player, discard_count, discard_choices, exclude=obj
+                        player, discard_count, discard_choices, exclude=obj, filter_word=cost.discard_filter
                     )
                 # "If the discarded card wasn't a land card" (Grab the Prize): remember what was discarded before it moves.
                 obj.discarded_cost_card_types = sorted({t for card in chosen or [] for t in continuous.card_types_of(card)})
@@ -3928,10 +4077,58 @@ class CastingMixin:
             # "tap an untapped artifact you control" (Disruption Protocol's "… or pay {1}") — `_can_pay_additional_cast_cost`
             # validates the explicit picks; omitted picks retain the non-interactive fallback.
             count, subtype = cost.tap_others
-            tapped = self._resolve_tap_others(player, obj, count, subtype, tap_choices) or []
+            if count == SACRIFICE_COUNT_ANY:  # RULE 107.1c: the caster's announced picks, none when no pick was named
+                tapped = self._any_number_pick(self._tap_others_pool(player, obj, subtype), tap_choices) or []
+            else:
+                tapped = self._resolve_tap_others(player, obj, count, subtype, tap_choices) or []
             cost_referents.store_referents(obj, "tapped", cost_referents.snapshot_referents(tapped))  # RULE 608.2h
             for victim in tapped:
                 self.rules.set_tapped(victim, True, tapper_id=player.id)
+        if cost.exile_hand_cards:
+            # RULE 601.2b / 107.1c: "exile any number of <quality> cards from your hand" -- the caster's announced picks.
+            exiled = self._any_number_pick(self._cast_hand_exile_pool(player, obj, cost), hand_card_choices) or []
+            cost_referents.store_referents(obj, "exiled", cost_referents.snapshot_referents(exiled))  # RULE 608.2h
+            for card in exiled:
+                self.rules.exile(card)
+        if cost.remove_counters and cost.remove_counters[1] == REMOVE_COUNTERS_ANY:
+            # RULE 601.2b / 122.1: one counter off each named holder, so a holder named twice loses two.
+            kind = cost.remove_counters[0]
+            for holder_id in counter_choices or []:
+                holder = self.state.find_object(holder_id)
+                self.rules.add_counters(holder, -1, kind)
+        if cost.sacrifice_filter:
+            # RULE 601.2b / 701.17: the caster's pick among the permanents that fit the printed qualifier.
+            pool = self._cast_sacrifice_filter_pool(player, cost)
+            picked = self._resolve_pool_cost(pool, 1, sacrifice_choices)
+            if picked is None:
+                raise ValueError("Invalid sacrifice cost")
+            obj.sacrificed_cost_count = 1
+            cost_referents.store_referents(obj, "sacrificed", cost_referents.snapshot_referents(picked))  # RULE 608.2h
+            self.rules.put_into_graveyard(picked[0])
+        if cost.sacrifice_all_permanents:
+            # RULE 701.17a / 601.2h: all at once, no choice and nothing to respond to.
+            everything = list(self.state.permanents_controlled_by(player.id))
+            obj.sacrificed_cost_count = len(everything)
+            cost_referents.store_referents(obj, "sacrificed", cost_referents.snapshot_referents(everything))
+            with self.state.simultaneous():
+                for permanent in everything:
+                    self.rules.put_into_graveyard(permanent)
+        if cost.choose_creature_type:
+            # RULE 601.2b: the type is announced as the spell is cast and stays on it (Caller of the Hunt's permanent).
+            obj.chosen_type = self._announced_creature_type(player, chosen_type)
+        if cost.exile_creature:
+            # RULE 601.2b / 601.2h: the caster's own pick (the one-element ``sacrifice_choices``), else the first creature.
+            picked = self._cast_exile_creature_selection(player, sacrifice_choices)
+            if picked is None:
+                raise ValueError("Invalid exile cost")
+            cost_referents.store_referents(obj, "exiled", cost_referents.snapshot_referents([picked]))  # RULE 608.2h
+            self.rules.exile(picked)
+        if cost.put_opponent_exile_to_graveyard:
+            # RULE 406 / 400.3: the card goes to its owner's graveyard; no stack, no response (RULE 601.2h).
+            moved = self._resolve_pool_cost(self._opponent_exile_pool(player), 1, hand_card_choices)
+            if moved is None:
+                raise ValueError("Invalid opponent exile cost")
+            self.rules._move_to_graveyard(moved[0])
         if cost.pay_life:
             amount = x if cost.pay_life == PAY_LIFE_X else cost.pay_life
             self.rules.lose_life(player, amount, cause="cost")

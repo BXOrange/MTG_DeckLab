@@ -22,7 +22,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from .sacrifice_clause import SacrificeClause, read_sacrifice_clause
+from .sacrifice_clause import ANY_COLOR_PREFIX, NAMED_PREFIX, SacrificeClause, read_sacrifice_clause
 from .subtype_vocabulary import SUBTYPES
 
 #: Every ``{...}`` token in a cost string.
@@ -181,7 +181,9 @@ _TAP_OTHERS_RE = re.compile(
     # PAR-267 (Collation Trimatrix): "artifact creatures" -- a type word followed by a main-type tail (kept as
     # the same ``artifact_creature`` conjunction a sacrifice phrase encodes).
     r"(?:\s+(?P<tail>" + _TYPE_TAIL + r"s?))?"
-    r"(?:\s+(?:and/)?or\s+(?P<alt>[a-z]+))?\s+you control" + _WITH_KEYWORD + _NAMED_SOURCE_TAIL
+    # PAR-339: a list of main types ("artifacts, creatures, and/or lands", Guardian of the Great Door) is one more alternative.
+    r"(?:(?:\s*,\s*|\s+(?:and/)?or\s+)(?P<alt>[a-z]+))?(?:\s*,?\s*(?:and/)?or\s+(?P<alt2>[a-z]+))?\s+you control"
+    + _WITH_KEYWORD + _NAMED_SOURCE_TAIL
     # MEC-145 (Impelled Giant): "... you control other than ~" is the trailing spelling of "other" -- the source can't pay it.
     + r"(?P<other_than>\s+other than ~)?",
     re.IGNORECASE,
@@ -408,6 +410,71 @@ class CostScan:
     leftover: Optional[str] = None
 
 
+def singularize(word: str) -> str:
+    """A plural creature type -> singular ("elves"->"elf", "goblins"->"goblin")."""
+    if word.endswith("ves"):
+        return word[:-3] + "f"
+    if word.endswith("s"):
+        return word[:-1]
+    return word
+
+
+def permanent_word(*parts: Optional[str]) -> str:
+    """Join a cost's permanent-phrase parts into the one ``_``-separated word `continuous.matches_permanent_word` reads
+    (every part must hold) -- e.g. ``("other", "black", None, "creature")`` -> ``other_black_creature``."""
+    return "_".join(part.lower() for part in parts if part)
+
+
+def count_word_value(word: str) -> int:
+    """A cost's count word ("two", "4", "a") as an int; "a"/"an" and an unknown word read as one."""
+    word = word.strip().lower()
+    return int(word) if word.isdigit() else NUMBER_WORDS.get(word, 1)
+
+
+def tap_others_kind(hit: re.Match[str]) -> str:
+    """The permanent word of a `tap_others` hit ("untapped white creatures" -> ``white_creature``; "artifacts, creatures,
+    and/or lands" -> ``artifact_or_creature_or_land``), the encoding `continuous.matches_permanent_word` reads."""
+    qual = hit.group("qual")
+    if qual and hit.group("qual2"):
+        # "white and/or blue creatures" (Sky Hussar): one colour-pair word, any of the colours (RULE 105.1).
+        qual = f"{ANY_COLOR_PREFIX}{qual.lower()},{hit.group('qual2').lower()}"
+    amount = hit.group("n").lower()
+    kind = permanent_word(
+        "other" if amount == "another" or hit.group("other") or hit.group("other_than") else None, qual,
+        hit.group("kw"), singularize(hit.group("type").lower()),
+        f"{NAMED_PREFIX}~" if hit.group("named") else None,  # "named ~": the source's own name
+    )
+    if hit.group("tail"):
+        # PAR-267: "artifact creatures" -- both words must hold (RULE 205.2a), like "noncreature artifact".
+        kind = f"{kind}_{singularize(hit.group('tail').lower())}"
+    for alternative in (hit.group("alt"), hit.group("alt2")):
+        if alternative:
+            # ENG-51: "artifacts and/or creatures" -- either type.
+            kind = f"{kind}_or_{singularize(alternative.lower())}"
+    return kind
+
+
+def sacrifice_kind(hit: re.Match[str]) -> Optional[str]:
+    """The permanent word of a ``sacrifice`` hit that names a chosen permanent ("another black creature" ->
+    ``other_black_creature``, "an artifact or creature" -> ``artifact_or_creature``); ``None`` for the source itself
+    ("sacrifice ~") and the Aura's host, which are not a choice."""
+    whole = hit.group("whole").lower()
+    if whole.startswith(("this", "enchanted")) or whole in ("~", "it"):
+        return None
+    kind = permanent_word(
+        "other" if hit.group("article").lower() == "another" else None,
+        hit.group("qual"), hit.group("kw"), hit.group("type") or "permanent", hit.group("tail"),
+    )
+    if hit.group("alt"):
+        kind = f"{kind}_or_{hit.group('alt').lower()}"
+    return kind
+
+
+def sacrifice_count_kind(hit: re.Match[str]) -> str:
+    """The permanent word of a ``sacrifice_count`` hit ("two other creatures" -> ``other_creature``)."""
+    return permanent_word(hit.group("other"), hit.group("qual"), None, singularize(hit.group("type").lower()))
+
+
 def _vetted_card_filter(phrase: Optional[str], extra_words: frozenset[str] = frozenset()) -> bool:
     """Whether a typed-card filter ("creature", "instant or sorcery") names
     only real card types/supertypes/subtypes (or is absent)."""
@@ -419,7 +486,9 @@ def _vetted_card_filter(phrase: Optional[str], extra_words: frozenset[str] = fro
 #: PAR-208 (RULE 205.2): a discard cost may also be negated -- "discard a noncreature card" (Drekavac). The pool
 #: (`costs.discard_filter_matches`) reads the ``non`` prefix; the graveyard-exile cost does not, so only discard
 #: vets these. PAR-232 adds "historic" (RULE 700.6: an artifact, a legendary card or a Saga -- Sanctum Spirit).
-_DISCARD_NEGATED_WORDS: frozenset[str] = frozenset({"noncreature", "nonland", "historic"})
+#: PAR-339 (RULE 105.1): "discard a red or green card" (Surge of Strength) -- a colour word names the card's colours.
+_DISCARD_COLOUR_WORDS: frozenset[str] = frozenset({"white", "blue", "black", "red", "green", "colorless"})
+_DISCARD_NEGATED_WORDS: frozenset[str] = frozenset({"noncreature", "nonland", "historic"}) | _DISCARD_COLOUR_WORDS
 
 
 #: MEC-173 / RULE 601.2b, 602.2b: "sacrifice an artifact with mana value X" / "a creature you control with mana value X

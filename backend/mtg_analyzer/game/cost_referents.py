@@ -52,6 +52,7 @@ def referent_record(obj: "GameObject") -> dict[str, Any]:
     """``obj``'s characteristics right now -- call it *before* the cost moves the object (RULE 608.2h)."""
     record = {
         "instance_id": obj.instance_id,
+        "zone_incarnation": obj.zone_incarnation,  # RULE 400.7: tells the same object from a later visit
         "mana_value": int(obj.mana_value or 0),
         "power": int(obj.power or 0),
         "toughness": int(obj.toughness or 0),

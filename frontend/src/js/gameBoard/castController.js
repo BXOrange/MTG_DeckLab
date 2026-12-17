@@ -214,7 +214,7 @@ export function createCastController(ctx) {
       if (total > 0) {
         ctx.castTargeting = { instanceId: ct.instanceId, send: payload, x,
           requirements: Array.from({ length: total }, (_, index) => ({
-            label: t(verb === 'return' ? 'bd.return.costCard' : 'bd.sacrifice.permanent'), options, optional: index >= minimum,
+            label: t(verb === 'return' ? 'bd.return.costCard' : verb === 'exile' ? 'bd.exile.permanent' : 'bd.sacrifice.permanent'), options, optional: index >= minimum,
           })),
           reqIndex: 0, targets: [], excludePicked: true, isSacrificeCountChoice: true,
         };

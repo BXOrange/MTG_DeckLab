@@ -1367,7 +1367,9 @@ class GameSession:
             graveyard_exile_choices=(None if action.get("graveyard_exile_choices") is None
                                     else [int(i) for i in action["graveyard_exile_choices"]]),
             discard_choices=discard_choices,
-            hand_card_choices=self._resolve_hand_card_choices(action.get("hand_card_choices")),
+            hand_card_choices=self._resolve_hand_card_choices(action.get("opponent_exile_choices", action.get("hand_card_choices"))),
+            counter_choices=self._resolve_hand_card_choices(action.get("counter_choices")),
+            chosen_type=(str(action["chosen_type"]) if action.get("chosen_type") else None),
             buyback=bool(action.get("buyback", False)),
             mutate=bool(action.get("mutate", False)),
             mutate_under=bool(action.get("mutate_under", False)),

@@ -85,9 +85,9 @@ class TestTorgaar:
     def test_reduction_never_reaches_coloured_mana(self):
         eng, p1 = _engine()
         torgaar = _put(eng, "Torgaar, Famine Incarnate", zone=Zone.HAND)
-        torgaar.announced_sacrifice_count = 5  # {6}{B}{B} - 10 would be negative
+        torgaar.announced_cost_object_count = 5  # {6}{B}{B} - 10 would be negative
         cost = eng.effective_cast_cost(p1, torgaar)
-        torgaar.announced_sacrifice_count = None
+        torgaar.announced_cost_object_count = None
         assert cost.resolved_value == 2  # {B}{B} stays (RULE 601.2f: reductions reduce generic mana only)
 
     def test_sacrificing_none_pays_full_price_so_two_black_is_not_enough(self):
@@ -125,9 +125,9 @@ class TestDargo:
     def test_two_less_per_sacrifice(self):
         eng, p1 = _engine()
         dargo = _put(eng, "Dargo, the Shipwrecker", zone=Zone.HAND)  # {6}{R}
-        dargo.announced_sacrifice_count = 2
+        dargo.announced_cost_object_count = 2
         cost = eng.effective_cast_cost(p1, dargo)
-        dargo.announced_sacrifice_count = None
+        dargo.announced_cost_object_count = None
         assert cost.resolved_value == 7 - 4
 
     def test_other_artifacts_and_creatures_sacrificed_this_turn_also_count(self):
@@ -140,9 +140,9 @@ class TestDargo:
             eng.resolve_pending_choice(eng.state.pending_choice["options"][0]["id"])
             eng.resolve_until_stable()
         assert fodder.zone == Zone.GRAVEYARD
-        dargo.announced_sacrifice_count = 0
+        dargo.announced_cost_object_count = 0
         cost = eng.effective_cast_cost(p1, dargo)
-        dargo.announced_sacrifice_count = None
+        dargo.announced_cost_object_count = None
         assert cost.resolved_value == 7 - 2  # one other creature sacrificed earlier this turn
 
     def test_full_cast_with_announced_picks(self):

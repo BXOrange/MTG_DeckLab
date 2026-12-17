@@ -3301,6 +3301,7 @@ EffectRegistry.register(
         trigger_contributors=p.get("trigger_contributors", False),
         convoked=bool(p.get("convoked")),
         grantor_subject=bool(p.get("grantor_subject", False)),
+        referent=p.get("referent"),
     ),
 )
 EffectRegistry.register(

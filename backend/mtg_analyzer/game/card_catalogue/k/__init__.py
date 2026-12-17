@@ -1,5 +1,6 @@
 """Hand-authored card entries whose name starts with 'k' (see game/card_registry for the registration mechanism: `register`/`register_family`/`specs_for`)."""
 from . import k_rrik_son_of_yawgmoth  # noqa: F401
+from . import kaervek_s_spite  # noqa: F401
 from . import kaldra_compleat  # noqa: F401
 from . import kamahl_heart_of_krosa  # noqa: F401
 from . import kamiz_obscura_oculus  # noqa: F401

@@ -143,21 +143,31 @@ class TestParserClaims:
         cost_spec = next(s for s in result.specs if s.additional_cost)
         assert cost_spec.additional_cost == {"pay_life": "x"}
 
-    def test_unknown_sacrifice_count_unclaimed(self):
-        # Outside the closed vocabulary (a count, not "a"/"an") — fail-closed.
+    def test_counted_sacrifice_claimed(self):
+        # PAR-339: a counted group is `sacrifice_count`, paid and gated by the engine.
         result = self._parse(
             "As an additional cost to cast this spell, sacrifice two creatures.\n"
             "Destroy target creature."
         )
-        assert not result.modeled
-        assert any("additional cost" in line for line in result.unclaimed)
+        assert result.modeled, result.unclaimed
+        assert next(s for s in result.specs if s.additional_cost).additional_cost == {"sacrifice_count": [2, "creature"]}
 
-    def test_discard_your_hand_unclaimed(self):
+    def test_unknown_count_word_unclaimed(self):
+        # Outside the closed vocabulary (no count at all) — fail-closed.
+        result = self._parse(
+            "As an additional cost to cast this spell, sacrifice several creatures.\n"
+            "Destroy target creature."
+        )
+        assert not result.modeled
+
+    def test_discard_your_hand_claimed(self):
+        # PAR-339 / RULE 701.9: the whole hand is discarded (`discard: "hand"`).
         result = self._parse(
             "As an additional cost to cast this spell, discard your hand.\n"
             "Draw seven cards."
         )
-        assert not result.modeled
+        assert result.modeled, result.unclaimed
+        assert next(s for s in result.specs if s.additional_cost).additional_cost == {"discard": "hand"}
 
     def test_sacrifice_an_enchantment_unclaimed(self):
         # A word outside the closed vocabulary ("vehicle"; PAR-285 admitted "enchantment" as a
@@ -219,7 +229,7 @@ class TestParserClaims:
             is_creature=True,
             power=1,
             toughness=1,
-            oracle_text="As an additional cost to cast this spell, sacrifice two creatures.",
+            oracle_text="As an additional cost to cast this spell, sacrifice several creatures.",
         )
         result = parse_oracle(card)
         assert not result.modeled

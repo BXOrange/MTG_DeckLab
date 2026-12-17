@@ -32,9 +32,11 @@ def test_additional_cost_vocabulary():
         "or_mana": {"cost": {"sacrifice": "legendary_creature"}, "mana": "{2}"}}
     # adversarial: unknown words, a different bound direction, "another", a counted group and a trailing tail fail closed
     for text in ("sacrifice a frobnicate creature", "sacrifice a creature with power 4 or less", "sacrifice another creature",
-                 "sacrifice two legendary creatures", "sacrifice a legendary creature with flying and a land",
+                 "sacrifice a legendary creature with flying and a land",
                  "sacrifice an artifact or creature with mana value 3"):
         assert additional_cost_dict(text) is None, text
+    # PAR-339: a counted group is its own cost key (`sacrifice_count`), no longer a fail-closed gap.
+    assert additional_cost_dict("sacrifice two legendary creatures") == {"sacrifice_count": [2, "legendary_creature"]}
     # MEC-169: the announced-X form is now read (Nahiri's Sacrifice), as its own cost key.
     assert additional_cost_dict("sacrifice an artifact or creature with mana value x") == {
         "sacrifice_mana_value_x": "artifact_or_creature"}

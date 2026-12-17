@@ -93,6 +93,7 @@ from . import transmogrifying_licid  # noqa: F401
 from . import transmute_artifact  # noqa: F401
 from . import trapjaw_tyrant  # noqa: F401
 from . import traumatic_revelation  # noqa: F401
+from . import treacherous_greed  # noqa: F401
 from . import treasure_vault  # noqa: F401
 from . import tree_of_perdition  # noqa: F401
 from . import tree_of_redemption  # noqa: F401

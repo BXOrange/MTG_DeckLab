@@ -10,6 +10,9 @@ from ...models.game.events import EventType
 from ..counter_kinds import counter_totals
 from ._runtime import install, register
 
+#: `referent` words of this form name what a cost moved (`cost_referents.COST_REFERENT_KINDS`), e.g. ``cost:tapped``.
+COST_REFERENT_PREFIX = "cost:"
+
 install(globals())
 
 class BecomePreparedEffect(GameEffect):
@@ -171,6 +174,7 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
         trigger_contributors: Any = False,
         convoked: bool = False,
         grantor_subject: bool = False,
+        referent: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         self.announced_amount = announced_amount
@@ -180,6 +184,10 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
         self.include_required_source = include_required_source
         self.delayed_removal_count = delayed_removal_count
         self.convoked = convoked
+        #: "Put a +1/+1 counter on **the creature tapped to pay this spell's additional cost**" (Swallow Whole): the
+        #: referent word ``"cost:<kind>"`` names the objects the source's own cost moved under that verb
+        #: (`cost_referents`, RULE 608.2h), acted on while they are still the same permanent (RULE 400.7).
+        self.referent = referent
         self.capture_grantor = bool(grantor_subject)
         self.grantor = None
         self.grantor_incarnation = None
@@ -394,6 +402,15 @@ class AddCountersEffect(CounterDistributionMixin, GameEffect):
             host = context.state.find_object(host_id) if host_id is not None else None
             if host is not None and amount > 0:
                 context.add_counters(host, amount, self.kind, source=self.source)
+            return
+        if self.referent and self.referent.startswith(COST_REFERENT_PREFIX):
+            records = (getattr(self.source, "cost_referents", None) or {}).get(self.referent[len(COST_REFERENT_PREFIX):], [])
+            with context.state.simultaneous():
+                for record in records:
+                    obj = context.state.find_object(record.get("instance_id"))
+                    if (obj is not None and obj in context.state.battlefield and amount > 0
+                            and obj.zone_incarnation == record.get("zone_incarnation")):
+                        context.add_counters(obj, amount, self.kind, source=self.source)
             return
         if self.convoked:
             # RULE 400.7d / 702.51c: the ETB records which exact battlefield visits paid for its spell.

@@ -80,7 +80,7 @@ from . import durations, spell_class, static_conditions, variants
 from .costs import parse_activation_cost
 from .granted_equip import grant_crew_abilities, grant_equip_abilities, locked_group_objects, record_locked_group
 from ..parser.oracle.catalogue.sacrifice_clause import (
-    ANNOUNCED_SACRIFICE_COUNT_SELECTOR, ANY_COLOR_PREFIX, ATTACHED_TOKEN, ATTACKING_WORD, CHOSEN_TYPE_TOKEN, COUNTER_PREFIX,
+    ANNOUNCED_COST_OBJECT_COUNT_SELECTOR, ANY_COLOR_PREFIX, ATTACHED_TOKEN, ATTACKING_WORD, CHOSEN_TYPE_TOKEN, COUNTER_PREFIX,
     NAMED_PREFIX, OTHER_SACRIFICED_THIS_TURN_SELECTOR, POWER_AT_LEAST_PREFIX,
 )
 from .creature_types import CREATURE_SUBTYPES
@@ -2361,19 +2361,34 @@ def count_selector(
             if e.type == EventType.SACRIFICE and e.get("player_id") == controller_id
             for t in (e.get("object_types") or ())
         } & CARD_TYPE_WORDS)
-    if selector == ANNOUNCED_SACRIFICE_COUNT_SELECTOR:
-        # RULE 601.2f / 601.2b: "this spell costs {N} less to cast for each creature sacrificed this way" -- the
+    if selector == ANNOUNCED_COST_OBJECT_COUNT_SELECTOR:
+        # RULE 601.2f / 601.2b: "this spell costs {N} less to cast for each creature sacrificed / tapped / exiled / removed
+        # this way" -- the
         # permanents the caster announced for the additional cost, which are known before the total cost is locked
-        # (`GameObject.announced_sacrifice_count`, set for the length of one cast). An affordability probe that has no
+        # (`GameObject.announced_cost_object_count`, set for the length of one cast). An affordability probe that has no
         # announcement yet assumes the best case (every permanent that could be sacrificed), as offer-time kicker and
         # help-pay probes do.
         if source is None:
             return 0
-        announced = getattr(source, "announced_sacrifice_count", None)
+        announced = getattr(source, "announced_cost_object_count", None)
         if announced is not None:
             return int(announced)
         paying = getattr(source, "additional_cast_cost", None)
-        if paying is None or not paying.sacrifice_count:
+        if paying is None:
+            return 0
+        if paying.tap_others:
+            # PAR-339: every untapped permanent the cost could tap (RULE 601.2b: tapping needs no summoning-sick check).
+            return sum(1 for o in state.permanents_controlled_by(controller_id)
+                       if not o.tapped and matches_permanent_word(o, paying.tap_others[1], source))
+        if paying.exile_hand_cards:
+            player = state.player_by_id(controller_id)
+            return sum(1 for c in player.hand if c is not source
+                       and (not paying.exile_hand_filter or matches_permanent_word(c, paying.exile_hand_filter, source)))
+        if paying.remove_counters:
+            kind = paying.remove_counters[0]
+            return sum(int((o.counters or {}).get(kind, 0) or 0) for o in state.permanents_controlled_by(controller_id)
+                       if matches_permanent_word(o, paying.remove_counters_from, source))
+        if not paying.sacrifice_count:
             return 0
         return sum(
             1 for o in state.permanents_controlled_by(controller_id)

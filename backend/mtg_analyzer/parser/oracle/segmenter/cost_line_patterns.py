@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import re
 from typing import Any, Optional
+from ..catalogue.cost_text import (
+    count_word_value, sacrifice_count_kind, sacrifice_kind, scan_cost_text, tap_others_kind,
+)
 from ..catalogue.sacrifice_clause import COUNT_ANY, read_sacrifice_clause
-from ..spec import MODIFIED_CREATURE_WORD, additional_cost_sacrifice_word_ok
+from ..spec import MODIFIED_CREATURE_WORD, AbilitySpec, SpecValidationError, additional_cost_sacrifice_word_ok
 from ..catalogue.subgrammars import COLOR_WORD_ALT
 
 #: PAR-277, RULE 608.2c / 110.2: "Gain control of target nonland permanent an opponent controls. **That opponent**
@@ -274,9 +277,12 @@ _ADDITIONAL_COST_SACRIFICE_ANY_NUMBER_RE = re.compile(r"^sacrifice any number of
 #: MEC-173 / RULE 601.2f: the self cost reduction printed after an announced sacrifice -- "This spell costs {2} less to
 #: cast for each creature sacrificed this way" (Torgaar, Devouring-cycle's cousins), Dargo's second "and {2} less to
 #: cast for each other artifact or creature you've sacrificed this turn". The caster's picks are known before the total
-#: cost is locked, so the reduction reads the announced count (`continuous` selector ``announced_sacrifice_count``).
+#: cost is locked, so the reduction reads the announced count (`continuous` selector ``announced_cost_object_count``).
 ADDITIONAL_COST_REDUCTION_TAIL_RE = re.compile(
-    r"^(?P<head>.+?)\.\s+this spell costs \{(?P<n>\d+)\} less to cast for each (?P<what>[a-z ]+?) sacrificed this way"
+    # PAR-339: the same per-object discount after an announced tap ("tapped this way"), hand exile ("exiled this way") or
+    # counter removal ("removed this way").
+    r"^(?P<head>.+?)\.\s+this spell costs \{(?P<n>\d+)\} less to cast for each (?P<what>[a-z ]+?) "
+    r"(?P<verb>sacrificed|tapped|exiled|removed) this way"
     r"(?: and \{(?P<n2>\d+)\} less to cast for each other artifact or creature you've sacrificed this turn)?\.?$",
     re.IGNORECASE,
 )
@@ -335,7 +341,7 @@ _ADDITIONAL_COST_PAY_LIFE_OR_MANA_RE = re.compile(
 #: trailing "and exile it." (the Champion cycle) deliberately fails this
 #: anchor — it is `_ADDITIONAL_COST_BEHOLD_EXILE_RE`'s shape instead.
 _ADDITIONAL_COST_BEHOLD_RE = re.compile(
-    r"^behold an?\s+(?P<q>[a-z][a-z'-]*)(?:\s+or pay\s+(?:\{[^}]+\})+)?$", re.IGNORECASE
+    r"^behold an?\s+(?P<q>[a-z][a-z'-]*)(?:\s+creature)?(?:\s+or pay\s+(?:\{[^}]+\})+)?$", re.IGNORECASE
 )
 #: RULE 701.4a (Behold, PAR-30 — the Lorwyn "Champion" cycle reflavoured,
 #: Champion of the Clachan/Path/Weird, Champions of the Perfect/Shoal):
@@ -940,4 +946,103 @@ def additional_cost_dict(text: str) -> Optional[dict[str, Any]]:
         return {"waterbend": "x" if n == "x" else int(n)}
     if _ADDITIONAL_COST_FORAGE_RE.match(text):
         return {"forage": True}
+    return _any_number_additional_cost(text) or _scanned_additional_cost(text)
+
+
+#: The `scan_cost_text` components `GameEngine._pay_additional_cast_cost` pays when a spell is cast (RULE 601.2b, 601.2h).
+_CAST_PAYABLE_COST_HITS: frozenset[str] = frozenset({
+    "sacrifice", "sacrifice_count", "discard", "tap_others", "exile_creature", "blight_one",
+    "put_opponent_exile_to_graveyard",
+})
+
+
+#: PAR-339 / RULE 107.1c, 601.2b: the "any number of" additional costs whose announced count a spell's own "costs {N} less
+#: for each <object> <verb> this way" reads: tap untapped permanents, exile cards of a quality from hand, remove counters
+#: from among permanents. Each is parsed by the shared cost grammar with a count of one, then the count is made "any".
+_ADDITIONAL_COST_TAP_ANY_NUMBER_RE = re.compile(r"^tap any number of (?P<rest>untapped .+)$", re.IGNORECASE)
+_ADDITIONAL_COST_EXILE_HAND_ANY_NUMBER_RE = re.compile(
+    r"^exile any number of (?:(?P<quality>[a-z]+) )?cards from your hand$", re.IGNORECASE)
+_ADDITIONAL_COST_REMOVE_COUNTERS_ANY_NUMBER_RE = re.compile(
+    r"^remove any number of (?P<kind>[+-]\d+/[+-]\d+) counters from among (?P<what>creatures|permanents|artifacts) you control$",
+    re.IGNORECASE)
+#: RULE 105.1 / 205.2: the qualities "exile any number of <quality> cards from your hand" may name.
+_HAND_CARD_QUALITIES: frozenset[str] = frozenset({
+    "white", "blue", "black", "red", "green", "colorless", "multicolored", "creature", "land", "artifact", "enchantment",
+    "instant", "sorcery", "planeswalker", "nonland", "noncreature",
+})
+
+
+def _any_number_additional_cost(text: str) -> Optional[dict[str, Any]]:
+    """The additional cost of an "any number of" phrase (see above), or ``None``."""
+    tap = _ADDITIONAL_COST_TAP_ANY_NUMBER_RE.match(text)
+    if tap is not None:
+        one = _scanned_additional_cost("tap 1 " + tap.group("rest"))
+        return {"tap_others": [COUNT_ANY, one["tap_others"][1]]} if one and set(one) == {"tap_others"} else None
+    exile = _ADDITIONAL_COST_EXILE_HAND_ANY_NUMBER_RE.match(text)
+    if exile is not None:
+        quality = (exile.group("quality") or "").lower()
+        if quality and quality not in _HAND_CARD_QUALITIES:
+            return None
+        return {"exile_from_hand": {"count": "any", **({"filter": quality} if quality else {})}}
+    remove = _ADDITIONAL_COST_REMOVE_COUNTERS_ANY_NUMBER_RE.match(text)
+    if remove is not None:
+        return {"remove_counters": {"kind": remove.group("kind"), "count": "any",
+                                    "from": remove.group("what").lower().rstrip("s")}}
     return None
+
+
+def _scanned_additional_cost(text: str) -> Optional[dict[str, Any]]:
+    """PAR-339 / RULE 601.2b: an additional cost spelled with the shared activation-cost grammar
+    (`catalogue.cost_text.scan_cost_text`) -- "sacrifice 2 creatures", "sacrifice a goblin", "discard X creature cards",
+    "discard a red or green card", "tap 3 untapped white creatures you control", "exile a creature you control", "put a
+    -1/-1 counter on a creature you control", and the "and"-joined combinations. Every word must be read (no leftover),
+    the cost may carry no mana, and each component must be one the cast path pays (`_CAST_PAYABLE_COST_HITS`); anything
+    else leaves the line unclaimed (fail closed), so a spell is never claimed cheaper than printed."""
+    scan = scan_cost_text(text)
+    if scan.leftover is not None or scan.braces or not scan.hits or not set(scan.hits) <= _CAST_PAYABLE_COST_HITS:
+        return None
+    cost: dict[str, Any] = {}
+    sacrifice = scan.hits.get("sacrifice")
+    if sacrifice is not None:
+        kind = sacrifice_kind(sacrifice)
+        if kind is None:
+            return None  # "sacrifice ~" is no spell's additional cost
+        cost["sacrifice_count"] = [1, kind]
+    counted = scan.hits.get("sacrifice_count")
+    if counted is not None:
+        amount = counted.group("n").lower()
+        if amount == "x" or "sacrifice_count" in cost:
+            return None
+        cost["sacrifice_count"] = [count_word_value(amount), sacrifice_count_kind(counted)]
+    discard = scan.hits.get("discard")
+    if discard is not None:
+        if "hand" in discard.group("what").lower():
+            cost["discard"] = "hand"
+        else:
+            amount = discard.group("n").lower()
+            count: Any = "x" if amount == "x" else count_word_value(amount)
+            detail: dict[str, Any] = {"count": count}
+            if discard.group("type"):
+                detail["filter"] = discard.group("type").lower() + (
+                    "_or_" + discard.group("alt").lower() if discard.group("alt") else "")
+            if discard.group("random"):
+                detail["random"] = True
+            cost["discard"] = count if len(detail) == 1 else detail
+    tapped = scan.hits.get("tap_others")
+    if tapped is not None:
+        amount = tapped.group("n").lower()
+        if amount == "x" or tapped.group("other") or tapped.group("other_than") or tapped.group("named"):
+            return None
+        cost["tap_others"] = [count_word_value(amount), tap_others_kind(tapped)]
+    for hit, key, value in (("exile_creature", "exile_creature", True), ("blight_one", "blight_required", 1),
+                            ("put_opponent_exile_to_graveyard", "put_opponent_exile_to_graveyard", True)):
+        if hit in scan.hits:
+            cost[key] = value
+    if not cost:
+        return None
+    try:
+        # §9 rule 3: a captured qualifier is a value only if the closed vocabulary admits it ("frobnicate creature" is no cost).
+        AbilitySpec("spell_effect", [], additional_cost=cost).validate()
+    except SpecValidationError:
+        return None
+    return cost

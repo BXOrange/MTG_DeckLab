@@ -35,7 +35,7 @@ from ...models.decks.formats import GameFormat, get_format
 from ..costs import (
     DISCARD_HAND,
     DISCARD_FILTER_SAME_NAME,
-    discard_filter_matches,
+    discard_filter_matches_card,
     DISCARD_X,
     EXILE_FROM_GRAVEYARD_X,
     PAY_LIFE_COMMANDER_COLORS,
@@ -1603,11 +1603,6 @@ class ActivationMixin:
             visit = (event.get('zone_incarnations') or {}).get(str(instance_id))
             return [obj for obj in player.hand if obj is not exclude
                     and obj.instance_id == instance_id and obj.zone_incarnation == visit]
-        if filter_word in {'black', 'nonblack'}:
-            # RULE 105.2: actual colors, including multicolor and devoid,
-            # rather than the card's Commander color identity or type line.
-            return [obj for obj in player.hand if obj is not exclude
-                    and (('B' in obj.colors) == (filter_word == 'black'))]
         if filter_word == DISCARD_FILTER_SAME_NAME:
             # ENG-51: "Discard another card named ~" (Baru's Grandeur).
             return [c for c in player.hand if c is not exclude and c.name == name]
@@ -1615,7 +1610,7 @@ class ActivationMixin:
             c for c in player.hand
             if c is not exclude
             and (mana_value is None or c.mana_value == mana_value)
-            and (not filter_word or discard_filter_matches(filter_word, c.card.type_line or ""))
+            and (not filter_word or discard_filter_matches_card(filter_word, c))
         ]
         if matching_names_count:
             valid_names = {name for obj in pool for name in matching_name_keys(obj.names)
