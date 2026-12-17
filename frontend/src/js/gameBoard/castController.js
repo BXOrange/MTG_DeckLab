@@ -97,7 +97,7 @@ export function createCastController(ctx) {
     let action = findTargetableAction(ct.instanceId, send.type, send.ability_index,
       send.face, send.mode, send.pay_additional, send.bargained, send.evoke,
       send.gift_opponent_id, send.surge, send.blitz, send.alt_cost, send.warp, send.splice_ids, send.free, send.buyback);
-    if (action) action = selectedKickerAction(action, send.kicked);
+    if (action) action = selectedKickerAction(action, send.kicked, send.replicate);
     // RULE 602.2b: choose the opponent-owned card that pays the activation cost.
     if (!payload.opponent_exile_choices && action?.opponent_exile_cost) {
       const { count, options } = action.opponent_exile_cost;

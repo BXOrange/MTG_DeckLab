@@ -641,7 +641,9 @@ def spell_target_specs(obj: GameObject) -> list[TargetSpec]:
     every Aura has a battlefield-object host.
     """
     specs: list[TargetSpec] = []
-    for effect in getattr(obj, "spell_effects", []) or []:
+    # RULE 702.47c: a spliced card's text follows the host's own, so its requirements are announced after the host's (an
+    # announced Splice is stamped on the spell by `game/splice.announced`).
+    for effect in [*(getattr(obj, "spell_effects", []) or []), *(getattr(obj, "_splice_effects", None) or [])]:
         # `target_specs` (not ``target_spec``) so an effect that genuinely
         # needs two differently-typed targets in one clause announces both
         # — see `game/effects/core.py`'s `GameEffect.extra_target_specs`.

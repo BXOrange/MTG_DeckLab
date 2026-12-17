@@ -1,23 +1,44 @@
 """Announced payments for granted Replicate instances (RULE 702.56)."""
 from contextlib import contextmanager
+from dataclasses import dataclass
 from functools import wraps
 from inspect import signature
+from typing import Any, Optional
 
 from ..models.mana.mana_cost import ManaCost
 
 
+@dataclass(frozen=True)
+class Instance:
+    """One instance of Replicate (RULE 702.56b: each instance is paid and triggers on its own)."""
+
+    mana: ManaCost
+    #: The cost beyond its mana ("Tap an untapped Dalek you control", "Pay {E}{E}{E}"), one payment of it, or ``None``.
+    extra: Optional[Any]
+    #: The cost as shown to the player.
+    text: str
+
+
 def costs_for(engine, player, obj, face="front"):
-    """Consult the spell's announced face and live ability-granting sources."""
-    from . import continuous
+    """The Replicate instances of the spell being announced, in order: its own printed Replicate (RULE 702.56a, MEC-187), then
+    each live granted one (Hugh). A printed cost with more than mana ("Replicate--Tap an untapped Horror you control") keeps
+    that part in `Instance.extra`, paid once per replication through the additional-cost payer."""
+    from . import continuous, keyword_costs
 
     card = engine._face_card(obj, face) or obj.card
-    if not card.is_artifact:
-        return []
-    return [ManaCost.parse(ability.params["cost"])
+    instances = []
+    printed = (getattr(obj, "parametric_keywords", None) or {}).get("replicate") or {}
+    if printed.get("cost"):
+        text = str(printed["cost"])
+        instances.append(Instance(keyword_costs.keyword_mana_cost(text), keyword_costs.keyword_nonmana_cost(text), text))
+    if card.is_artifact:
+        instances.extend(
+            Instance(ManaCost.parse(ability.params["cost"]), None, str(ability.params["cost"]))
             for ability in continuous._battlefield_static_abilities(engine.state)
             if ability.layer == "grant_replicate"
             and ability.source.controller_id == player.id
-            and not continuous._static_ability_ceased(ability)]
+            and not continuous._static_ability_ceased(ability))
+    return instances
 
 
 def has_added_cost(obj):
@@ -31,10 +52,13 @@ def announced(engine, player, obj, counts, face="front", free=False, alt_cost=Fa
             or any(type(n) is not int or n < 0 for n in counts)):
         raise ValueError("Choose a nonnegative Replicate payment count for each instance")
     total = ManaCost()
-    for cost, count in zip(costs, counts):
+    extras = []
+    for instance, count in zip(costs, counts):
         for _ in range(count):
-            total = total.add(cost)
-    values = {"_replicate_cost": total, "_replicate_counts": tuple(counts),
+            total = total.add(instance.mana)
+            if instance.extra is not None:
+                extras.append(instance.extra)  # RULE 702.56a: paid once per replication, picks and energy included
+    values = {"_replicate_cost": total, "_replicate_counts": tuple(counts), "_replicate_extra_costs": extras,
               "_replicate_free_mana": free, "_replicate_alternative": alt_cost}
     old = {name: getattr(obj, name) for name in values if hasattr(obj, name)}
     for name, value in values.items():
@@ -78,8 +102,20 @@ def offer_payments(method):
         face = sig.bind_partial(engine, player, obj, *args, **kwargs).arguments.get("face", "front")
         costs = costs_for(engine, player, obj, face)
         if costs:
-            action["replicate_costs"] = [cost.raw for cost in costs]
+            action["replicate_costs"] = [instance.text for instance in costs]
+            # RULE 601.2b: what each replication asks the caster to pick (one payment's worth, in the offer fields the
+            # board and the bots already answer); the client scales the counts by the number of times it pays.
+            pick_costs = []
+            for instance in costs:
+                fields: dict = {}
+                if instance.extra is not None:
+                    engine._additional_cost_choice_fields(player, obj, fields, instance.extra, True)
+                pick_costs.append(fields)
+            if any(pick_costs):
+                action["replicate_pick_costs"] = pick_costs
             if action.get("kicker_variant"):
                 action["kicker_variant"]["replicate_costs"] = list(action["replicate_costs"])
+                if "replicate_pick_costs" in action:
+                    action["kicker_variant"]["replicate_pick_costs"] = action["replicate_pick_costs"]
         return action
     return wrapped

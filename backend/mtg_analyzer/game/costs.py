@@ -346,6 +346,11 @@ class ActivationCost:
     #: "hand")`) can give it back. Charged by `GameEngine.
     #: _pay_additional_cast_cost`.
     behold_exile: Optional[str] = None
+    #: MEC-187 / RULE 701.4a (Kindle the Inner Flame's "Flashback--{1}{R}, Behold three Elementals"): ``(count, creature
+    #: type)`` -- the caster beholds that many *distinct* objects of the type, each a permanent they control (chosen) or a
+    #: card in their hand (revealed). Mandatory: it blocks the cast when the caster has too few. Unlike ``behold`` (one,
+    #: best-effort) its picks are announced with the cast.
+    behold_count: Optional[tuple[int, str]] = None
     #: RULE 701.4a (Behold, PAR-30 — Celestial Reunion): "as an additional
     #: cost to cast this spell, **you may** choose a creature type and behold
     #: two creatures of that type." A bool — always the optional
@@ -864,6 +869,7 @@ class ActivationCost:
             or self.reveal_from_hand
             or self.reveal_hand
             or self.behold_exile
+            or self.behold_count
             or self.behold_two_shared_type
             or self.blight
             or self.tap_others
@@ -973,13 +979,18 @@ class ActivationCost:
         if self.exile_from_graveyard:
             count = "X" if self.exile_from_graveyard == EXILE_FROM_GRAVEYARD_X else self.exile_from_graveyard
             parts.append(f"Exile {count} card(s) from a single graveyard" if self.exile_from_graveyard_single
-                         else f"Exile {count} other card(s) from your graveyard")
+                         else "Exile {} other {}card(s) from your graveyard".format(
+                             count, f"{self.exile_from_graveyard_filter.replace('_', ' ')} "
+                             if self.exile_from_graveyard_filter else ""))
         if self.collect_evidence:
             parts.append(f"Collect evidence {self.collect_evidence}")
         if self.forage:
             parts.append("Forage")
         if self.behold:
             parts.append(f"Behold a {self.behold}")
+        if self.behold_count:
+            count, creature_type = self.behold_count
+            parts.append(f"Behold {count} {creature_type.capitalize()}{'s' if count > 1 else ''}")
         if self.reveal_from_hand:
             parts.append(f"Reveal a {self.reveal_from_hand} card from your hand")
         if self.reveal_hand:
@@ -1038,7 +1049,7 @@ class ActivationCost:
                 parts[-1] += " with total mana value X"
         if self.return_to_hand:
             parts.append("Return this permanent to its owner's hand" if self.return_to_hand == RETURN_SELF_TO_HAND
-                         else f"Return a {self.return_to_hand.capitalize()} you control to its owner's hand")
+                         else f"Return a {self.return_to_hand.replace('_', ' ').capitalize()} you control to its owner's hand")
         if self.return_to_hand_count:
             count, subtype = self.return_to_hand_count
             parts.append(f"Return {count} {subtype.capitalize()}s you control to their owner's hand")
@@ -1113,6 +1124,7 @@ class ActivationCost:
             "collect_evidence": self.collect_evidence,
             "forage": self.forage,
             "behold": self.behold,
+            "behold_count": list(self.behold_count) if self.behold_count else None,
             "reveal_from_hand": self.reveal_from_hand,
             "reveal_hand": self.reveal_hand,
             "behold_exile": self.behold_exile,
@@ -1327,6 +1339,8 @@ def parse_activation_cost(
         parsed.forage = True
     if cost.get("behold"):
         parsed.behold = str(cost["behold"])
+    if cost.get("behold_count"):
+        parsed.behold_count = (int(cost["behold_count"][0]), str(cost["behold_count"][1]))
     parsed.reveal_hand = bool(cost.get("reveal_hand", False))
     if cost.get("reveal_from_hand"):
         parsed.reveal_from_hand = str(cost["reveal_from_hand"])
@@ -1757,7 +1771,8 @@ def _parse_text(text: str) -> ActivationCost:
 
     return_to_hand = hits.get("return_to_hand")
     if return_to_hand:
-        cost.return_to_hand = return_to_hand.group(2).lower()
+        # RULE 105.1: "a blue creature" is the one permanent word `matches_permanent_word` reads (colour, then type).
+        cost.return_to_hand = "_".join(w for w in (return_to_hand.group(2), return_to_hand.group(3)) if w).lower()
         qualifier = return_to_hand.group(1).strip().lower().replace(" ", "_")
         if qualifier:
             cost.return_to_hand_state = qualifier

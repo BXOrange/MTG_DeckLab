@@ -116,12 +116,6 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
 
-- **MEC-187 · Remaining non-mana keyword costs (RULE 601.2b, 118.8).** `UNMODELED` since BUG-105 because no payer charges the cost
-  (rows in `catalogue/keyword_costs.py`): splice with a non-mana cost (Horobi's Whisper, Roar of Jukai, Hundred-Talon Strike, Torrent of
-  Stone, Veil of Secrecy), entwine "Sacrifice N lands" (Solar Tide, Betrayal of Flesh), replicate "Tap an untapped <type>" / `{E}`
-  (Exterminate!, Psionic Ritual, Reiterating Bolt), flashback "behold 3 Elementals" / "exile X blue cards" (Kindle the Inner Flame, Flash
-  of Insight), freerunning "return a blue creature" (Escape Detection), ward as a choice between costs (Titania, Rugged Rumbler).
-
 ## PLR — Player management
 
 -No Tickets-
@@ -168,7 +162,10 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
--No Tickets-
+- **BUG-106 · "An opponent gains N life" costs pick the opponent themselves (RULE 601.2b, 118.9).** With several opponents the engine
+  takes the first one able to gain life (`CastingMixin._others_gain_life_recipients`, scope `opponent`) instead of the caster's choice:
+  Invigorate's alternative cost and Roar of Jukai's splice cost, both `MODELED`. Done when the caster announces the opponent (board,
+  bots, API), with one eligible opponent asking nothing.
 
 ## REL — Release & deployment
 

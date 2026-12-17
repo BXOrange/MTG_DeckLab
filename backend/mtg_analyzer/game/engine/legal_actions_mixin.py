@@ -520,6 +520,13 @@ class LegalActionsMixin:
                 {"instance_id": card.instance_id, "name": card.name}
                 for card in self._cast_reveal_candidates(player, obj, additional_cost.reveal_from_hand)
             ]}
+        if paying_additional and additional_cost.behold_count:
+            # RULE 701.4a: which objects are beheld is the caster's pick -- the shared reveal picker (answered with
+            # ``hand_card_choices``), one option per permanent that may be chosen and per hand card that may be revealed.
+            count, creature_type = additional_cost.behold_count
+            action["reveal_cost"] = {"count": count, "verb": "behold", "options": [
+                {"instance_id": item.instance_id, "name": item.name}
+                for item in self._cast_behold_pool(player, obj, creature_type)]}
         if paying_additional and additional_cost.blight:
             action["blight_cost"] = self._blight_cost_choice(player, additional_cost.blight)
         discard_n = getattr(additional_cost, "discard", 0)
@@ -807,7 +814,7 @@ class LegalActionsMixin:
             if entwine:
                 entwine_cost = self._entwine_cost(obj)
                 action["entwine"] = True
-                action["entwine_cost"] = entwine_cost.raw if entwine_cost is not None else ""
+                action["entwine_cost"] = str(obj.spell_modes_entwine) if entwine_cost is not None else ""  # the whole printed cost
                 if not self.can_cast(player, obj, entwine=True):
                     action["locked"] = True
                     action["lock_reason"] = "Verflechten-Kosten nicht bezahlbar"
@@ -899,9 +906,24 @@ class LegalActionsMixin:
             # from your graveyard" cost is the caster's pick; the first such cost is answered with
             # `graveyard_exile_choices` (`_cast_exile_cost_sources` orders them like the cast path does).
             cast_additional = getattr(obj, "additional_cast_cost", None)
+            if self._keyword_additional_costs(obj, 0, False, entwine):
+                # MEC-187: Entwine's, each announced Splice card's and each Replicate payment's cost join the spell's own.
+                cast_additional = self._additional_cost_with_escalate(
+                    obj, mode, 0, cast_additional, pay_additional, entwine=entwine)
             cast_paying = cast_additional is not None and (
                 not getattr(obj, "additional_cast_cost_optional", False) or pay_additional)
             exile_sources = self._cast_exile_cost_sources(player, obj, cast_additional, cast_paying, pay_additional)
+            if cast_paying and cast_additional.exile_from_graveyard == EXILE_FROM_GRAVEYARD_X:
+                # RULE 107.3 / 601.2h (Flash of Insight): "exile X blue cards" -- X is announced, the picks answer it.
+                pool = [card for card in self._graveyard_exile_cost_candidates(
+                    player, len(player.graveyard), cast_additional.exile_from_graveyard_filter) if card is not obj]
+                action["graveyard_exile_cost"] = {
+                    "count": "x",
+                    "options": [{"instance_id": card.instance_id, "name": card.name,
+                                 "mana_value": card.mana_value, "owner_id": card.owner_id} for card in pool],
+                }
+                if action.get("has_x"):
+                    action["max_x"] = min(action.get("max_x", len(pool)), len(pool))
             if exile_sources:
                 _, exile_count, exile_filter = exile_sources[0]
                 action["graveyard_exile_cost"] = {
@@ -1016,6 +1038,16 @@ class LegalActionsMixin:
                 # a choice, so it's excluded.
                 paying_additional = (not add_optional) or pay_additional
                 self._additional_cost_choice_fields(player, obj, action, additional_cost, paying_additional)
+            if self._keyword_additional_costs(obj, 0, False, entwine):
+                # MEC-187 / RULE 601.2b: Entwine's, every announced Splice card's and every Replicate payment's non-mana cost
+                # is this offer's additional cost too, so its picks are listed here and the offer locks while it is unpayable.
+                combined = self._additional_cost_with_escalate(
+                    obj, mode, 0, getattr(obj, "additional_cast_cost", None), pay_additional, entwine=entwine)
+                action["additional_cost_label"] = combined.label()
+                self._additional_cost_choice_fields(player, obj, action, combined, True)
+                if not self._can_pay_additional_cast_cost(player, obj, combined, x=0, pay_additional=True):
+                    action["locked"] = True
+                    action["lock_reason"] = "Zusätzliche Kosten nicht bezahlbar"
 
         escalate_discards = self._escalate_discard_count(obj, mode)
         if escalate_discards:

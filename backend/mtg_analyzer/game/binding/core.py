@@ -5740,6 +5740,11 @@ def _attach_modes(obj: Any, modes: dict[str, Any]) -> None:
     # "choose all". Read by `GameEngine._entwine_cost` — the "both" offer it
     # unlocks is priced (and lockable), unlike ``spell_modes_or_both``'s.
     entwine = modes.get("entwine")
+    if not entwine and obj.spell_modes_choose <= 1 and not (
+            obj.spell_modes_at_least or obj.spell_modes_repeatable or obj.spell_mode_budget):
+        # RULE 702.42a: a printed "Entwine {2}" / "Entwine--Sacrifice two lands" on a plain "choose one" block is the
+        # same upgrade a hand-authored ``modes["entwine"]`` names (Tooth and Nail); a "choose two" block is not offered.
+        entwine = ((getattr(obj, "parametric_keywords", None) or {}).get("entwine") or {}).get("cost")
     obj.spell_modes_entwine = str(entwine) if entwine else None
 
 

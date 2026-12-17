@@ -7,7 +7,7 @@ from ...models.game.game_object import GameObject
 from ...models.game.game_state import StackItem
 from ...models.mana.mana_cost import ManaCost
 from ...models.game.player import Player
-from .. import combat, continuous
+from .. import combat, continuous, keyword_costs
 from ..costs import ActivationCost, parse_activation_cost
 from ..effects.core import AddCountersEffect, PumpEffect, TriggeredAbility, WardEffect
 from .. import continuations
@@ -292,7 +292,7 @@ class WardCombatMixin:
                 continue  # "opponent" doesn't include its own controller
             if not cost_text:
                 continue  # no ward, or cost couldn't be recognized from the card text
-            cost = parse_activation_cost(cost_text)
+            cost = keyword_costs.ward_cost(cost_text)  # MEC-187: "Discard a card or pay {2}" keeps both alternatives
             wards.append(
                 StackItem(
                     kind="ability",
@@ -339,24 +339,29 @@ class WardCombatMixin:
         """
         if self._stack_item_for(item) is None:
             return
-        if cost.mana.has_variable:
-            x_value = (
-                continuous.count_selector(self.state, ability_controller_id, cost.x_selector)
-                if cost.x_selector
-                else 0
-            )
-            cost.mana = cost.mana.with_x(x_value)
+        # RULE 702.21a: a printed choice between costs ("Discard a card or pay {2}") is the paying player's to make.
+        branches = list(cost.cast_alternatives) or [cost]
+        for branch in branches:
+            if branch.mana.has_variable:
+                x_value = (
+                    continuous.count_selector(self.state, ability_controller_id, branch.x_selector)
+                    if branch.x_selector
+                    else 0
+                )
+                branch.mana = branch.mana.with_x(x_value)
         try:
             caster = self.state.player_by_id(caster_id)
         except KeyError:
             caster = None
-        if caster is None or not self._can_pay_player_cost(caster, cost):
+        payable = [(index, branch) for index, branch in enumerate(branches)
+                   if caster is not None and self._can_pay_player_cost(caster, branch)]
+        if not payable:
             # No real decision — countered outright, same "don't stall a
             # passive goldfish opponent on a choice nobody can act on"
             # shortcut `counter_unless_pays` uses.
             self.counter_spell(item, countered_by=ability_controller_id)
             return
-        self.state.pending_ward = {"item": item, "caster_id": caster_id, "cost": cost}
+        self.state.pending_ward = {"item": item, "caster_id": caster_id, "cost": cost, "branches": branches}
         cost_label = cost.label()
         self.open_choice({
             "kind": "ward", "countered_by": ability_controller_id,
@@ -364,7 +369,8 @@ class WardCombatMixin:
             "prompt": f"Ward {cost_label} — zahlen, um deinen Zauberspruch/deine Fähigkeit zu "
             "behalten?",
             "options": [
-                {"id": "pay", "label": f"{cost_label} zahlen"},
+                *({"id": "pay" if len(branches) == 1 else f"pay:{index}", "label": f"{branch.label()} zahlen"}
+                  for index, branch in payable),
                 {"id": "decline", "label": "Nicht zahlen"},
             ],
         })

@@ -288,7 +288,10 @@ _RETURN_TO_HAND_RE = re.compile(
     # PAR-152 (Zareth San): "return an **unblocked attacking** Rogue you control to its owner's hand" — group 1 is the
     # combat-state qualifier, group 2 the subtype word.
     # PAR-232 (Urban Retreat): "return a **tapped** creature you control ..." is a state qualifier too (RULE 701.21).
-    r"return an?\s+((?:(?:unblocked\s+)?attacking\s+|tapped\s+)?)([a-z]+)\s+you control to (?:its|your) owner'?s?\s*hand",
+    # MEC-187 (Escape Detection, Veil of Secrecy): "return a **blue** creature you control" -- a colour qualifier before the
+    # type, read as the permanent word ``blue_creature`` (RULE 105.1) that `continuous.matches_permanent_word` matches.
+    r"return an?\s+((?:(?:unblocked\s+)?attacking\s+|tapped\s+)?)(?:(" + _COLOR_WORD + r")\s+)?([a-z]+)"
+    r"\s+you control to (?:its|your) owner'?s?\s*hand",
     re.IGNORECASE
 )
 #: "Unattach ~" (Blinding Powder's granted "Unattach ~: …"; the name itself
@@ -581,7 +584,9 @@ def scan_cost_text(cost_text: str) -> CostScan:
     if not take("remove_any_counters", _REMOVE_ANY_COUNTERS_RE):
         take("remove_counters", _REMOVE_COUNTERS_RE)
     if not take("exile_graveyard_top", _EXILE_GRAVEYARD_TOP_RE, typed=True):
-        take("exile_from_graveyard", _EXILE_GRAVEYARD_RE, typed=True)
+        # MEC-187 (Flash of Insight): "exile X blue cards from your graveyard" -- a colour word names the cards' colours
+        # (RULE 105.1); `_graveyard_exile_cost_candidates` reads it.
+        take("exile_from_graveyard", _EXILE_GRAVEYARD_RE, typed=True, extra_words=_DISCARD_COLOUR_WORDS)
     take("exile_hand_card", _EXILE_HAND_CARD_RE)
     take("put_opponent_exile_to_graveyard", _PUT_OPPONENT_EXILE_TO_GRAVEYARD_RE)
     take("exert", _EXERT_SELF_RE)

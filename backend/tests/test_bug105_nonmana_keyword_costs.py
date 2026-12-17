@@ -53,10 +53,22 @@ class TestParserStoresTheWholeCost:
     def test_the_non_mana_part_is_kept(self, name, keyword, cost):
         assert _keyword_cost(name, keyword) == cost
 
+    @pytest.mark.parametrize("name,keyword,cost", [
+        # MEC-187: every one of these is paid whole by the engine now.
+        ("Titania, Rugged Rumbler", "ward", "Discard a card or pay {2}"),
+        ("Reiterating Bolt", "replicate", "Pay {E}{E}{E}"),
+        ("Exterminate!", "replicate", "Tap an untapped Dalek you control"),
+        ("Solar Tide", "entwine", "Sacrifice two lands"),
+        ("Kindle the Inner Flame", "flashback", "{1}{R}, Behold three Elementals"),
+        ("Escape Detection", "freerunning", "Return a blue creature you control to its owner's hand"),
+    ])
+    def test_a_cost_the_engine_pays_in_full_is_claimed_whole(self, name, keyword, cost):
+        assert _verdict(name) == "MODELED"
+        assert _keyword_cost(name, keyword).lower() == cost.lower()
+
     @pytest.mark.parametrize("name", [
-        "Titania, Voice of Gaea",  # ward "Discard a card or pay {2}": a choice no payer asks
-        "Reiterating Bolt",  # replicate "Pay {E}{E}{E}": the additional-cost payer pays no energy
-        "Exterminate!",  # replicate "Tap an untapped Dalek you control"
+        "Light Up the Night",  # flashback "Remove three loyalty counters": no payer asks it
+        "Timeline Culler",  # warp "Pay 2 life": the warp payer is not the additional-cost payer
     ])
     def test_a_cost_the_engine_cannot_pay_in_full_is_not_claimed(self, name):
         assert _verdict(name) == "UNMODELED"

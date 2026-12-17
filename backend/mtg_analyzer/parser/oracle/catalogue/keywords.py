@@ -66,6 +66,9 @@ _PARAMETRIC: frozenset[KeywordShape] = frozenset(
     {KeywordShape.NUMBER, KeywordShape.COST, KeywordShape.NUMBER_COST, KeywordShape.QUALITY}
 )
 
+#: RULE 702.47a: "Splice onto Arcane" / "Splice onto instant or sorcery": the host quality the engine can announce.
+_SPLICE_ONTO_RE = re.compile(r"splice onto\s+(?P<quality>arcane|instant or sorcery)\b", re.I)
+
 #: A run of one or more mana/cost symbols — ``{2}{R}``, ``{W/U}``, ``{X}`` —
 #: allowing whitespace between pips. ``[^}]+`` keeps each pip opaque so hybrid
 #: and Phyrexian symbols pass through untouched.
@@ -873,6 +876,9 @@ def _extract_param(kdef: KeywordDef, text: str, forced_quality: Optional[str]) -
         fallback = _WARD_TEXT_COST_RE.search(text)
         if fallback:
             param["cost"] = fallback.group("cost").strip()
+    if kdef.slug == "splice" and (onto := _SPLICE_ONTO_RE.search(text)) is not None:
+        # RULE 702.47a: the quality the host spell must have ("Arcane", "instant or sorcery"), read by `game/splice.options`.
+        param["quality"] = onto.group("quality").lower().replace(" ", "_")
     if kdef.slug == "blitz":
         match = re.search(r"(?:^|\n)blitz\s*[—-]?\s*(?P<cost>[^.\n(]+)", text, re.I)
         if match:

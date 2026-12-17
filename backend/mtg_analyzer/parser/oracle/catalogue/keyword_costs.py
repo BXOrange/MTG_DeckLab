@@ -14,7 +14,8 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from .cost_text import scan_cost_text
+from .cost_text import count_word_value, scan_cost_text, singularize
+from .subtype_vocabulary import SUBTYPES
 
 #: The cost components (`CostScan.hits` names) the engine charges for a keyword's own cost, per keyword slug. A dash cost
 #: with an unread word, or a component not listed for its keyword, is not paid by anything: the keyword then carries no
@@ -26,12 +27,18 @@ _HAND_AND_BOARD_COMPONENTS: frozenset[str] = frozenset({
 #: The alternative-cost payer (`GameEngine._pay_alt_cast_cost`) pays no discard.
 _ALTERNATIVE_COST_COMPONENTS: frozenset[str] = _HAND_AND_BOARD_COMPONENTS - {"discard"}
 #: A cost paid as an additional cost of a cast or of a special action goes through `_pay_additional_cast_cost`, which pays
-#: no energy (RULE 107.14); the activated-ability keywords above pay it through the activation payer.
+#: no energy unless the keyword's payer says so (`_REPLICATE_COMPONENTS`); the activated-ability keywords above pay it through
+#: the activation payer.
 _ADDITIONAL_COST_COMPONENTS: frozenset[str] = _HAND_AND_BOARD_COMPONENTS - {"pay_energy_word"}
+#: MEC-187 / RULE 702.56a: a replicate cost is paid once per copy as an additional cost, and the additional-cost payer of a
+#: cast pays energy (RULE 107.14) for it (`ActivationCost.pay_energy`, summed over the copies by `add_additional_costs`).
+_REPLICATE_COMPONENTS: frozenset[str] = _ADDITIONAL_COST_COMPONENTS | {"pay_energy_word"}
 _NO_EXTRA_COMPONENTS: frozenset[str] = frozenset()
 
 #: slug -> (display words as printed on a keyword line, components the engine pays beyond the mana).
 NON_MANA_COST_KEYWORDS: dict[str, tuple[tuple[str, ...], frozenset[str]]] = {
+    # RULE 702.34a: flashback's non-mana cost is the cast's additional cost; it also reads "Behold three Elementals" and
+    # "Exile X blue cards from your graveyard" (the graveyard filter takes a colour word, `cost_text`).
     "flashback": (("flashback",), _ADDITIONAL_COST_COMPONENTS),
     "kicker": (("kicker", "multikicker"), _ADDITIONAL_COST_COMPONENTS),
     "buyback": (("buyback",), _ADDITIONAL_COST_COMPONENTS),
@@ -42,18 +49,39 @@ NON_MANA_COST_KEYWORDS: dict[str, tuple[tuple[str, ...], frozenset[str]]] = {
     "madness": (("madness",), _ALTERNATIVE_COST_COMPONENTS),
     "freerunning": (("freerunning",), _ALTERNATIVE_COST_COMPONENTS),
     "morph": (("morph", "megamorph"), _ADDITIONAL_COST_COMPONENTS),
-    "entwine": (("entwine",), _NO_EXTRA_COMPONENTS),
-    "replicate": (("replicate",), _NO_EXTRA_COMPONENTS),
-    "splice": (("splice onto [a-z]+(?: or [a-z]+)?",), _NO_EXTRA_COMPONENTS),
+    # RULE 702.42a / 702.56a / 702.47a: each is an additional cost of the cast, paid by the one additional-cost payer.
+    "entwine": (("entwine",), _ADDITIONAL_COST_COMPONENTS),
+    "replicate": (("replicate",), _REPLICATE_COMPONENTS),
+    "splice": (("splice onto [a-z]+(?: or [a-z]+)?",), _ADDITIONAL_COST_COMPONENTS),
     # Alternative costs the casting pipeline reads only as mana: a dash cost with anything else is never claimed.
     "bestow": (("bestow",), _NO_EXTRA_COMPONENTS),
     "warp": (("warp",), _NO_EXTRA_COMPONENTS),
 }
 
+#: RULE 107.14: an energy symbol in a cost is paid with energy counters, not mana.
+ENERGY_SYMBOL_RE = re.compile(r"\{E\}", re.I)
+#: MEC-187 / RULE 701.4a: "Behold three Elementals" -- choose that many Elementals you control or reveal Elemental cards from
+#: your hand, each object once. Keyword-only (like the morph reveal): an activated ability's cost payer pays no behold.
+KEYWORD_BEHOLD_RE = re.compile(r"behold\s+(?P<n>\d+|[a-z]+)\s+(?P<type>[a-z]+)\b", re.I)
+#: MEC-187 / RULE 118.3: "An opponent gains 5 life" -- a splice cost (Roar of Jukai) paid by giving life to an opponent.
+KEYWORD_OPPONENT_LIFE_RE = re.compile(r"an\s+opponent\s+gains\s+(?P<n>\d+)\s+life", re.I)
+BEHOLD_COST_KEYWORDS: frozenset[str] = frozenset({"flashback"})
+OPPONENT_LIFE_COST_KEYWORDS: frozenset[str] = frozenset({"splice"})
+
+
+def keyword_behold(text: str) -> Optional[tuple[int, str]]:
+    """``(count, creature type)`` of a keyword cost's "Behold N <types>" (RULE 701.4a), or ``None``: also ``None`` for a
+    type word that is no card subtype (fail closed: nothing is guessed)."""
+    match = KEYWORD_BEHOLD_RE.search(text)
+    if match is None:
+        return None
+    word = singularize(match.group("type").lower())
+    return (count_word_value(match.group("n")), word) if word in SUBTYPES else None
+
+
 #: RULE 702.37e / 118.8: "Morph--Reveal a black card in your hand." -- revealing a card of a colour is a cost of turning the
 #: permanent face up. Read here (not in the shared cost grammar, whose activation payer pays no reveal) for the keywords
 #: whose payer is the additional-cost payer.
-ENERGY_SYMBOL_RE = re.compile(r"\{E\}", re.I)
 KEYWORD_REVEAL_RE = re.compile(r"reveal\s+an?\s+(?P<color>white|blue|black|red|green)\s+card\s+(?:in|from)\s+your\s+hand", re.I)
 REVEAL_COST_KEYWORDS: frozenset[str] = frozenset({"morph"})
 
@@ -76,6 +104,7 @@ _HAS_NON_MANA_WORD_RE = re.compile(r"[a-z]", re.I)
 WARD_DASH_LINE_RE = re.compile(rf"^ward{_DASH}(?P<cost>[^.\n(]+)", re.I | re.M)
 #: "or" between two *costs* ("Discard a card or pay {2}"), not inside a list of card types ("an enchantment, instant, or sorcery card").
 _COST_CHOICE_RE = re.compile(r"\s+or\s+(?:pay|discard|sacrifice|return|exile|tap|\{)", re.I)
+_COST_CHOICE_SPLIT_RE = re.compile(r"\s+or\s+(?=(?:pay|discard|sacrifice|return|exile|tap|\{))", re.I)
 _WARD_MANGLED_RE = re.compile(rf"^\{{|{_COST_CHOICE_RE.pattern}", re.I)
 
 
@@ -88,11 +117,21 @@ def ward_dash_cost(text: str) -> Optional[str]:
     return cost if _WARD_MANGLED_RE.search(cost) and has_non_mana_part(cost) else None
 
 
+def cost_choice_alternatives(cost_text: str) -> list[str]:
+    """RULE 702.21a: the costs a "<cost> or <cost>" ward text lets the paying player choose between ("Discard a card or pay
+    {2}" -> ["Discard a card", "pay {2}"]); one entry for a plain cost. The split is at an "or" that opens another cost
+    verb, never inside a list of card types."""
+    return [part.strip(" ,") for part in _COST_CHOICE_SPLIT_RE.split(cost_text)]
+
+
 def ward_cost_payable(cost_text: str) -> bool:
-    """Whether the ward payer pays every part of a `ward_dash_cost` (a single, fully read cost without a choice)."""
-    scan = scan_cost_text(cost_text)
-    return (scan.leftover is None and not _COST_CHOICE_RE.search(cost_text)
-            and set(scan.hits) <= _HAND_AND_BOARD_COMPONENTS)
+    """Whether the ward payer pays every part of a `ward_dash_cost`: each alternative of a choice between costs is a fully
+    read cost (the paying player picks which one, `RulesEngine.resolve_ward_effect`)."""
+    for alternative in cost_choice_alternatives(cost_text):
+        scan = scan_cost_text(alternative)
+        if scan.leftover is not None or not set(scan.hits) <= _HAND_AND_BOARD_COMPONENTS:
+            return False
+    return True
 
 
 def has_non_mana_part(cost_text: str) -> bool:
@@ -115,6 +154,14 @@ def keyword_cost_payable(slug: str, cost_text: str) -> bool:
         return False
     if slug in REVEAL_COST_KEYWORDS:
         cost_text = KEYWORD_REVEAL_RE.sub("", cost_text).strip(" ,")
+    if slug in BEHOLD_COST_KEYWORDS and KEYWORD_BEHOLD_RE.search(cost_text):
+        if keyword_behold(cost_text) is None:
+            return False
+        cost_text = KEYWORD_BEHOLD_RE.sub("", cost_text).strip(" ,")
+    if slug in OPPONENT_LIFE_COST_KEYWORDS:
+        cost_text = KEYWORD_OPPONENT_LIFE_RE.sub("", cost_text).strip(" ,")
+        if not cost_text:
+            return True
     if "pay_energy_word" not in entry[1] and ENERGY_SYMBOL_RE.search(cost_text):
         return False  # RULE 107.14: the payer of this keyword's cost pays no energy
     scan = scan_cost_text(cost_text)

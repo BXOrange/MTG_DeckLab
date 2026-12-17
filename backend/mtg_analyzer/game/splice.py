@@ -4,14 +4,27 @@ from functools import wraps
 from inspect import signature
 
 from ..models.mana.mana_cost import ManaCost
+from . import keyword_costs
+
+
+#: RULE 702.47a: the host qualities a printed "Splice onto <quality>" names (`parser.oracle.catalogue.keywords`).
+HOST_INSTANT_OR_SORCERY = "instant_or_sorcery"
+HOST_ARCANE = "arcane"
+
+
+def _host_fits(host_card, quality):
+    """RULE 702.47a: whether ``host_card`` is a spell of the quality a Splice card names."""
+    if not (host_card.is_instant or host_card.is_sorcery):
+        return False
+    if quality == HOST_INSTANT_OR_SORCERY:
+        return True
+    # RULE 205.3k: Arcane is a spell subtype, after the type line's dash.
+    return quality == HOST_ARCANE and HOST_ARCANE in host_card.type_line.lower().partition("\u2014")[2].split()
 
 
 def options(player, host_card, exclude_id=None):
-    if not (host_card.is_instant or host_card.is_sorcery):
-        return []
     return [obj for obj in player.hand if obj.instance_id != exclude_id
-            and ((getattr(obj, "parametric_keywords", None) or {}).get("splice") or {}).get("quality")
-            == "instant_or_sorcery"]
+            and _host_fits(host_card, ((getattr(obj, "parametric_keywords", None) or {}).get("splice") or {}).get("quality"))]
 
 
 @contextmanager
@@ -27,13 +40,19 @@ def announced(engine, player, obj, ids, face="front", free=False, alt_cost=False
         raise ValueError("Splice requires a matching card in your hand")
     cost = ManaCost.parse("{0}")
     effects = []
+    extras = []
     for iid in ids:
         card = available[iid]
-        cost = cost.add(ManaCost.parse(card.parametric_keywords["splice"]["cost"]))
+        text = card.parametric_keywords["splice"]["cost"]
+        cost = cost.add(keyword_costs.keyword_mana_cost(text))
+        extra = keyword_costs.keyword_nonmana_cost(text)  # RULE 702.47a: "Exile four cards from your graveyard" ...
+        if extra is not None:
+            extras.append(extra)
         for spec in specs_for(card.card):
             if spec.ability_kind == "spell_effect":
                 effects.extend(build_effects(spec.effects, obj))
     values = {"_splice_cost": cost, "_splice_effects": effects, "_splice_cards": [available[iid] for iid in ids],
+              "_splice_extra_costs": extras,
               "_splice_free_mana": free, "_splice_alternative": alt_cost}
     old = {name: getattr(obj, name) for name in values if hasattr(obj, name)}
     for name, value in values.items():

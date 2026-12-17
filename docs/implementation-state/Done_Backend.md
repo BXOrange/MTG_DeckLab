@@ -4337,11 +4337,21 @@ pending cast after an invalid answer. Regression coverage lives in
   and buyback, mana included (RULE 118.9), but not the flashback cost, as it does not use that permission. Turning a morph face up has
   one offer per legal set of picks (at most 24) and checks every part before paying any.
 - **Also fixed:** "Protection from X, from Y, and from Z" gives every quality (Elite Inquisitor, Oversoul of Dusk); a landwalk needs a land
-  type, so Bane's Invoker lost a false one and Urborg is no longer claimed. Costs without a payer: MEC-187.
+  type, so Bane's Invoker lost a false one and Urborg is no longer claimed. Costs without a payer followed in MEC-187.
 - **Guard:** `test_every_modeled_card_stores_a_keyword_cost_whole` compares each printed keyword cost with the stored one over the pool
   (59 violations on the old parser). Every `full_cache_parse` test now gets a 900 s limit from `conftest.py`: the first one to run pays
   for the parse, and one without a limit failed all the others. No new effect type, param key or target kind; model counts unchanged.
 - **Tests:** `test_bug105_nonmana_keyword_costs.py`, `frontend/tests/test_bug105_keyword_cost_board.py`.
+- **Splice, entwine, replicate, behold, ward choice (MEC-187, RULE 702.47a, 702.42a, 702.56a, 701.4a, 702.21a, PARSER_VERSION 1201, +14,
+  0 lost):** entwine's, each spliced card's and each replicate payment's non-mana part joins the same additional cost; equal picks add up,
+  so one permanent cannot pay twice. That payer now also charges energy, "behold N <type>" and "an opponent gains N life"; a return or
+  graveyard-exile cost may name a colour. "Ward—A or pay B" offers the paying player each alternative they can pay.
+- **Inert before, on `MODELED` cards:** printed Replicate (`replicate.costs_for` read only granted instances), Splice onto Arcane (no host
+  `quality` stored; a spliced card's targets were never announced) and parser-read Entwine on "choose one" cards (no offer). "Choose two"
+  entwine (Kaya's Guile) and "Splice onto Anything" (Nevermind) are still not offered; both cards are `UNMODELED`.
+- **Vocabulary:** no new effect type, param key or target kind; model counts unchanged. `ActivationCost.behold_count` is a cost component (a
+  counted, mandatory pick, unlike `behold`). The splice param `quality` gains the value `arcane`.
+- **Tests:** `test_mec187_keyword_costs.py`, `frontend/tests/test_mec187_replicate_pick_board.py`.
 
 ### "If this spell was kicked, effect" conditional (RULE 702.33b, additional-effect shape)
 

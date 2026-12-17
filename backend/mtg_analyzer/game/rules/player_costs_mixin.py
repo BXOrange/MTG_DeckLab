@@ -284,6 +284,12 @@ class PlayerCostsMixin:
         if pending is None:
             return
         item, cost, caster_id = pending["item"], pending["cost"], pending["caster_id"]
+        # RULE 702.21a: "pay:<n>" is the n-th alternative of a printed choice between costs; plain "pay" is the only cost.
+        branches = pending.get("branches") or [cost]
+        if answer is not None and answer.startswith("pay:"):
+            index = int(answer.split(":", 1)[1])
+            cost = branches[index] if 0 <= index < len(branches) else cost
+            answer = "pay"
         # RULE 702.21a: a departed item cannot be countered or require payment.
         # Check the exact StackItem, even if its object is reused on the stack.
         if self._stack_item_for(item) is None:

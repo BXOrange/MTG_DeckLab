@@ -670,7 +670,7 @@ class CastingMixin:
         raw = getattr(obj, "spell_modes_entwine", None)
         if not raw:
             return None
-        return ManaCost.parse(str(raw))
+        return keyword_costs.keyword_mana_cost(raw)  # MEC-187: "Entwine--Sacrifice two lands" owes no mana
     @staticmethod
     def _escalate_cost(obj: GameObject) -> Optional["ManaCost"]:
         """RULE 702.120: ``obj``'s Escalate cost as a `ManaCost`, or ``None``
@@ -700,10 +700,13 @@ class CastingMixin:
         return parse_activation_cost(raw).discard * max(0, len(mode) - 1)
 
     @staticmethod
-    def _keyword_additional_costs(obj: GameObject, kicked: Any = 0, buyback: bool = False) -> list["ActivationCost"]:
+    def _keyword_additional_costs(obj: GameObject, kicked: Any = 0, buyback: bool = False,
+                                  entwine: bool = False) -> list["ActivationCost"]:
         """RULE 601.2b / 702.33a / 702.27a (BUG-105): what the Kicker and Buyback costs this cast pays ask beyond their mana
         ("Kicker--Sacrifice a land", "Buyback--Pay 3 life"), one `ActivationCost` per payment, so they join the spell's
-        additional cost and are paid by the one additional-cost payer."""
+        additional cost and are paid by the one additional-cost payer. MEC-187 adds the other keyword additional costs of the
+        cast: Entwine's (RULE 702.42a, "Sacrifice two lands"), each announced Splice card's (RULE 702.47a, `splice.announced`)
+        and every Replicate payment's (RULE 702.56a, `replicate.announced`)."""
         keywords = getattr(obj, "parametric_keywords", None) or {}
         extras: list["ActivationCost"] = []
         kicker = keyword_costs.keyword_nonmana_cost((keywords.get("kicker") or {}).get("cost") or "")
@@ -713,11 +716,17 @@ class CastingMixin:
             paid = keyword_costs.keyword_nonmana_cost((keywords.get("buyback") or {}).get("cost") or "")
             if paid is not None:
                 extras.append(paid)
+        if entwine:
+            paid = keyword_costs.keyword_nonmana_cost(getattr(obj, "spell_modes_entwine", None) or "")
+            if paid is not None:
+                extras.append(paid)
+        extras.extend(dataclasses.replace(part) for part in getattr(obj, "_splice_extra_costs", ()))
+        extras.extend(dataclasses.replace(part) for part in getattr(obj, "_replicate_extra_costs", ()))
         return extras
 
     def _additional_cost_with_escalate(self, obj: GameObject, mode: Any, x: int,
                                       cost: Optional["ActivationCost"], pay_additional: bool,
-                                      kicked: Any = 0, buyback: bool = False) -> Optional["ActivationCost"]:
+                                      kicked: Any = 0, buyback: bool = False, entwine: bool = False) -> Optional["ActivationCost"]:
         """RULE 601.2f/702.120a: combine mandatory Escalate, and (BUG-105) the non-mana part of the Kicker and Buyback costs
         this cast pays, with other cast costs.
 
@@ -725,7 +734,7 @@ class CastingMixin:
         satisfy an existing additional cost and an Escalate payment twice.
         """
         extra = self._escalate_discard_count(obj, mode)
-        keyword_extras = self._keyword_additional_costs(obj, kicked, buyback)
+        keyword_extras = self._keyword_additional_costs(obj, kicked, buyback, entwine)
         if not extra and not keyword_extras:
             return cost
         if getattr(obj, "additional_cast_cost_optional", False) and not pay_additional:
@@ -1636,8 +1645,8 @@ class CastingMixin:
         if not self._can_pay_cast_life_tax(player, obj, targets):
             return False
         combined_additional = self._additional_cost_with_escalate(
-            obj, mode, x, additional_cost, pay_additional, kicked=kicked, buyback=buyback)
-        keyword_costs_paid = bool(self._keyword_additional_costs(obj, kicked, buyback))
+            obj, mode, x, additional_cost, pay_additional, kicked=kicked, buyback=buyback, entwine=entwine)
+        keyword_costs_paid = bool(self._keyword_additional_costs(obj, kicked, buyback, entwine))
         extra_discards = self._escalate_discard_count(obj, mode)
         if (extra_discards and combined_additional is not None and combined_additional.discard == DISCARD_HAND
                 and self._resolve_discard_cost(player, extra_discards, discard_choices, exclude=obj) is None):
@@ -1665,7 +1674,7 @@ class CastingMixin:
             return None
         return [by_id[instance_id] for instance_id in chosen_ids]
 
-    def _cast_exile_cost_sources(self, player, obj, additional, paying, pay_additional, blitz=None):
+    def _cast_exile_cost_sources(self, player, obj, additional, paying, pay_additional, blitz=None, x=None):
         """The graveyard-exile costs of this cast as ``[(kind, count, filter_word)]`` (RULE 601.2h): a standing
         permission's ("grant"), Escape's (RULE 702.138b, "escape") and the spell's own additional cost
         ("additional"; an "exile X" count stays on the non-interactive fallback). One ``graveyard_exile_choices``
@@ -1681,6 +1690,8 @@ class CastingMixin:
         if paying:
             effective = additional.either_alt if pay_additional and additional.either_alt is not None else additional
             count = effective.exile_from_graveyard
+            if count == EXILE_FROM_GRAVEYARD_X and x is not None:
+                count = x  # RULE 107.3: "Exile X blue cards" -- X is announced with the cast (MEC-187)
             if count and count != EXILE_FROM_GRAVEYARD_X:
                 sources.append(("additional", count, effective.exile_from_graveyard_filter))
         return sources
@@ -3108,7 +3119,7 @@ class CastingMixin:
         with self._mode_effects_applied(obj, mode, alt_cost=alt_cost):
             escalate_count = self._escalate_tap_count(obj, mode)
             additional = getattr(obj, "additional_cast_cost", None)
-            keyword_extras = self._keyword_additional_costs(obj, kicked, buyback)
+            keyword_extras = self._keyword_additional_costs(obj, kicked, buyback, entwine)
             for extra in keyword_extras:
                 # BUG-105 / RULE 601.2b: the non-mana part of a paid kicker or buyback is part of this cast's additional
                 # cost, so its picks are validated and paid with the printed one.
@@ -3134,7 +3145,8 @@ class CastingMixin:
                     raise ValueError("Choose one eligible card in hand to reveal")
             elif hand_card_choices is not None and not (
                     additional is not None
-                    and (additional.put_opponent_exile_to_graveyard or additional.exile_hand_cards == SACRIFICE_COUNT_ANY)
+                    and (additional.put_opponent_exile_to_graveyard or additional.exile_hand_cards == SACRIFICE_COUNT_ANY
+                         or additional.behold_count)
                     and (pay_additional or not getattr(obj, "additional_cast_cost_optional", False))):
                 raise ValueError("This cast does not require revealing a card")
             escalate_choices = (None if not escalate_count and additional is not None
@@ -3184,6 +3196,9 @@ class CastingMixin:
             if paying and additional.put_opponent_exile_to_graveyard and self._resolve_pool_cost(
                     self._opponent_exile_pool(player), 1, hand_card_choices) is None:
                 raise ValueError("Choose a card an opponent owns in exile for the additional cost")
+            if paying and additional.behold_count and self._cast_behold_selection(
+                    player, obj, additional.behold_count, hand_card_choices) is None:
+                raise ValueError("Choose distinct objects of the required type to behold for the additional cost")
             if paying and additional.sacrifice_filter and self._resolve_pool_cost(
                     self._cast_sacrifice_filter_pool(player, additional), 1, sacrifice_choices) is None:
                 raise ValueError("Choose a permanent that fits the sacrifice cost")
@@ -3203,7 +3218,7 @@ class CastingMixin:
                     player, obj, additional, x, sacrifice_choices) is None:
                 raise ValueError("Choose the required number of distinct creatures to sacrifice")
             obj.sacrificed_cost_count = 0
-            exile_sources = self._cast_exile_cost_sources(player, obj, additional, paying, pay_additional, blitz)
+            exile_sources = self._cast_exile_cost_sources(player, obj, additional, paying, pay_additional, blitz, x)
             squad = obj.parametric_keywords.get("squad", {})
             squad_count = kicker_costs.kicked_count(kicked)
             squad_discard = squad_count * squad.get("discard", 0)
@@ -3570,10 +3585,10 @@ class CastingMixin:
                 self._pay_additional_cast_cost(
                     player, obj, self._additional_cost_with_escalate(
                         obj, mode, x, getattr(obj, "additional_cast_cost", None), pay_additional,
-                        kicked=kicked, buyback=buyback), x,
+                        kicked=kicked, buyback=buyback, entwine=entwine), x,
                     sacrifice_choice=sacrifice_choice, sacrifice_choices=sacrifice_choices, discard_choices=discard_choices,
                     pay_additional=(pay_additional or bool(self._escalate_discard_count(obj, mode))
-                                    or bool(self._keyword_additional_costs(obj, kicked, buyback))),
+                                    or bool(self._keyword_additional_costs(obj, kicked, buyback, entwine))),
                     graveyard_exile_victims=graveyard_exile_paid.get("additional"),
                     reveal_pick=reveal_pick,
                     tap_choices=tap_choices,
@@ -3818,6 +3833,21 @@ class CastingMixin:
         count = x if cost.return_pick_count is None else cost.return_pick_count
         return self._resolve_pool_cost(self._sacrifice_count_pool(player, cost.return_pick, spell), count, choices)
 
+    def _cast_behold_pool(self, player: Player, spell: GameObject, creature_type: str) -> list[GameObject]:
+        """RULE 701.4a: the objects a caster may behold for ``creature_type`` -- a permanent they control of the type (chosen)
+        or a card of it in their hand (revealed), never the spell itself."""
+        return [*(o for o in self.state.permanents_controlled_by(player.id) if continuous.has_subtype(o, creature_type)),
+                *(c for c in player.hand if c is not spell and continuous.has_subtype(c, creature_type))]
+
+    def _cast_behold_selection(
+        self, player: Player, spell: GameObject, behold: tuple[int, str], choices: Optional[list[int]],
+    ) -> Optional[list[GameObject]]:
+        """RULE 701.4a / 601.2b: the ``count`` distinct objects an "N <type>s" behold cost names -- the caster's own picks
+        (``choices``, validated against the pool; an object cannot be beheld twice), else the first legal ones for a
+        non-interactive caller. ``None`` when too few exist or a pick is illegal."""
+        count, creature_type = behold
+        return self._resolve_pool_cost(self._cast_behold_pool(player, spell, creature_type), count, choices)
+
     @staticmethod
     def _any_number_pick(pool: list[GameObject], choices: Optional[list[int]]) -> Optional[list[GameObject]]:
         """RULE 107.1c / 601.2b: the objects a caster announced for an "any number of" cost -- distinct members of ``pool``,
@@ -4026,6 +4056,15 @@ class CastingMixin:
                 player, exile_count, cost.exile_from_graveyard_filter, exclude=obj
             )
         ) < exile_count:
+            return False
+        # RULE 107.14 / 601.2b (MEC-187): "Replicate--Pay {E}{E}{E}" -- the energy is paid with the cast, so it must be there.
+        if cost.pay_energy and player.counters.get("energy", 0) < cost.pay_energy:
+            return False
+        # RULE 118.3 (MEC-187): "Splice onto Arcane--An opponent gains 5 life" needs an opponent who can gain it.
+        if cost.others_gain_life and not self._others_gain_life_recipients(player, cost.others_gain_life[0]):
+            return False
+        # RULE 701.4a (MEC-187): "Behold three Elementals" is mandatory, so it needs that many objects to behold.
+        if cost.behold_count and self._cast_behold_selection(player, obj, cost.behold_count, None) is None:
             return False
         # RULE 701.4a (PAR-30, Celestial Reunion): "you may choose a creature
         # type and behold two creatures of that type." — an *optional*
@@ -4268,6 +4307,24 @@ class CastingMixin:
         if cost.pay_life:
             amount = x if cost.pay_life == PAY_LIFE_X else cost.pay_life
             self.rules.lose_life(player, amount, cause="cost")
+        if cost.pay_energy:
+            self.rules.add_player_counters(player, -cost.pay_energy, "energy")  # RULE 107.14: energy is a player counter
+        if cost.others_gain_life:
+            scope, gain = cost.others_gain_life
+            for recipient in self._others_gain_life_recipients(player, scope):
+                self.rules.gain_life(recipient, gain)  # RULE 118.3: a replaced gain still pays the cost
+        if cost.behold_count:
+            # RULE 701.4a: choose the permanents, reveal the hand cards; the revealed card stays revealed while the spell is
+            # on the stack (the same record `reveal_pick` makes).
+            beheld = self._cast_behold_selection(player, obj, cost.behold_count, hand_card_choices)
+            if beheld is None:
+                raise ValueError("Invalid behold cost")
+            for item in beheld:
+                if item.zone == Zone.HAND:
+                    self.state.reveal_card(item, player.id)
+                self.state.fire_event(GameEvent(
+                    EventType.BEHELD, player_id=player.id, controller_id=player.id,
+                    instance_id=item.instance_id, quality=cost.behold_count[1]))
         if cost.collect_evidence:
             # RULE 701.59 / 601.2b: an additional cost that exiles graveyard cards (Behind the Mask's optional one).
             self.rules.collect_evidence(player, cost.collect_evidence)
@@ -4593,6 +4650,18 @@ class CastingMixin:
             return [o for o in self.state.permanents_controlled_by(player.id)
                     if o.card.is_land and o.has_supertype("basic")]
         return [o for o in self.state.permanents_controlled_by(player.id) if continuous.has_subtype(o, subtype)]
+    @staticmethod
+    def _graveyard_card_matches_word(card_obj: GameObject, word: str, type_line: str) -> bool:
+        """Whether a graveyard card fits one word of an "exile N <word> cards from your graveyard" cost: a colour (RULE 105.1),
+        a creature type (RULE 702.73a: Changeling counts) or a card type."""
+        if word == "colorless":
+            return not card_obj.colors
+        if word in continuous.COST_COLOR_WORDS:
+            return continuous.COST_COLOR_WORDS[word] in (card_obj.colors or ())
+        if word in continuous.CREATURE_SUBTYPES:
+            return continuous.has_subtype(card_obj, word)
+        return word in type_line
+
     def _graveyard_exile_cost_candidates(
         self, player: Player, count: int, filter_word: Optional[str], exclude: Optional[GameObject] = None,
     ) -> list[GameObject]:
@@ -4612,9 +4681,8 @@ class CastingMixin:
             type_line = card_obj.card.type_line.lower()
             # RULE 702.73a: creature types include Changeling in graveyards,
             # as well as any current outside-battlefield subtype changes.
-            if words and not any(continuous.has_subtype(card_obj, word)
-                                 if word in continuous.CREATURE_SUBTYPES else word in type_line
-                                 for word in words):
+            # RULE 105.1: a colour word ("exile X blue cards from your graveyard") names the card's colours.
+            if words and not any(self._graveyard_card_matches_word(card_obj, word, type_line) for word in words):
                 continue
             out.append(card_obj)
             if len(out) >= count:

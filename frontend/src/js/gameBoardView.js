@@ -492,10 +492,27 @@ export function createGameBoardView(opts = {}) {
     return 0;
   }
 
-  function selectedKickerAction(action, kicked = readKicker(action.instance_id, action.face, action.splice_ids)) {
+  // RULE 702.56a (MEC-187): each replication repeats the Replicate cost's picks ("Tap an untapped Dalek you control"), so the
+  // offer's per-payment `replicate_pick_costs` are scaled by how many times each instance is paid.
+  function withReplicatePicks(action, replicate) {
+    const perCopy = action.replicate_pick_costs;
+    if (!perCopy || !Array.isArray(replicate)) return action;
+    let scaled = action;
+    perCopy.forEach((fields, index) => {
+      const times = replicate[index] || 0;
+      const tap = fields?.tap_cost;
+      if (!(times > 0) || !tap) return;
+      const base = scaled.tap_cost;
+      scaled = { ...scaled, tap_cost: { ...tap, count: (base ? base.count : 0) + tap.count * times } };
+    });
+    return scaled;
+  }
+
+  function selectedKickerAction(action, kicked = readKicker(action.instance_id, action.face, action.splice_ids),
+    replicate = readReplicate(action.instance_id, action.face, action.splice_ids)) {
     const count = Array.isArray(kicked) ? kicked.length : kicked;
-    if (!(count > 0)) return action;
-    const selected = action.kicker_variant || action;
+    if (!(count > 0)) return withReplicatePicks(action, replicate);
+    const selected = withReplicatePicks(action.kicker_variant || action, replicate);
     if (action.squad_discard_cost) {
       const cost = action.squad_discard_cost;
       return { ...selected, discard_cost: { ...cost, count: count * cost.count } };

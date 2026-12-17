@@ -48,16 +48,15 @@ Block template (do not change this, copy below the line, fill in there):
 
 ---
 
-## MEC-187 · Remaining non-mana keyword costs (RULE 601.2b, 118.8)
+## BUG-106 · "An opponent gains N life" costs pick the opponent themselves (RULE 601.2b, 118.9)
 
 - **Started / last update:** 2026-12-17 / 2026-12-17
 - **Goal of this run:** close the ticket.
 - **Done:** nothing yet.
 - **In progress:** delegated to `ticket-worker`.
-- **Next step:** give splice, entwine and replicate the additional-cost payer that flashback / kicker / buyback use
-  (`game/keyword_costs.py`, `_keyword_additional_costs`), then behold, "exile X <colour> cards", freerunning's return and the ward choice.
-- **Decisions:** a cost the engine cannot pay in full stays `UNMODELED`.
-- **Baselines / artefacts:** PARSER_VERSION 1200; normal suite 30,547 passed, full-cache run 31,049 passed + 16 re-run green, frontend 71 passed.
+- **Next step:** announce the opponent with the cast instead of `able[:1]` in `CastingMixin._others_gain_life_recipients`.
+- **Decisions:** none.
+- **Baselines / artefacts:** PARSER_VERSION 1201; full-cache run 31,104 passed, frontend 72 passed.
 - **Known failures:** only `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth`
   (the Git-ignored `config.json` is missing on this machine); not ours.
 - **Residue:** none.
