@@ -33,6 +33,8 @@ Without a mode flag LAN mode applies:
                           /admin and /api/admin; no authenticator code needed there.
   --localdev              loopback only; the built-in player "local" is
                           signed in automatically
+  --singleplay            account-free loopback mode; fixed Offline player, shared
+                          global decks only, no player or multiplayer databases/routes
 First invitation on a fresh install: python backend/scripts/manage_accounts.py invite
 
 LAN example:
@@ -465,8 +467,8 @@ def main() -> None:
         help=(
             "Override the backend bind address, passed straight through as uvicorn's own "
             "--host. Default: decided by the run mode (--lan/--online bind all interfaces, "
-            "--localdev stays on loopback). Accounts are required in every mode but "
-            "--localdev (see SERVER_GUIDE.md). "
+            "--localdev/--singleplay stay on loopback). Accounts are required in LAN/online "
+            "mode, not in --localdev or --singleplay (see SERVER_GUIDE.md). "
             "The frontend static server (setup/no_cache_server.py) always stays "
             "loopback-only regardless of this flag — the backend proxies it "
             "internally, so only the backend needs to be reachable beyond this "

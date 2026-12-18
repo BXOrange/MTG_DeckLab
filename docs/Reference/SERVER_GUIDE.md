@@ -31,6 +31,7 @@ fehlt das Linux-x86_64-Wheel, dort ist Python 3.13 zu nehmen). Nach einem Update
 | --- | --- | --- | --- |
 | `./start.sh` (= `--lan`, Standard) | erlaubte Netze plus dieser Rechner | HTTP | Anmeldung per Einladung |
 | `./start.sh --localdev` | nur dieser Rechner | HTTP | Standardnutzer `local` ist automatisch angemeldet; Abmelden und echter Login sind möglich |
+| `./start.sh --singleplay` | nur dieser Rechner | HTTP | Kein Kontensystem; fester Offline-Spieler mit gemeinsamen globalen Decks |
 | `./start.sh --online …` | jede Adresse | nur HTTPS | Anmeldung per Einladung |
 
 Windows: `start.bat` mit denselben Optionen. Die App ist danach auf Port 8000 erreichbar

@@ -7,6 +7,7 @@
 #                               LAN: Konten per Einladung, nur erlaubte Netze
 #   ./start.sh --online --tls-cert C.pem --tls-key K.pem   (oder --behind-tls-proxy)
 #                               Internet: nur HTTPS
+#   ./start.sh --singleplay      nur lokal, Offline-Spieler, globale Decks, keine Konten
 # Erste Einladung anlegen: backend/scripts/manage_accounts.py invite
 # Auf anderen Geraeten: http://<LAN-IP dieses Rechners>:8000 oeffnen
 # (--backend-port PORT aendert diesen Port; Firewall ggf. freigeben).

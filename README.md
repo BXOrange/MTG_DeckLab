@@ -51,6 +51,43 @@ for the overall architecture, and
 for what's built vs. still open. Just want to *use* the app? See
 [user-docs/](user-docs/) instead.
 
+## Notes
+
+* **Coverage goal:** keep expanding rules-accurate engine and parser coverage
+  for the cached Commander-legal card pool. Prefer reusable parser primitives
+  and effect types for shared Oracle-text patterns; use focused
+  hand-authored card implementations when a card cannot be modeled safely by
+  the generic parser. Coverage must be measured from the card cache, never
+  guessed: update the Engine-Status view and verify changes with
+  `scripts/coverage_report.py` plus the appropriate test tier.
+* **Installation goal:** preserve a simple, offline-safe, cross-platform setup.
+  Installation and startup should require only Python, create a project-local
+  virtual environment, and keep application dependencies and runtime data out
+  of the system Python. The normal run path must remain usable without a build
+  step; Node is needed only for optional frontend development tooling.
+* **File-structure goal:** keep `backend/` for the FastAPI application, card
+  model, parser, rules engine, services and tests; keep `frontend/` as a
+  buildless browser application; keep `setup/` for installation/startup
+  helpers; keep `docs/` for durable developer documentation; and keep
+  `user-docs/` for player-facing instructions. Split cohesive modules as they
+  grow, preserve stable public imports, and do not blur the
+  `models/`/`game/` or `parser/`/`game/` boundaries.
+* **How to work:** start with [CLAUDE.md](CLAUDE.md) and the relevant
+  subsystem documentation, read `docs/implementation-state/workingOn.md`
+  before resuming open work, and follow
+  `docs/implementation-state/BACKLOG.md` for new tickets. Use the existing
+  parser/engine/card-authoring skills and tests for the affected area; keep
+  backend suites green, run `--full-cache` for parser or engine coverage work,
+  and opt into `--socket-tests` only on a host that allows local listeners.
+  Update durable implementation documentation and close tickets only after
+  the code and tests prove the result.
+* **Project rule — 100% vibecoding:** this project is 100% vibecoding and is
+  deliberately used to test and improve LLM capabilities and workflows. AI
+  assistance is expected for implementation, investigation, documentation,
+  testing and maintenance, but every change must be grounded in the repository,
+  validated against the code and tests, and reviewed by humans or independent
+  agents where appropriate.
+
 ## Install & Run
 
 Cross-platform (macOS/Linux/Windows), pure Python standard library — no
@@ -87,16 +124,22 @@ Useful variants:
 ./start.sh --analysis-jobs 2     # concurrent dynamic-analysis jobs
 ./start.sh --analysis-match-workers 8   # parallelise dynamic analysis over 8 processes
 ./start.sh --scryfall-primary    # always refetch stale cached cards from Scryfall
+./start.sh --lan [--allow-network 192.168.179.0/24]  # LAN mode with accounts (the default)
 ./start.sh --localdev            # this computer only, signed in automatically as "local"
-./start.sh --allow-network 192.168.179.0/24   # LAN mode (the default): only these networks
+./start.sh --singleplay          # loopback-only, account-free mode with global decks
+./start.sh --online --tls-cert fullchain.pem --tls-key privkey.pem  # HTTPS with app-managed TLS
 ```
 
 > **Accounts and security:** `./start.sh` runs in LAN mode: accounts are required
 > (sign-up needs an invitation token, create the first one with
 > `backend/scripts/manage_accounts.py invite`), only the allowlisted networks and
 > this computer are served, and `accounts.db` is encrypted (its key lives outside
-> the data directory). `--online` is HTTPS only; `--localdev` is the login-free
-> loopback mode for development. See `docs/Reference/SERVER_GUIDE.md`.
+> the data directory). `--online` is HTTPS only and `--localdev` is the login-free
+> loopback mode for development. `--singleplay` is a separate account-free,
+> loopback-only mode: it uses a fixed Offline player and shared global decks, and
+> does not open account or player-asset databases or expose multiplayer. It
+> cannot be combined with `--lan`, `--online`, or `--frontend-only`.
+> See `docs/Reference/SERVER_GUIDE.md`.
 
 The browser needs to reach only the backend's port: the backend
 reverse-proxies the static frontend, so the frontend server itself stays
