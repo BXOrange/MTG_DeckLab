@@ -66,3 +66,6 @@ from . import kulrath_knight  # noqa: F401
 from . import kurbis_harvest_celebrant  # noqa: F401
 from . import kutzil_malamet_exemplar  # noqa: F401
 from . import kwain_itinerant_meddler  # noqa: F401
+from . import karn_argent_defender  # noqa: F401
+from . import kill_switch  # noqa: F401
+from . import kolodin_triumph_caster  # noqa: F401

@@ -2526,9 +2526,13 @@ class PumpEffect(GameEffect):
         target_operand: Any = None,
         target_group_index: Optional[int] = None,
         keyword_options: Optional[list[str]] = None,
+        keyword_options_removed: bool = False,
         group_player: Optional[str] = None,
     ) -> None:
         super().__init__(source)
+        #: "loses your choice of flying, first strike, or trample" (Walking Sponge): the picked ``keyword_options``
+        #: entry is removed from the target instead of granted.
+        self.keyword_options_removed = bool(keyword_options_removed)
         #: "**Creatures target player controls** get -2/-2 until end of turn" (Arms of Hadar, How to Start a Riot):
         #: the ``selector`` group is written for "you" and evaluated for the player this effect targets
         #: (``"player"`` / ``"opponent"``, RULE 115), the `DealDamageEffect.group_player` shape.

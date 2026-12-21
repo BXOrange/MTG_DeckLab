@@ -4393,9 +4393,12 @@ class LoseGameEffect(GameEffect):
 
     def __init__(
         self, reason: str = "effect", source: Optional["GameObject"] = None, players: Optional[str] = None,
+        life: Optional[int] = None,
     ) -> None:
         super().__init__(source)
         self.reason = reason
+        #: "each player with exactly N life loses the game" (Triskaidekaphobia): the life total that loses.
+        self.life = life
         #: ``"attacked_by_source_this_turn"`` — "each player ~ attacked this turn loses the game" (Angel of Destiny):
         #: every player this effect's source declared an attack against this turn (RULE 508.1a, a *player*, not a
         #: planeswalker or battle), instead of the controller.
@@ -4411,6 +4414,13 @@ class LoseGameEffect(GameEffect):
             }
             context.lose_games([
                 player for player in context.state.living_players_apnap() if player.id in attacked_ids
+            ], self.reason)
+            return
+        if self.life is not None:
+            # RULE 104.3a / 119.1: "each player with exactly N life loses the game" (Triskaidekaphobia): every living
+            # player whose life total is N as the effect resolves, all at once.
+            context.lose_games([
+                player for player in context.state.living_players_apnap() if player.life == self.life
             ], self.reason)
             return
         player = _controller_of(self.source, context)

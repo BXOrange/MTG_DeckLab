@@ -98,3 +98,5 @@ from . import eye_of_ugin  # noqa: F401
 from . import ezuri_claw_of_progress  # noqa: F401
 from . import ezuri_s_predation  # noqa: F401
 from . import ezzaroot_channeler  # noqa: F401
+from . import eddymurk_crab  # noqa: F401
+from . import elder_land_wurm  # noqa: F401

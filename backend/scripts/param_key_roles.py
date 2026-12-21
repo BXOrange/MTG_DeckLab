@@ -88,7 +88,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
     "filter": frozenset("""
         active_player_only and_dealt_by any_color any_color_choices any_controller artifact_creature
         attached_only attacker_filter attacking by_sources_only card_criteria card_filter card_type card_types
-        card_types_any cast_only chosen_type_creature_only color color_any color_from_source
+        card_types_any cast_only chosen_type_creature_only color color_any color_from_source colors_from_source
         color_from_source_chosen_color color_from_source_noted_color colored colors combat_only controlled_only
         controller_only controllers_turn_only counter counter_for_phased counter_kind counter_on_regeneration
         creature_abilities_only creature_filter creature_only criteria criteria_each cycling_type
@@ -101,7 +101,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         fighter_exclude_source fighter_filter filter from_any_tokens from_artifact_tokens from_color
         from_creature_filter from_creature_tokens from_spell_filter from_token graveyard_filtered hand_criteria
         hand_only has_counter_kind include_card_type include_required_source include_source instant_sorcery_only
-        is_artifact is_enchantment is_land is_spell keep_types keyword keyword_options keywords kind_options
+        is_artifact is_enchantment is_land is_spell keep_types keyword keyword_options keywords played_only kind_options
         kinds land_criteria lands_only legendary legendary_only level_counter loyalty_only main_phase_only
         mana_abilities_only mana_value mana_value_below mana_value_from mana_value_from_subject
         mana_value_from_trigger mana_value_from_trigger_event max_mana_value max_mana_value_counter
@@ -157,6 +157,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         categories description descriptions labels note prompt reason result_name template
     """.split()),
     "rider": frozenset("""
+        keyword_options_removed
         colored_only
         abilities ability ability_from_trigger_event ability_kind ability_line act_on_chosen action
         add_ability_lines add_colors add_counters add_keywords add_subtypes add_subtypes_from_source add_types

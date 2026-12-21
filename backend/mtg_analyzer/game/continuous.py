@@ -3352,6 +3352,13 @@ def _apply_layer_5_color(state: "GameState", abilities: list) -> None:
         if _static_ability_ceased(ability):
             return
         colors = [str(c).upper() for c in ability.params.get("colors", [])]
+        if ability.params.get("colors_from_source"):
+            # RULE 105.4: "...are the chosen color" -- a color not yet chosen sets nothing (the same stance
+            # `color_from_source` takes for the cast prohibitions).
+            chosen_color = getattr(ability.source, "chosen_color", None)
+            if chosen_color is None:
+                return
+            colors = [str(chosen_color).upper()]
         replace = bool(ability.params.get("set", True))
         for obj in affected_objects(state, ability):
             if obj._derived_colors is None or replace:
@@ -7200,10 +7207,18 @@ def _hand_size_setting(state: "GameState", player: "Player") -> tuple[bool, Opti
     for ability in _battlefield_static_abilities(state):
         if ability.layer not in ("no_max_hand_size", "hand_size_set"):
             continue
-        if ability.affects == "each_player" or getattr(ability.source, "controller_id", None) == player.id:
+        # RULE 402.2: "the chosen player's" setter binds to the player the source chose as it entered, not its controller.
+        if ability.affects == "chosen_player":
+            applies = getattr(ability.source, "chosen_player_id", None) == player.id
+        else:
+            applies = ability.affects == "each_player" or getattr(ability.source, "controller_id", None) == player.id
+        if applies:
             stamp = ability.timestamp if getattr(ability, "timestamp", None) is not None \
                 else getattr(ability.source, "timestamp", 0)
             value = int(ability.params["amount"]) if ability.layer == "hand_size_set" else None
+            counter_kind = ability.params.get("counter_kind") if ability.layer == "hand_size_set" else None
+            if counter_kind:  # "equal to the number of <kind> counters on ~": read live from the source
+                value = int((getattr(ability.source, "counters", None) or {}).get(counter_kind, 0))
             candidates.append((stamp or 0, value))
     if not candidates:
         return False, None
@@ -8048,9 +8063,18 @@ def enters_tapped_from_static(state: "GameState", obj: "GameObject") -> bool:
     structured ``affects`` selector is judged against ``obj`` directly
     (`selector_admits_object`).
     """
+    # RULE 614.1c: the object's own conditional "~ enters tapped if it's not your turn" -- a self-scoped static on the
+    # entering object itself (it is not a battlefield source yet), gated by its ``active_if`` read against that object.
+    for own in getattr(obj, "static_effects", None) or ():
+        if isinstance(own, StaticAbility) and own.layer == "enters_tapped" and own.affects == "self":
+            gate = own.params.get("active_if")
+            if gate and static_conditions.condition_holds(gate, state, obj, obj.controller_id):
+                return True
     for ability in _battlefield_static_abilities(state):
         if ability.layer != "enters_tapped":
             continue
+        if ability.params.get("played_only") and getattr(obj, "is_token", False):
+            continue  # RULE 111.1: a token is created, not played (Uphill Battle)
         if isinstance(ability.affects, dict):
             # ENG-60: the structured group selector, applied to the entering object directly (it is not on
             # the battlefield yet, so `affected_objects` cannot see it).

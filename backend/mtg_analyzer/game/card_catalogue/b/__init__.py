@@ -106,3 +106,4 @@ from . import benevolent_geist  # noqa: F401
 from . import baleful_mastery  # noqa: F401
 from . import battle_angels_of_tyr  # noqa: F401
 from . import become_anonymous  # noqa: F401
+from . import bloodspore_thrinax  # noqa: F401

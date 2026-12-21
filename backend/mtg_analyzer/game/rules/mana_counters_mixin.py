@@ -881,7 +881,10 @@ class ManaCountersMixin:
         picked = effect.keyword_options[int(answer) if answer in valid else 0]
         chosen = copy.copy(effect)
         chosen.keyword_options = []
-        chosen.keywords = [*effect.keywords, picked]
+        if effect.keyword_options_removed:  # "loses your choice of ..." (Walking Sponge): the pick is taken away
+            chosen.removed_keywords = [*effect.removed_keywords, picked]
+        else:
+            chosen.keywords = [*effect.keywords, picked]
         saved = self.context.previous_targets
         self.context.previous_targets = list(pending["previous_targets"])
         try:

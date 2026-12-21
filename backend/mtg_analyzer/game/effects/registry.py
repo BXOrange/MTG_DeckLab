@@ -1514,7 +1514,7 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    "become_saddled", lambda p: BecomeSaddledEffect(),  # Guardian Sunmare's own "Saddle N"
+    "become_saddled", lambda p: BecomeSaddledEffect(previous_subject=bool(p.get("previous_subject", False))),  # Guardian Sunmare's own "Saddle N"
 )
 EffectRegistry.register(
     "sylvan_library",
@@ -2891,7 +2891,7 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    "lose_game", lambda p: LoseGameEffect(reason=p.get("reason", "effect"), players=p.get("players"))
+    "lose_game", lambda p: LoseGameEffect(reason=p.get("reason", "effect"), players=p.get("players"), life=p.get("life"))
 )
 EffectRegistry.register(
     "lose_game_trigger_damaged_player",
@@ -3356,6 +3356,7 @@ EffectRegistry.register(
         # RULE 115.1/608.2b: "the creature you control" after a second target group (Outmuscle) names the first group.
         target_group_index=p.get("target_group_index"),
         keyword_options=p.get("keyword_options"),
+        keyword_options_removed=bool(p.get("keyword_options_removed", False)),
     ),
 )
 EffectRegistry.register(
@@ -5628,8 +5629,14 @@ EffectRegistry.register(
     # Profusion / The Ten Rings): an absolute setter, ordered by timestamp
     # against `no_max_hand_size` and read by `continuous.
     # set_maximum_hand_size`; the relative `hand_size_modifier` applies on top.
+    # ``counter_kind`` makes the number the count of that counter kind on the source ("equal to the number of
+    # hour counters on ~", Midnight Oil); ``affects="chosen_player"`` scopes it to the player the source chose
+    # as it entered ("the chosen player's maximum hand size is 4", Cursed Rack).
     "hand_size_set",
-    lambda p: StaticAbility("hand_size_set", affects=p.get("affects", "you"), params={"amount": int(p.get("amount", 0))}),
+    lambda p: StaticAbility("hand_size_set", affects=p.get("affects", "you"), params={
+        "amount": int(p.get("amount", 0)),
+        **({"counter_kind": str(p["counter_kind"])} if p.get("counter_kind") else {}),
+    }),
 )
 EffectRegistry.register(
     # "Each opponent's maximum hand size is reduced by seven." (RULE 402.2,
@@ -5936,7 +5943,8 @@ EffectRegistry.register(
     lambda p: StaticAbility(
         "enters_tapped",
         affects=p.get("affects", _group("opponents", None)),
-        params={**_selectors(p)},
+        # RULE 305.1 / 601.2: "creatures played by ..." covers cast spells and played lands, never created tokens.
+        params={**_selectors(p), **({"played_only": True} if p.get("played_only") else {})},
     ),
 )
 EffectRegistry.register(
@@ -5947,6 +5955,8 @@ EffectRegistry.register(
         params={
             "colors": [str(c).upper() for c in p.get("colors", [])],
             "set": bool(p.get("set", True)),
+            # RULE 105.4 / 614.12: "...are the chosen color" -- the color the source stamped as it entered.
+            **({"colors_from_source": True} if p.get("colors_from_source") else {}),
             **_selectors(p),
         },
     ),

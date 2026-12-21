@@ -61,3 +61,6 @@ from . import nyota_uhura_communications  # noqa: F401
 from . import nog_ambitious_cadet  # noqa: F401
 from . import nivmagus_elemental  # noqa: F401
 from . import nuclear_fallout  # noqa: F401
+from . import nightcreep  # noqa: F401
+from . import neurok_transmuter  # noqa: F401
+from . import nissa_worldwaker  # noqa: F401

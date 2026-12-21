@@ -925,12 +925,16 @@ class TurnLoopMixin:
         #: How many of the active player's permanents actually untapped in this step — carried on the UNTAP event for
         #: "whenever you untap one or more permanents during your untap step" (The Millennium Calendar).
         untapped_count = 0
+        # RULE 502.3: the permanents untap simultaneously, so "doesn't untap for as long as ~ remains tapped" (Kill
+        # Switch) is judged on the board as the step began, before any sibling has untapped.
+        held_tapped = {
+            o.instance_id for o in self.state.permanents_controlled_by(active.id)
+            if continuous.has_no_untap_static(self.state, o)
+        }
         for obj in self.state.permanents_controlled_by(active.id):
             if skip_whole_step or self.rules.should_skip_step(
                 active, "untap_permanents"
-            ) or continuous.has_no_untap_static(
-                self.state, obj
-            ):
+            ) or obj.instance_id in held_tapped:
                 continue
             # RULE 702.19b: exert's one-time consequence — consumed and
             # cleared here, not a standing static like `has_no_untap_static`

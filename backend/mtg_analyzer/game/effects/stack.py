@@ -1169,14 +1169,24 @@ class BecomeSaddledEffect(GameEffect):
     expires_turn` uses.
     """
 
+    def __init__(self, previous_subject: bool = False, source: Optional[GameObject] = None) -> None:
+        super().__init__(source)
+        #: "Whenever a Mount you control enters, **it** becomes saddled until end of turn" (Kolodin, Triumph Caster):
+        #: the referent of "it" (`GameContext.previous_targets`) is saddled instead of the source itself.
+        self.previous_subject = bool(previous_subject)
+
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        if self.source is not None:
-            self.source.saddled_until_turn = context.state.internal_turn.number
+        if self.previous_subject:
+            saddled = [o for o in (context.previous_targets or []) if getattr(o, "instance_id", None) is not None]
+        else:
+            saddled = [self.source] if self.source is not None else []
+        for obj in saddled:
+            obj.saddled_until_turn = context.state.internal_turn.number
             # RULE 702.171b: the permanent "becomes saddled" as its Saddle ability resolves.
             context.fire_event(GameEvent(
-                EventType.BECAME_SADDLED, instance_id=self.source.instance_id,
-                controller_id=self.source.controller_id, object=self.source.name,
-                object_types=sorted(self.source.type_words),
+                EventType.BECAME_SADDLED, instance_id=obj.instance_id,
+                controller_id=obj.controller_id, object=obj.name,
+                object_types=sorted(obj.type_words),
             ))
 
 
