@@ -69,3 +69,5 @@ from . import kwain_itinerant_meddler  # noqa: F401
 from . import karn_argent_defender  # noqa: F401
 from . import kill_switch  # noqa: F401
 from . import kolodin_triumph_caster  # noqa: F401
+from . import kaito_bane_of_nightmares  # noqa: F401
+from . import kaheera_the_orphanguard  # noqa: F401

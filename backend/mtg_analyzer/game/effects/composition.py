@@ -945,7 +945,11 @@ class ForEachEffect(_CompositeEffect):
     def _items(self, context: GameContext, targets: Optional[list[Any]]) -> list[Any]:
         if "repeat" in self.over:
             # RULE 608.2c: measure once, before the first pass can change the game.
-            return [None] * max(0, self._measured(self.over["repeat"], context, targets))
+            count = max(0, self._measured(self.over["repeat"], context, targets))
+            # RULE 608.2c: "double target creature's power X times" repeats the instruction on the one chosen target
+            # (each pass is handed it as its target); an untargeted repeat ("Repeat the following process X times") has none.
+            chosen = list(targets or [])[:1] if self.target_spec is not None else []
+            return (chosen or [None]) * count
         if self.over.get("created_objects"):
             return list(context.created_objects)
         if self.over.get("previous_targets"):

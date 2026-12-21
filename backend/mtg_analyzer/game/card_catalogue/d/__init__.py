@@ -124,3 +124,4 @@ from . import dark_deal  # noqa: F401
 from . import demonic_counsel  # noqa: F401
 from . import dark_depths  # noqa: F401
 from . import due_respect  # noqa: F401
+from . import dune_chanter  # noqa: F401

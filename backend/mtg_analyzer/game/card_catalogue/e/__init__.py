@@ -100,3 +100,4 @@ from . import ezuri_s_predation  # noqa: F401
 from . import ezzaroot_channeler  # noqa: F401
 from . import eddymurk_crab  # noqa: F401
 from . import elder_land_wurm  # noqa: F401
+from . import exponential_growth  # noqa: F401

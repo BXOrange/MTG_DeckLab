@@ -2985,6 +2985,18 @@ def _off_battlefield_objects(state: "GameState", scope: str, controller_id: Opti
     return out
 
 
+#: The `Card` flag that says a card of each type, for the off-battlefield half of a type-extending static.
+_OFF_BATTLEFIELD_CARD_FLAGS: dict[str, str] = {"creature": "is_creature", "land": "is_land"}
+
+
+def _off_battlefield_card_type(ability: StaticAbility) -> str:
+    """The card type a type-extending static's off-battlefield half names: the one its battlefield half names
+    ("lands you control and land cards you own ..."), creature by default (Arcane Adaptation's wording)."""
+    affects = ability.affects
+    flt = affects.get("filter") if isinstance(affects, dict) else None
+    return str((flt or {}).get("card_type") or "creature")
+
+
 def _apply_off_battlefield_types(state: "GameState", abilities: list[StaticAbility]) -> None:
     """RULE 613.4a type grants that reach *past* the battlefield.
 
@@ -3021,9 +3033,13 @@ def _apply_off_battlefield_types(state: "GameState", abilities: list[StaticAbili
         if not add_subtypes:
             continue
         controller_id = getattr(ability.source, "controller_id", None)
+        card_flag = _OFF_BATTLEFIELD_CARD_FLAGS.get(_off_battlefield_card_type(ability))
+        if card_flag is None:
+            continue  # fail closed: a card type with no flag here names no off-battlefield card
         for obj in _off_battlefield_objects(state, str(scope), controller_id):
-            # RULE 205.3: the clause only ever names *creature* cards.
-            if not getattr(obj.card, "is_creature", False):
+            # RULE 205.3: the clause names only cards of the type its battlefield half names (creature cards for
+            # Arcane Adaptation/Maskwood Nexus, land cards for Dune Chanter).
+            if not getattr(obj.card, card_flag, False):
                 continue
             obj._added_subtypes.update(add_subtypes)
             stamped.append(obj)

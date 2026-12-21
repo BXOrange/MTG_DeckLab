@@ -64,3 +64,4 @@ from . import nuclear_fallout  # noqa: F401
 from . import nightcreep  # noqa: F401
 from . import neurok_transmuter  # noqa: F401
 from . import nissa_worldwaker  # noqa: F401
+from . import nazg_l  # noqa: F401
