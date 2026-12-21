@@ -58,10 +58,12 @@ def test_pump_positive_x_unchanged():
     assert specs[0].params["power"] == "x" and specs[0].params["toughness"] == "x"
 
 
-def test_pump_mixed_sign_stays_unclaimed():
-    # No real card splits the sign within one X-pump — the `sign` backreference
-    # must keep a nonsensical "+x/-x" fail-closed rather than silently picking one.
-    assert match_clause("target creature gets +x/-x until end of turn") is None
+def test_pump_mixed_sign_keeps_each_axis_sign():
+    # Real cards split the sign within one X-pump (Flowstone Slide, Belbe's Armor, Warped Physique), so since
+    # PAR-342 M10 each axis carries its own sign instead of one being picked for both.
+    specs = match_clause("target creature gets +x/-x until end of turn")
+    assert specs is not None and specs[0].type == "pump"
+    assert (specs[0].params["power"], specs[0].params["toughness"]) == ("x", "-x")
 
 
 def test_pump_negative_x_resolves_to_negative_x_paid_at_runtime():
