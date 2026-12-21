@@ -301,7 +301,6 @@ This file holds **verified single-card shapes only**: each card was checked with
 | 11,429 | The Seventh Doctor | defending player guesses a mana value; cast the card free if wrong | guess primitive plus free cast | PAR-317 v939 |
 | 11,490 | Call Damage Control, Fruitcake Elemental, Fetching Garden, B.F.M., Water Gun Balloon Game, Segovian Sword, Yet Another Night in Vegas, "Ach! Hans, Run!" | one-off or Un-set text the scan grouped under normalization |  | PAR-311 v943 |
 | 11,493 | Kros, Defense Contractor | "whenever you put 1 or more counters on a creature you don't control, tap that creature and goad it. It gains trample until your next turn" | counter-put batch referent on an opponent's creature | PAR-287 v1002 |
-| 11,577 | Erestor of the Council | `whenever players finish voting`, per-opponent agreement count | second deferral (PAR-284 → PAR-298): hand-author, do not route again | PAR-298 |
 | 11,585 | Faithbound Judge // Sinner's Judgment | back face: three judgment counters make the enchanted player lose |  | PAR-300 |
 | 11,716 | Power Surge | `at the beginning of each player's upkeep, ~ deals x damage to that player, where x is the number of untapped lands they controlled at the beginning of this turn.` | PAR-284 closure (v961): `parser_probe.py blocked` on this clause lists only this card. | PAR-284 v961 |
 | 11,746 | Invisible Woman, Sue Storm | `whenever you put 1 or more +1/+1 counters on 1 or more other heroes you control` | Multi-recipient counter batch (the v832 head reads one recipient). | PAR-231 v833 |
@@ -326,7 +325,6 @@ This file holds **verified single-card shapes only**: each card was checked with
 | 12,729 | Oath of Lieges | "target player who controls more lands" chosen at resolution |  | PAR-292 v1054 |
 | 12,814 | Scholarship Sponsor | count from a land-count difference |  | PAR-292 v1054 |
 | 12,825 | Cheering Crowd | adds mana per counter after an optional step |  | PAR-300 |
-| 12,828 | Rimefeather Owl | permanents with ice counters are snow |  | PAR-300 |
 | 12,829 | Coffin Queen | `when ~ becomes untapped or you lose control of ~, exile that creature.` | 'when ~ becomes untapped or you lose control of ~, exile that creature' (linked creature + untap/control-loss head) | PAR-286 v997 |
 | 12,847 | Skyfire Phoenix | `when you cast your commander, return this card from your graveyard to the battlefield.` | 'when you cast your commander, return this card from your graveyard to the battlefield' (commander-cast head from the graveyard) | PAR-286 v997 |
 | 12,890 | Invincible Hymn, Touch of the Eternal | `... life total becomes that number` after a count sentence | the amount is the previous sentence's count | PAR-291 |
@@ -585,7 +583,7 @@ This file holds **verified single-card shapes only**: each card was checked with
 | 29,498 | Maelstrom Djinn | turned face up: time counters and gains vanishing |  | PAR-300 |
 | 29,643 | Arsenal Thresher | "as ~ enters, you may reveal any number of other artifact cards from your hand. ~ enters with a +1/+1 counter for each card revealed this way" (replacement) | PAR-292 M25 | PAR-292 v1054 |
 | 29,644 | Crash Landing | "~ deals damage to that creature equal to the number of forests you control" | amount measured over lands, target is the earlier flipped-over creature | PAR-287 v1002 |
-| 29,672 | Apocalypse Chime | `destroy all nontoken permanents with a name originally printed in the homelands expansion` | Printed-set filter; no other card filters by original expansion. | PAR-285 v986 |
+| 29,672 | Apocalypse Chime | `destroy all nontoken permanents with a name originally printed in the homelands expansion` | Printed-set filter, shared with Golgothian Sylex and City in a Bottle: hand-author all three with closed name lists. | PAR-285 v986 |
 | 29,758 | Barrin's Unmaking | `shares a color with the most common color among all permanents` |  | PAR-298 |
 | 29,870 | Preferred Selection | sacrifice-and-pay, then pick |  | PAR-292 v1054 |
 | 30,123 | Merfolk Assassin | `{t}: destroy target creature with islandwalk` | Landwalk keyword quality on a target. | PAR-285 v986 |
