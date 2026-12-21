@@ -294,6 +294,32 @@ CARD_OWNERS: dict[str, str] = {
     "Displaced Dinosaurs": "MEC-191", "Barbara Wright": "MEC-191",
     "Painter's Servant": "MEC-192",
     "The Stasis Coffin": "MEC-193",
+    # Second triage wave (milestones 8-9, hand-authoring batches A-B).
+    "Angelic Aberration": "PAR-340",                     # "any number" sacrifice -> "that many"
+    "Scythe Specter": "PAR-340",                         # discard record + "cards discarded this way"
+    "Creeping Dread": "PAR-340",                         # comparison over the discard record
+    "Whispering Specter": "PAR-340",                     # poison count as an amount
+    "Skulking Killer": "PAR-341",                        # target's controller controls no other creatures
+    "Common Cause": "PAR-341",                           # "they all share a color"
+    "Sheltering Prayers": "PAR-341",                     # per-affected-player condition
+    "Keen-Eyed Curator": "PAR-345",                      # card types among cards exiled with ~
+    "Viral Spawning": "PAR-345",                         # self flashback from the graveyard
+    "Lilah, Undefeated Slickshot": "PAR-345",            # exile-as-resolves + plot
+    "Ersatz Gnomes": "MEC-192",                          # recolour a spell on the stack
+    "The Valeyard": "MEC-194", "Ballot Broker": "MEC-194", "Grudge Keeper": "MEC-194",
+    "Glittering Frost": "MEC-195", "Thermal Flux": "MEC-195", "Arcum's Weathervane": "MEC-195",
+    "Rootpath Purifier": "MEC-195",
+    "Skittish Valesk": "MEC-196",
+    "Golgothian Sylex": "PAR-353",                       # "originally printed in <set>" (3 cards in all)
+    "Sanctum Lurker": "PAR-353", "Archelos, Lagoon Mystic": "PAR-353", "Skullbriar, the Walking Grave": "PAR-353",
+    "Me, the Immortal": "PAR-353", "Lena, Selfless Champion": "PAR-353", "Winter, Misanthropic Guide": "PAR-353",
+    "Bloodbraid Marauder": "PAR-353", "Volrath's Shapeshifter": "PAR-353", "The Muckslinger Gang": "PAR-353",
+    "Silumgar Scavenger": "PAR-353", "War Historian": "PAR-353", "Ruric Thar, Magecrusher": "PAR-353",
+    "Weeping Angel": "PAR-353", "Enduring Angel // Angelic Enforcer": "PAR-353",
+    "Wonder Man, Hollywood Hero": "PAR-353", "Johan": "PAR-353", "Dimensional Breach": "PAR-353",
+    "Ghostly Flame": "PAR-353", "Foraging Wickermaw": "PAR-353", "Serene Sleuth": "PAR-353",
+    "Otherworldly Escort": "PAR-353", "Cephalid Snitch": "PAR-353",
+    "Azure Beastbinder": "PAR-353", "Welcome to . . . // Jurassic Park": "PAR-353",  # one target-frame row each
 }
 #: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
 PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})
