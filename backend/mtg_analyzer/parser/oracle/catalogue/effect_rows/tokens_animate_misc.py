@@ -1490,7 +1490,8 @@ def emblem_ability_spec(inner: str) -> Optional[dict]:
     # quotation, Oracle uses single quotes for a granted ability.
     inner = inner.strip().replace("this emblem", SELF)
     inner = re.sub(
-        r"(\b(?:have|has|gains?) )'(.+)'(?=[., ]*$)",
+        # PAR-342 (Arlinn Kord): a keyword list may precede the quote ("have haste and '...'").
+        r"(\b(?:have|has|gains?) (?:[a-z][a-z ,]*? and )?)'(.+)'(?=[., ]*$)",
         lambda match: match.group(1) + '"' + match.group(2) + '"', inner,
     )
     segment = segment_line(

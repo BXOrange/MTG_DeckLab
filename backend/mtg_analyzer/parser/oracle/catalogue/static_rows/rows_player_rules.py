@@ -394,7 +394,7 @@ def static_opponents_enter_tapped(ctx: StaticContext) -> StaticResult:
     m = OPPONENTS_ENTER_TAPPED_RE.fullmatch(text)
     if m is not None:
         specs = []
-        for part in m.group("parts").split(" and "):
+        for part in re.split(r", and | and |, ", m.group("parts")):
             nonbasic = part.startswith("nonbasic ")
             snow = part.startswith("snow ")  # RULE 205.4c: the snow supertype (Reidane, God of the Worthy)
             word = part.split(" ", 1)[1] if nonbasic or snow else part

@@ -112,6 +112,8 @@ _UNLESS_TURN_AT_MOST_RE = re.compile(
     rf"(?:,? (?:or )?(?:{'|'.join(_ORDINALS)}))*) turns? of the game\.?$",
     re.IGNORECASE,
 )
+#: PAR-342 (Horned Loch-Whale): "~ enters tapped unless it's your turn." -- deterministic on whose turn it is.
+_UNLESS_YOUR_TURN_RE = re.compile(rf"^{_SUBJECT} {_ENTERS} tapped unless it'?s your turn\.?$", re.IGNORECASE)
 _UNLESS_OPPONENTS_COUNT_RE = re.compile(
     rf"^{_SUBJECT} {_ENTERS} tapped unless your opponents control (\d+) or (more|fewer) lands\.?$",
     re.IGNORECASE,
@@ -213,6 +215,7 @@ def tap_clause_condition(line: str) -> Optional[dict[str, Any]]:
       Town-shaped: untapped iff it's still (any player's, not just the
       controller's — see the engine-side simplification note)
       ``count``-or-earlier turn of the game.
+    - ``{"kind": "unless_your_turn"}`` — untapped iff it is the entering permanent's controller's turn.
     - ``{"kind": "unless_opponents_count", "cmp": "le" | "ge", "count": N}``
       — the "Turbulent" land cycle: untapped iff the *total* count of lands
       across all opponents compares as stated (unlike ``unless_count``,
@@ -247,6 +250,8 @@ def tap_clause_condition(line: str) -> Optional[dict[str, Any]]:
     if match:
         listed = re.findall("|".join(_ORDINALS), match.group(1), re.IGNORECASE)
         return {"kind": "unless_turn_at_most", "count": len(listed) or 1}
+    if _UNLESS_YOUR_TURN_RE.match(line):
+        return {"kind": "unless_your_turn"}
     match = _UNLESS_OPPONENTS_RE.match(line)
     if match:
         return {"kind": "unless_opponents", "count": int(match.group(1))}

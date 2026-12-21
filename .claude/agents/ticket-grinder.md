@@ -25,6 +25,22 @@ state-file change.
 3. **Delegate.** Spawn `ticket-worker` with the ticket ID, its backlog text and
    its `workingOn.md` block. Run independent tickets' sub-steps in parallel
    only when they touch disjoint files; otherwise one worker at a time.
+   - **Parser family tickets run two tracks.** Batch the parser track by
+     sentence structure (one subject/verb/condition shape per batch), not by
+     popularity, once the open cards share a popularity bucket. Beside it, run
+     a hand-authoring track for the one-off shapes in its own worktree
+     (`isolation: "worktree"`). It touches only `game/card_catalogue/**`, its
+     own test file and narrow engine hooks. It never touches `parser/**`, never
+     bumps `PARSER_VERSION` and never regenerates `frames.py` or
+     `EFFECT_TYPES.md`. It makes one local commit on its worktree branch,
+     which you merge (or cherry-pick) into the working branch. Then you
+     regenerate the generated files and run one whole-suite pass for both
+     tracks together.
+   - **Skipped cards leave the ticket.** A card that a worker skips for a
+     missing mechanism goes to the open ticket whose text owns it. If none
+     does, it goes to a new `MEC` ticket, after a grep and `engine_bench.py
+     primitives` confirm the mechanism is missing. A ticket must not carry a
+     residue it cannot close.
 4. **Verify yourself, do not trust the report.** Exactly one whole-suite run
    per milestone, by you. Workers run only targeted tests and the parser guards.
    - Milestone of a partial ticket: `python backend/scripts/run_tests.py -q`

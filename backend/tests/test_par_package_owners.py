@@ -24,6 +24,7 @@ def test_every_package_has_exactly_one_owner():
 
 def test_every_owner_is_an_open_ticket():
     assert set(axes.PACKAGE_OWNERS.values()) <= _open_tickets()
+    assert set(axes.CARD_OWNERS.values()) <= _open_tickets()
 
 
 def test_a_card_is_closed_by_the_last_of_the_tickets_it_needs():

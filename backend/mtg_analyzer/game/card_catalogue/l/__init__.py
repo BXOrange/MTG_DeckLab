@@ -77,3 +77,4 @@ from . import lieutenant_nyota_uhura  # noqa: F401
 from . import lich  # noqa: F401
 from . import lamplight_phoenix  # noqa: F401
 from . import liberator_urza_s_battlethopter  # noqa: F401
+from . import life_and_limb  # noqa: F401

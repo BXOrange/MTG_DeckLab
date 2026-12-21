@@ -788,6 +788,9 @@ class CastingResolutionMixin:
             obj.tapped = not any(
                 p.life <= condition["count"] for p in self.state.living_players()
             )
+        elif kind == "unless_your_turn":
+            # RULE 614.1 + 102.1: untapped iff the entering permanent's controller is the active player.
+            obj.tapped = self.state.active_player.id != obj.controller_id
         elif kind == "unless_turn_at_most":
             # Starting Town (MEC-43): untapped iff the game is still early.
             # **Documented simplification**: RULE 614.1's "your Nth turn"
@@ -909,6 +912,8 @@ class CastingResolutionMixin:
             tapped = not any(
                 p.life <= condition["count"] for p in self.state.living_players()
             )
+        elif kind == "unless_your_turn":
+            tapped = self.state.active_player.id != obj.controller_id
         elif kind == "unless_turn_at_most":
             tapped = not (self.state.turn_nr <= condition["count"])
         elif kind == "reveal_types" and condition.get("or_control") and self._controls_permanent_of_types(
@@ -3051,6 +3056,10 @@ class CastingResolutionMixin:
             obj.tapped = card_registry.enters_tapped(obj.card) or continuous.enters_tapped_from_static(
                 self.state, obj
             ) or bool(getattr(obj, "enters_tapped_from_cast_grant", False))
+            if card_registry.land_tap_condition(obj.card)["kind"] == "unless_your_turn":
+                # RULE 614.1: "enters tapped unless it's your turn" on a permanent spell (Horned Loch-Whale), read as it
+                # enters: untapped only while its controller is the active player.
+                obj.tapped = obj.tapped or self.state.active_player.id != obj.controller_id
             if obj.cast_via_sneak:
                 obj.tapped = True  # RULE 702.190b: the permanent enters tapped.
             if obj.tapped and continuous.enters_untapped_from_static(self.state, obj):

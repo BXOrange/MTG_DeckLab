@@ -337,12 +337,13 @@ def _fold_plural_self_verbs(text: str) -> str:
 #: lifetime of a triggered ability the spell creates (RULE 603.7a, PAR-124) — folding it
 #: to the tail would turn it into an ordinary trigger, so it is left leading for
 #: `segmenter._TURN_TRIGGER_RE`.
+#: PAR-342 (Arlinn Kord): a loyalty-cost prefix ("+1: Until end of turn, ...") does not stop the fold; the cost stays in front.
 #: PAR-342: the same fold applies to a later sentence of a multi-sentence line when that sentence is a plain pump or grant of
 #: "creatures you control" (Heroic Reinforcements: "Create two ... tokens. Until end of turn, creatures you control get +1/+1
 #: and gain haste."), recognised by the preceding sentence end. Any other later "Until end of turn, ..." sentence (a mana
 #: or play permission, a replacement) keeps its own reading.
 _LEADING_UNTIL_EOT_RE = re.compile(
-    r"^until end of turn, (?!(?:whenever|when) )(?P<body>[^.\n]+)\.$"
+    r"^(?P<loyalty>[+\-\u2212]?\d+: )?until end of turn, (?!(?:whenever|when) )(?P<body>[^.\n]+)\.$"
     r'|(?<=\. )until end of turn, (?P<later>creatures you control (?:get|gain) [^.\n"]+)\.$',
     re.MULTILINE,
 )
@@ -350,7 +351,7 @@ _LEADING_UNTIL_EOT_RE = re.compile(
 
 def _fold_leading_until_end_of_turn(text: str) -> str:
     return _LEADING_UNTIL_EOT_RE.sub(
-        lambda m: f"{m.group('body') or m.group('later')} until end of turn.", text
+        lambda m: f"{m.group('loyalty') or ''}{m.group('body') or m.group('later')} until end of turn.", text
     )
 
 

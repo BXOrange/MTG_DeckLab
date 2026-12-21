@@ -115,6 +115,12 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 ## MEC — Game mechanic
 
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
+- **MEC-188 · Fixed-count time counters and granted suspend on any exiled card (RULE 702.62a, 122.1).** `time_counters_on_exiled` adds counters equal to mana value only, `exile_hand_card` has no fixed count, `ExileEffect.exile_counters` has no `grant_suspend`, and an "exile a card from your hand" cost publishes no exiled-card referent. Cards: Suspend, Jhoira of the Ghitu, Doom's Time Platform, Sibylline Soothsayer, Taigam, Master Opportunist, The Tenth Doctor.
+- **MEC-189 · Targeted text change with a word chosen on resolution (RULE 612.2).** `text_change` is a static whose replacement map is fixed at bind time; a one-shot change of one target's colour word, basic land type or creature type is missing. Cards: New Blood, Sleight of Mind, Mind Bend, Trait Doctoring, Glamerdye, Crystal Spray, Alter Reality, Magical Hack, Spectral Shift, Whim of Volrath, Artificial Evolution, Balduvian Shaman.
+- **MEC-190 · Ward as a removable keyword with a dynamic cost (RULE 702.21, 613.1f).** `check_ward` reads the printed or granted ward cost and ignores `removed_keywords`; the cost is parsed once, so "ward {X}" cannot follow a count. Cards: Shay Cormac, Minthara, Merciless Soul. Verify first whether a creature with printed ward that loses all abilities still triggers ward (then it is a BUG).
+- **MEC-191 · Statics of other permanents that change how an object enters (RULE 614.12).** Nothing applies a characteristic change or a granted as-enters choice to another entering permanent. Cards: Displaced Dinosaurs ("as a historic permanent you control enters, it becomes a 7/7 Dinosaur"), Barbara Wright ("Sagas you control have read ahead").
+- **MEC-192 · Colour and type changes for cards outside the battlefield and for every player's objects (RULE 611.3c, 613.1d-e).** The off-battlefield layer adds only subtypes, and only to its controller's own cards. Cards: Painter's Servant; check Celestial Dawn, Mycosynth Lattice, Encroaching Mycosynth, Biotransference.
+- **MEC-193 · The targeting half of player protection (RULE 702.16e).** `PlayerShieldEffect` prevents damage only; "you gain protection from everything" must also stop targeting and enchanting. Cards: The Stasis Coffin; check the existing claims of The One Ring, Teferi's Protection, Perch Protection and Absolute Virtue against it.
 
 ## PLR — Player management
 
@@ -161,6 +167,10 @@ Counts below: closes / touched / only, then how many of the closing cards are in
   leak via API/logs, idempotent Markdown sync.
 
 ## BUG — Bugs
+
+- **BUG-111 · Shields of Velis Vel gives "all creature types" to the spell, not the creatures.** Executed: the +0/+1 reaches the
+  targeted player's creatures, but the IR is `grant_until` with `self_subject: True` and no group `affects`, so the changeling
+  grant lands on the spell (RULE 205.3m, 611.2c). Fix the group subject, and check other "<group> gain all creature types" claims.
 
 ## REL — Release & deployment
 

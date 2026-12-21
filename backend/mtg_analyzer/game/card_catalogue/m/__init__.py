@@ -134,3 +134,4 @@ from . import marvin_murderous_mimic  # noqa: F401
 from . import mangara_s_tome  # noqa: F401
 from . import mutational_advantage  # noqa: F401
 from . import magewright_s_stone  # noqa: F401
+from . import malboro  # noqa: F401

@@ -256,6 +256,45 @@ PACKAGE_OWNERS: dict[str, str] = {
     TICKET_REMEASURE: "PAR-352",
     TICKET_SINGLETON_REVIEW: "PAR-353",
 }
+#: Card -> the open ticket that closes it, overriding its packages' owners. For cards a family ticket verified it cannot
+#: close itself (PAR-342 residue triage, 2026-12-21): the missing piece is named in another open ticket's text, or is a
+#: missing engine mechanism confirmed by grep and `engine_bench.py primitives` and filed as its own MEC ticket. Every
+#: value must be an open ticket (`tests/test_par_package_owners.py`); drop the entry once the card is covered.
+CARD_OWNERS: dict[str, str] = {
+    # Named in another family ticket's text.
+    "Ozai, the Phoenix King": "PAR-346",                 # mana that stays in the pool
+    "Deadly Tempest": "PAR-340",                         # per-controller "this way" tally
+    "Day of Black Sun": "PAR-340",                       # "those creatures" + resolve-time X referent
+    "Jin Sakai, Ghost of Tsushima": "PAR-341",           # intervening-if condition vocabulary
+    "Change of Plans": "PAR-344",                        # phasing a chosen subset
+    "Hunting Velociraptor": "PAR-345",                   # prowl granted to a spell class
+    "Silverquill, the Disputant": "PAR-345",             # casualty granted to a spell class
+    "Storm, Force of Nature": "PAR-345",                 # "the next ... spell has <keyword>"
+    "Judith, Carnage Connoisseur": "PAR-345",            # "that spell gains <keyword>"
+    "Bloodlord of Vaasgoth": "PAR-345",                  # "it gains bloodthirst" on the cast spell
+    "Nazgûl Battle-Mace": "PAR-347",                     # "unless that player pays 3 life"
+    "Shilgengar, Sire of Famine": "PAR-348",             # mass return with a finality counter
+    "Summoner's Grimoire": "PAR-349",                    # enters-with rider "tapped and attacking"
+    "Superior Spider-Man": "PAR-350",                    # copy exception with base P/T + reflexive exile
+    "Tawnos, the Toymaker": "PAR-350",                   # copy exception adding a type
+    "Overwhelming Victory": "PAR-351",                   # excess damage amount
+    # Single-card shapes: hand-authoring queue.
+    "Erdwal Illuminator": "PAR-353",                     # "whenever you investigate": no INVESTIGATED event
+    "Archon of Coronation": "PAR-353",                   # "damage doesn't cause you to lose life"
+    "Akroma, Vision of Ixidor": "PAR-353",               # +1/+1 per listed keyword
+    # `grant_until` cannot follow a targeted player's group (same root cause as BUG-111).
+    "Ego Erasure": "BUG-111",
+    "Mass Diminish": "BUG-111",
+    # Missing engine mechanisms, one MEC ticket each.
+    "Suspend": "MEC-188", "Jhoira of the Ghitu": "MEC-188", "Doom's Time Platform": "MEC-188",
+    "New Blood": "MEC-189", "Sleight of Mind": "MEC-189", "Mind Bend": "MEC-189", "Trait Doctoring": "MEC-189",
+    "Glamerdye": "MEC-189", "Crystal Spray": "MEC-189", "Alter Reality": "MEC-189", "Magical Hack": "MEC-189",
+    "Spectral Shift": "MEC-189", "Whim of Volrath": "MEC-189",
+    "Shay Cormac": "MEC-190", "Minthara, Merciless Soul": "MEC-190",
+    "Displaced Dinosaurs": "MEC-191", "Barbara Wright": "MEC-191",
+    "Painter's Servant": "MEC-192",
+    "The Stasis Coffin": "MEC-193",
+}
 #: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
 PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})
 
@@ -290,8 +329,10 @@ def owner_table(assignments: list[dict], remeasure: list[str], ranks: dict[str, 
     closes_top: Counter = Counter()
     for card, packages in card_packages.items():
         owners = {PACKAGE_OWNERS[package] for package in packages if package in PACKAGE_OWNERS}
+        if card in CARD_OWNERS:
+            owners = {CARD_OWNERS[card]}
         touched.update(owners)
-        last = closing_ticket(packages)
+        last = CARD_OWNERS.get(card) or closing_ticket(packages)
         if last is None:
             continue
         closes[last] += 1

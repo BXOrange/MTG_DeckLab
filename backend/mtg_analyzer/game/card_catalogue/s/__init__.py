@@ -266,3 +266,4 @@ from . import sword_of_war_and_peace  # noqa: F401
 from . import sword_of_wealth_and_power  # noqa: F401
 from . import sphinx_of_the_second_sun  # noqa: F401
 from . import shadow_of_the_second_sun  # noqa: F401
+from . import sylvan_advocate  # noqa: F401

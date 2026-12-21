@@ -1806,8 +1806,11 @@ ROWS: list[EffectHandler] = [
     EffectHandler(
         "lockdown_no_untap",
         compile_clause(
-            r"(?:it|that creature|that permanent|that land|that artifact) doesn'?t untap "
-            r"during its controller'?s untap step for as long as (?P<cond>.+)"
+            # PAR-342 (Shipbreaker Kraken): the plural referent of a multi-target tap ("those creatures don't untap
+            # during their controllers' untap steps ...").
+            r"(?:(?:it|that creature|that permanent|that land|that artifact) doesn'?t untap "
+            r"during its controller'?s untap step|(?:those|the) (?:creatures|permanents|lands|artifacts) don'?t untap "
+            r"during their controllers'? untap steps) for as long as (?P<cond>.+)"
         ),
         _lockdown,
         requires=ClauseReading(previous_subject=True),

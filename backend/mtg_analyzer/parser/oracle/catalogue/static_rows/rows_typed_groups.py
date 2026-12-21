@@ -53,7 +53,8 @@ _ATTACHED = {"affects": "attached_permanent"}
 _SEPARATOR_RE = re.compile(r",? and |, ")
 _VERB_AHEAD = r"(?:is|are|gets?|has|have|loses?|attacks?)"
 #: A keyword list ends where the next clause starts ("has defender and loses flying", "has menace, and is a pirate").
-_LIST_END = rf"(?=,? and {_VERB_AHEAD} |, {_VERB_AHEAD} |\Z)"
+#: PAR-342 (Arlinn Kord's emblem): the list may also end where a quoted ability continues the same "have" ("have haste and "...").
+_LIST_END = rf"(?=,? and {_VERB_AHEAD} |, {_VERB_AHEAD} |,? and \"|\Z)"
 _COLOR_WORDS = "white|blue|black|red|green"
 #: One type/colour word of a type list: never a verb that would open the next clause.
 _WORD = rf"(?!{_VERB_AHEAD} )[a-z-]+"
@@ -75,7 +76,7 @@ _CLAUSES: tuple[tuple[str, "re.Pattern[str]"], ...] = tuple(
         # RULE 502.3: the host singular and the standing-group plural ("don't untap during their controllers' untap steps").
         ("no_untap", r"(?:doesn'?t|don'?t) untap during (?:its|their) controller(?:'s|s'|s)? untap steps?"),
         ("force_attack", r"attacks? each combat if able"),
-        ("quote", r'(?:has|have) "(?P<inner>[^"]+)"'),
+        ("quote", r'(?:(?:has|have) )?"(?P<inner>[^"]+)"'),
         ("addition", rf"(?:is|are) (?:an? )?(?P<words>{_WORD_LIST}) in addition to (?:its|their) other "
                      r"(?:creature )?types"),
         ("legendary", r"(?:is|are) legendary"),
