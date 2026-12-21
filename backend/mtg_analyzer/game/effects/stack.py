@@ -1178,6 +1178,10 @@ class BecomeSaddledEffect(GameEffect):
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         if self.previous_subject:
             saddled = [o for o in (context.previous_targets or []) if getattr(o, "instance_id", None) is not None]
+        elif any(getattr(t, "instance_id", None) is not None for t in targets or []):
+            # RULE 702.171b: an ability that targets a Mount ("Target Mount you control becomes saddled", Guidelight
+            # Matrix) saddles the object handed in by its target step, not the ability's own source.
+            saddled = [t for t in targets if getattr(t, "instance_id", None) is not None]
         else:
             saddled = [self.source] if self.source is not None else []
         for obj in saddled:

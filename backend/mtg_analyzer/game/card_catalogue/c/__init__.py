@@ -190,3 +190,4 @@ from . import camouflage  # noqa: F401
 from . import chthonian_nightmare  # noqa: F401
 from . import collective_inferno  # noqa: F401
 from . import cursed_rack  # noqa: F401
+from . import charisma  # noqa: F401

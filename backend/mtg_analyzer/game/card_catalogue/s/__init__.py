@@ -268,3 +268,6 @@ from . import sphinx_of_the_second_sun  # noqa: F401
 from . import shadow_of_the_second_sun  # noqa: F401
 from . import sylvan_advocate  # noqa: F401
 from . import shifting_sky  # noqa: F401
+from . import skill_borrower  # noqa: F401
+from . import seasinger  # noqa: F401
+from . import scarwood_bandits  # noqa: F401

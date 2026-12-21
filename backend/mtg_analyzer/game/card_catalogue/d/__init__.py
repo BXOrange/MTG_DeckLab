@@ -125,3 +125,5 @@ from . import demonic_counsel  # noqa: F401
 from . import dark_depths  # noqa: F401
 from . import due_respect  # noqa: F401
 from . import dune_chanter  # noqa: F401
+from . import deepwood_elder  # noqa: F401
+from . import dominaria_s_judgment  # noqa: F401

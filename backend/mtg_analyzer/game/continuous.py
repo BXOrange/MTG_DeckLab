@@ -4452,9 +4452,14 @@ def _apply_borrowed_activated_abilities(state: "GameState", abilities: list) -> 
                       if not creature_only or card.card.is_creature]
         elif source_mode == "group":
             controller_id = getattr(source, "controller_id", None)
-            donors = group_selector_objects(
-                state, controller_id, ability.params.get("source_affects", ""), src=source,
-            )
+            donor_selector = ability.params.get("source_affects", "")
+            if isinstance(donor_selector, dict) and donor_selector.get("zone", "battlefield") != "battlefield":
+                # RULE 113.6 / 605.1: "all activated abilities of all artifact cards in your graveyard" (Trazyn the
+                # Infinite, Mirran Safehouse) -- the donor group is a card group in another zone, read live (a card
+                # owned by the scoped player, `_structured_selector_objects`).
+                donors = _structured_selector_objects(state, controller_id, donor_selector, source)
+            else:
+                donors = group_selector_objects(state, controller_id, donor_selector, src=source)
             if creature_only:
                 donors = [d for d in donors if d.is_creature]
         elif source_mode == "chosen_permanent":
@@ -4486,7 +4491,14 @@ def _apply_borrowed_activated_abilities(state: "GameState", abilities: list) -> 
                 scratch = _GameObject(top_card, owner_id=controller_id, controller_id=controller_id)
                 bind_from_catalogue(scratch)
                 donor_subtype = ability.params.get("donor_subtype")
-                if not donor_subtype or has_subtype(scratch, str(donor_subtype)):
+                # RULE 205.2: "an artifact or creature card" (Skill Borrower) -- an object filter over the top card
+                # (``source_affects["filter"]``), the same donor-selector key the other modes use.
+                donor_selector = ability.params.get("source_affects")
+                from .combat import matches_object_filter  # local: combat imports continuous
+                if (not donor_subtype or has_subtype(scratch, str(donor_subtype))) and (
+                        not isinstance(donor_selector, dict)
+                        or matches_object_filter(scratch, donor_selector.get("filter") or None, reference=source,
+                                                 state=state, controller_id=controller_id)):
                     donors = [scratch]
         elif source_mode == "all_graveyards":
             # "~ has all activated abilities of all creature cards in all

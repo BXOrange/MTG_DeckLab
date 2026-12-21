@@ -82,3 +82,7 @@ from . import holo_engineer  # noqa: F401
 from . import hugh_first_of_many  # noqa: F401
 from . import hammer_of_nazahn  # noqa: F401
 from . import hostile_negotiations  # noqa: F401
+from . import hama_pashar_ruin_seeker  # noqa: F401
+from . import honest_work  # noqa: F401
+from . import hisoka_s_guard  # noqa: F401
+from . import homarid_warrior  # noqa: F401

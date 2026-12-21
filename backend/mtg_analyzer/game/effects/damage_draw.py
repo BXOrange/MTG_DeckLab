@@ -1420,7 +1420,7 @@ class PutRevealedCardEffect(GameEffect):
         card = getattr(context, "revealed_card", None)
         if card is None:
             return
-        player = _reveal_whose_player(self.whose, self.source, context)
+        player = _reveal_whose_player(self.whose, self.source, context, targets)
         if player is None or not player.library or player.library[-1] is not card:
             return
         from ..effect_conditions import revealed_card_on_library_top
@@ -1485,7 +1485,7 @@ class CastRevealedCardFreeEffect(GameEffect):
         card = getattr(context, "revealed_card", None)
         if card is None:
             return
-        player = _reveal_whose_player(self.whose, self.source, context)
+        player = _reveal_whose_player(self.whose, self.source, context, targets)
         if player is None:
             return
         context.choose_objects(
