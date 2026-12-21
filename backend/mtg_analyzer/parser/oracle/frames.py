@@ -1583,7 +1583,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'destroy_unless_pay': ('cost',),
     'detain': ('count', 'optional', 'target_kind'),
     'devour_entry': ('multiplier', 'quality', 'visits'),
-    'die_to_exile': ('create_token', 'description', 'nontoken_only', 'subject', 'then_trigger'),
+    'die_to_exile': ('create_token', 'description', 'nontoken_only', 'subject', 'then_trigger', 'track_exiled_with'),
     'die_to_exile_this_turn': ('subject',),
     'dies_return_as_enchantment': (),
     'dig_until': (
@@ -2086,7 +2086,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'licid_become_aura': ('keep_creature',),
     'licid_revert': (),
     'life_gain_to_draw': (),
-    'linked_exile_move': ('all_cards', 'card_filter', 'destination', 'haste', 'position', 'tapped', 'under_your_control', 'visits'),
+    'linked_exile_move': (
+        'all_cards', 'card_filter', 'destination', 'haste', 'keywords', 'position', 'tapped', 'under_your_control',
+        'visits',
+    ),
     'linked_exile_permission': (
         'active_if', 'card_filter', 'flash', 'free', 'life_payment', 'mana_wildcard', 'only_lands', 'only_spells',
         'own_only',

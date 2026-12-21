@@ -487,7 +487,7 @@ def quoted_ability_grant_effects_list(inner: str) -> Optional[list[EffectSpec]]:
 # is what keeps this module free of `game/` imports. "…and from <quality>"
 # multi-quality tails (the Sword cycle's printed form) are left to that same
 # splitter by passing the whole clause through.
-_PROTECTION_QUALITY = r"(?P<quality>the chosen colou?r|[a-z][a-z ]*?)"
+_PROTECTION_QUALITY = r"(?P<quality>the chosen colou?r|[a-z][a-z -]*?)"
 # RULE 702.16n/p's own carve-out on an attached-permanent grant — "This
 # effect doesn't remove this Aura/these Auras and Equipment." (Black Ward &c,
 # Benevolent Blessing) — an Aura whose granted protection would otherwise

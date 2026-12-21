@@ -1362,6 +1362,12 @@ class MillEffect(GameEffect):
         elif self.selector == "defending_player":
             # "Whenever ~ attacks, defending player mills half their library, rounded up." (Terisian Mindbreaker)
             player = _defending_player_of(self.source, context)
+        elif self.selector == "enchanted_player":
+            # RULE 303.4: "enchanted player mills X cards" (Fraying Sanity) -- the player a Curse-style Aura is attached to
+            # (``attached_to`` holds the player id), the same referent `effect_conditions.subject_of` names.
+            from .. import effect_conditions  # function-scoped: effects<->conditions cycle
+
+            player = effect_conditions.subject_of("enchanted_player", context, self.source, targets)
         elif self.selector == "trigger_subject_controller":
             # RULE 603.1 group-subject sibling of "previous_subject_
             # controller" above — "its" is whichever object satisfied this

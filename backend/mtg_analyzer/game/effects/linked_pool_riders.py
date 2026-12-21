@@ -66,7 +66,7 @@ EFFECT_FACTORIES = {
 class LinkedExileMoveEffect(GameEffect):
     """An untargeted linked-card operand, with serializable exact-visit choices."""
     def __init__(self, destination='hand', card_filter=None, all_cards=False,
-                 under_your_control=False, tapped=False, visits=None, haste=False, position=None, source=None):
+                 under_your_control=False, tapped=False, visits=None, haste=False, position=None, keywords=None, source=None):
         super().__init__(source)
         #: ``'random'``: the card is the top of a face-down pile that was shuffled (Mangara's Tome, Parallel Thoughts), i.e. a
         #: uniformly random card of the linked pile (RULE 701.20: the shuffle is unobservable beyond which card comes first).
@@ -76,6 +76,9 @@ class LinkedExileMoveEffect(GameEffect):
         self.visits = visits
         #: "It gains haste until end of turn" for the card(s) this move put onto the battlefield (Yggdrasil).
         self.haste = haste
+        #: "They gain decayed." (Gisa, Glorious Resurrector): keywords the cards this move put onto the battlefield
+        #: keep for the rest of the game -- an omitted duration is indefinite (RULE 611.2c) -- granted to exactly those objects.
+        self.keywords = list(keywords or [])
 
     def apply(self, context, targets=None):
         from ..linked_exile import linked_cards
@@ -98,7 +101,7 @@ class LinkedExileMoveEffect(GameEffect):
                     then_specs=[{'type': 'linked_exile_move', 'params': {
                         'destination': self.destination, 'visits': visits,
                         'under_your_control': self.under_your_control, 'tapped': self.tapped,
-                        'haste': self.haste}}])
+                        'haste': self.haste, 'keywords': self.keywords}}])
                 return
         else:
             picked = {obj.instance_id for obj in context.previous_targets}
@@ -107,7 +110,11 @@ class LinkedExileMoveEffect(GameEffect):
         if self.destination == 'battlefield':
             from .counters_tokens import GrantUntilEffect
             after = [GrantUntilEffect(static={'type': 'grant_keyword', 'params': {'keywords': ['haste']}},
-                duration='end_of_turn', target_kind=None, previous_subject=True, source=self.source)] if self.haste else None
+                duration='end_of_turn', target_kind=None, previous_subject=True, source=self.source)] if self.haste else []
+            if self.keywords:
+                after.append(GrantUntilEffect(static={'type': 'grant_keyword', 'params': {'keywords': list(self.keywords)}},
+                    duration='rest_of_game', target_kind=None, previous_subject=True, source=self.source))
+            after = after or None
             start_exile_return_batch(context.engine, visits,
                 controller_id=player.id if self.under_your_control else None,
                 entry_options={'tapped': self.tapped}, after_effects=after, source=self.source,
@@ -126,4 +133,5 @@ class LinkedExileMoveEffect(GameEffect):
 EFFECT_FACTORIES['linked_exile_move'] = lambda p: LinkedExileMoveEffect(
     destination=p.get('destination', 'hand'), card_filter=p.get('card_filter'),
     all_cards=bool(p.get('all_cards')), under_your_control=bool(p.get('under_your_control')),
-    tapped=bool(p.get('tapped')), visits=p.get('visits'), haste=bool(p.get('haste')), position=p.get('position'))
+    tapped=bool(p.get('tapped')), visits=p.get('visits'), haste=bool(p.get('haste')), position=p.get('position'),
+    keywords=p.get('keywords'))

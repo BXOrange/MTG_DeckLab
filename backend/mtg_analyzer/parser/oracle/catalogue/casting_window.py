@@ -78,7 +78,7 @@ _CAST_PAIR_RE = re.compile(
     # PAR-214: "If it's a Goblin or an artifact card, you may play it this turn." -- for a one-card pool the condition
     # on the card is the pool's filter (nothing else is in the pool to be told apart from it).
     r"(?:if (?:it(?:'s| is)|that card is) (?:an? )?(?P<cond>[^,.]+?)(?: card)?, )?"
-    rf"(?:(?P<pre>{_WINDOW}), )?(?:you may )?(?P<verb>cast|play) "
+    rf"(?:(?P<pre>{_WINDOW}), )?(?:you may )?(?:(?P<look>look at and) )?(?P<verb>cast|play) "
     r"(?:"
     rf"(?P<singular>{_SINGULAR_POOL})"
     rf"|(?P<plural>{_PLURAL_POOL})"
@@ -122,9 +122,17 @@ def parse_exile_cast_window(
              else match_clause(m.group("exile")))
     if not exile or len(exile) != 1 or exile[0].type not in _EXILING_TYPES | {"mill", "reveal_top"}:
         return None
-    # A face-down exile is only the one-card top exile of a library (RULE 406.3): it is the exiler who may look at it.
-    if exile[0].params.get("face_down") and (exile[0].type != "exile_top_of_library" or exile[0].params.get("count", 1) != 1
-                                              or exile[0].params.get("position", "top") != "top"):
+    # A face-down exile is only the top exile of a library (RULE 406.3): it is the exiler who may look at it. Several
+    # cards ("exile the top two cards of target opponent's library face down", Expensive Taste) read only with the
+    # explicit "look at and play" right; a bare "cast spells from among them" over a face-down batch stays refused.
+    if exile[0].params.get("face_down") and (
+        exile[0].type != "exile_top_of_library" or exile[0].params.get("position", "top") != "top"
+        or (exile[0].params.get("count", 1) != 1 and not m.group("look"))
+    ):
+        return None
+    # "You may look at and play those cards" (RULE 406.3): the look is the exiler's own right over its face-down exile, so
+    # it needs a face-down pool to say anything.
+    if m.group("look") and not exile[0].params.get("face_down"):
         return None
     is_mill = exile[0].type == "mill"
     # The PAR-163 window row already owns "[until the end of your next turn,] you may play/cast that card [...]" after

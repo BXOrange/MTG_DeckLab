@@ -196,6 +196,7 @@ _PROTECTION_FORM_WORDS: frozenset[str] = frozenset({
     "artifacts", "enchantments", "planeswalkers", "lands", "instants", "sorceries", "battles",
     "kindred", "conspiracy", "dungeon", "phenomenon", "plane", "scheme", "vanguard",
     "w", "u", "b", "r", "g",
+    "ring-bearers",  # RULE 701.54: `combat.RING_BEARER_QUALITY`, judged by the source's Ring-bearer designation
 })
 _PROTECTION_PREFIXES: tuple[str, ...] = (PLACEHOLDER_PREFIX, "name:", "mv:")
 

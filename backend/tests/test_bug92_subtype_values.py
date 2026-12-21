@@ -270,7 +270,7 @@ def test_protection_quality_vocabulary_matches_the_combat_tables():
     from mtg_analyzer.parser.oracle.subtype_forms import protection_quality_ok
     assert all(protection_quality_ok(q) for q in combat._CARD_TYPE_PROTECTIONS)
     assert all(protection_quality_ok(w) for w in combat._COLOUR_WORDS)
-    for word in ("elves", "Wolves", "name:Foo", "mv:3", "$chosen_color"):
+    for word in ("elves", "Wolves", "name:Foo", "mv:3", "$chosen_color", combat.RING_BEARER_QUALITY):
         assert protection_quality_ok(word)
     for word in ("non-spirit creatures", "legendary creatures", "god creatures", "die rolls", "snow", "spells"):
         assert not protection_quality_ok(word)

@@ -87,3 +87,4 @@ from . import fabrication_foundry  # noqa: F401
 from . import feldon_of_the_third_path  # noqa: F401
 from . import full_throttle  # noqa: F401
 from . import fecund_greenshell  # noqa: F401
+from . import fraying_sanity  # noqa: F401

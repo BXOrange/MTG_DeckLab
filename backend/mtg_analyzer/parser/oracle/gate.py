@@ -91,7 +91,7 @@ _ATTACH_KEYWORDS = ATTACH_KINDS
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1206"
+PARSER_VERSION = "1207"
 
 
 def parser_source_hash() -> str:
@@ -545,7 +545,7 @@ def _split_reflexive_modal_block(
     )
 
 
-def _parse_mode_body(body: str) -> Optional[list[EffectSpec]]:
+def _parse_mode_body(body: str, reading: Optional[ClauseReading] = None) -> Optional[list[EffectSpec]]:
     """One modal "• " line's effect body → its `EffectSpec`s, or ``None``.
 
     Tries the bullet as-is first; some cards print an optional mode *name*
@@ -554,19 +554,20 @@ def _parse_mode_body(body: str) -> Optional[list[EffectSpec]]:
     if the whole bullet doesn't parse and it contains a dash, retry with
     just the text after it.
     """
-    effects = parse_effect_body(body)
+    kwargs = {} if reading is None else {"reading": reading}
+    effects = parse_effect_body(body, **kwargs)
     if effects is not None:
         return effects
     if " — " in body:
         _, _, rest = body.partition(" — ")
-        effects = parse_effect_body(rest.strip())
+        effects = parse_effect_body(rest.strip(), **kwargs)
         if effects is not None:
             return effects
     return None
 
 
 def _parse_mode_options(
-    mode_bodies: list[str],
+    mode_bodies: list[str], reading: Optional[ClauseReading] = None,
 ) -> Optional[tuple[list[list[EffectSpec]], list[str]]]:
     """Each "• " mode body → its `EffectSpec`s, or ``None`` if any one fails
     (fail-closed — a modal block is never half-claimed). Shared by a modal
@@ -574,7 +575,7 @@ def _parse_mode_options(
     options: list[list[EffectSpec]] = []
     descriptions: list[str] = []
     for body in mode_bodies:
-        effects = _parse_mode_body(body)
+        effects = _parse_mode_body(body, reading)
         if effects is None:
             return None
         options.append(effects)
@@ -2368,7 +2369,14 @@ def _parse_oracle_uncached(card: Any) -> ParseResult:
         # produced for the wrapper (event may be a list, plus any
         # filter/phase_relation/spell_* keys) — the binder's triggered path
         # already spreads it (`effect_binder` ~L1583).
-        parsed = _parse_mode_options(mode_bodies)
+        # RULE 303.4 / 301.5: a bare "it" in a mode of "whenever equipped creature attacks, choose one" is the host;
+        # of "whenever ~ attacks, ..." the source -- the same reading a one-body trigger of that head gets.
+        subject = (trigger.get("condition") or {}).get("subject")
+        mode_reading = (
+            ClauseReading(attached_subject=True) if subject == "attached_permanent"
+            else ClauseReading(self_subject=True) if subject == "self" else None
+        )
+        parsed = _parse_mode_options(mode_bodies, mode_reading)
         if parsed is None:
             all_claimed = False
             unclaimed.append(header)

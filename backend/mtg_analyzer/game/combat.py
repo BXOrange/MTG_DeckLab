@@ -135,7 +135,7 @@ _ORACLE_PATTERNS: dict[str, re.Pattern[str]] = {
 #: quality on a multi-protection permanent ("Protection from red and from
 #: blue" — the Sword-of-X-and-Y cycle), so the *clause* is captured whole and
 #: `protections_of` splits it on " and from " to recover each quality.
-_PROTECTION_RE = re.compile(r"protection from ([a-z][a-z ]*?)(?=[.,;\n(]|$)")
+_PROTECTION_RE = re.compile(r"protection from ([a-z][a-z -]*?)(?=[.,;\n(]|$)")
 
 #: "protection from <quality>" qualities that name a card type rather than a
 #: colour/"creatures"/blanket form, mapped to the `Card` attribute that
@@ -734,6 +734,8 @@ _FILTER_KEYS: frozenset[str] = frozenset(
         "modified",
         # RULE 605 "creatures … with a mana ability" (Raggadragga, Goreguts Boss).
         "has_mana_ability", "could_produce_mana",
+        # RULE 602.5a / 107.5: "creature that has an activated ability with {T} in its cost" (Magewright's Stone).
+        "has_tap_cost_ability",
         # "a black or red source"/"a source of the chosen colour"/"a creature
         # of the chosen type" (MEC-30 — Greater Realm of Preservation/Story
         # Circle/Prismatic Circle/Circle of Solace).
@@ -1224,6 +1226,18 @@ def matches_object_filter(
         from .mana_abilities import mana_abilities_for  # function-scoped: see `_has_subtype`
 
         if bool(mana_abilities_for(obj, state)) != bool(filt["has_mana_ability"]):
+            return False
+    # "target creature that has an **activated ability with {T} in its cost**" (Magewright's Stone) -- RULE 602.1: an
+    # activated ability is any "cost: effect", so a mana ability counts (RULE 605.1a); printed and granted abilities
+    # alike (official ruling 2006-05-01), and none at all once the object has lost its abilities (RULE 613.1f).
+    if filt.get("has_tap_cost_ability") is not None:
+        from .mana_abilities import mana_abilities_for  # function-scoped: see `_has_subtype`
+
+        has_tap_ability = not obj.loses_all_abilities and any(
+            ability.cost.taps_self
+            for ability in (*obj.activated_abilities, *obj.granted_activated_abilities, *mana_abilities_for(obj, state))
+        )
+        if has_tap_ability != bool(filt["has_tap_cost_ability"]):
             return False
     if filt.get("has_adventure") and not getattr(obj.card, "is_adventure", False):
         return False
@@ -1990,6 +2004,10 @@ def is_protected_from(
     return protection_qualities_cover(quals, source)
 
 
+#: The protection quality `protections_of_text` yields for "protection from Ring-bearers" (RULE 701.54).
+RING_BEARER_QUALITY = "ring-bearers"
+
+
 def protection_qualities_cover(quals: "frozenset[str] | set[str]", source: "GameObject") -> bool:
     """Whether any protection quality in ``quals`` (RULE 702.16) describes ``source`` — `is_protected_from`'s matching,
     split out so a *player's* protection (Serra's Emissary's "You … have protection from the chosen card type"), which
@@ -2013,11 +2031,14 @@ def protection_qualities_cover(quals: "frozenset[str] | set[str]", source: "Game
     # "Protection from colorless" (Giver of Runes) — a source with no colours.
     if "colorless" in quals and not source_colors:
         return True
+    # RULE 701.54 / 702.16: "protection from Ring-bearers" -- the source is a player's current Ring-bearer.
+    if RING_BEARER_QUALITY in quals and getattr(source, "is_ring_bearer", False):
+        return True
     if quals & source_colors:
         return True
     source_card = getattr(source, "card", None)
     if source_card is not None:
-        other_quals = quals - set(_COLOUR_WORDS.values()) - {"creatures", "all_colors", "everything"}
+        other_quals = quals - set(_COLOUR_WORDS.values()) - {"creatures", "all_colors", "everything", RING_BEARER_QUALITY}
         # RULE 202.3/702.16: current mana value includes X on the stack and DFC/Room rules.
         if any(q.startswith("mv:") and q[3:].isdigit() and source.mana_value == int(q[3:])
                for q in other_quals):

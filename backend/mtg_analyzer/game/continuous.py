@@ -3041,9 +3041,11 @@ def _apply_ring_bearer_static(state: "GameState") -> None:
     off `ring_level_of` at declare-blockers time.
     """
     for player in state.players:
+        bearer = ring_bearer_of(state, player)
+        if bearer is not None:
+            bearer._is_ring_bearer = True  # RULE 701.54: the designation itself, read by "protection from Ring-bearers"
         if int(getattr(player, "ring_level", 0) or 0) < 1:
             continue
-        bearer = ring_bearer_of(state, player)
         if bearer is not None:
             bearer._granted_legendary = True
             _trace(bearer, 4, "The Ring", "legendary (Ring-bearer)")

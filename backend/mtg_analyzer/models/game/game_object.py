@@ -1178,6 +1178,10 @@ class GameObject:
         #: the other `_granted_*` fields, so it follows the Ring-bearer
         #: designation automatically instead of having to be un-stamped.
         self._granted_legendary: bool = False
+        #: RULE 701.54: whether this permanent is currently its controller's Ring-bearer -- a designation held on the
+        #: player (`Player.ring_bearer_id`), mirrored here every recompute (`continuous._apply_ring_bearer_static`) so
+        #: object-only predicates ("protection from Ring-bearers", `combat.protection_qualities_cover`) can read it.
+        self._is_ring_bearer: bool = False
         #: Whether a layer-6 "loses all abilities" static ability (RULE 613.7f
         #: — Humility, Dress Down) is stripping *every* ability off this object
         #: this pass: all keywords (`game/combat.py`'s `_obj_keywords` returns
@@ -1544,6 +1548,7 @@ class GameObject:
         self._combat_restrictions = []
         self._goaded_by_static = set()
         self._granted_legendary = False
+        self._is_ring_bearer = False
         self._loses_all_abilities = False
         self._granted_mana = []
         self._granted_mana_abilities = []
@@ -2163,6 +2168,11 @@ class GameObject:
         # The flag is set from the type line at import, but hand-built cards carry only the line.
         printed = self.card.is_legendary or "legendary" in self.card.type_line.partition("—")[0].lower().split()
         return (printed and "legendary" not in self._removed_types) or self._granted_legendary
+
+    @property
+    def is_ring_bearer(self) -> bool:
+        """RULE 701.54: this permanent is its controller's Ring-bearer (mirrored from the player each recompute)."""
+        return self._is_ring_bearer
 
     def _has_derived_type(self, type_word: str, printed: bool) -> bool:
         """RULE 613.1d: the shared "currently has card type X" check for non-creature types.

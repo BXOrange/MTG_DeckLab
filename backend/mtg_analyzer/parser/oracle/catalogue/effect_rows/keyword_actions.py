@@ -1716,6 +1716,7 @@ _EARTHBEND_X_RE = compile_clause(
     r"(?P<ebsub>" + "|".join(_EARTHBEND_X_SUBTYPE_SELECTORS) + r") you control"
     r"|creatures you control with power (?P<ebpow_n>\d+) or (?P<ebpow_cmp>less|greater)"
     r"|(?P<ebbare>creatures|permanents|artifacts|lands|enchantments) you control"
+    r"|(?P<ebexp>experience counters) you have"
     r")"
 )
 
@@ -1729,6 +1730,8 @@ def _earthbend_x(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         selector = f"creatures_you_control_with_power_{op}_{m.group('ebpow_n')}"
     elif m.groupdict().get("ebbare"):
         selector = f"{m.group('ebbare')}_you_control"
+    elif m.groupdict().get("ebexp"):
+        selector = "experience_counters_you_have"  # RULE 122.1: a player counter, read live (Toph, Earthbending Master)
     else:
         return None  # fail closed — an X phrasing we don't model
     params: dict[str, Any] = {"amount_from_count_selector": selector}

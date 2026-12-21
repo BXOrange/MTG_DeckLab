@@ -1173,6 +1173,8 @@ def _die_to_exile_replacement(params: dict[str, Any]) -> ReplacementEffect:
     """
     subject = params.get("subject", "self")
     nontoken_only = bool(params.get("nontoken_only", False))
+    #: RULE 607.2a: the exiled card is linked to the replacement's source ("creature cards exiled with Gisa").
+    link_exiled = bool(params.get("track_exiled_with", False))
     #: "…instead exile that card **and create a 2/2 black Zombie creature token**" (Kalitas, Traitor of Ghet) —
     #: a token description (power/toughness/colors/subtypes/token_name) the source's controller creates.
     token = dict(params["create_token"]) if isinstance(params.get("create_token"), dict) else None
@@ -1219,6 +1221,8 @@ def _die_to_exile_replacement(params: dict[str, Any]) -> ReplacementEffect:
         if obj is None:
             return event  # already gone — let the normal path no-op
         context.engine.exile(obj)
+        if link_exiled and effect.source is not None:
+            context.state.track_exiled_with(effect.source, obj)
         if then_trigger and effect.source is not None:
             context.enqueue_reflexive_trigger(then_trigger, effect.source)
         if token is not None and effect.source is not None:

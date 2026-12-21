@@ -60,3 +60,4 @@ from . import nyota_uhura_communications  # noqa: F401
 
 from . import nog_ambitious_cadet  # noqa: F401
 from . import nivmagus_elemental  # noqa: F401
+from . import nuclear_fallout  # noqa: F401
