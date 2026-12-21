@@ -28,7 +28,7 @@ from .keyword_flags import (
 )
 from .cost_patterns import DURING_OTHER_TURNS_COST_RE, SELF_GRAVEYARD_SHUFFLE_RE
 from .granted_abilities import quoted_ability_grant_effects_list
-from .self_statics import conditional_otherwise_specs, conditional_static_specs, enters_with_counters_count_specs, extra_etb_counter_specs
+from .self_statics import conditional_instead_specs, conditional_otherwise_specs, conditional_static_specs, enters_with_counters_count_specs, extra_etb_counter_specs
 from .matcher_types import DECLINE, StaticContext, StaticResult, claim
 
 #: RULE 110.1 — a "permanent spell" is a spell of any of these types (the Defilers' filter).
@@ -375,6 +375,8 @@ _AS_LONG_AS_SENTENCE_SPLIT_RE = re.compile(r"(?<=\.) (?=as long as )", re.I)
 # `AS_LONG_AS_TRAILING_RE`).
 def static_conditional_otherwise(ctx: StaticContext) -> StaticResult:
     otherwise = conditional_otherwise_specs(ctx.text)
+    if otherwise is None:
+        otherwise = conditional_instead_specs(ctx.text)  # PAR-342: "It gets X instead as long as ..."
     return claim(otherwise) if otherwise is not None else None
 
 
@@ -421,9 +423,35 @@ def _if_gated_keyword_list(text: str) -> StaticResult:
     return claim(specs)
 
 
+#: PAR-342 (Tek, Tribal Golem): "~ gets +0/+2 as long as <c1>, has flying as long as <c2>, ..., and has trample as long as
+#: <cN>" -- a run of independent grants of the subject, each with its own "as long as" gate (RULE 604.1 / 613.6: one static
+#: per part). The later parts drop the repeated verb or subject ("haste as long as you control a goblin"), so each part is
+#: re-read as "~ has/gets <part>" through the ordinary conditional grant; a condition the vocabulary does not know fails
+#: the whole line closed.
+_AS_LONG_AS_PART_SPLIT_RE = re.compile(r", (?:and )?(?=(?:gets |has |[a-z]+(?: [a-z]+)? as long as |\"))", re.I)
+_AS_LONG_AS_LIST_HEAD_RE = re.compile(r"~ (?P<verb>gets|has) (?P<first>.+? as long as .+)", re.I)
+_MIN_AS_LONG_AS_PARTS = 3
+
+
+def _as_long_as_gated_list(text: str) -> StaticResult:
+    m = _AS_LONG_AS_LIST_HEAD_RE.fullmatch(text.rstrip("."))
+    if m is None or text.count(" as long as ") < _MIN_AS_LONG_AS_PARTS:
+        return None
+    parts = _AS_LONG_AS_PART_SPLIT_RE.split(f"{m.group('verb')} {m.group('first')}")
+    if len(parts) != text.count(" as long as "):
+        return None
+    specs: list = []
+    for part in parts:
+        gated = conditional_static_specs(f"~ {part if part.startswith(('gets ', 'has ')) else 'has ' + part}.")
+        if gated is None:
+            return DECLINE
+        specs.extend(gated)
+    return claim(specs)
+
+
 def static_conditional_static_specs(ctx: StaticContext) -> StaticResult:
     text = ctx.text
-    gated_list = _if_gated_keyword_list(text)
+    gated_list = _if_gated_keyword_list(text) or _as_long_as_gated_list(text)
     if gated_list is not None:
         return gated_list
     conditional = conditional_static_specs(text)

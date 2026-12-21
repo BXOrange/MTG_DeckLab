@@ -107,7 +107,9 @@ def _normalize(keyword: str) -> str:
 #: or "target creature gains trample" — an effect that *grants* a keyword,
 #: not the card having it — does not register a false positive.
 _ORACLE_PATTERNS: dict[str, re.Pattern[str]] = {
-    slug: re.compile(rf"(?:^|[\n;,]|\.\s)\s*{phrase}\b")
+    # RULE 604.1 / 613.6: "<keyword> as long as <condition>" in a list of conditional grants (Tribal Golem: "..., haste as
+    # long as you control a Goblin, ...") is a gated grant of the static (`grant_keyword` with `active_if`), not a printed keyword.
+    slug: re.compile(rf"(?:^|[\n;,]|\.\s)\s*{phrase}\b(?!\s+as long as\b)")
     for slug, phrase in {
         "flying": "flying",
         "reach": "reach",
@@ -683,6 +685,9 @@ JOINT_STAT_BOUNDS: dict[str, Callable[[tuple[int, int], int], bool]] = {
     "max_total_power_toughness": lambda stats, n: sum(stats) <= n,
 }
 
+#: ``attached_to_creature`` value naming the host's controller ("attached to a creature you control").
+ATTACHED_TO_CREATURE_YOU_CONTROL = "you_control"
+
 _FILTER_KEYS: frozenset[str] = frozenset(
     {
         "all_of", "not_basic_land", "stat_relation",
@@ -1075,6 +1080,10 @@ def matches_object_filter(
     if filt.get("attached_to_creature"):
         host = state.find_object(getattr(obj, "attached_to", None)) if state is not None else None
         if host is None or host not in state.permanents() or not host.is_creature:
+            return False
+        # RULE 301.5 / 303.4: "attached to a creature you control" names the host's controller, not the attachment's
+        # (the Equipment may be controlled by someone else); ``True`` keeps the plain "attached to a creature" reading.
+        if filt["attached_to_creature"] == ATTACHED_TO_CREATURE_YOU_CONTROL and host.controller_id != controller_id:
             return False
     subtype_any = filt.get("subtype_any")
     if subtype_any and not any(_has_subtype(obj, str(s)) for s in subtype_any):

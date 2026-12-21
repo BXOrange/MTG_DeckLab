@@ -483,6 +483,21 @@ _OPPONENT_MORE = re.compile(r"^(?P<who>an opponent|that player) controls more (?
 _YOU_MOST = re.compile(r"you control (?P<direction>more|fewer) (?P<phrase>.+?) than each other player")
 
 
+#: "a creature has a -1/-1 counter on it" (Tenacious Hunter): any permanent of that kind carries the counter -- the
+#: existence reading of "there is a creature with a -1/-1 counter on it".
+_HAS_COUNTER_EXISTS = re.compile(r"^(?P<noun>an? [a-z]+) has (?P<counter>an? [a-z0-9+/\-]+ counter) on it$")
+#: "there are 10 or more cards in a single graveyard" (Swimmer in Nightmares): the largest single graveyard, one
+#: player's (`max_per_player`, RULE 102.2), not the sum of every graveyard.
+_IN_A_SINGLE_GRAVEYARD = re.compile(rf"^there are (?P<n>{NUMBER_WORD_PATTERN}|\d+) or more cards in a single graveyard$")
+#: "an opponent owns a card in exile" (Warden of the Beyond): some one opponent owns an exiled card (RULE 108.3).
+_OPPONENT_OWNS_IN_EXILE = re.compile(r"^an opponent owns (?P<rest>an? .+ in exile)$")
+#: "there are 3 or more different kinds of counters among creatures you control" (Hundred-Battle Veteran).
+_KINDS_OF_COUNTERS = re.compile(
+    rf"^there are (?P<n>{NUMBER_WORD_PATTERN}|\d+) or more different kinds of counters among (?P<phrase>.+)$")
+#: "2 or more creatures are blocking it" (Rampaging Cyclops): the "there are N creatures blocking it" count.
+_ARE_BLOCKING_IT = re.compile(r"^(?P<q>.+? creatures?) (?:is|are) blocking (?P<it>it|~)$")
+
+
 def parse_count_condition(text: str) -> Optional[dict[str, Any]]:
     """A condition phrase about how many objects exist → a `control_count` /
     `opponent_has_more` condition dict, or ``None``.
@@ -495,6 +510,27 @@ def parse_count_condition(text: str) -> Optional[dict[str, Any]]:
     linked_exists = re.fullmatch(r"(?P<head>an? .+?) (?:is|are) exiled with (?P<source>~|it)", text)
     if linked_exists:
         text = f"there is {linked_exists['head']} exiled with {linked_exists['source']}"
+    exists = _HAS_COUNTER_EXISTS.fullmatch(text)
+    if exists is not None:
+        return parse_count_condition(f"there is {exists['noun']} with {exists['counter']} on it")
+    blocking = _ARE_BLOCKING_IT.fullmatch(text)
+    if blocking is not None:
+        return parse_count_condition(f"there are {blocking['q']} blocking {blocking['it']}")
+    single = _IN_A_SINGLE_GRAVEYARD.fullmatch(text)
+    if single is not None:
+        return {"kind": "control_count", "min": number_value(single["n"]) if not single["n"].isdigit() else int(single["n"]),
+                "selector": {"zone": "graveyard", "of": "any", "aggregate": "max_per_player"}}
+    opponent_owns = _OPPONENT_OWNS_IN_EXILE.fullmatch(text)
+    if opponent_owns is not None:
+        owned = parse_count_condition(f"you own {opponent_owns['rest']}")
+        return None if owned is None else {"kind": "opponent_count", "selector": owned["selector"], "min": owned["min"]}
+    kinds = _KINDS_OF_COUNTERS.fullmatch(text)
+    if kinds is not None:
+        selector = parse_count_phrase(kinds["phrase"])
+        if selector is None:
+            return None
+        n = int(kinds["n"]) if kinds["n"].isdigit() else number_value(kinds["n"])
+        return {"kind": "control_count", "min": n, "selector": {**selector, "distinct": "counter_kind"}}
     both_cards = _TWO_CARDS_IN_YOUR_GRAVEYARD.fullmatch(text)
     if both_cards is not None:
         halves = [parse_count_condition(f"there is {half} in your graveyard")

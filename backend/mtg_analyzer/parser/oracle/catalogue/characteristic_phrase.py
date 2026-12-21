@@ -85,6 +85,9 @@ FLAG_WORDS: dict[str, dict[str, Any]] = {
     "equipped": {"equipped": True},
     "enchanted": {"enchanted": True},
     "suspected": {"is_suspected": True},
+    # RULE 701.27h: a double-faced permanent on the battlefield with its back face up (Oculus Whelp's "transformed permanent");
+    # `combat.matches_object_filter` reads the live `GameObject.transformed` flag.
+    "transformed": {"transformed": True},
     "face-down": {"face_down": True},
     # RULE 903.3: a commander is a designation, not a type or subtype.
     "commander": {"is_commander": True},
@@ -140,6 +143,10 @@ _WITH_STAT = re.compile(r"^(?P<stat>power|toughness) (?P<n>\d+) or (?P<dir>great
 _WITH_COUNTER = re.compile(
     r"^(?:an? )?(?:(?P<kind>\+1/\+1|-1/-1|first strike|double strike|[a-z]+) )?counters? on (?:it|them)$"
 )
+#: PAR-342 (Champion's Drake): "a creature with 3 or more level counters on it" -- the threshold form of `_WITH_COUNTER`
+#: (`has_counter_kind` + `counter_min`, RULE 122.1: a counter kind is a name).
+_WITH_COUNTER_MIN = re.compile(
+    r"^(?P<n>\d+) or more (?P<kind>\+1/\+1|-1/-1|first strike|double strike|[a-z]+) counters on (?:it|them)$")
 #: PAR-216: "creatures with no +1/+1 counters on them" (Hindervines) -- the plural spelling of the "without a +1/+1 counter"
 #: negation the tail grammar already reads (RULE 122.1: a counter kind is a name, `without_counter_kind`).
 _WITH_NO_COUNTER_KIND = re.compile(r"^no (?P<kind>\+1/\+1|-1/-1|first strike|double strike|[a-z]+) counters on (?:it|them)$")
@@ -412,6 +419,9 @@ def parse_qualifier(qualifier: str) -> Optional[dict[str, Any]]:
     no_kind = _WITH_NO_COUNTER_KIND.match(qualifier)
     if no_kind is not None:
         return {"without_counter_kind": no_kind.group("kind")}
+    at_least = _WITH_COUNTER_MIN.match(qualifier)
+    if at_least is not None:
+        return {"has_counter_kind": at_least.group("kind"), "counter_min": int(at_least.group("n"))}
     m = _WITH_COUNTER.match(qualifier)
     if m:
         # The kindless "a counter on it" is any counter (RULE 122.1); "no counters on them"

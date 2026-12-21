@@ -4879,7 +4879,9 @@ def _player_keywords_static(p: dict) -> StaticAbility:
     unknown = [k for k in keywords if k not in PLAYER_KEYWORDS]
     if unknown or not keywords:
         raise ValueError(f"player_hexproof keywords must be a non-empty subset of {PLAYER_KEYWORDS}, got {keywords!r}")
-    return StaticAbility(PLAYER_KEYWORDS_LAYER, affects="self", params={"keywords": keywords})
+    # RULE 613.6: "During your turn, you ... have hexproof" (Gruul Spellbreaker) -- the gate `continuous._player_static_grants` reads.
+    return StaticAbility(PLAYER_KEYWORDS_LAYER, affects="self", params={
+        "keywords": keywords, **({"active_if": dict(p["active_if"])} if isinstance(p.get("active_if"), dict) else {})})
 
 
 EffectRegistry.register(

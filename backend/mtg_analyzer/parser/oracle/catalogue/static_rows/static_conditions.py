@@ -12,6 +12,7 @@ from ..history_phrase import parse_history_condition
 from ..referent_condition import parse_referent_condition
 from .....models.cards.creature_types import CREATURE_SUBTYPES
 from ..subtype_vocabulary import SUBTYPES
+from ...subtype_forms import singular_subtype
 from .anthem_patterns import CARD_TYPE_WORDS, CONDITION_SUBTYPE_WORDS
 from .object_scope import (
     defending_controls_condition,
@@ -726,6 +727,13 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     # card type (the closed vocabularies, never a captured word), judged on what it was as it was declared.
     (re.compile(r"you attacked with an? (?P<word>[a-z]+) this turn", re.I),
      lambda m: _attacked_with_kind(m.group("word").lower())),
+    # PAR-342 (Deepway Navigator): "you attacked with 3 or more merfolk this turn" -- the counted plural of the form above.
+    (re.compile(r"you attacked with (?P<n>\d+) or more (?P<word>[a-z]+) this turn", re.I),
+     lambda m: _attacked_with_count(m.group("word").lower(), int(m.group("n")))),
+    # RULE 601.2h / 700.14: "if {G}{W} was spent to cast this spell" (Mythos of Nethroi) -- at least the printed number of
+    # mana of each named colour was spent (the cast-time record `mana_by_color_spent_to_cast`, as for Adamant).
+    (re.compile(r"(?P<symbols>(?:\{[wubrg]\})+) (?:was|were) spent to cast (?:this spell|~)", re.I),
+     lambda m: _colored_mana_spent_condition(m.group("symbols"))),
     # PAR-152 (Nemesis Phoenix): "you're attacking two or more opponents" — normalize has already made the number a digit.
     (re.compile(r"you(?:'re| are) attacking (?P<n>\d+) or more opponents", re.I),
      lambda m: {"kind": "attacking_opponents_at_least", "min": int(m.group("n"))}),
@@ -1458,6 +1466,9 @@ def attached_pronoun_characteristic(cond: str) -> Optional[dict]:
     """"it's a human" / "it's white" / "it's an enchantment" where "it" is an Aura/Equipment's *host* (Bonds of Faith,
     Serra's Boon, Nyx Infusion) -> an ``of="attached"`` characteristic gate (RULE 303.4: the host, never the Aura).
     ``None`` when the words are not one characteristic word."""
+    has_keyword = re.fullmatch(r"it has (?P<keyword>[a-z ]+)", cond.strip().rstrip("."))
+    if has_keyword is not None and has_keyword["keyword"] in KEYWORD_WORDS:
+        return {"kind": "has_keyword", "keyword": KEYWORD_WORDS[has_keyword["keyword"]].replace(" ", "_"), "of": "attached"}
     m = re.fullmatch(r"it(?:'s| is) (?:an? )?(?P<word>[a-z]+)", cond.strip().rstrip("."))
     if m is None:
         return None
@@ -1615,12 +1626,59 @@ def defending_player_condition(text: str, *, combat_wide: bool = False) -> Optio
     return built
 
 
+def _colored_mana_spent_condition(symbols: str) -> dict:
+    """``{G}{W}`` -> one `mana_color_spent_to_cast_at_least` per distinct colour, the amount being how often it is printed."""
+    letters = re.findall(r"\{([wubrg])\}", symbols.lower())
+    parts = [{"kind": "mana_color_spent_to_cast_at_least", "color": color.upper(), "amount": letters.count(color)}
+             for color in dict.fromkeys(letters)]
+    return parts[0] if len(parts) == 1 else {"kind": "all", "conditions": parts}
+
+
+def _attacked_with_count(plural: str, minimum: int) -> Optional[dict]:
+    """"you attacked with 3 or more <plural> this turn" -> the counted subtype condition (``None`` for a plural outside
+    the subtype vocabulary, `subtype_forms.singular_subtype`; "creatures" is the typeless count above)."""
+    subtype = singular_subtype(plural)
+    return None if subtype is None else {"kind": "you_attacked_with_this_turn", "subtype": subtype, "min": minimum}
+
+
 def _attacked_with_kind(word: str) -> Optional[dict]:
     """"you attacked with a <word> this turn" -> the condition, or ``None`` when ``word`` is neither a card type nor a subtype."""
     if word in CARD_TYPE_WORDS and word != "permanent":
         return {"kind": "you_attacked_with_this_turn", "card_type": word}
     if word in SUBTYPES:
         return {"kind": "you_attacked_with_this_turn", "subtype": word}
+    return None
+
+
+#: RULE 305.6 / 205.3i: the five basic land types.
+_BASIC_LAND_TYPES = ("plains", "island", "swamp", "mountain", "forest")
+
+#: "you control a permanent named X [or a permanent named Y]" (Liu Bei) and "an Equipment named X is attached to a creature
+#: you control" (Bride's Gown, Groom's Finery). A card name is not categorical: the engine matches it as written
+#: (`control_named`, `combat.name_matches`).
+#: A name that is the card itself ("~", `<<name>>` literals) is the existing count phrase's reference form, not a plain name.
+_NAMED_PART = r"an? (?P<noun>permanent|creature|artifact|enchantment|land|equipment|aura) named (?P<name>(?!~|<<).+?)"
+_CONTROL_NAMED_OR_RE = re.compile(rf"you control {_NAMED_PART} or an? (?:permanent|creature|artifact|enchantment|land) named (?P<other>.+)")
+_CONTROL_NAMED_ONE_RE = re.compile(rf"you control {_NAMED_PART}")
+_NAMED_ATTACHED_RE = re.compile(rf"{_NAMED_PART} is attached to a creature you control")
+#: `combat.ATTACHED_TO_CREATURE_YOU_CONTROL` (the parser may not import `game/`).
+_ATTACHED_TO_CREATURE_YOU_CONTROL = "you_control"
+
+
+def _named_permanent_condition(text: str) -> Optional[dict]:
+    either = _CONTROL_NAMED_OR_RE.fullmatch(text)
+    if either is not None and either["noun"] != "equipment" and either["noun"] != "aura":
+        return {"kind": "any", "conditions": [{"kind": "control_named", "name": either["name"]},
+                                              {"kind": "control_named", "name": either["other"]}]}
+    one = _CONTROL_NAMED_ONE_RE.fullmatch(text)
+    if one is not None and one["noun"] not in ("equipment", "aura"):
+        return {"kind": "control_named", "name": one["name"]}
+    attached = _NAMED_ATTACHED_RE.fullmatch(text)
+    if attached is not None and attached["noun"] in ("equipment", "aura"):
+        return {"kind": "control_count", "min": 1, "selector": {
+            "zone": "battlefield", "of": "any",
+            "filter": {"subtype": attached["noun"].title(), "name": attached["name"],
+                       "attached_to_creature": _ATTACHED_TO_CREATURE_YOU_CONTROL}}}
     return None
 
 
@@ -1647,6 +1705,18 @@ def static_condition(text: str) -> Optional[dict]:
     host_keyword = re.fullmatch(rf"(?:{ATTACHED_SUBJECT_PATTERN}) has (?P<keyword>.+)", stripped)
     if host_keyword and host_keyword['keyword'] in KEYWORD_WORDS:
         return {'kind': 'has_keyword', 'keyword': KEYWORD_WORDS[host_keyword['keyword']], 'of': 'attached'}
+    another_attachment = re.fullmatch(rf"another (?P<kind>aura|equipment) is attached to (?:{ATTACHED_SUBJECT_PATTERN})", stripped)
+    if another_attachment:
+        # RULE 303.4 / 301.5 (Face of Divinity): the source is itself attached to the host, so "another" Aura/Equipment
+        # means at least two attached to it, this one included.
+        return {"kind": "source_enchanted" if another_attachment["kind"] == "aura" else "source_equipped",
+                "min": 2, "of": "attached"}
+    basic_land = re.fullmatch(rf"(?:{ATTACHED_SUBJECT_PATTERN}) is an? basic (?P<land>{'|'.join(_BASIC_LAND_TYPES)})", stripped)
+    if basic_land:
+        # RULE 205.3i / 205.4a: "enchanted land is a basic Mountain" (Goblin Caves) -- the host holds the basic supertype and
+        # the land type (a printed basic whose type was changed fails the subtype half).
+        return {"kind": "all", "conditions": [{"kind": "is_basic", "of": "attached"},
+                                              {"kind": "is_subtype", "subtype": basic_land["land"], "of": "attached"}]}
     relation = re.fullmatch(rf"(?P<who>~|{ATTACHED_SUBJECT_PATTERN})'s (?P<relation>.+)", stripped)
     if relation:
         comparison = parse_stat_relation(relation['relation'])
@@ -1688,6 +1758,13 @@ def static_condition(text: str) -> Optional[dict]:
     lore = re.fullmatch(r"there are (\d+) or more lore counters among sagas you control", stripped)
     if lore:
         return {"kind": "control_count", "selector": "lore_counters_on_sagas_you_control", "min": int(lore[1])}
+    named = _named_permanent_condition(stripped)
+    if named is not None:
+        return named
+    own_keyword = re.fullmatch(r"(?:it|~) has (?P<keyword>[a-z ]+)", stripped)
+    if own_keyword and own_keyword["keyword"] in KEYWORD_WORDS:
+        # RULE 702: "as long as it has defender" (Manor Gargoyle) -- the subject's own keyword, granted or printed.
+        return {"kind": "has_keyword", "keyword": KEYWORD_WORDS[own_keyword["keyword"]].replace(" ", "_")}  # the slug `has` compares
     for pattern, build in _STATIC_CONDITION_RES:
         if pattern.fullmatch(stripped):
             built = build(pattern.fullmatch(stripped))
@@ -1738,6 +1815,7 @@ def static_condition(text: str) -> Optional[dict]:
             return {"kind": "all", "conditions": [left_cond, right_cond]}
     if " or " in stripped:
         left, right = stripped.split(" or ", 1)
+        right = re.sub(r"^if ", "", right)  # "destroy ... if it's a creature or if {G}{W} was spent ..." (Mythos of Nethroi)
         left_cond = static_condition(left)
         right_cond = static_condition(right)
         if left_cond is not None and right_cond is not None:

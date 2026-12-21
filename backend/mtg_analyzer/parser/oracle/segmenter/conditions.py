@@ -427,6 +427,14 @@ def peel_condition(
             # read the ability's source unless they name a pick themselves, so "tap target creature. If it's
             # tapped, …" gated on the *source* being tapped — the wrong object, silently.
             condition = rescope_referent_condition(condition, "previous_target")
+        if (
+            condition is not None and not reading.self_subject and not reading.previous_subject and not reading.group_subject
+            and not reading.attached_subject and _PRONOUN_CONDITION_RE.match(match.groupdict().get("cond") or "") is not None
+            and any(spec.params.get("target_kind") for spec in inner)
+        ):
+            # RULE 608.2b (Mythos of Nethroi): "destroy target nonland permanent if it's a creature" -- "it" is the target
+            # this same clause announced, read as the spell resolves (`of: chosen`), not the spell the clause belongs to.
+            condition = rescope_referent_condition(condition, "chosen")
         if condition is not None and reading.self_subject and not reading.previous_subject and not reading.group_subject:
             # PAR-142: "when ~ dies, if it was a creature / wasn't a Demon, …" — "it" is the source, but these
             # pronoun rows read ``previous_target`` (a pick an earlier clause made), which no clause made here.

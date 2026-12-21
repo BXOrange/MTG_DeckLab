@@ -384,16 +384,19 @@ def attackers_declared(events: Events, player_id: str) -> "dict[int, tuple[Optio
 
 def attacked_with_matching(
     events: Events, player_id: str, card_type: "Optional[str]" = None, subtype: "Optional[str]" = None,
+    minimum: int = 1,
 ) -> bool:
     """Whether ``player_id`` declared an attacker this turn that was a ``card_type`` and / or had ``subtype`` as it was
     declared (RULE 508.1a, looked back at: "if you attacked with a Spacecraft this turn", Thaumaton Torpedo), by the
-    types and subtypes the ATTACKS event recorded."""
-    return any(
-        e.type == EventType.ATTACKS and e.get("declared") and e.get("player_id") == player_id
+    types and subtypes the ATTACKS event recorded. ``minimum`` is the count of such attackers ("you attacked with three or
+    more Merfolk this turn", Deepway Navigator); a creature that attacked in two combats counts once (RULE 508.1a)."""
+    matching = {
+        e.get("instance_id") for e in events
+        if e.type == EventType.ATTACKS and e.get("declared") and e.get("player_id") == player_id
         and (card_type is None or card_type in (e.get("object_types") or ()))
         and (subtype is None or subtype in (e.get("subtypes") or ()))
-        for e in events
-    )
+    }
+    return len(matching) >= minimum
 
 
 def opponents_attacked(events: Events) -> "defaultdict[str, set[str]]":

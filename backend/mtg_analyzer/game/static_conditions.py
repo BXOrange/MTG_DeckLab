@@ -237,6 +237,10 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         # PAR-283 / RULE 502.1: a per-player phase trigger's "if that player ..." -- the wrapped condition, read as if the
         # player whose step it is were "you" (their hand, life, board, turn history).
         "as_active_player",
+        # PAR-342 / RULE 303.4 + 301.5: "as long as its controller controls another creature" (an Aura's or Equipment's
+        # host) -- the wrapped condition, read as if the controller of the permanent the source is attached to were "you",
+        # with that host as the source ("another" excludes it). Fails closed while the source is unattached.
+        "as_attached_controller",
         # PAR-313 / RULE 506.2 + 508.5: "if defending player ..." -- the wrapped condition, read as if the player the
         # source is attacking were "you". Fails closed while the source is not attacking anyone.
         "as_defending_player",
@@ -795,6 +799,12 @@ def condition_holds(
             condition_holds(sub, state, source, controller_id, affected)
             for sub in (condition.get("conditions") or [])
         )
+    if kind == "as_attached_controller":
+        inner = condition.get("condition")
+        host = state.find_object(getattr(source, "attached_to", None)) if source is not None else None
+        if host is None or host not in state.permanents() or not inner or inner.get("kind") not in STATIC_CONDITION_KINDS:
+            return False  # unattached: neither polarity may fire
+        return condition_holds(inner, state, host, host.controller_id, affected)
     if kind == "as_active_player":
         inner = condition.get("condition")
         active = getattr(state, "active_player", None)
@@ -1020,6 +1030,7 @@ def condition_holds(
             # "you attacked with a Spacecraft this turn": judged on the characteristics as it was declared.
             return controller_id is not None and state.attacked_with_matching_this_turn(
                 controller_id, condition.get("card_type"), (condition.get("subtype") or "").lower() or None,
+                int(condition.get("min", 1)),
             )
         declared = state.attackers_declared_this_turn(controller_id) if controller_id is not None else {}
         scope = condition.get("scope", "creature")

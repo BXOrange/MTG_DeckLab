@@ -298,7 +298,7 @@ CHOSEN_CARD_TYPE_SENTINEL = "$chosen_card_type"
 #: asserts they stay equal to `continuous`'s own).
 SELECTOR_ZONES: frozenset[str] = frozenset({"battlefield", "graveyard", "hand", "exile", "library"})
 SELECTOR_SCOPES: frozenset[str] = frozenset({"you", "opponents", "any", "chosen", "defending"})
-SELECTOR_DISTINCT: frozenset[str] = frozenset({"power", "toughness", "mana_value", "name", "card_type", "creature_type", "permanent_type", "color", "door_name", "color_pair", "keyword"})
+SELECTOR_DISTINCT: frozenset[str] = frozenset({"power", "toughness", "mana_value", "name", "card_type", "creature_type", "permanent_type", "color", "door_name", "color_pair", "keyword", "counter_kind"})
 #: PAR-284 milestone 18 / RULE 702: the keyword abilities a ``distinct: "keyword"`` selector may count ("the number of
 #: abilities from among flying, first strike, ... found among creatures you control", Odric, Blood-Cursed); its
 #: ``keywords`` list is clamped to this vocabulary, which is the evergreen set of RULE 702 slugs (`combat.has` spelling).

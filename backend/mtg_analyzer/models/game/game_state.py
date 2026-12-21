@@ -2345,10 +2345,10 @@ class GameState:
         return turn_history.attackers_declared(self.events_this_turn(), player_id)
 
     def attacked_with_matching_this_turn(
-        self, player_id: str, card_type: Optional[str] = None, subtype: Optional[str] = None,
+        self, player_id: str, card_type: Optional[str] = None, subtype: Optional[str] = None, minimum: int = 1,
     ) -> bool:
-        """Whether ``player_id`` declared an attacker of this type / subtype this turn (RULE 508.1a)."""
-        return turn_history.attacked_with_matching(self.events_this_turn(), player_id, card_type, subtype)
+        """Whether ``player_id`` declared ``minimum`` attackers of this type / subtype this turn (RULE 508.1a)."""
+        return turn_history.attacked_with_matching(self.events_this_turn(), player_id, card_type, subtype, minimum)
 
     @property
     def opponents_attacked_this_turn(self) -> dict[str, set[str]]:

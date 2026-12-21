@@ -58,6 +58,19 @@ _PLAYER_VERBS: dict[str, "str | list[str]"] = {
     "attacked": "PLAYER_ATTACKED", "attack": "PLAYER_ATTACKED",
     "played a land": "LAND_PLAYED", "play a land": "LAND_PLAYED",
     "committed a crime": "CRIME_COMMITTED", "commit a crime": "CRIME_COMMITTED",
+    # RULE 701.25: "as long as you've surveilled this turn" (Darkblade Agent) -- the SURVEIL event "whenever you surveil" reads.
+    "surveilled": "SURVEIL", "surveil": "SURVEIL",
+}
+#: RULE 706.6: "you've rolled 3 or more dice this turn" (The Space Family Goblinson) -- only kept dice count, one `DIE_RESULT`
+#: event each, the event "whenever you roll a die" reads.
+_ROLLED_DICE = re.compile(r"^rolled (?:(?P<n>\d+) or more dice|a die|one or more dice)$")
+#: "an opponent was dealt noncombat damage this turn" (Whiplash Wordsmith): the `DAMAGE` trigger shape of "whenever a source
+#: deals noncombat damage to an opponent" (RULE 120.2: combat damage is dealt in combat, anything else is noncombat).
+_OPPONENT_DEALT_NONCOMBAT = re.compile(r"^an opponent was dealt noncombat damage$")
+_NONCOMBAT_DAMAGE_TO_OPPONENT = {
+    "event": "DAMAGE",
+    "condition": {"subject": "group", "controller": "any", "other": False, "recipient_is_opponent": True},
+    "filter": {"combat": False, "is_player": True},
 }
 _YOU_CONTROL_THAT = re.compile(r"^you control (?P<object>(?:an?|\d+ or more) .+?) that (?P<verb>[a-z ]+)$")
 _NEGATION = re.compile(r"^you (?:haven't|didn't|have not|did not) ")
@@ -170,6 +183,12 @@ def _player_event(text: str, negated: bool, who: str = "you") -> Optional[dict[s
     if text in _PLAYER_VERBS:
         trigger = {"event": _PLAYER_VERBS[text], "condition": {"subject": "you"}}
         return _condition(trigger, None if negated else 1, 0 if negated else None)
+    rolled = _ROLLED_DICE.match(text) if who == "you" else None
+    if rolled is not None:
+        low = int(rolled.group("n") or 1)
+        high = None
+        trigger = {"event": "DIE_RESULT", "condition": {"subject": "you"}}
+        return _condition(trigger, None if negated else low, 0 if negated else high)
     m = re.match(r"^cast (?P<rest>.+)$", text)
     if m is not None:
         # "another spell": a spell other than the one this condition belongs to ("this spell costs {2} less
@@ -251,6 +270,8 @@ def parse_history_condition(text: str, *, tally: bool = False) -> Optional[dict[
     stripped = _THIS_TURN.sub("", text)
     if stripped == text:
         return None
+    if _OPPONENT_DEALT_NONCOMBAT.fullmatch(stripped):
+        return _condition(dict(_NONCOMBAT_DAMAGE_TO_OPPONENT), 1, None)
     controlled = _YOU_CONTROL_THAT.match(stripped)
     if controlled is not None:
         # "you control a creature that fought" is "a creature you control fought".

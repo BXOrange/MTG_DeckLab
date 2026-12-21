@@ -338,7 +338,22 @@ def _static_or_replacement_specs(inner: str) -> Optional[list[EffectSpec]]:
         group = static_effect_specs(f"{shared.group('group')} have {shared.group('rest')}")
         if own and group:
             return [*own, *group]
+    # PAR-342 (Gruul Spellbreaker, Captain America): "you and ~ have hexproof" / "you and other Heroes you control have
+    # hexproof" -- the player's own static (`player_hexproof`) plus the permanent or group grant, each a standing grant of
+    # the same source (RULE 604.1), so both carry the wrapper's gate.
+    you_and = _YOU_AND_HAVE_RE.fullmatch(inner)
+    if you_and is not None and you_and.group("rest") in ("hexproof", "shroud"):
+        player = static_effect_specs(f"you have {you_and.group('rest')}")
+        others = static_effect_specs(
+            f"~ has {you_and.group('rest')}" if you_and.group("who") == "~"
+            else f"{you_and.group('who')} have {you_and.group('rest')}")
+        if player and others:
+            return [*player, *others]
     return replacement_clause_specs(inner)
+
+
+#: "you and ~ have hexproof" / "you and other heroes you control have hexproof": a player plus an object group.
+_YOU_AND_HAVE_RE = re.compile(r"you and (?P<who>~|other [a-z-]+ you control) have (?P<rest>.+)")
 
 
 #: The singular verbs of "that creature gets/has ..." and the plural verbs the group form "creatures you control" needs.
@@ -403,6 +418,8 @@ def conditional_static_specs(text: str) -> Optional[list[EffectSpec]]:
         host_pronoun = bool(host) and re.match(r"it(?:'s| is| has| entered| isn't|n't)\b", m.group("cond").strip()) is not None
         if pronoun_condition is None and host_pronoun:
             pronoun_condition = attached_pronoun_characteristic(m.group("cond"))  # "inner" already names the host
+        if pronoun_condition is None and host:
+            pronoun_condition = attached_controller_condition(m.group("cond"))  # the inner clause already names the host
         condition = (
             pronoun_condition
             or attached_state_condition(m.group("cond"))
@@ -544,6 +561,59 @@ def conditional_otherwise_specs(text: str) -> Optional[list[EffectSpec]]:
         return None
     for spec in second:
         spec.params["active_if"] = {"kind": "not", "condition": dict(gates[0])}
+    return [*first, *second]
+
+
+#: "its controller controls another creature" / "its controller has 7 or more cards in their graveyard": the host's controller
+#: is "you" of the wrapped shared condition (`as_attached_controller`).
+_ITS_CONTROLLER_RE = re.compile(r"its controller (?P<verb>controls|has) (?P<rest>.+)", re.I)
+
+
+def attached_controller_condition(cond: str) -> Optional[dict]:
+    m = _ITS_CONTROLLER_RE.fullmatch(cond.strip().rstrip("."))
+    if m is None:
+        return None
+    rest = re.sub(r"\btheir (graveyard|hand|library)\b", r"your \1", m.group("rest"))
+    inner = static_condition(f"you {'control' if m.group('verb') == 'controls' else 'have'} {rest}")
+    return None if inner is None else {"kind": "as_attached_controller", "condition": inner}
+
+
+#: PAR-342 milestone 9: "<static>. It gets <X> instead as long as <cond>." (Precipitous Drop, Mind Carver, So Tiny) and
+#: "<static>. It gets an additional <X> [and has <kw>] as long as <cond>." (Bride's Gown, Groom's Finery; the earlier
+#: `static_fold_additional` rewrite has already dropped "an additional", leaving two stacking statics). The second
+#: sentence's "it" is the first sentence's host (RULE 303.4 / 301.5).
+_INSTEAD_PAIR_RE = re.compile(
+    r"(?P<first>(?P<host>enchanted creature|equipped creature|~) (?:gets|has) [^.]+)\.\s+"
+    r"(?P<second>(?:it|~) (?:gets|has) [^.]+?(?P<instead> instead)? as long as [^.]+)",
+    re.I,
+)
+
+
+def conditional_instead_specs(text: str) -> Optional[list[EffectSpec]]:
+    """"`<static>`. It gets `<X>` instead as long as `<cond>`." -> the base static gated on ``not <cond>`` and the
+    replacement static gated on ``<cond>``; without "instead" the base static stays ungated (the two statics stack, RULE 613.7).
+
+    RULE 613.6 / 604.1: each sentence is its own static ability, and while the condition holds the printed text says
+    only the second applies ("instead"), so the pair is two specs with complementary gates, exactly one applying at any
+    time (the same reading as `conditional_otherwise_specs`). The gate is read off the second sentence's own specs.
+    ``None`` (fail closed) when either sentence fails to parse or the pair is not of this shape.
+    """
+    m = _INSTEAD_PAIR_RE.fullmatch(text.strip().rstrip("."))
+    if m is None:
+        return None
+    host = m.group("host").lower()
+    second_text = re.sub(r"^(?:it|~) ", f"{host} ", m.group("second"), flags=re.I)
+    second_text = second_text.replace(" instead", "", 1)
+    second = conditional_static_specs(second_text.strip())
+    first = static_effect_specs(m.group("first").strip())
+    if not second or not first or any(spec.params.get("active_if") for spec in first):
+        return None
+    gates = [spec.params.get("active_if") for spec in second]
+    if not gates[0] or any(gate != gates[0] for gate in gates):
+        return None
+    if m.group("instead"):
+        for spec in first:
+            spec.params["active_if"] = {"kind": "not", "condition": dict(gates[0])}
     return [*first, *second]
 
 

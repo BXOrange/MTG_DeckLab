@@ -2235,7 +2235,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'play_hideaway_card': ('condition',),
     'player_cant_attack_this_turn': (),
     'player_cast_restriction': ('noncreature',),
-    'player_hexproof': ('keywords',),
+    'player_hexproof': ('active_if', 'keywords'),
     'plus_counters_this_turn': ('plus',),
     'populate': ('attacking', 'count', 'tapped'),
     'powerup_cost_reduction_marker': (),

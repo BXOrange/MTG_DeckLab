@@ -967,6 +967,9 @@ _DISTINCT_SET_KEYS: dict[str, Any] = {
     # listed keywords live on the selector (``keywords``), so `_count_structured` replaces this getter with one that
     # reads them; registered here so the parser's and the engine's distinct vocabularies stay one set.
     "keyword": lambda o: set(),
+    # RULE 122.1 / 122.5: "different kinds of counters among creatures you control" (Hundred-Battle Veteran) -- each kind
+    # of counter (+1/+1 and -1/-1 are two kinds) that at least one matched permanent has.
+    "counter_kind": lambda o: {kind for kind, amount in (o.counters or {}).items() if amount > 0},
 }
 
 #: What an ``aggregate`` selector measures on each matched object —
@@ -4970,10 +4973,14 @@ PLAYER_KEYWORDS_LAYER = "player_keywords"
 
 def _player_static_grants(state: "GameState", player_id: str, keyword: str) -> bool:
     """Whether a battlefield / command-zone static controlled by ``player_id`` gives that player ``keyword``."""
+    from .static_conditions import condition_holds  # function-scoped: static_conditions imports this module
+
     return any(
         ability.layer == PLAYER_KEYWORDS_LAYER
         and keyword in ability.params.get("keywords", ())
         and getattr(ability.source, "controller_id", None) == player_id
+        # RULE 613.6 / 604.1: "During your turn, you ... have hexproof" (Gruul Spellbreaker) -- the static's own gate.
+        and condition_holds(ability.params.get("active_if"), state, ability.source, player_id)
         for ability in _battlefield_static_abilities(state)
     )
 

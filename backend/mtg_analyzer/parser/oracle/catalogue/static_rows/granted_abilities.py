@@ -558,9 +558,13 @@ def protection_params(quality: str) -> Optional[dict]:
         return {"protections": ["all colors"]}
     if quality == "creatures of the chosen type":
         return {"protection_from_chosen_type": True}
-    if not quality or " each " in f" {quality} " or " of " in f" {quality} ":
+    parts = [q.strip() for q in re.split(r"\s+and\s+from\s+", quality)]
+    # PAR-342 (Pristine Angel): "protection from artifacts and from each color" -- each "from" part is its own quality, and
+    # a part that is "each color" is the same fixed blanket quality as above.
+    parts = ["all colors" if part in ("each color", "each colour") else part for part in parts]
+    if not quality or any(" each " in f" {part} " or " of " in f" {part} " for part in parts):
         return None
-    return {"protections": [q.strip() for q in re.split(r"\s+and\s+from\s+", quality)]}
+    return {"protections": parts}
 
 
 # PAR-8: "Each [<filter>] card in your hand has cycling `<cost>`." (Jo
