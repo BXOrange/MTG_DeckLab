@@ -16,22 +16,12 @@ def _pemmins_aura() -> list[AbilitySpec]:
     "A or B" in a single sentence, which the RULE 700.2 modal grammar (built
     for the bulleted block) doesn't recognize.
 
-    Modeled as **two separate activated abilities**, one per half, rather
-    than one ability with a RULE 700.2 mode choice: `modes` is only
-    supported on spell/triggered abilities (an *activated* ability has no
-    mode-choice window in this engine), and splitting is a faithful model
-    anyway — the player's choice of which ability to activate *is* the
-    printed choice, made at the same moment, with the same result. That
-    keeps the card fully playable without inventing an activation-time mode
-    prompt no other card needs.
-
-    The oracle-text front-end now recognizes that shape itself
-    (`segmenter._inline_pt_modal_bodies`, which rebuilds "gets A or B" as
-    two complete clauses and emits one activated ability each), so this
-    entry is no longer load-bearing — it's left registered rather than
-    deleted, the same "no harm in both existing side by side" call the
-    `top_library_permission` entries document, since the hand-authored
-    registry always wins for a registered card and the two agree.
+    The fourth line is one ability: RULE 608.2d says the "A or B" instruction is chosen as the ability resolves, so it
+    is a single `choose_effect_on_resolution` over the two pumps (the official ruling for the same shape, Liliana of
+    the Dark Realms: the choice is made on resolution, not at activation). The Aura's host is not an announced
+    target (RULE 303.4), so the effect carries no ``target_kind`` of its own. The oracle-text front-end reads the
+    shape the same way (`line_rows_abilities._inline_pt_modal_effects`); this entry stays registered because the
+    hand-authored registry always wins for a registered card and the two agree.
     """
     def pump(power: int, toughness: int) -> EffectSpec:
         """One half of the printed "+1/-1 or -1/+1", acting on whatever the
@@ -65,12 +55,10 @@ def _pemmins_aura() -> list[AbilitySpec]:
         ),
         AbilitySpec(
             "activated",
-            [pump(1, -1)],
-            cost={"text": "{1}"},
-        ),
-        AbilitySpec(
-            "activated",
-            [pump(-1, 1)],
+            [EffectSpec("choose_effect_on_resolution", {
+                "options": [[pump(1, -1).to_dict()], [pump(-1, 1).to_dict()]],
+                "descriptions": ["+1/-1", "-1/+1"],
+            })],
             cost={"text": "{1}"},
         ),
     ]

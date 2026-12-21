@@ -188,6 +188,43 @@ def line_saga_chapter(ctx: LineContext) -> Optional[Segment]:
     return None
 
 
+def _announced_target_kinds(node: Any, found: list) -> None:
+    """Every non-empty ``target_kind`` inside a serialized effect (nested compositions included)."""
+    if isinstance(node, dict):
+        kind = node.get("target_kind")
+        if kind:
+            found.append(kind)
+        for value in node.values():
+            _announced_target_kinds(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _announced_target_kinds(value, found)
+
+
+def _inline_pt_modal_effects(body: str) -> Optional[list[EffectSpec]]:
+    """RULE 700.2 / 608.2d: a compact "<subject> gets A or B until end of turn" body as ONE `choose_effect_on_resolution`.
+
+    Each half is read by the ordinary pump grammar; the ability's single target (if any) is announced once, when the
+    ability is put on the stack, and the half is chosen as it resolves (Pemmin's Aura, Liliana of the Dark Realms)."""
+    halves = inline_pt_modal_bodies(body)
+    if halves is None:
+        return None
+    parsed = [parse_effect_body(half) for half in halves]
+    if any(half is None for half in parsed):
+        return None
+    options = [[effect.to_dict() for effect in half] for half in parsed]
+    kinds: list = []
+    _announced_target_kinds(options, kinds)
+    # An Aura's "enchanted creature" is its host (RULE 303.4), read at resolution, never an announced target.
+    kinds = [kind for kind in kinds if kind != "attached_permanent"]
+    if any(kind != kinds[0] for kind in kinds):
+        return None  # two different announced targets are not one shared target
+    params: dict[str, Any] = {"options": options, "descriptions": [half.split(" gets ", 1)[-1] for half in halves]}
+    if kinds:
+        params["target_kind"] = kinds[0]
+    return [EffectSpec("choose_effect_on_resolution", params)]
+
+
 # Planeswalker loyalty ability "[±N]: <effect>" (RULE 606.5c) — its cost is
 # the bracket, so it's recognised before the generic activated case (whose
 # cost sniff wouldn't accept a bare "[+1]").
@@ -208,7 +245,11 @@ def line_loyalty_ability(ctx: LineContext) -> Optional[Segment]:
         body, optional = peel_optional(loy.group("effect").strip())
         effects = parse_effect_body(body)
         if effects is None:
-            return Segment(raw=raw)  # unrecognised loyalty effect → unclaimed
+            # The compact inline modal ("gets +X/+X or -X/-X until end of turn", Liliana of the Dark Realms): one ability,
+            # the half chosen as it resolves (RULE 608.2d).
+            effects = _inline_pt_modal_effects(body)
+            if effects is None:
+                return Segment(raw=raw)  # unrecognised loyalty effect → unclaimed
         spec = AbilitySpec(
             "activated",
             effects=effects,
@@ -374,26 +415,18 @@ def line_activated_ability(ctx: LineContext) -> Optional[Segment]:
             # modal-block grammar can't see. Only tried once the ordinary
             # parse has already failed, so it can never steal a line that
             # already had a reading.
-            split = inline_pt_modal_bodies(body)
-            if split is None:
+            effects = _inline_pt_modal_effects(body)
+            if effects is None:
                 return Segment(raw=raw)
-            parsed = [parse_effect_body(half) for half in split]
-            if any(half is None for half in parsed):
-                return Segment(raw=raw)
-            specs = [
-                AbilitySpec(
-                    "activated",
-                    effects=half,
-                    cost=dict(cost_dict),
-                    optional=optional,
-                    raw_text=raw,
-                    parser=provenance,
-                )
-                for half in parsed
-            ]
-            return Segment(
-                raw=raw, spec=specs[0], extra_specs=specs[1:], claimed=True
+            spec = AbilitySpec(
+                "activated",
+                effects=effects,
+                cost=dict(cost_dict),
+                optional=optional,
+                raw_text=raw,
+                parser=provenance,
             )
+            return Segment(raw=raw, spec=spec, claimed=True)
         effects.extend(tail_markers)
         spec = AbilitySpec(
             "activated",

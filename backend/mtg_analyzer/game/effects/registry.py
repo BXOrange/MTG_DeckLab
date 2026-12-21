@@ -5092,8 +5092,10 @@ EffectRegistry.register(
 )
 EffectRegistry.register(
     # "Lands you control enter untapped." (Horizon Explorer) — consulted by `continuous.enters_untapped_from_static`.
+    # ``affects`` (a structured group selector, "Gates you control enter untapped." -- Gond Gate) narrows it; absent, every
+    # land its controller puts onto the battlefield.
     "lands_enter_untapped",
-    lambda p: StaticAbility("enters_untapped", affects="self", params={}),
+    lambda p: StaticAbility("enters_untapped", affects=p.get("affects", "self"), params={}),
 )
 EffectRegistry.register(
     # "If you would proliferate, proliferate twice instead." (Tekuthal, Inquiry Dominus) — a marker
@@ -6235,6 +6237,8 @@ EffectRegistry.register(
         "artifact_mana_spent": bool(p.get("artifact_mana_spent", False)),
         "spell_filter": dict(p.get("spell_filter") or {}),
         **({"spell_cast_from": list(p["spell_cast_from"])} if p.get("spell_cast_from") else {}),
+        # The number of a numbered keyword ("ripple 4", RULE 702.60a).
+        **({"amount": int(p["amount"])} if p.get("amount") else {}),
         **({"not_from_hand": True} if p.get("not_from_hand") else {}),
         **({"spell_not_owned": True} if p.get("spell_not_owned") else {}),
         **({"first_each_turn": True} if p.get("first_each_turn") else {}),
@@ -6269,5 +6273,6 @@ EffectRegistry.register("suspended_sacrifice_offer", lambda p: SuspendedSacrific
 EffectRegistry.register(
     # RULE 608.2d: "<A> or <B>" chosen as the ability resolves (Faces of the Past) -- `ChooseEffectOnResolutionEffect`.
     "choose_effect_on_resolution",
-    lambda p: ChooseEffectOnResolutionEffect(options=p.get("options"), descriptions=p.get("descriptions")),
+    lambda p: ChooseEffectOnResolutionEffect(
+        options=p.get("options"), descriptions=p.get("descriptions"), target_kind=p.get("target_kind")),
 )

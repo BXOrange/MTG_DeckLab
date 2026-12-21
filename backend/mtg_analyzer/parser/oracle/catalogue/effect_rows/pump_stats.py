@@ -757,7 +757,9 @@ DELAYED_SAC_EXILE_TAIL_RE = compile_clause(
     # "Return that creature to its owner's hand" (Ilharg, Zara, Alora) — a
     # loan bounced end of turn; the object is the same `previous_or_self`
     # referent the sacrifice/exile forms use.
-    r"|(?P<verb_return>return) (?:it|that creature|that token|that permanent) to (?:your|its owner'?s) hand"
+    # RULE 603.7: "return ~ to its owner's hand at the beginning of the next end step" (Sakashima the Impostor's granted
+    # ability) names the ability's own source, captured as `self`.
+    r"|(?P<verb_return>return) (?:it|that creature|that token|that permanent|(?P<obj_return_self>~)) to (?:your|its owner'?s) hand"
     # "It phases out at end of combat" (Teferi's Veil, PAR-123) — the subject leads the verb.
     r"|(?P<phase_subject>it|that creature|that permanent) phases? out"
     # PAR-152 / RULE 701.28a: "convert ~ at end of combat" (Ultra Magnus) — the source flips its face then.
@@ -805,7 +807,7 @@ def _delayed_sac_exile_tail(m: re.Match[str]) -> list[EffectSpec]:
     inner = DELAYED_TAIL_INNER[verb]
     step = "end_combat" if m.group("when").lower() == "at end of combat" else "end"
     obj = (m.groupdict().get("obj") or "").lower()
-    if m.groupdict().get("obj_self"):
+    if m.groupdict().get("obj_self") or m.groupdict().get("obj_return_self"):
         capture = "self"
     elif obj in _DELAYED_TAIL_TOKEN_SUBJECTS:
         capture = "created_objects"

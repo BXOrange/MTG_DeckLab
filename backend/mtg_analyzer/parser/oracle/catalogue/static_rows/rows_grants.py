@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Optional
 from .....models.cards.creature_types import CREATURE_SUBTYPES
 from ...spec import EffectSpec
 from ..subgrammars import COLOR_LETTERS
@@ -525,9 +525,14 @@ def static_quoted_grant(ctx: StaticContext) -> StaticResult:
             scope_params = permanent_scope_params(word, m)
             if basic_only:
                 scope_params["affects"]["filter"]["basic"] = True  # RULE 205.4a
-        grants = quoted_ability_grant_effects_list(m.group("inner"))
-        if grants is None:
-            return DECLINE
+        # PAR-342: two quoted abilities in one grant ("... have "[0]: proliferate" and "[-12]: take an extra turn ..."",
+        # Ichormoon Gauntlet) -- the quote pair that closes one and opens the next splits the inner text.
+        grants: Optional[list[EffectSpec]] = []
+        for part in re.split(r'"\s+and\s+"', m.group("inner")):
+            piece = quoted_ability_grant_effects_list(part)
+            if piece is None:
+                return DECLINE
+            grants.extend(piece)
         for g in grants:
             g.params.update(scope_params)
         return claim(grants)

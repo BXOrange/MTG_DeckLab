@@ -405,6 +405,7 @@ class TriggerCollectionMixin:
         self._collect_storm_triggers(event)
         self._collect_demonstrate_triggers(event)
         self._collect_cascade_triggers(event)
+        self._collect_granted_ripple_triggers(event)
         self._collect_temporary_player_triggers(event)
         self._collect_turn_scoped_triggers(event)
         self._advance_turn_controls(event)
@@ -1195,6 +1196,25 @@ class TriggerCollectionMixin:
                     prompt="Demonstrate: Zauberspruch kopieren?", source=obj,
                 )],
                 source=obj, controller_id=obj.controller_id, description=f"{obj.name}: Demonstrate",
+            )
+            self._queue_firing(ability, event, obj, capture=False)
+
+    def _collect_granted_ripple_triggers(self, event: GameEvent) -> None:
+        """RULE 702.60a: "When you cast this spell, you may reveal the top N cards of your library ..." for a ripple
+        that "spells you cast have ripple N" grants (Thrumming Stone); a printed ripple binds its own trigger
+        (`binding._kw_ripple`). Each instance is its own trigger (RULE 702.60b), and it belongs to the spell, like storm's."""
+        if event.type != EventType.SPELL_CAST:
+            return
+        obj = self.state.find_object(event.get("instance_id"))
+        if obj is None or obj.zone != Zone.STACK:
+            return
+        from .. import spell_class
+        from ..effects.keyword_mechanics import RippleEffect
+
+        for amount in spell_class.keyword_grant_amounts(self.state, obj, "ripple", cast=event):
+            ability = TriggeredAbility(
+                EventType.SPELL_CAST, [RippleEffect(obj, amount)],
+                source=obj, controller_id=obj.controller_id, description=f"{obj.name}: Ripple {amount}",
             )
             self._queue_firing(ability, event, obj, capture=False)
 

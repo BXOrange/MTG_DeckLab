@@ -596,7 +596,7 @@ def test_blood_moon_leaves_a_basic_land_alone():
 # ---------------------------------------------------------------------------
 
 
-def test_the_parser_splits_a_compact_gets_a_or_b_activated_ability():
+def test_the_parser_reads_a_compact_gets_a_or_b_activated_ability_as_one_choice():
     from mtg_analyzer.parser.oracle.gate import parse_oracle
 
     card = Card(
@@ -612,15 +612,12 @@ def test_the_parser_splits_a_compact_gets_a_or_b_activated_ability():
 
     assert result.coverage == "MODELED"
     assert result.unclaimed == []
-    pumps = [
-        spec.effects[0].params
-        for spec in result.specs
-        if spec.ability_kind == "activated" and spec.effects[0].type == "pump"
-        and "power" in spec.effects[0].params
-    ]
-    # One separately-activatable ability per printed half — choosing which to
-    # activate *is* the printed choice.
-    assert {(p["power"], p["toughness"]) for p in pumps} == {(1, -1), (-1, 1)}
+    modals = [spec.effects[0].params for spec in result.specs
+              if spec.ability_kind == "activated" and spec.effects[0].type == "choose_effect_on_resolution"]
+    # One ability whose two halves are chosen as it resolves (RULE 608.2d), not one ability per half.
+    assert len(modals) == 1
+    halves = {(o[0]["params"]["power"], o[0]["params"]["toughness"]) for o in modals[0]["options"]}
+    assert halves == {(1, -1), (-1, 1)}
 
 
 def test_an_ordinary_or_in_an_effect_body_is_never_split():

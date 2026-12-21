@@ -752,7 +752,10 @@ _BASE_PT_UNTIL_EOT_RE = compile_clause(
     # base power and toughness 7/9"; only the literal "~" subject takes it (checked in `_base_pt_until_eot`).
     r"(?: (?:has|have) base (?:(?:power and toughness (?P<p>\d+|x)/(?P<t>\d+|x))"
     r"|(?P<stat>power|toughness) (?P<value>\d+))"
-    r"|(?P<possessive>'s) base power and toughness (?:become|becomes) (?P<pp>\d+|x)/(?P<pt>\d+|x))"
+    r"|(?P<possessive>'s) base power and toughness (?:become|becomes) (?P<pp>\d+|x)/(?P<pt>\d+|x)"
+    # PAR-342 / RULE 613.4b: "~'s base power becomes equal to the number of towns you control" (PuPu UFO) -- one half of the
+    # layer-7b set is a live count, the other half keeps its earlier-layer value.
+    r"|(?P<count_possessive>'s) base (?P<cstat>power|toughness) becomes? equal to (?P<what>the number of [a-z -]+?))"
     # PAR-336 (Mirror Entity): "... and gain all creature types" is RULE 702.73a's layer-4 marker, as the pump rows spell it.
     r"(?: and gains? (?:(?P<all_types>all creature types)|(?P<keywords>[a-z0-9{}, ]+?)))?"
     rf"(?: (?P<duration>{FIXED_DURATION_PATTERN}))?"
@@ -767,7 +770,7 @@ def _base_pt_until_eot(m: re.Match[str], reading: ClauseReading) -> Optional[lis
     previous = pronoun and reading.previous_subject
     if pronoun and not (previous or reading.self_subject):
         return None
-    if m.group("possessive") and m.group("selfref") != "~":
+    if (m.group("possessive") or m.group("count_possessive")) and m.group("selfref") != "~":
         return None
     if m.group("leading_duration") and m.group("duration"):
         return None
@@ -776,7 +779,14 @@ def _base_pt_until_eot(m: re.Match[str], reading: ClauseReading) -> Optional[lis
         # RULE 611.2a: with no stated duration the effect lasts for the rest of the game. Only the literal "~" subject (a bare "it" belongs to `base_pt_previous`)
         # (Gigantoplasm's granted "{X}: ~ has base power and toughness X/X.") is claimed without one.
         return None
-    if m.group("stat"):
+    if m.group("count_possessive"):
+        selector = parse_amount_phrase(m.group("what"))
+        if not isinstance(selector, dict):
+            return None
+        params = dict.fromkeys(("power", "toughness"))
+        params[m.group("cstat")] = 0  # replaced by the live count below; the other half keeps its earlier value
+        params[f"{m.group('cstat')}_count"] = selector
+    elif m.group("stat"):
         # RULE 613.4b: preserve the other half of the current layer-7b value.
         params = dict.fromkeys(("power", "toughness"))
         params[m.group("stat")] = int(m.group("value"))

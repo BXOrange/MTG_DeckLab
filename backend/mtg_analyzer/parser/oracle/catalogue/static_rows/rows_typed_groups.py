@@ -218,7 +218,7 @@ def _affected_count(what: str) -> Optional[dict]:
     pip = re.fullmatch(r"(white|blue|black|red|green) mana symbol in its mana cost", what)
     if pip:
         return {"affected_count": "mana_symbols", "color": COLOR_LETTERS[pip[1]]}
-    counters = re.fullmatch(r"([+-]1/[+-]1|[a-z]+) counters? on it", what)
+    counters = re.fullmatch(r"([+-]1/[+-]1|[a-z]+) counters? on (?:it|them)", what)
     if counters:
         return {"counters_on": "affected", "kind": counters[1]}
     if what == "point of bushido it has":

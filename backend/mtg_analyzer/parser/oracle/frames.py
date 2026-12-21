@@ -1359,7 +1359,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'choose_color_on_enter': ('count',),
     'choose_creature_type_on_enter': (),
     'choose_distinctly_named_tokens_to_copy': (),
-    'choose_effect_on_resolution': ('descriptions', 'options'),
+    'choose_effect_on_resolution': ('descriptions', 'options', 'target_kind'),
     'choose_enter_counter': ('escape_only', 'options'),
     'choose_for_source': ('card_filter', 'kind', 'other_than'),
     'choose_hand_card_to_library_bottom': (),
@@ -1973,8 +1973,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'grant_self_adventure_cast_from_graveyard': (),
     'grant_skip_extra_turns': (),
     'grant_spell_keyword': (
-        'active_if', 'artifact_mana_spent', 'first_each_turn', 'keywords', 'mana_source_kind', 'not_from_hand',
-        'spell_cast_from', 'spell_filter', 'spell_not_owned',
+        'active_if', 'amount', 'artifact_mana_spent', 'first_each_turn', 'keywords', 'mana_source_kind',
+        'not_from_hand', 'spell_cast_from', 'spell_filter', 'spell_not_owned',
     ),
     'grant_static_ability': (
         'active_if', 'active_player_only', 'affects', 'card_name_from_source', 'card_type', 'color',
@@ -2080,7 +2080,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'subtype_from_source', 'tokens',
     ),
     'landfill': (),
-    'lands_enter_untapped': (),
+    'lands_enter_untapped': ('affects',),
     'learn': (),
     'legendary_spell_free_dig': (),
     'licid_become_aura': ('keep_creature',),

@@ -308,29 +308,16 @@ def test_freed_from_the_real_modeled():
         assert effect._attached_mode is True
 
 
-def test_pemmins_aura_inline_or_modal_is_two_abilities_sharing_a_cost():
-    """Was a negative pin: three of the four activated abilities modeled via
-    `attached_permanent`, but the fourth ("gets +1/-1 **or** -1/+1") is an
-    inline two-way modal with no bulleted "Choose one —" header, which the
-    modal grammar couldn't see.
-
-    ENG-38: `segmenter._inline_pt_modal_bodies` closed that — it splits the
-    compact form into two full pump clauses, emitted as two separately
-    activatable abilities sharing the one printed cost. That is faithful for
-    an *activated* ability, where RULE 602.2b picks the mode on activation
-    anyway: choosing which of the two to activate **is** the printed choice,
-    so no mode-selection machinery is needed. (It is tried only after the
-    ordinary parse has already failed, so it can never steal a line that had
-    a reading.)
-    """
+def test_pemmins_aura_inline_or_modal_is_one_ability_choosing_on_resolution():
+    """The fourth activated ability ("gets +1/-1 **or** -1/+1") is an inline two-way modal with no bulleted header.
+    RULE 608.2d: the choice is made as the ability resolves, so it is one ability (`choose_effect_on_resolution`)
+    carrying both halves, not one ability per half (that would choose at activation; PAR-342)."""
     result = parse_oracle(_card("Pemmin's Aura"))
     assert result.modeled, result.unclaimed
-    pt_modes = {
-        (e.params.get("power"), e.params.get("toughness"), spec.cost["text"])
-        for spec in result.specs for e in spec.effects
-        if e.type == "pump" and e.params.get("power") is not None
-    }
-    assert pt_modes == {(1, -1, "{1}"), (-1, 1, "{1}")}, pt_modes
+    modals = [spec for spec in result.specs if spec.effects and spec.effects[0].type == "choose_effect_on_resolution"]
+    assert len(modals) == 1 and modals[0].cost["text"] == "{1}"
+    halves = {(o[0]["params"]["power"], o[0]["params"]["toughness"]) for o in modals[0].effects[0].params["options"]}
+    assert halves == {(1, -1), (-1, 1)}
 
 
 # ---------------------------------------------------------------------------

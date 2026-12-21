@@ -726,7 +726,7 @@ COUNT = r"(?P<n>a|an|\d+)"
 #: specific handler to `COUNT_X` (+ `count_or_x_of`) as a real card needs
 #: it, the same "generalize the fragment, not blindly the call sites"
 #: split `_rad_counter_amount` used before this existed.
-COUNT_X = r"(?P<n>a|an|x|twice x|\d+)"
+COUNT_X = r"(?P<n>a|an|x|twice x|2 times x|\d+)"
 
 #: RULE 202.2f/700.6 "your devotion to <colour>[ and <colour>[ and
 #: <colour>]]" (Purphoros/Heliod/Athreos/Karametra-shaped) or one of the five
@@ -1219,7 +1219,7 @@ def count_or_x_of(token: str) -> "int | str":
     sentinel `RulesEngine._substitute_x` resolves against the spell/
     ability's actually-announced {X} at resolve time (``"twice_x"`` for "twice X" — 2 × that X)."""
     word = token.strip().lower()
-    if word == "twice x":
+    if word in ("twice x", "2 times x"):  # RULE 107.1b: "2 times X" is "twice X"
         return "twice_x"
     return "x" if word == "x" else count_of(token)
 

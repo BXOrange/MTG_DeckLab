@@ -7976,11 +7976,18 @@ def enters_untapped_from_static(state: "GameState", obj: "GameObject") -> bool:
     permission: it replaces "enters tapped", RULE 614.1). Only the static's controller's lands."""
     if not getattr(obj, "is_land", False):
         return False
-    return any(
-        ability.layer == "enters_untapped"
-        and getattr(ability.source, "controller_id", None) == obj.controller_id
-        for ability in _battlefield_static_abilities(state)
-    )
+    for ability in _battlefield_static_abilities(state):
+        if ability.layer != "enters_untapped":
+            continue
+        if isinstance(ability.affects, dict):
+            # A narrowed group ("Gates you control enter untapped.", Gond Gate): the structured selector judged against
+            # the entering land directly (it is not on the battlefield yet, as for `enters_tapped_from_static`).
+            if selector_admits_object(state, getattr(ability.source, "controller_id", None), ability.affects,
+                                      obj, ability.source):
+                return True
+        elif getattr(ability.source, "controller_id", None) == obj.controller_id:
+            return True
+    return False
 
 
 def enters_attacking_from_static(state: "GameState", obj: "GameObject") -> bool:

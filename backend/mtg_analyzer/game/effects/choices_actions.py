@@ -5,7 +5,7 @@ from ...models.cards.card_query import PERMANENT_CARD_TYPES
 from .core import GameEffect, YOUR_CREATURES_GROUP
 from .. import continuations
 from ._runtime import install, register
-from ..targeting import is_player_requirement
+from ..targeting import TargetSpec, is_player_requirement
 
 install(globals())
 
@@ -4492,10 +4492,14 @@ class ChooseEffectOnResolutionEffect(GameEffect):
     """
 
     def __init__(self, options: Optional[list[list[dict[str, Any]]]] = None,
-                 descriptions: Optional[list[str]] = None, source: Optional["GameObject"] = None) -> None:
+                 descriptions: Optional[list[str]] = None, source: Optional["GameObject"] = None,
+                 target_kind: Optional[str] = None) -> None:
         super().__init__(source)
         self.options = [list(option) for option in (options or []) if option]
         self.descriptions = list(descriptions or [])
+        # RULE 601.2c / 608.2d: a target the ability announces once, before any instruction is chosen ("target creature
+        # gets +X/+X or -X/-X": Liliana of the Dark Realms); the chosen instruction then acts on that same target.
+        self.target_spec = TargetSpec(kind=target_kind) if target_kind is not None else None
 
     def apply(self, context, targets=None):
         controller = _controller_of(self.source, context)
@@ -4511,6 +4515,7 @@ class ChooseEffectOnResolutionEffect(GameEffect):
             ],
             "effect_lists": self.options,
             "source_id": getattr(self.source, "instance_id", None),
+            "target_ids": [t.instance_id if hasattr(t, "instance_id") else t.id for t in (targets or [])],
             "event_type": getattr(event, "type", None),
             "event_data": {k: v for k, v in (getattr(event, "data", None) or {}).items()
                            if isinstance(v, _EVENT_SCALARS)},
@@ -4529,7 +4534,19 @@ def _resume_effect_option(rules, choice, answer):
     if choice.get("event_type") is not None:
         context.trigger_event = GameEvent(choice["event_type"], **choice.get("event_data", {}))
     try:
-        rules._apply_effect_specs(choice["effect_lists"][int(answer)], rules._object_by_instance_id(choice.get("source_id")))
+        # The target announced with the ability (RULE 608.2b): an object or player that is still there.
+        state = rules.state
+        targets = []
+        for ident in choice.get("target_ids") or []:
+            found = state.find_object(ident) if isinstance(ident, int) else None
+            if found is None and isinstance(ident, str):
+                found = next((p for p in state.players if p.id == ident), None)
+            if found is not None:
+                targets.append(found)
+        if choice.get("target_ids") and not targets:
+            return  # RULE 608.2b: every target is gone, so the ability does nothing
+        rules._apply_effect_specs(choice["effect_lists"][int(answer)], rules._object_by_instance_id(choice.get("source_id")),
+                                  targets or None)
     finally:
         context.trigger_event = saved
 

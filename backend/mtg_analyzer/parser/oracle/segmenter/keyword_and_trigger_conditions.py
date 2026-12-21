@@ -316,7 +316,7 @@ def is_keyword_token(tok: str) -> bool:
 #: joins two nouns rather than two effects.
 _INLINE_PT_MODAL_RE = re.compile(
     r"^(?P<prefix>.*?\bgets\s+)"
-    r"(?P<a>[+-]\d+/[+-]\d+)\s+or\s+(?P<b>[+-]\d+/[+-]\d+)"
+    r"(?P<a>[+-](?:\d+|x)/[+-](?:\d+|x))\s+or\s+(?P<b>[+-](?:\d+|x)/[+-](?:\d+|x))"
     r"(?P<suffix>.*)$",
     re.IGNORECASE,
 )

@@ -264,3 +264,4 @@ from . import sting_the_glinting_dagger  # noqa: F401
 from . import settle_the_wreckage  # noqa: F401
 from . import sword_of_war_and_peace  # noqa: F401
 from . import sword_of_wealth_and_power  # noqa: F401
+from . import sphinx_of_the_second_sun  # noqa: F401

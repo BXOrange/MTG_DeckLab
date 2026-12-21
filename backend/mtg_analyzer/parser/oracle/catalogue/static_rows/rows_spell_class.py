@@ -204,13 +204,13 @@ def static_spell_class_cast_limit(ctx: StaticContext) -> StaticResult:
 #: Keyword words a granted-keyword static may name -> the slug `spell_class.SPELL_KEYWORD_GRANTS` reads. Only keywords
 #: the engine runs for a printed spell; any other word leaves the clause unclaimed (fail closed).
 _GRANTED_KEYWORD_SLUGS = {"split second": "split_second", **{word: word for word in (
-    "convoke", "improvise", "delve", "cascade", "storm", "demonstrate", "rebound", "lifelink", "deathtouch")}}
+    "convoke", "improvise", "delve", "cascade", "storm", "demonstrate", "rebound", "lifelink", "deathtouch", "ripple")}}
 _KEYWORD_ALTERNATIVES = "|".join(sorted(_GRANTED_KEYWORD_SLUGS, key=len, reverse=True))
 #: "<class> spells you cast / control have <keyword>" (RULE 702, 611.3a): the class is `parse_spell_class`'s phrase, the
 #: keyword may repeat inside quotes ("cascade, cascade", RULE 702.85c).
 _SPELL_KEYWORD_GRANT_RE = re.compile(
     rf"(?P<spells>(?!this spell\b)[^.\"]*?\bspells?\b[^.\"]*?) (?:have|has) \"?(?P<kw>{_KEYWORD_ALTERNATIVES})"
-    rf"(?P<repeat>(?:, (?P=kw))*)\.?\"?", re.IGNORECASE)
+    rf"(?P<repeat>(?:, (?P=kw))*)(?: (?P<amount>\d+))?\.?\"?", re.IGNORECASE)
 _AFFINITY_GRANT_RE = re.compile(
     r"(?P<spells>(?!this spell\b)[^.\"]*?\bspells?\b[^.\"]*?) (?:have|has) affinity for (?P<quality>artifacts|creatures)",
     re.IGNORECASE)
@@ -243,5 +243,8 @@ def static_spell_class_keyword_grant(ctx: StaticContext) -> StaticResult:
     if params is None:
         return DECLINE
     slug = _GRANTED_KEYWORD_SLUGS[m.group("kw").lower()]
+    amount = m.group("amount")
+    if (slug == "ripple") != (amount is not None):
+        return DECLINE  # RULE 702.60a: ripple always carries its number, and no other granted keyword does
     return [EffectSpec("grant_spell_keyword", {
-        "keywords": [slug] * (1 + m.group("repeat").count(",")), **params})]
+        "keywords": [slug] * (1 + m.group("repeat").count(",")), **params, **({"amount": int(amount)} if amount else {})})]

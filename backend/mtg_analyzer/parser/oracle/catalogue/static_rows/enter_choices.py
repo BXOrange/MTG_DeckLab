@@ -92,9 +92,10 @@ def granted_ability_line(body: str) -> Optional[str]:
     return line
 
 
-#: RULE 702.105: keywords a copy's "except it has …" may grant that stay out of `KEYWORD_WORDS` (the vocabulary of
-#: object filters such as "creature with <keyword>"); the engine resolves dethrone from the keyword itself (`check_dethrone`).
-_COPY_EXCEPTION_KEYWORDS: frozenset[str] = frozenset({"dethrone"})
+#: RULE 702.105 / 702.116: keywords a copy's "except it has …" may grant that stay out of `KEYWORD_WORDS` (the vocabulary
+#: of object filters such as "creature with <keyword>"); the engine resolves dethrone and myriad from the keyword itself
+#: (`check_dethrone`, `_check_myriad`, which read granted instances too).
+_COPY_EXCEPTION_KEYWORDS: frozenset[str] = frozenset({"dethrone", "myriad"})
 
 
 def _all_copy_keywords() -> frozenset[str]:
@@ -130,7 +131,7 @@ def enter_as_copy_tail(tail: str) -> Optional[dict]:
         if re.fullmatch(r"it isn'?t legendary|it'?s not legendary", piece):
             params["not_legendary"] = True
             continue
-        m = re.fullmatch(r"it'?s an? (?P<words>[a-z ]+?) in addition to its other types", piece)
+        m = re.fullmatch(r"it'?s (?:an? )?(?P<words>[a-z ]+?) in addition to its other types", piece)
         if m is not None:
             added = type_addition_params(m.group("words"))
             if added is None:

@@ -116,7 +116,8 @@ def cast_limit_reached(state: "GameState", player_id: str, obj: "GameObject", ca
 HELP_PAY_KEYWORDS = ("convoke", "improvise", "delve")
 #: Read once when the spell is cast: the cast triggers of RULE 702.85 cascade, 702.40 storm and 702.144 demonstrate (the
 #: `TriggersMixin` collectors) and RULE 702.88 rebound (`CastingMixin`, again at resolution).
-CAST_TIME_KEYWORDS = ("cascade", "storm", "demonstrate", "rebound")
+#: RULE 702.60 ripple is the one that carries a number ("ripple 4"), read as the grant's ``amount`` (`keyword_grant_amounts`).
+CAST_TIME_KEYWORDS = ("cascade", "storm", "demonstrate", "rebound", "ripple")
 #: Flag keywords the spell carries while it is on the stack (`GameObject._granted_spell_keywords`, re-derived by
 #: `continuous.recompute`): damage by RULE 702.15 lifelink / 702.2 deathtouch and RULE 702.61 split second via `combat.has`.
 STACK_FLAG_KEYWORDS = ("lifelink", "deathtouch", "split_second")
@@ -159,20 +160,21 @@ def _grant_covers(params: dict[str, Any], obj: "GameObject", state: "GameState",
     return not params.get("first_each_turn") or casts_this_turn(state, player_id, params, source, before=cast) == 0
 
 
-def keyword_grant_instances(state: "GameState", obj: "Optional[GameObject]", keyword: str,
-                            abilities: Optional[list] = None, cast: Any = None) -> int:
-    """How many "spells you cast / control of <class> have <keyword>" statics give the spell ``obj`` that keyword (one
-    instance per static and per repetition in its list, RULE 702.85c): the one hook behind every granted spell keyword.
-    ``obj`` is judged before its cast (a card in hand, for a cost helper) or while it is on the stack, from the same
-    `SPELL_CAST` event, so the answer does not change as later spells are cast. ``abilities``: the statics a
-    recompute pass already gathered; ``cast``: the `SPELL_CAST` event being collected, which the log may not hold yet."""
+def keyword_grant_amounts(state: "GameState", obj: "Optional[GameObject]", keyword: str,
+                          abilities: Optional[list] = None, cast: Any = None) -> list[Any]:
+    """One entry per instance of ``keyword`` that "spells you cast / control of <class> have <keyword>" statics give
+    the spell ``obj`` (RULE 702.85c: each static and each repetition in its list is its own instance): the static's
+    ``amount`` for a numbered keyword ("ripple 4", RULE 702.60a), else ``None``. ``obj`` is judged before its cast (a
+    card in hand, for a cost helper) or while it is on the stack, from the same `SPELL_CAST` event, so the answer does
+    not change as later spells are cast. ``abilities``: the statics a recompute pass already gathered; ``cast``: the
+    `SPELL_CAST` event being collected, which the log may not hold yet."""
     if obj is None:
-        return 0
+        return []
     from . import continuous, static_conditions  # function-scoped: continuous imports this module
 
     cast = cast or _own_cast_event(state, obj)
     # RULE 601.2: "spells you cast" belongs to whoever cast it, even if another player now controls the spell.
-    player_id, count = (obj.cast_by_player_id if cast is not None and obj.cast_by_player_id else obj.controller_id), 0
+    player_id, amounts = (obj.cast_by_player_id if cast is not None and obj.cast_by_player_id else obj.controller_id), []
     for ability in (abilities if abilities is not None else continuous._battlefield_static_abilities(state)):
         source = ability.source
         if (ability.layer != "spell_keyword" or keyword not in ability.params.get("keywords", ())
@@ -181,5 +183,12 @@ def keyword_grant_instances(state: "GameState", obj: "Optional[GameObject]", key
             continue
         if (static_conditions.condition_holds(ability.params.get("active_if"), state, source, player_id)
                 and _grant_covers(ability.params, obj, state, player_id, source, cast)):
-            count += list(ability.params["keywords"]).count(keyword)
-    return count
+            amounts.extend([ability.params.get("amount")] * list(ability.params["keywords"]).count(keyword))
+    return amounts
+
+
+def keyword_grant_instances(state: "GameState", obj: "Optional[GameObject]", keyword: str,
+                            abilities: Optional[list] = None, cast: Any = None) -> int:
+    """How many instances of ``keyword`` the spell ``obj`` is given (`keyword_grant_amounts`): the one hook behind
+    every granted spell keyword."""
+    return len(keyword_grant_amounts(state, obj, keyword, abilities, cast))

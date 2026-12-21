@@ -231,20 +231,19 @@ def test_dauntless_dismantlers_static_half_is_the_shipped_enters_tapped_rule():
 
 
 # ---------------------------------------------------------------------------
-# Pemmin's Aura — the inline two-way modal, split into two abilities
+# Pemmin's Aura — the inline two-way modal: one ability, the half chosen on resolution (RULE 608.2d)
 # ---------------------------------------------------------------------------
 
 
-def test_pemmins_aura_offers_both_halves_of_its_inline_modal():
+def test_pemmins_aura_has_one_modal_ability_for_its_inline_or():
     engine, state, p1, _ = _engine()
     host = _bf(state, _card("Host"))
     aura = _catalogue_obj("Pemmin's Aura")
     aura.attached_to = host.instance_id
     state.add_to_battlefield(aura)
 
-    # Untap, flying, shroud, +1/-1, -1/+1 — the last two being the split
-    # halves of the printed "or" sentence.
-    assert len(aura.activated_abilities) == 5
+    # Untap, flying, shroud, and ONE "+1/-1 or -1/+1" ability.
+    assert len(aura.activated_abilities) == 4
 
 
 def test_pemmins_aura_pumps_the_enchanted_creature_either_way():
@@ -255,13 +254,13 @@ def test_pemmins_aura_pumps_the_enchanted_creature_either_way():
     state.add_to_battlefield(aura)
     p1.mana_pool.add("U", 5)
 
-    engine.activate_ability(p1, aura, 3)  # +1/-1
-    engine.resolve_until_stable()
-    assert (host.power, host.toughness) == (3, 1)
-
-    engine.activate_ability(p1, aura, 4)  # -1/+1
-    engine.resolve_until_stable()
-    assert (host.power, host.toughness) == (2, 2)
+    for pick, expected in (("0", (3, 1)), ("1", (2, 2))):
+        engine.activate_ability(p1, aura, 3)
+        engine.resolve_until_stable()
+        assert state.pending_choice["kind"] == "effect_option"  # asked as it resolves, not at activation
+        engine.resolve_pending_choice(pick)  # +1/-1 first, then -1/+1 on top of it
+        engine.resolve_until_stable()
+        assert (host.power, host.toughness) == expected
 
 
 def test_pemmins_aura_untaps_the_enchanted_creature():
