@@ -727,7 +727,9 @@ def compound_candidates(line: str) -> "list[tuple[str, str]]":
 #: of turn, whenever <event>, <effect>" creates a triggered ability that lasts the turn —
 #: it is not a permanent's ability, so it must not be parsed as one.
 TURN_TRIGGER_RE = re.compile(
-    r"^(?:until end of turn,\s*(?P<kw1>whenever|when)\s+(?P<cond1>[^,]+?)"
+    # PAR-342 (Don't Move), RULE 611.2b / 603.7a: "Until your next turn, whenever <event>, <effect>" -- the same created
+    # trigger kept until the controller's next turn (`CreateTurnTriggerEffect` ``duration``).
+    r"^(?:(?P<until>until end of turn|until your next turn),\s*(?P<kw1>whenever|when)\s+(?P<cond1>[^,]+?)"
     r"|(?P<kw2>whenever|when)\s+(?P<cond2>[^,]+?)\s+this turn),\s*(?P<body>.+)$",
     re.IGNORECASE | re.S,
 )

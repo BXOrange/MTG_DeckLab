@@ -481,7 +481,7 @@ def conditional_static_specs(text: str) -> Optional[list[EffectSpec]]:
         return specs
     m = DURING_YOUR_TURN_TRAILING_KEYWORD_RE.fullmatch(text)
     if m is not None:
-        inner = f"~ has {m.group('inner').strip()}"
+        inner = f"{m.group('subject').lower()} has {m.group('inner').strip()}"
         specs = static_effect_specs(inner)
         if not specs:
             return None
@@ -527,6 +527,12 @@ def conditional_otherwise_specs(text: str) -> Optional[list[EffectSpec]]:
                     return None
             subject = host.group(1).lower() if host else "~"
             break
+    if subject is None:
+        # PAR-342 (Hunter's Blowgun): "<host> has <keyword> during your turn. Otherwise, it has <keyword>." -- the first
+        # sentence's host is the "it" of the second (RULE 303.4 / 301.5), exactly as for the "as long as" pair.
+        trailing = DURING_YOUR_TURN_TRAILING_KEYWORD_RE.fullmatch(m.group("first").strip())
+        if trailing is not None and trailing.group("subject").lower() != "~":
+            subject = trailing.group("subject").lower()
     if subject is None:
         return None
     second = _static_or_replacement_specs(_rewrite_inner_pronoun(m.group("other").strip(), subject))

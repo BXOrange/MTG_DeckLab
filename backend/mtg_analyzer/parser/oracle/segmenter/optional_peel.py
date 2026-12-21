@@ -175,6 +175,12 @@ def peel_optional(body: str) -> tuple[str, bool]:
         )
         if causative_damage is not None:
             rest = f"{causative_damage.group('subject')} {causative_damage.group('deal')}"
+        # PAR-342 (Baron Strucker): "you may have it connive" is "it connives" with the whole ability optional (RULE 701.50a;
+        # the controller decides on resolution, 608.2d). Pronoun subject only: a targeted "have target creature connive"
+        # keeps its own reading.
+        causative_connive = re.match(r"^have\s+it\s+connive(?P<tail>\b.*)$", rest, re.S)
+        if causative_connive is not None:
+            rest = f"it connives{causative_connive.group('tail')}"
         # PAR-175: "you may X. If you do, Y." -- "if you do" is the outcome of the optional X (RULE 608.2c,
         # 603.12), and the peel hands it a body whose first clause no longer says it was optional. When the peeled
         # body cannot be read, the whole sentence pair is the unit (`may_effect_then`); a body the peel already

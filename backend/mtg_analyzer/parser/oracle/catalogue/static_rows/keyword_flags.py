@@ -82,8 +82,10 @@ GRANT_SKIP_EXTRA_TURNS_RE = re.compile(
 #: "during your turn" ("~ has first strike during your turn.", Razorkin
 #: Needlehead-shaped), never an activation-cost sentence (those don't start
 #: with "~ has"/"~ have").
+#: PAR-342 (Hunter's Blowgun): the attached host ("equipped creature has deathtouch during your turn") is the same grant on
+#: `ATTACHED_SUBJECT_PATTERN`'s subject; the capture ``subject`` keeps which one.
 DURING_YOUR_TURN_TRAILING_KEYWORD_RE = re.compile(
-    r"^~ (?:has|have) (?P<inner>.+) during your turn$", re.IGNORECASE
+    r"^(?P<subject>~|equipped creature|enchanted creature) (?:has|have) (?P<inner>.+) during your turn$", re.IGNORECASE
 )
 
 

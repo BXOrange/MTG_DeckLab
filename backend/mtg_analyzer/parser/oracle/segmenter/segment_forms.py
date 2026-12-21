@@ -143,6 +143,7 @@ def turn_trigger_segment(
                 "effects": effect_dicts,
                 "optional": bool(spec.optional),
                 **({"once": True} if once else {}),
+                **({"duration": "your_next_turn"} if (m.group("until") or "").lower() == "until your next turn" else {}),
                 **({"target_kind": target_kind} if target_kind else {}),
                 **({"previous_subject": True} if that_creature is not None else {}),
                 **({"damaged_this_way": True} if dealt_this_way is not None else {}),

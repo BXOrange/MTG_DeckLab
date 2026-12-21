@@ -13,6 +13,7 @@ import re
 from typing import Optional
 
 from ..duration_phrase import FIXED_DURATION_PATTERN, FIXED_DURATIONS
+from .....models.cards.creature_types import CREATURE_SUBTYPES
 from ..subtype_vocabulary import SUBTYPES
 from ..subgrammars import (
     COLOR_LETTERS,
@@ -46,9 +47,15 @@ _BECOMES = (
     rf" and becomes an? (?P<colors>(?:colorless|(?:{_COLOR_WORD})(?: and (?:{_COLOR_WORD}))*) )?"
     r"(?P<kinds>[a-z]+(?: [a-z]+)?) with base power and toughness (?P<bp>\d+)/(?P<bt>\d+)"
 )
+#: PAR-342 (Curious Colossus): ", becomes a Coward in addition to its other types, and has base power and toughness 1/1" --
+#: the creature type is *added* (RULE 205.3m, layer 4), the base P/T is layer 7b, the ability removal layer 6.
+_BECOMES_IN_ADDITION = (
+    r"(?P<inadd>, becomes an? (?P<addtype>[a-z]+) in addition to its other types, "
+    r"and has base power and toughness (?P<p3>\d+)/(?P<t3>\d+))"
+)
 _TAIL = (
     r"loses all abilities"
-    rf"(?:(?P<pt> and has base power and toughness (?P<p>\d+)/(?P<t>\d+))|(?P<becomes>{_BECOMES}))?"
+    rf"(?:(?P<pt> and has base power and toughness (?P<p>\d+)/(?P<t>\d+))|(?P<becomes>{_BECOMES})|{_BECOMES_IN_ADDITION})?"
     rf"(?: (?P<dur>{FIXED_DURATION_PATTERN}|{_WHILE_SOURCE_ON_BATTLEFIELD}))?"
 )
 _LOSES_TARGET_RE = compile_clause(rf"{TARGET} {_TAIL}")
@@ -61,6 +68,13 @@ def _statics(m: re.Match[str]) -> Optional[list[dict]]:
         # `pt_set` is the layer-7b base-power/toughness static the existing "has base power and toughness" row parks.
         statics.append({"type": "pt_set", "params": {
             "power": int(m.group("p")), "toughness": int(m.group("t")), "affects": "self"}})
+    if m.group("inadd"):
+        addtype = m.group("addtype").capitalize()
+        if m.group("addtype") not in CREATURE_SUBTYPES:
+            return None  # an unknown word is never guessed to be a creature type
+        statics.append({"type": "type_change", "params": {"add_subtypes": [addtype], "affects": "self"}})
+        statics.append({"type": "pt_set", "params": {
+            "power": int(m.group("p3")), "toughness": int(m.group("t3")), "affects": "self"}})
     if m.group("becomes"):
         extra = _becomes_statics(m)
         if not extra:
@@ -134,9 +148,9 @@ def _loses_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     unaffected. A "target player controls" group is scoped to the chosen player (`group_controller`, as the land
     animation rows do), written for "you" and evaluated for that player."""
     controller = m.group("controller")
-    scoped = controller == "target player controls"
+    scoped = controller in ("target player controls", "target opponent controls")
     group = battlefield_group(OF_OPPONENTS if controller == "your opponents control" else OF_YOU, "creature")
-    specs = _grant(m, {"target_kind": "player" if scoped else None, "lock_group": True,
+    specs = _grant(m, {"target_kind": (("opponent" if controller == "target opponent controls" else "player") if scoped else None), "lock_group": True,
                        **({"group_controller": "target_player"} if scoped else {})})
     if specs is None:
         return None
@@ -153,9 +167,10 @@ def _loses_self(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 
 
 _GROUP_TAIL = (_TAIL.replace("loses all", "loses? all").replace(" and has base", " and (?:has|have) base")
-               .replace(" and becomes an?", " and becomes? an?"))
+               .replace(" and becomes an?", " and becomes? an?")
+               .replace(", becomes an?", ", becomes? an?").replace("and has base power and toughness (?P<p3>", "and (?:has|have) base power and toughness (?P<p3>"))
 _LOSES_GROUP_RE = compile_clause(
-    rf"(?:each )?creatures? (?P<controller>you control|your opponents control|target player controls) {_GROUP_TAIL}")
+    rf"(?:each )?creatures? (?P<controller>you control|your opponents control|target player controls|target opponent controls) {_GROUP_TAIL}")
 
 #: PAR-342 (Amoeboid Changeling), RULE 205.3m / 702.73: "target creature gains all creature types until end of turn" (it is
 #: every creature type, the Changeling reading `static_rows` gives "is every creature type") and "loses all creature types"

@@ -399,8 +399,33 @@ def _anthem_then_conditional_grant(text: str) -> StaticResult:
     return claim([*first, *second])
 
 
+#: PAR-342 (Multiclass Baldric): "<host> has <kw> if <cond>, <kw> if <cond>, and <kw> if <cond>" -- a run of independent
+#: keyword grants each gated on its own condition (RULE 604.1 / 613.6: one static per keyword, each with its own
+#: ``active_if``). Every part is re-read as the ordinary "<host> has <kw> as long as <cond>" static, so a condition the
+#: vocabulary does not know fails the whole line closed.
+_IF_GATED_KEYWORD_LIST_RE = re.compile(
+    r"(?P<host>~|equipped creature|enchanted creature) has (?P<parts>[a-z]+ if [^,]+(?:, (?:and )?[a-z]+ if [^,]+)+)", re.I)
+
+
+def _if_gated_keyword_list(text: str) -> StaticResult:
+    m = _IF_GATED_KEYWORD_LIST_RE.fullmatch(text.rstrip("."))
+    if m is None:
+        return None
+    specs: list = []
+    for part in re.split(r", (?:and )?", m.group("parts")):
+        keyword, _, condition = part.partition(" if ")
+        gated = conditional_static_specs(f"{m.group('host')} has {keyword} as long as {condition}.")
+        if gated is None:
+            return DECLINE
+        specs.extend(gated)
+    return claim(specs)
+
+
 def static_conditional_static_specs(ctx: StaticContext) -> StaticResult:
     text = ctx.text
+    gated_list = _if_gated_keyword_list(text)
+    if gated_list is not None:
+        return gated_list
     conditional = conditional_static_specs(text)
     if conditional is not None:
         return claim(conditional)

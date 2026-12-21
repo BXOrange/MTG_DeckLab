@@ -55,6 +55,11 @@ _BASE_KEYWORD_LOSES_RE = re.compile(
     r"enchanted creature has base power and toughness (?P<p>\d+)/(?P<t>\d+), has (?P<kw>[a-z ]+), "
     r"and loses all other abilities"
 )
+#: PAR-342 (Spider-Man No More): the same Aura split over two sentences -- "Enchanted creature is a Citizen with base power and
+#: toughness 1/1. It has defender and loses all other abilities." The second sentence's "it" is the host (RULE 303.4).
+_IS_BASE_THEN_KEYWORD_LOSES_RE = re.compile(
+    rf"enchanted creature is (?:an? )?(?P<words>[a-z ]+?) {_BASE_PT}\. it has (?P<kw>[a-z ]+) and loses all other abilities"
+)
 
 
 def type_words(words: str) -> Optional[tuple[list[str], list[str], list[str]]]:
@@ -118,6 +123,14 @@ def static_attached_loses_abilities_transform(ctx: StaticContext) -> StaticResul
         # RULE 613.7: the ability removal is its own layer-6 effect whatever order the sentence prints it in.
         specs = _transform_specs(m.group("words"), m.group("p2"), m.group("t2"), loses=True)
         return DECLINE if specs is None else specs
+    m = _IS_BASE_THEN_KEYWORD_LOSES_RE.fullmatch(ctx.text)
+    if m is not None:
+        resolved = flag_keywords_and_ward(m.group("kw"))
+        types = _transform_specs(m.group("words"), m.group("p2"), m.group("t2"), loses=True)
+        if resolved is None or resolved[1] or not resolved[0] or types is None:
+            return DECLINE
+        # RULE 613.7: "all other abilities" is everything but what this same Aura grants, so the removal comes first.
+        return [types[0], EffectSpec("grant_keyword", {**_ATTACHED, "keywords": resolved[0]}), *types[1:]]
     m = _BASE_KEYWORD_LOSES_RE.fullmatch(ctx.text)
     if m is not None:
         resolved = flag_keywords_and_ward(m.group("kw"))

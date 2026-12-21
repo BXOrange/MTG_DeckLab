@@ -91,7 +91,7 @@ _ATTACH_KEYWORDS = ATTACH_KINDS
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1210"
+PARSER_VERSION = "1211"
 
 
 def parser_source_hash() -> str:
@@ -1337,6 +1337,10 @@ def _amass_x_ok(spec: AbilitySpec) -> bool:
 
     A literal ``"x"`` surviving in a spell, an activation or an unbound trigger has no announced {X} to read,
     and `AmassEffect` has no such reading, so that card stays unclaimed rather than crash at bind time."""
+    if spec.ability_kind == "spell_effect":
+        # PAR-342 (Assault on Osgiliath), RULE 107.3c / 601.2b: a spell announces its {X} as it is cast, and
+        # `RulesEngine._substitute_x` rewrites the "x" count of every effect on resolution.
+        return True
     return not any(
         kind == "amass" and params.get("count") == "x" for kind, params in _effect_nodes([spec.effects, spec.modes])
     )

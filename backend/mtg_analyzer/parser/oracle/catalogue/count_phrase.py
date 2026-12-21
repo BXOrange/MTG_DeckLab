@@ -63,6 +63,9 @@ _NAMED_LITERAL = re.compile(r"\s+named <<(?P<name>[a-z0-9' -]+)>>(?=\s|$)")
 #: "permanents you control **that are Spirits and/or enchantments**" (Katilda) —
 #: a relative clause restating the head as a plural type list.
 _THAT_ARE = re.compile(r"\s+that are (?P<what>[a-z/, ]+)$")
+#: PAR-342 (Paladin Danse): the singular distributive form, "each creature you control **that's an artifact or Human**".
+#: Same restated type list, read as a singular object phrase (the apostrophe may already be stripped).
+_THAT_IS_A = re.compile(r"\s+that(?:'?s| is) an? (?P<what>[a-z/, ]+)$")
 #: "tokens you control **that entered this turn**" (Ocelot Pride, Renewed
 #: Solidarity) — the `entered_this_turn` filter key `combat.matches_object_filter`
 #: already reads off `GameObject.entered_turn`. Always the last tail.
@@ -342,6 +345,13 @@ def parse_count_phrase(text: str) -> Optional[dict[str, Any]]:
             return None
         extra.update(restated[0])
         text = text[: that_are.start()].strip()
+    that_is_a = _THAT_IS_A.search(text)
+    if that_is_a is not None:
+        restated = parse_object_phrase(that_is_a.group("what"), plural=False)
+        if restated is None or restated[1] is not None:
+            return None
+        extra.update(restated[0])
+        text = text[: that_is_a.start()].strip()
     different = _DIFFERENT.search(text)
     if different is not None:
         selector["distinct"] = _DISTINCT_KEYS[different.group("what")]

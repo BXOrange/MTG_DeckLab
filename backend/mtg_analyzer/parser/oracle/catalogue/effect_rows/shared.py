@@ -1324,6 +1324,10 @@ _GROUP = (
     # PAR-128: the unscoped "other" (RULE 109.5) — Shefet Archfiend's "all other
     # creatures", Honored Crop-Captain's "other attacking creatures"; the
     # count-phrase grammar already reads "other" as ``not_reference``.
+    # PAR-342 (Steel-Plume Marshal): "other attacking creatures you control with flying" -- the keyword filter of the
+    # count-phrase grammar on the attacking, source-excluding group (tried first: the bare "other attacking creatures"
+    # alternative below would stop before "with flying").
+    r"|other attacking creatures you control with [a-z]+"
     r"|all other creatures|other attacking creatures"
     # "Each creature you control with a counter on it gains firebending N …"
     # (Iroh, Dragon of the West) — a counter-presence filter on the
@@ -1331,6 +1335,9 @@ _GROUP = (
     # "each creature you control" alternative below.
     r"|(?:all )?creatures you control with counters on them"
     r"|each creature you control with a counter on it"
+    # PAR-342 (Paladin Danse): "each creature you control that's an artifact or Human" -- the singular relative clause;
+    # `parse_count_phrase` restates the type list and fails closed on a word outside the type/subtype vocabulary.
+    r"|each creature you control that'?s an? [a-z]+(?: or [a-z]+)?"
     # PAR-74: "each other creature you control gets …" (Kodama of the South
     # Tree) — the distributive-singular phrasing of "other creatures you
     # control" just above, same `other_creatures_you_control` selector, the

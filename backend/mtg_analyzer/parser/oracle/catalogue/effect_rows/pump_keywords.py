@@ -170,6 +170,10 @@ def _pump_then_grant(m: re.Match[str], static: dict) -> Optional[list[EffectSpec
     that same subject until end of turn — the shared tail of the "pump and also grant …" rows."""
     if m.groupdict().get("attached"):
         return None  # "enchanted creature gets … and has …" is a standing static, not a resolving effect
+    if re.search(r"controls$", m.groupdict().get("group") or "") and m.groupdict().get("verb", "").startswith("lose"):
+        # "creatures target player controls get -2/-0 and lose all creature types" (Ego Erasure): the pump follows the chosen
+        # player (`group_player`) but the layer-4 grant would still read the controller's own group, so it stays unclaimed.
+        return None
     pump = pump_(m)
     if pump is None:
         return None
@@ -187,8 +191,11 @@ def _pump_then_grant(m: re.Match[str], static: dict) -> Optional[list[EffectSpec
 
 #: "…gets +0/+1 and gains all creature types until end of turn" (Shields of Velis Vel-shaped) — RULE
 #: 702.73a, as a layer-4 `ALL_CREATURE_TYPES` marker like the "is every creature type" static.
+#: PAR-342 (Nameless Inversion): "...gets +3/-3 and loses all creature types until end of turn" -- RULE 205.3m, layer 4
+#: (RULE 613.1d), the same `type_change` static with its creature types set to none (`ability_loss._creature_types`).
 def _pump_and_all_creature_types(m: re.Match[str]) -> Optional[list[EffectSpec]]:
-    return _pump_then_grant(m, {"type": "type_change", "params": {"add_subtypes": ["Changeling"]}})
+    params = ({"add_subtypes": ["Changeling"]} if m.group("verb").startswith("gain") else {"set_creature_types": []})
+    return _pump_then_grant(m, {"type": "type_change", "params": params})
 
 
 #: PAR-102: "[Until end of turn, ]<subject> [gets +N/+N and ]gains your choice of flying, vigilance, deathtouch,
@@ -1277,6 +1284,23 @@ def _base_pt_until_eot_subject(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return [EffectSpec("grant_until", params)]
 
 
+#: PAR-342 (Chance for Glory): "Creatures you control gain indestructible." with no duration and no P/T. RULE 611.2c: a
+#: resolving effect that grants abilities affects only the objects on the battlefield as it resolves (`lock_group`), and
+#: with no stated duration it lasts as long as the game (RULE 611.2a, `rest_of_game`). Group subjects only; this is the
+#: group sibling of the targeted "gets +N/+N and gains <keyword>" row it shares.
+def _grant_group_indefinite(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    subject = pump_target(m)
+    if subject is None or subject[1] is None:
+        return None
+    keywords = token_keywords(m.group("kw"))
+    if keywords is None:
+        return None
+    return [EffectSpec("grant_until", {
+        "static": {"type": "grant_keyword", "params": {"keywords": keywords, "affects": subject[1]}},
+        "duration": "rest_of_game", "target_kind": None, "lock_group": True,
+    })]
+
+
 #: MEC-87's permanent sibling of `_pump_until`/`_grant_until` combined —
 #: "Target creature gets +2/+2 and gains horsemanship." (Riding the Dilu
 #: Horse-shaped, Portal Three Kingdoms' own "This effect lasts
@@ -1288,6 +1312,10 @@ def _base_pt_until_eot_subject(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: variants of a *permanent* pump-and-grant, and guessing an ``affects``
 #: selector for those would be wrong more often than right.
 def _pump_and_grant_indefinite(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    if m.groupdict().get("p") is None:
+        return _grant_group_indefinite(m)
+    if not m.groupdict().get("target"):
+        return None  # a pump with a group, self or attached subject keeps its own reading
     kind = resolve_target_kind(m.group("target"))
     if not target_kind_allowed(kind, ("creature", "permanent")):
         return None
@@ -1522,7 +1550,7 @@ _PUMP_AND_QUOTED_GRANT_RE = compile_clause(
     r"(?:(?P<kw>[a-z, ]+?),? and )?\"(?P<inner>[^\"]+)\"(?P<dur_post> until end of turn)?"
 )
 _PUMP_AND_ALL_TYPES_RE = compile_clause(
-    rf"{SUBJECT} gets? {PT_DELTA} and gains? all creature types until end of turn"
+    rf"{SUBJECT} gets? {PT_DELTA} and (?P<verb>gains?|loses?) all creature types until end of turn"
 )
 _PUMP_KEYWORD_CHOICE_RE = compile_clause(
     rf"(?P<dur_pre>until end of turn, )?{SUBJECT} (?:gets? {PT_DELTA} and )?gains? your choice of "
@@ -1848,7 +1876,7 @@ ROWS: list[EffectHandler] = [
     # above — "target creature gets +2/+2 and gains horsemanship."
     EffectHandler(
         "pump_and_grant_indefinite",
-        compile_clause(rf"{TARGET} gets {PT_DELTA} and gains? (?P<kw>[a-z, ]+)"),
+        compile_clause(rf"{SUBJECT}(?: gets {PT_DELTA} and)? gains? (?P<kw>[a-z, ]+)"),
         _pump_and_grant_indefinite,
     ),
     EffectHandler("pump_grant_while_tapped", _PUMP_GRANT_WHILE_TAPPED_RE, _pump_grant_while_tapped),

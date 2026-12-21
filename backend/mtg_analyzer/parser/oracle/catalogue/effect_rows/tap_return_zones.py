@@ -1290,6 +1290,10 @@ _REANIMATE_UNDER_YOUR_CONTROL_RE = compile_clause(
     rf"(?P<scope>{GRAVEYARD_SCOPE_WORD}|defending player'?s|that player'?s) graveyard onto the battlefield(?P<tapped_pre> tapped)? under your control"
     # PAR-152: "…under your control **tapped and attacking**" (RULE 508.4 — Chorale of the Void).
     r"(?P<tapped> tapped)?(?P<atk> and attacking)?"
+    # PAR-342 (Shark Shredder): the entry is a second sentence, "It enters tapped and attacking that player." (RULE 508.4:
+    # the creature is put onto the battlefield attacking, never declared as an attacker; "that player" is the player the
+    # damage was dealt to, the one the attacker was attacking).
+    r"(?P<atk_sentence>\.\s+it enters tapped and attacking that player)?"
     # PAR-139: "…with a corpse counter on it" (From the Catacombs) — a named enters-with counter.
     # PAR-148: "…with a finality counter on it" (RULE 122.1h; Coalstoke Gearhulk, Grim Reaper's Scythe).
     r"(?: with (?P<ewc_n>a|an|\d+) (?P<ewc_kind>corpse|finality) counters? on it)?"
@@ -1306,9 +1310,9 @@ def _reanimate_under_your_control(m: re.Match[str]) -> Optional[list[EffectSpec]
     if m.groupdict().get("atk") and not m.groupdict().get("tapped") and not m.group("tapped_pre"):
         return None  # "attacking" on its own isn't a printed spelling
     # RULE 110.5b: "onto the battlefield tapped under your control" (Demon of Dark Schemes) enters tapped too.
-    if m.groupdict().get("tapped") or m.group("tapped_pre"):
+    if m.groupdict().get("tapped") or m.group("tapped_pre") or m.groupdict().get("atk_sentence"):
         params["tapped"] = True
-    if m.groupdict().get("atk"):
+    if m.groupdict().get("atk") or m.groupdict().get("atk_sentence"):
         params["attacking"] = True
     if m.groupdict().get("ewc_kind"):
         params["extra_counters"] = {"kind": m.group("ewc_kind"), "count": count_of(m.group("ewc_n"))}

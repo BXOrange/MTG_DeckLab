@@ -372,19 +372,19 @@ def static_trigger_prohibition(ctx: StaticContext) -> StaticResult:
     text = ctx.text
     m = TRIGGER_PROHIBITION_RE.fullmatch(text)
     if m is not None:
-        subject_type = singularize(m.group("word"))
-        if subject_type not in CARD_TYPE_WORDS:
+        subject_types = [singularize(word) for word in m.group("word").split(" and ")]
+        if any(subject_type not in CARD_TYPE_WORDS for subject_type in subject_types):
             return DECLINE
-        specs = [
-            EffectSpec(
+        specs = []
+        for subject_type in subject_types:
+            specs.append(EffectSpec(
                 "trigger_prohibition",
                 {"event": "ENTERS_BATTLEFIELD", "subject_type": subject_type},
-            )
-        ]
-        if m.group("dying"):
-            specs.append(
-                EffectSpec("trigger_prohibition", {"event": "DIES", "subject_type": subject_type})
-            )
+            ))
+            if m.group("dying"):
+                specs.append(
+                    EffectSpec("trigger_prohibition", {"event": "DIES", "subject_type": subject_type})
+                )
         return claim(specs)
     return None
 

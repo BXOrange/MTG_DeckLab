@@ -663,7 +663,9 @@ class AmassEffect(GameEffect):
             count = max(0, int(self.count))
         except (TypeError, ValueError):
             return
-        if player is None or count <= 0:
+        # RULE 701.47 (amass N): with N = 0 -- an announced X of 0 (Assault on Osgiliath, official ruling 2023-06-16) -- an Army
+        # is still created when there is none, and only the counters are skipped.
+        if player is None or count < 0:
             return
         armies = [
             o for o in context.state.battlefield
@@ -686,11 +688,22 @@ class AmassEffect(GameEffect):
             context.created_objects.extend(made)
             army = made[0] if made else None
         elif army not in context.created_objects:
+            # RULE 701.47a: an Army that is not yet of the named type becomes it, in addition to its other types (official
+            # rulings 2023-06-16), for good: a floating layer-4 addition parked on exactly that Army.
+            if self.subtype.lower() not in army.card.type_line.lower().split():
+                from .core import EffectRegistry
+                addition = EffectRegistry.create("type_change", {"add_subtypes": [self.subtype]})
+                addition.source = self.source
+                addition.timestamp = context.state.next_timestamp()
+                addition.affects = "objects"
+                addition.object_ids = [army.instance_id]
+                context.state.floating_statics.append(addition)
             # RULE 701.47a: the Army that received the counters is "the amassed Army" a following "when you do" payoff
             # names (PAR-286), whether this instruction made it or found it.
             context.created_objects.append(army)
         if army is not None:
-            context.add_counters(army, count, "+1/+1", source=self.source)
+            if count > 0:
+                context.add_counters(army, count, "+1/+1", source=self.source)
             context.engine._record_amassed_army(self.source, army)
 
 

@@ -554,7 +554,8 @@ UNTAP_CAP_RE = re.compile(
 # second `EffectSpec` rather than widening this one — the two are
 # independent `EventType`s the layer engine checks separately.
 TRIGGER_PROHIBITION_RE = re.compile(
-    r"(?P<word>[a-z]+) entering(?P<dying> or dying)? don'?t cause abilities to trigger", re.IGNORECASE
+    # PAR-342 (Doorkeeper Thrull): "Artifacts and creatures entering" -- a union of card types, one prohibition each.
+    r"(?P<word>[a-z]+(?: and [a-z]+)*) entering(?P<dying> or dying)? don'?t cause abilities to trigger", re.IGNORECASE
 )
 
 # "[Nonbasic] <type>[s] [and [nonbasic] <type>[s]] your opponents control
