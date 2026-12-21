@@ -51,10 +51,13 @@ def test_colorless_symbol():
     }
 
 
-def test_mixed_pair_is_a_different_shape_and_fails_closed():
-    # Same-colour backreference means "{r}{g}" (Mythos of Illuna-shaped)
-    # deliberately doesn't match this row — a real, separately-scoped gap.
-    assert static_condition("{r}{g} was spent to cast this spell") is None
+def test_mixed_pair_requires_one_mana_of_each_colour():
+    # PAR-342 m9: "{R}{G} was spent" (Mythos of Illuna) means at least one red AND at least one green mana was
+    # spent (official Mythos rulings), not two of one colour.
+    assert static_condition("{r}{g} was spent to cast this spell") == {"kind": "all", "conditions": [
+        {"kind": "mana_color_spent_to_cast_at_least", "color": "R", "amount": 1},
+        {"kind": "mana_color_spent_to_cast_at_least", "color": "G", "amount": 1},
+    ]}
 
 
 # ---------------------------------------------------------------------------

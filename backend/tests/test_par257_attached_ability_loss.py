@@ -188,8 +188,9 @@ def test_infinite_coursework_keeps_its_authored_definition(real_cards):
     assert is_authored_card(real_cards["Infinite Coursework"])
 
 
-def test_ray_of_frost_remains_unmodeled_on_its_standalone_conditional_loss(real_cards):
+def test_ray_of_frost_parser_stays_unmodeled_on_its_standalone_conditional_loss(real_cards):
+    # The parser still declines the conditional loss; the card itself is hand-authored (PAR-342 batch B).
     card = real_cards["Ray of Frost"]
     result = parse_oracle(card)
-    assert not result.modeled and not is_authored_card(card)
+    assert not result.modeled and is_authored_card(card)
     assert result.unclaimed == ["as long as enchanted creature is red, it loses all abilities."]
