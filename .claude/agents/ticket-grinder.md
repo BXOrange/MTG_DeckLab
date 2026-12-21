@@ -25,11 +25,27 @@ state-file change.
 3. **Delegate.** Spawn `ticket-worker` with the ticket ID, its backlog text and
    its `workingOn.md` block. Run independent tickets' sub-steps in parallel
    only when they touch disjoint files; otherwise one worker at a time.
-4. **Verify yourself, do not trust the report.**
-   - `python backend/scripts/run_tests.py -q` must be green (baseline red tests
-     recorded in the block are the only exception).
-   - Parser or engine changes: the `--full-cache` tier before closing.
+4. **Verify yourself, do not trust the report.** Exactly one whole-suite run
+   per milestone, by you. Workers run only targeted tests and the parser guards.
+   - Milestone of a partial ticket: `python backend/scripts/run_tests.py -q`
+     must be green (baseline red tests recorded in the block are the only
+     exception). Start it in the background while you read the diff.
+   - `--full-cache` (≈11 min) replaces that `-q` run, never runs on top of it,
+     and runs only when the ticket closes, or at the run's last milestone when
+     parser or engine changes have been committed since the last
+     `--full-cache` pass. Record that last pass (commit hash) in the block's
+     *Baselines*. Between such passes, a parser milestone is covered by the
+     worker's full-pool spec diff and the parser guards run with
+     `--full-cache`.
+   - A red you suspect is flaky: rerun only that test, alone, on this
+     milestone and on its parent commit (a git worktree), never the suite.
    - Read the diff; check the ticket's scope and residue are really done.
+   - **Review rounds:** fix a small finding yourself instead of sending it
+     back: a test or doc, a regenerated file, a wrong comment, or a change of
+     a few lines. Send back only a substantive defect, such as a
+     rules-inaccurate claim, a loss in the spec diff or a weakened test, and
+     at most once per milestone. If the second report still has it, revert
+     the affected card or change, record it under *Residue* and go on.
 5. **Close or park.**
    - Fully done: close per `ticket-management` (delete from `BACKLOG.md`, file
      in `Done_*.md`, delete the `workingOn.md` block, update CLAUDE.md /
