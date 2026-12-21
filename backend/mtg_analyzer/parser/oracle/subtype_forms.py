@@ -12,6 +12,7 @@ Pure data and string functions: no ``game/`` imports (the parser may not have an
 
 from __future__ import annotations
 
+import re
 from typing import Any, Iterable, Optional
 
 from ...models.cards.creature_types import CREATURE_SUBTYPES
@@ -199,6 +200,15 @@ _PROTECTION_FORM_WORDS: frozenset[str] = frozenset({
     "ring-bearers",  # RULE 701.54: `combat.RING_BEARER_QUALITY`, judged by the source's Ring-bearer designation
 })
 _PROTECTION_PREFIXES: tuple[str, ...] = (PLACEHOLDER_PREFIX, "name:", "mv:")
+#: RULE 702.16a / 205.3m: "protection from non-Human creatures" (Spare from Evil) -- the creatures that lack a creature type; the quality
+#: word is "non-<creature type> creatures", the type resolved through the vocabulary (`game.combat._quality_matches_type` reads it).
+NEGATED_CREATURE_QUALITY_RE = re.compile(r"^non-(?P<word>[a-z]+) creatures$")
+
+
+def negated_creature_quality_types(quality: str) -> Optional[tuple[str, ...]]:
+    """The creature types a "non-<type> creatures" protection quality excludes, or ``None`` when it is not that form."""
+    m = NEGATED_CREATURE_QUALITY_RE.fullmatch(quality.strip().lower())
+    return subtype_set(m.group("word")) if m is not None else None
 
 
 def protection_quality_ok(quality: Any) -> bool:
@@ -208,6 +218,8 @@ def protection_quality_ok(quality: Any) -> bool:
         return False
     lowered = quality.strip().lower()
     if lowered in _PROTECTION_FORM_WORDS or lowered.startswith(_PROTECTION_PREFIXES):
+        return True
+    if negated_creature_quality_types(lowered) is not None:
         return True
     return subtype_set(lowered) is not None
 

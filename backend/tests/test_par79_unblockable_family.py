@@ -231,7 +231,11 @@ def test_subtype_word_rejects_a_power_toughness_pattern():
     # restriction impossible to satisfy rather than failing closed).
     from mtg_analyzer.parser.oracle.catalogue.static_handlers import object_filter
 
-    assert object_filter("1/1 creature") is None
+    # PAR-342 M10: "1/1" is read as the exact power and toughness bounds (never a subtype named "1/1"), so Lovestruck Beast's
+    # "unless you control a 1/1 creature" is modeled instead of declined.
+    exact = object_filter("1/1 creature")
+    assert exact is not None and "subtype" not in exact
+    assert (exact["min_power"], exact["max_power"], exact["min_toughness"], exact["max_toughness"]) == (1, 1, 1, 1)
     assert object_filter("merfolk creature") == {"subtype": "merfolk", "card_type": "creature"}
 
 

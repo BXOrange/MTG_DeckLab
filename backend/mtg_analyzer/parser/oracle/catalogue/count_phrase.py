@@ -89,6 +89,8 @@ COMBAT_RELATION_TAILS: tuple[tuple["re.Pattern[str]", str], ...] = (
     (re.compile(r"\s+blocking ~$"), "blocking_source"),
     (re.compile(r"\s+blocking or blocked by ~$"), "blocking_or_blocked_by_source"),
     (re.compile(r"\s+blocked by ~$"), "blocked_by_source"),
+    # RULE 506.2 (Boarded Window): "creatures attacking you" -- attacking the player who controls the reference object.
+    (re.compile(r"\s+attacking you$"), "attacking_you"),
     (re.compile(r"\s+that blocked or (?:was|were) blocked this turn$"), "blocked_or_was_blocked_this_turn"),
     (re.compile(r"\s+that blocked ~ this turn$"), "blocked_source_this_turn"),
 )

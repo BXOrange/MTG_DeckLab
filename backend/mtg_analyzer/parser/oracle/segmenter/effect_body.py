@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from ..catalogue.combat_phrase import combat_tail
+from ..catalogue.pump_duration_rewrites import duration_rewrites
 from ..catalogue.clause_reading import (
     COUNTERED,
     CREATED,
@@ -601,6 +602,19 @@ def _bind_local_object_quantities(body: str, specs: list[EffectSpec]) -> list[Ef
 
 
 def _parse_effect_body_unstamped(
+    body: str, *, reading: ClauseReading = STANDALONE,
+) -> Optional[list[EffectSpec]]:
+    """`_parse_effect_body_plain`, then (when it declines) the pump's two alternative spellings of its duration (PAR-342)."""
+    specs = _parse_effect_body_plain(body, reading=reading)
+    if specs is None:
+        for rewritten in duration_rewrites(body):
+            specs = _parse_effect_body_plain(rewritten, reading=reading)
+            if specs is not None:
+                break
+    return specs
+
+
+def _parse_effect_body_plain(
     body: str, *, reading: ClauseReading = STANDALONE,
 ) -> Optional[list[EffectSpec]]:
     """`_parse_effect_body_inner`, plus MEC-118's "target `<X>` of an opponent's choice": the phrase is lifted out,

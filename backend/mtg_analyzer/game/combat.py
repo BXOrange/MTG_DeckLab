@@ -1960,7 +1960,15 @@ def _quality_matches_type(quality: str, card: "Card") -> bool:
         return quality[3:].isdigit() and int(getattr(card, "converted_mana_cost", 0) or 0) == int(quality[3:])
     # §9 rule 3: a creature-type quality resolves through the subtype vocabulary ("elves" -> Elf, "wolves" -> Wolf),
     # never by stripping a trailing "s" off the word.
-    from ..parser.oracle.subtype_forms import subtype_set  # function-scoped: the parser vocabulary is a leaf
+    from ..parser.oracle.subtype_forms import negated_creature_quality_types, subtype_set  # function-scoped: the parser vocabulary is a leaf
+
+    excluded = negated_creature_quality_types(quality)
+    if excluded is not None:
+        # RULE 702.16a: "protection from non-Human creatures" -- a creature source that has none of the named types.
+        if not getattr(card, "is_creature", False):
+            return False
+        _, _, own_types = card.type_line.lower().partition("—")
+        return not any(sub in own_types.split() for sub in excluded)
 
     wanted = subtype_set(quality)
     if not wanted:

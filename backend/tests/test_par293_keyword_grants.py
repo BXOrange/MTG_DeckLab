@@ -65,9 +65,12 @@ def test_target_gains_fixed_protection_and_flag_keyword_until_end_of_turn():
 
 def test_fixed_protection_grants_reject_groups_players_and_unknown_qualities():
     for text in ('creatures you control gain protection from red until end of turn.',
-                 'target creature gains protection from each of your opponents until end of turn.',
                  'target creature gains protection from goblins until end of turn.'):
         assert parse_effect_body(text) is None or 'grant_protection_static' not in str(parse_effect_body(text))
+    # PAR-342 M10 (Cliffside Rescuer): "each of your opponents" is a vocabulary quality the engine judges (RULE 702.16), so the
+    # fixed grant now claims it and carries exactly that quality.
+    claimed = parse_effect_body('target creature gains protection from each of your opponents until end of turn.')
+    assert claimed is not None and "'protections': ['each of your opponents']" in str(claimed)
 
 
 def test_chosen_color_protection_grant_uses_the_pick():

@@ -1131,12 +1131,17 @@ def _grant_until(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 _FIXED_PROTECTION_QUALITIES = {
     "white": "white", "blue": "blue", "black": "black", "red": "red", "green": "green",
     "artifacts": "artifacts", "creatures": "creatures", "each color": "all_colors",
+    # RULE 702.16 / 702.16k: "protection from each of your opponents" (Cliffside Rescuer) and "from instant spells and from sorcery
+    # spells" (Devoted Caretaker) -- the vocabulary words `combat.protection_qualities_cover` already judges.
+    "each of your opponents": "each of your opponents", "instant spells": "instants", "sorcery spells": "sorceries",
+    # RULE 702.16a (Spare from Evil): "protection from non-Human creatures".
+    "non-human creatures": "non-human creatures",
 }
 _FIXED_PROTECTION_COLOUR_WORDS = frozenset({"white", "blue", "black", "red", "green"})
 _FIXED_PROTECTION_KINDS = ("creature", "permanent", "creature_you_control", "permanent_you_control")
-_PROTECTION_FROM_RE = re.compile(r"protection from (?P<q>[a-z ]+?)(?: and from (?P<q2>[a-z ]+))?")
+_PROTECTION_FROM_RE = re.compile(r"protection from (?P<q>[a-z -]+?)(?: and from (?P<q2>[a-z -]+))?")
 _GRANT_FIXED_PROTECTION_RE = compile_clause(
-    rf"{SUBJECT} gains? (?P<kw>[a-z, ]+?) "
+    rf"{SUBJECT} gains? (?P<kw>[a-z, -]+?) "
     r"(?P<dur>until end of turn|until your next turn|until the end of your next turn)"
 )
 

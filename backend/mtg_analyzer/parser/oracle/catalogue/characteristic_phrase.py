@@ -177,10 +177,19 @@ def _singulars(word: str) -> list[str]:
     return out
 
 
+#: PAR-342 (Pendelhaven Elder): the printed "1/1" adjective of "each 1/1 creature you control" -- RULE 208.1: the creature's
+#: *current* power and toughness both equal the named numbers, read through the four bound keys the filter already has.
+_EXACT_PT_WORD = re.compile(r"^(?P<p>\d+)/(?P<t>\d+)$")
+
+
 def _word_fragment(word: str, plural: bool = False) -> Optional[dict[str, Any]]:
     """One head word → its filter fragment (``{}`` for a bare noun), or ``None``."""
     if word in NOUN_ONLY_WORDS:
         return {}
+    exact_pt = _EXACT_PT_WORD.match(word)
+    if exact_pt is not None:
+        power, toughness = int(exact_pt.group("p")), int(exact_pt.group("t"))
+        return {"min_power": power, "max_power": power, "min_toughness": toughness, "max_toughness": toughness}
     if word in CARD_TYPES:
         return {"card_type": word}
     if word in COLOR_LETTERS:

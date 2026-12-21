@@ -144,6 +144,9 @@ _ABILITY_WORD_RE = re.compile(
     # (Lost Caverns of Ixalan): RULE 207.2c label; the numbered form is not a keyword slug Scryfall's list strips.
     r"|descend (?:4|8)"
     r"|dominate monster|psionic spells|wild magic surge|sneak attack|siege monster|cone of cold|focus beam|perfect illumination"
+    # "Beacon of Hope — When ~ enters, creatures you control get +1/+1 and gain vigilance until end of turn." (Devoted
+    # Paladin): a one-off flavor label (RULE 207.2c) over an ordinary trigger.
+    r"|beacon of hope"
     r"|dark (?:one|1)'s own luck)\s*—\s*",
     re.MULTILINE,
 )

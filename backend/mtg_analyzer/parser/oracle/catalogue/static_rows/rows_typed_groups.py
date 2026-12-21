@@ -36,9 +36,10 @@ from typing import Optional
 
 from ...spec import EffectSpec
 from ..characteristic_phrase import parse_object_phrase
+from ..clause_hooks import static_effect_specs  # the table this grammar is a row of (late-bound)
 from ..clause_primitives import split_keywords_with_parametric
 from .....models.cards.creature_types import CREATURE_SUBTYPES
-from ..count_phrase import parse_amount_phrase
+from ..count_phrase import parse_amount_phrase, parse_count_phrase
 from ..subgrammars import COLOR_LETTERS
 from .combat_restrictions import ATTACHED_SUBJECT_PATTERN
 from .granted_abilities import protection_params, quoted_ability_grant_effects_list, type_addition_params
@@ -52,9 +53,12 @@ _ATTACHED = {"affects": "attached_permanent"}
 #: A clause separator inside the predicate.
 _SEPARATOR_RE = re.compile(r",? and |, ")
 _VERB_AHEAD = r"(?:is|are|gets?|has|have|loses?|attacks?)"
+#: RULE 509.1c (a requirement on the declared blockers): "all creatures able to block it do so", "it" being the host of the Aura or Equipment (RULE 303.4).
+_LURE_CLAUSE = r"all creatures able to block it do so"
 #: A keyword list ends where the next clause starts ("has defender and loses flying", "has menace, and is a pirate").
 #: PAR-342 (Arlinn Kord's emblem): the list may also end where a quoted ability continues the same "have" ("have haste and "...").
-_LIST_END = rf"(?=,? and {_VERB_AHEAD} |, {_VERB_AHEAD} |,? and \"|\Z)"
+#: PAR-342 (Swashbuckler's Whip): a list may also end where a comma-joined quoted ability follows ("has reach, "{2}, {T}: ...,"").
+_LIST_END = rf"(?=,? and {_VERB_AHEAD} |, {_VERB_AHEAD} |,? and \"|, \"|,? and {_LURE_CLAUSE}|\Z)"
 _COLOR_WORDS = "white|blue|black|red|green"
 #: One type/colour word of a type list: never a verb that would open the next clause.
 _WORD = rf"(?!{_VERB_AHEAD} )[a-z-]+"
@@ -76,6 +80,7 @@ _CLAUSES: tuple[tuple[str, "re.Pattern[str]"], ...] = tuple(
         # RULE 502.3: the host singular and the standing-group plural ("don't untap during their controllers' untap steps").
         ("no_untap", r"(?:doesn'?t|don'?t) untap during (?:its|their) controller(?:'s|s'|s)? untap steps?"),
         ("force_attack", r"attacks? each combat if able"),
+        ("lure", _LURE_CLAUSE),
         ("quote", r'(?:(?:has|have) )?"(?P<inner>[^"]+)"'),
         ("addition", rf"(?:is|are) (?:an? )?(?P<words>{_WORD_LIST}) in addition to (?:its|their) other "
                      r"(?:creature )?types"),
@@ -179,7 +184,14 @@ def _selector(subject: str) -> Optional[dict]:
         text = f"{relative[1]} creatures you control"
     parsed = parse_object_phrase(text, plural=True)
     if parsed is None:
-        return None
+        # PAR-342 (Alms Beast, Boarded Window): the combat-relation groups ("creatures blocking or blocked by ~", "creatures
+        # attacking you") belong to the count grammar's relation tails, which the object grammar has no spelling for.
+        relation = parse_count_phrase(text)
+        if relation is None or not _is_plain_creature_relation_group(relation):
+            return None
+        if other:
+            relation["filter"]["not_reference"] = True  # RULE 109.5
+        return relation
     filt, controller = dict(parsed[0]), parsed[1]
     # A bare adjective ("black") names no object class; "permanents" names every permanent (RULE 110.1).
     if not filt and words[-1] != "permanents":
@@ -192,6 +204,18 @@ def _selector(subject: str) -> Optional[dict]:
     if owner is None:
         return None
     return scoped_group_selector(owner, filt)
+
+
+#: The combat-relation keys `count_phrase.COMBAT_RELATION_TAILS` reads, which a creature group may be narrowed by.
+_COMBAT_RELATION_KEYS = frozenset({"blocking_or_blocked_by_source", "attacking_you"})
+
+
+def _is_plain_creature_relation_group(selector: dict) -> bool:
+    """Whether ``selector`` is exactly the battlefield's creatures narrowed by one combat relation to the source."""
+    filt = selector.get("filter") or {}
+    return (selector.get("zone") == "battlefield" and set(selector) == {"zone", "of", "filter"}
+            and filt.get("card_type") == "creature" and len(_COMBAT_RELATION_KEYS & set(filt)) == 1
+            and set(filt) <= {"card_type", *_COMBAT_RELATION_KEYS})
 
 
 def _clauses(predicate: str, *, attached: bool) -> Optional[list[tuple[str, "re.Match[str]"]]]:
@@ -261,10 +285,35 @@ def _affected_count(what: str) -> Optional[dict]:
     return None
 
 
-def _amount_selector(what: str, *, group: bool) -> "Optional[str | dict]":
+#: "cards in its controller's graveyard" / "cards in its controller's hand": the zone of the player who controls the host.
+_HOST_CONTROLLER_ZONE_RE = re.compile(
+    r"(?:the number of )?(?P<noun>.*?cards?) in its controller'?s (?P<zone>graveyard|hand)")
+#: `continuous._structured_selector_objects`'s ``of`` value naming the controller of the permanent an Aura / Equipment is
+#: attached to (Observed Stasis); the parser may not import `game/`.
+HOST_CONTROLLER_SCOPE = "attached_controller"
+
+
+def _host_controller_zone_selector(what: str) -> Optional[dict]:
+    """RULE 303.4 / 301.5, 109.4: "cards in **its controller's** graveyard" read off an Aura's or Equipment's own clause is the
+    zone of the player who controls the enchanted/equipped permanent -- not the Aura's controller ("your") and not a fixed
+    player: re-read on every recompute through the structured selector's ``attached_controller`` scope."""
+    m = _HOST_CONTROLLER_ZONE_RE.fullmatch(what)
+    if m is None:
+        return None
+    own = parse_amount_phrase(f"the number of {m.group('noun')} in your {m.group('zone')}")
+    if not isinstance(own, dict) or own.get("of") != "you" or own.get("zone") not in ("graveyard", "hand"):
+        return None
+    return {**own, "of": HOST_CONTROLLER_SCOPE}
+
+
+def _amount_selector(what: str, *, group: bool, attached: bool = False) -> "Optional[str | dict]":
     """A "where X is <count>" amount as a count selector, refusing a reading relative to the affected object ("on it",
     and for a group "the number of other Skeletons": each Skeleton excludes *itself*, the selector excludes the source):
     a selector is evaluated once against the source's controller."""
+    if attached:
+        host_zone = _host_controller_zone_selector(what)
+        if host_zone is not None:
+            return host_zone
     # "on it" / "its": the host's own counters or characteristics, which the source-relative selector cannot read.
     # RULE 122.1: "the number of counters on ~" is every counter on the source (Hancock, Ghoulish Mayor).
     if _COUNTERS_ON_SOURCE_AMOUNT_RE.fullmatch(what):
@@ -304,14 +353,15 @@ def _build(
             if name == "pump_each":
                 what = m.group("what")
                 selector = (_affected_count(what) if isinstance(affects, dict)
-                            else for_each_count_selector(what, self_form=False))
+                            else (_host_controller_zone_selector(what) if attached else None)
+                            or for_each_count_selector(what, self_form=False))
                 if selector is None:
                     return None
                 params.update(power_count=selector, toughness_count=selector)
             specs.append(EffectSpec("anthem", params))
         elif name == "pump_x":
             # RULE 107.3 / 613.4c: "+X/+0, where X is <a live count>"; each X is the printed sign over the same count.
-            selector = _amount_selector(m.group("what"), group=not isinstance(affects, str))
+            selector = _amount_selector(m.group("what"), group=not isinstance(affects, str), attached=attached)
             if selector is None:
                 return None
             params = {"affects": affects}
@@ -321,6 +371,10 @@ def _build(
                 if value.endswith("x"):
                     params[axis + "_count"] = selector
             specs.append(EffectSpec("anthem", params))
+        elif name == "lure":
+            if not attached:
+                return None  # "it" is the attached host only; a group has no single creature to lure blockers to
+            specs.append(EffectSpec("grant_keyword", {"keywords": ["all_must_block"], "affects": affects}))
         elif name == "force_attack":
             specs.append(EffectSpec("grant_keyword", {"keywords": ["attacks_if_able"], "affects": affects}))
         elif name == "base_pt_x":
@@ -353,7 +407,9 @@ def _build(
                 # "put a blood counter on <the Equipment's own name>": the folded "~" names the Equipment here, but a
                 # granted ability's "~" binds to the host, so the counter would land on the wrong permanent.
                 return None
-            grants = quoted_ability_grant_effects_list(m.group("inner"))
+            # A quoted ability that is not the last item of the list carries the list's comma inside its closing quote
+            # ("..., "{2}, {T}: Tap target artifact or creature," and "{8}, {T}: Discover 10.""): punctuation, not text.
+            grants = quoted_ability_grant_effects_list(m.group("inner").rstrip(","))
             if grants is None:
                 return None
             for grant in grants:
@@ -409,8 +465,43 @@ def _build(
     return specs or None
 
 
+#: "~ and other human creatures you control have exploit" / "you and humans you control have hexproof": the source or the
+#: player, then a group, sharing one predicate.
+_SELF_OR_YOU_AND_GROUP_RE = re.compile(r"(?P<lead>~|you) and (?P<group>.+?) (?P<predicate>(?:has|have|gets?) .+)")
+#: The player-level statics a "you and <group> have ..." sentence can grant (RULE 702.11b / 702.18b: hexproof, shroud).
+_PLAYER_GRANTABLE_KEYWORDS = frozenset({"hexproof", "shroud"})
+#: The verb forms of a plural group's predicate, singular for the source ("~ has ...", "~ gets ...").
+_PLURAL_TO_SINGULAR_VERB = {"have": "has", "get": "gets"}
+
+
+def _self_or_player_and_group(text: str) -> StaticResult:
+    """PAR-342 (Henry Wu, Sigarda): the two grants of "<~|you> and <group> <predicate>" are standing grants of one source
+    (RULE 604.1) -- the source itself or the player ("you have hexproof", RULE 702.11b), plus the group -- so both are modeled
+    or neither is. The group must be a controlled one: the player or the source is never "other" than itself."""
+    m = _SELF_OR_YOU_AND_GROUP_RE.fullmatch(text)
+    if m is None:
+        return None
+    predicate, group = m.group("predicate"), m.group("group")
+    if " you control" not in group:
+        return None
+    if m.group("lead") == "you":
+        if predicate not in {f"have {word}" for word in _PLAYER_GRANTABLE_KEYWORDS}:
+            return DECLINE
+        lead = static_effect_specs(f"you {predicate}")
+    else:
+        singular = re.sub(r"^(have|get)\b", lambda v: _PLURAL_TO_SINGULAR_VERB[v.group(1)], predicate)
+        lead = static_effect_specs(f"~ {singular}")
+    others = static_effect_specs(f"{group} {predicate}")
+    if not lead or not others:
+        return DECLINE
+    return [*lead, *others]
+
+
 def static_typed_group_statement(ctx: StaticContext) -> StaticResult:
     """"<group or host> <clause>, <clause>, and <clause>" -- see the module doc."""
+    split_subjects = _self_or_player_and_group(ctx.text)
+    if split_subjects is not None:
+        return split_subjects
     text = re.sub(r'^(~ has [a-z, ]+) and ("[^"]+")$', r'\1 and has \2', ctx.text)
     # "enchanted creature has <keywords>, and it gets +X/+X ..." -- the pronoun is the host (RULE 303.4 / 301.5).
     text = re.sub(rf"^((?:{ATTACHED_SUBJECT_PATTERN}) has [^,]+(?:, [^,]+)*), and it (?=gets? |has |have )", r"\1, and ", text)

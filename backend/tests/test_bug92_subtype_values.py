@@ -272,7 +272,10 @@ def test_protection_quality_vocabulary_matches_the_combat_tables():
     assert all(protection_quality_ok(w) for w in combat._COLOUR_WORDS)
     for word in ("elves", "Wolves", "name:Foo", "mv:3", "$chosen_color", combat.RING_BEARER_QUALITY):
         assert protection_quality_ok(word)
-    for word in ("non-spirit creatures", "legendary creatures", "god creatures", "die rolls", "snow", "spells"):
+    # PAR-342 M10 (Spare from Evil): "non-<creature type> creatures" is a vocabulary form, judged by `combat._quality_matches_type`;
+    # a "non-" word that names no creature type stays refused.
+    assert protection_quality_ok("non-spirit creatures") and protection_quality_ok("non-Human creatures")
+    for word in ("non-flurb creatures", "non-legendary creatures", "legendary creatures", "god creatures", "die rolls", "snow", "spells"):
         assert not protection_quality_ok(word)
 
 

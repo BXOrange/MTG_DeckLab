@@ -147,9 +147,10 @@ def _pump_x(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if subject is None:
         return None
     target_kind, selector = subject
-    sign = m.group("sign")
-    magnitude = "-x" if sign in ("-", "−") else "x"
-    params: dict = {"power": magnitude, "toughness": magnitude}
+    # RULE 107.1b: X is never negative; the printed sign of each axis carries the direction, so each axis is its own signed
+    # sentinel (Flowstone Slide's "+x/-x" adds the announced X to power and takes it from toughness).
+    sentinel = {"+": "x", "-": "-x", "\u2212": "-x"}
+    params: dict = {"power": sentinel[m.group("psign")], "toughness": sentinel[m.group("tsign")]}
     if m.groupdict().get("kw"):
         keywords = token_keywords(m.group("kw"))
         if keywords is None:
@@ -1223,13 +1224,11 @@ ROWS: list[EffectHandler] = [
         _pump_x_nonland_permanents,
     ),
     # "<subject> gets +x/+x …" / "<subject> gets -x/-x …" — same X-scaled
-    # pump, either polarity. A backreference on `sign` (not a bare `[+\-−]`
-    # each side) keeps a nonsensical "+x/-x" split unclaimed rather than
-    # silently accepted — no real card mixes the sign within one X-pump.
+    # pump, either polarity, and (PAR-342, Flowstone Slide / Belbe's Armor) a mixed "+x/-x" / "-x/+x".
     EffectHandler(
         "pump_x",
         compile_clause(
-            rf"{SUBJECT} gets? (?P<sign>[+\-−])x/(?P=sign)x"
+            rf"{SUBJECT} gets? (?P<psign>[+\-−])x/(?P<tsign>[+\-−])x"
             rf"(?: and gains? (?P<kw>[a-z, ]+?))? until end of turn"
         ),
         _pump_x,

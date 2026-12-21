@@ -1348,7 +1348,18 @@ _GROUP = (
     r"|each other creature"
     # PAR-342: "creatures you control with defender gain exalted until end of turn" (Rammas Echor) -- the keyword-qualified
     # group; `parse_count_phrase` reads the `keyword` filter and fails closed on a word outside the keyword vocabulary.
-    r"|creatures you control with [a-z]+(?: strike)?"
+    r"|(?:other )?creatures you control with [a-z]+(?: strike)?"
+    # PAR-342 (Hazardous Conditions, Stronghold Overseer): the unscoped qualified group, "creatures with shadow" / "creatures
+    # without shadow" / "creatures with no counters on them" -- every controller's creatures; `parse_count_phrase` reads the
+    # keyword / counter qualifier and fails closed on a word outside the vocabulary.
+    r"|creatures (?:with|without) (?:no counters on them|[a-z]+(?: strike)?)"
+    # PAR-342 (Pendelhaven Elder): "each 1/1 creature you control" -- the exact power/toughness adjective.
+    r"|each \d+/\d+ creature you control"
+    # PAR-342 (Triceraton Commander): "Dinosaurs you control other than ~" -- the trailing spelling of "other" (RULE 109.5).
+    r"|[a-z]+s you control other than ~"
+    # PAR-342 (Rise of the Hobgoblins): "red creatures and white creatures you control" -- two whole noun phrases under one
+    # controller tail, the `any_of` union `parse_count_phrase` builds.
+    r"|[a-z]+ creatures and [a-z]+ creatures you control"
     # PAR-342 (Cactusfolk Sureshot): "other creatures you control with power 4 or greater" -- the count-phrase grammar's
     # `min_power` / `min_toughness` bounds (RULE 208.1), "other" excluding the source (RULE 109.5).
     r"|(?:other )?creatures you control with (?:power|toughness) \d+ or (?:greater|less)"
@@ -1450,7 +1461,9 @@ def _group_selector(phrase: str) -> "Optional[str | dict]":
         return parse_count_phrase(phrase[len("all "):])
     return _GROUP_SELECTORS.get(phrase)
 #: A signed P/T delta, "+3/+3" / "-2/-2" / "+0/-1" (ASCII or unicode minus).
-PT_DELTA = r"(?P<p>[+\-−]\d+)/(?P<t>[+\-−]\d+)"
+#: PAR-342 (Take to the Streets): "get an additional +1/+1" -- RULE 613.4c: P/T modifications from several effects simply add,
+#: so "additional" only says this one stacks on the sentence before it and changes nothing about the delta itself.
+PT_DELTA = r"(?:an additional )?(?P<p>[+\-−]\d+)/(?P<t>[+\-−]\d+)"
 
 
 DELAYED_TAIL_INNER = {
