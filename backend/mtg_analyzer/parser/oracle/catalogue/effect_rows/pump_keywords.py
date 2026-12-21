@@ -1125,10 +1125,12 @@ _FIXED_PROTECTION_QUALITIES = {
     "white": "white", "blue": "blue", "black": "black", "red": "red", "green": "green",
     "artifacts": "artifacts", "creatures": "creatures", "each color": "all_colors",
 }
+_FIXED_PROTECTION_COLOUR_WORDS = frozenset({"white", "blue", "black", "red", "green"})
 _FIXED_PROTECTION_KINDS = ("creature", "permanent", "creature_you_control", "permanent_you_control")
 _PROTECTION_FROM_RE = re.compile(r"protection from (?P<q>[a-z ]+?)(?: and from (?P<q2>[a-z ]+))?")
 _GRANT_FIXED_PROTECTION_RE = compile_clause(
-    rf"(?:{TARGET}|(?P<selfref>{re.escape(SELF)})) gains? (?P<kw>[a-z, ]+?) until end of turn"
+    rf"{SUBJECT} gains? (?P<kw>[a-z, ]+?) "
+    r"(?P<dur>until end of turn|until your next turn|until the end of your next turn)"
 )
 
 
@@ -1136,7 +1138,8 @@ def _grant_fixed_protection(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     protections: list[str] = []
     flag_text: list[str] = []
     for part in re.split(r", | and (?!from )", m.group("kw")):
-        part = part.strip()
+        # An Oxford-comma list ("lifelink, indestructible, and protection from ...") leaves "and " on the last part.
+        part = part.strip().removeprefix("and ")
         pm = _PROTECTION_FROM_RE.fullmatch(part)
         if pm is None:
             flag_text.append(part)
@@ -1156,14 +1159,36 @@ def _grant_fixed_protection(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         if flags is None or flags[1] or not flags[0]:
             return None
         statics.append({"type": "grant_keyword", "params": {"keywords": flags[0]}})
-    params: dict = {"static": statics[0], "duration": "end_of_turn"}
+    # RULE 611.2: "until your next turn" is a fixed duration clock (Sygg's "protection from each color").
+    duration = "end_of_turn" if m.group("dur") == "until end of turn" else _GRANT_DURATIONS.get(m.group("dur"))
+    if duration is None:
+        return None
+    params: dict = {"static": statics[0], "duration": duration}
     if len(statics) > 1:
         params["extra_statics"] = statics[1:]
+    if m.groupdict().get("attached"):
+        return None  # an Aura's "enchanted creature gains protection" keeps its own reading
     if m.groupdict().get("selfref"):
         params["target_kind"] = None
         params["self_subject"] = True
         for static in statics:
             static["params"]["affects"] = "self"
+    elif m.groupdict().get("group"):
+        # Akroma's Will: "creatures you control gain lifelink, indestructible, and protection from each color until
+        # end of turn" -- a group grant has no target; each static keeps the selector as its own ``affects`` (the
+        # same shape `_grant_until` gives a group keyword grant, RULE 611.2c).
+        subject = pump_target(m)
+        if subject is None or subject[1] is None:
+            return None
+        selector = subject[1]
+        if (not flag_text and len(protections) == 1 and protections[0] in _FIXED_PROTECTION_COLOUR_WORDS
+                and m.group("dur") == "until end of turn"):
+            # "creatures you control gain protection from red until end of turn" is `group_fixed_protection`'s
+            # (pump_stats) whole shape; two rows must not claim one clause with different IR (PAR-169).
+            return None
+        params["target_kind"] = None
+        for static in statics:
+            static["params"]["affects"] = selector
     else:
         kind = resolve_target_kind(m.group("target"))
         if not target_kind_allowed(kind, _FIXED_PROTECTION_KINDS):

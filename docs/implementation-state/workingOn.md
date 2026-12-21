@@ -45,3 +45,15 @@ Block template (do not change this, copy below the line, fill in there):
 - **Known failures:** <red tests and whether they are ours or pre-existing>
 - **Residue:** <what is still open once a run ends part-done — clusters, blockers, cards>
 ```
+
+## PAR-342 · Static and quoted grants, P/T and keywords, characteristics, text changes
+
+- **Started / last update:** 2026-12-21 / 2026-12-21
+- **Goal of this run:** milestone 1 (popularity order, scan v1204 `backend/data/exports/offene-fragmente-2026-12-21-v1204-zuordnung.jsonl`): Akroma's Will (EDHREC 185, only open sentence "creatures you control gain lifelink, indestructible, and protection from each color until end of turn.") plus every open card sharing that grant shape (keyword lists with "protection from each color" / "protection from <quality>" in a mass "gain" grant).
+- **Done:** milestone 1 at PARSER_VERSION 1205: `grant_fixed_protection` (`effect_rows/pump_keywords.py`) now takes a group subject (`SUBJECT`, attached refused) and the "until your next turn" clocks, and strips the Oxford-comma "and ". Gained 1 card: Akroma's Will (both modes, "choose both" with a commander executed in `tests/test_par342_group_protection_grant.py`). Full-pool spec diff: exactly 1 card changed, 0 losses. No new effect type, param key or target kind.
+- **In progress:** nothing; milestone 1 committed (full suite with `--full-cache` green apart from the config.json test).
+- **Next step:** the remaining protection-grant cousins each need a new quality source: "the chosen color / color of your choice" (Kabira Evangel, Floating Shield, Seht's Tiger, Faith's Shield), "each of that permanent's/creature's colors" (Samite Elder, Eowyn), "non-human creatures" (Spare from Evil), player protection (Absolute Virtue, Cliffside Rescuer, Courageous Resolve, Stasis Coffin), "your choice of" lists (Jodah's Avenger), shared-type group (Crown of Awe), per-land-type conditional (Dominaria's Judgment). Sygg is blocked by its "transforms into ~" trigger head, not the grant. Then continue down the rest of PAR-342 by popularity.
+- **Decisions:** —
+- **Baselines / artefacts:** scan v1204: 4,936 open Commander-legal cards; PAR-342 closes 488.
+- **Known failures:** `tests/services/test_config_and_workers.py::TestConfigFile::test_shipped_config_json_parses_and_is_the_source_of_truth` (missing gitignored local config.json); `test_dynamic_analysis.py::...::test_worker_pool_bounds_concurrent_jobs` is timing-flaky under load.
+- **Residue:** the rest of PAR-342 (487 closing cards at v1205; see Next step for the protection cousins).
