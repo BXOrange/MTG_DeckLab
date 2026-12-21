@@ -80,7 +80,10 @@ def test_for_each_basic_land_type_you_control_parses():
 def test_unwired_quantity_fails_closed():
     # A quantity with no wired count_selector at all must not be silently
     # claimed (it would otherwise apply +0 forever).
-    assert static_effect_specs("~ gets +1/+1 for each opponent you have") is None
+    assert static_effect_specs("~ gets +1/+1 for each moonbeam you have") is None
+    # PAR-342 wired "opponent you have" (RULE 102.2); the equipped form is executed in test_par342_m6_grants.
+    wired = static_effect_specs("~ gets +1/+1 for each opponent you have")
+    assert wired is not None and wired[0].params["power_count"] == "opponents_you_have"
     assert static_effect_specs("~ gets +1/+1 for each color among allies you control") is None
 
 

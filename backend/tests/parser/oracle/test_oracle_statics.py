@@ -116,8 +116,11 @@ def test_for_each_tail_with_unwired_quantity_stays_unclaimed():
     # fullmatch requirement makes this fall out for free rather than
     # silently applying +0.
     assert static_effect_specs(
-        "Equipped creature gets +1/+1 for each opponent you have."
+        "Equipped creature gets +1/+1 for each moonbeam you have."
     ) is None
+    # PAR-342 wired "opponent you have" (RULE 102.2, Blazing Sunsteel): it now reads as the `opponents_you_have` count.
+    wired = static_effect_specs("Equipped creature gets +1/+1 for each opponent you have.")
+    assert wired is not None and wired[0].params["power_count"] == "opponents_you_have"
 
 
 def test_until_end_of_turn_tail_stays_unclaimed():

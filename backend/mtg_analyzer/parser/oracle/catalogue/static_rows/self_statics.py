@@ -187,6 +187,8 @@ _SELF_ANTHEM_FOR_EACH_SELECTORS: dict[str, str] = {
     "other artifact you control": "other_artifacts_you_control",
     "transformed permanent you control": "transformed_permanents_you_control",
     "poison counter your opponents have": "poison_counters_opponents_have",
+    # RULE 102.2: "for each opponent you have" (Blazing Sunsteel) -- the players in the game who are your opponents.
+    "opponent you have": "opponents_you_have",
     "experience counter you have": "experience_counters_you_have",
     "dilemma you've faced this turn": "dilemmas_faced_this_turn",  # RULE 700.17
     "opponent you attacked this turn": "opponents_attacked_this_turn",  # Battlefront

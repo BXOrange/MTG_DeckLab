@@ -46,6 +46,7 @@ from . import endless_detour  # noqa: F401
 from . import endless_ranks_of_the_dead
 from . import endurance  # noqa: F401
 from . import enduring_vitality  # noqa: F401
+from . import energybending  # noqa: F401
 from . import enraging_licid  # noqa: F401
 from . import ensign_harry_kim_operations  # noqa: F401
 from . import ensign_pavel_chekov  # noqa: F401

@@ -494,6 +494,11 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
                 r"among creatures on the battlefield", re.I),
      lambda m: {"kind": "creature_stat_extreme", "stat": m.group("stat").lower(), "extreme": m.group("ext").lower(),
                 "holder": "subject", "of": "chosen"}),
+    # RULE 208.1: "destroy target creature if no other creature has greater power" (Getaway Glamer) -- no creature outranks
+    # the chosen one, i.e. it has the greatest power or is tied for it (the same reading as the sentence above).
+    (re.compile(r"no other creature has greater (?P<stat>power|toughness)", re.I),
+     lambda m: {"kind": "creature_stat_extreme", "stat": m.group("stat").lower(), "extreme": "greatest",
+                "holder": "subject", "of": "chosen"}),
     # RULE 702.138: "it escaped" -- the permanent was cast for its escape cost ("sacrifice it unless it escaped", Kroxa,
     # Uro); `GameObject.cast_via_escape` is stamped at the escape cast site and kept across the zone change.
     (re.compile(r"(?:it|~|this creature) escaped", re.I),
@@ -1204,7 +1209,7 @@ _STATIC_CONDITION_RES: list[tuple[re.Pattern[str], Any]] = [
     # Addendum — the spell's own cast-time stamp (RULE 505.1).
     (re.compile(r"you cast this spell during your main phase", re.I),
      lambda m: {"kind": "flag", "flag": "cast_during_your_main_phase"}),
-    (re.compile(r"you cast it", re.I),
+    (re.compile(r"(?:you cast it|it was cast)", re.I),
      lambda m: {"kind": "flag", "flag": "was_cast"}),
     # PAR-283 (the Trap cycle, RULE 118.9): this turn's events, read from the opponents' side.
     (_OPP_ENTERED_RE, lambda m: _opponent_entered_condition(m)),

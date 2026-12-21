@@ -1342,6 +1342,9 @@ _GROUP = (
     # PAR-342: "creatures you control with defender gain exalted until end of turn" (Rammas Echor) -- the keyword-qualified
     # group; `parse_count_phrase` reads the `keyword` filter and fails closed on a word outside the keyword vocabulary.
     r"|creatures you control with [a-z]+(?: strike)?"
+    # PAR-342 (Cactusfolk Sureshot): "other creatures you control with power 4 or greater" -- the count-phrase grammar's
+    # `min_power` / `min_toughness` bounds (RULE 208.1), "other" excluding the source (RULE 109.5).
+    r"|(?:other )?creatures you control with (?:power|toughness) \d+ or (?:greater|less)"
     r"|each creature you control"
     # "all creatures you control gain deathtouch until end of turn" (Venom
     # Connoisseur) — the same group as "creatures you control", with the

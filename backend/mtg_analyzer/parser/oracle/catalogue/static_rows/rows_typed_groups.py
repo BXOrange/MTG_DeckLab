@@ -41,7 +41,7 @@ from .....models.cards.creature_types import CREATURE_SUBTYPES
 from ..count_phrase import parse_amount_phrase
 from ..subgrammars import COLOR_LETTERS
 from .combat_restrictions import ATTACHED_SUBJECT_PATTERN
-from .granted_abilities import quoted_ability_grant_effects_list, type_addition_params
+from .granted_abilities import protection_params, quoted_ability_grant_effects_list, type_addition_params
 from .keyword_flags import flag_keywords, flag_keywords_and_ward
 from .matcher_types import DECLINE, StaticContext, StaticResult
 from .object_scope import group_selector, scoped_group_selector, singularize
@@ -65,7 +65,7 @@ _CLAUSES: tuple[tuple[str, "re.Pattern[str]"], ...] = tuple(
     (name, re.compile(pattern)) for name, pattern in (
         ("pump_each", rf"gets? (?P<p>[+-]\d+)/(?P<t>[+-]\d+) for each (?P<what>[a-z0-9+' ~,/-]+?){_LIST_END}"),
         ("pump", r"gets? (?P<p>[+-]\d+)/(?P<t>[+-]\d+)"),
-        ("pump_x", rf"gets? (?P<p>[+-](?:x|\d+))/(?P<t>[+-](?:x|\d+)), where x is (?P<what>[a-z' ]+?){_LIST_END}"),
+        ("pump_x", rf"gets? (?P<p>[+-](?:x|\d+))/(?P<t>[+-](?:x|\d+)), where x is (?P<what>[a-z' ~/]+?){_LIST_END}"),
         ("base_pt_x", rf"(?:has|have) base power and toughness x/x, where x is (?P<what>[a-z' ]+?){_LIST_END}"),
         ("base_pt", r"(?:has|have) base power and toughness (?P<bp>\d+)/(?P<bt>\d+)"),
         ("base_toughness", r"(?:has|have) base toughness (?P<bt>\d+)"),
@@ -82,6 +82,8 @@ _CLAUSES: tuple[tuple[str, "re.Pattern[str]"], ...] = tuple(
         ("every_type", r"(?:is|are) (?:every|all) creature types?"),
         ("color", rf"(?:is|are) (?P<colors>(?:{_COLOR_WORDS})(?: and (?:{_COLOR_WORDS}))*)"),
         ("replace", rf"(?:is|are) (?:an? )?(?P<words>{_WORD_LIST}){_LIST_END}"),
+        # RULE 613.7f / 613.1f: "lose all abilities" is the layer-6 removal of every ability the object has.
+        ("lose_all", rf"loses? all abilities{_LIST_END}"),
         ("lose", rf"loses? (?P<kw>[a-z][a-z ,]*?){_LIST_END}"),
         ("keywords", rf"(?:has|have) (?P<kw>[a-z][a-z0-9 ,{{}}]*?){_LIST_END}"),
     )
@@ -94,7 +96,16 @@ _SPLIT_RE = re.compile(r"^(?P<subject>.+?) (?P<predicate>(?:gets?|has|have|is|ar
 _ATTACHED_SUBJECT_RE = re.compile(rf"(?:{ATTACHED_SUBJECT_PATTERN})")
 #: A ward cost this grammar can carry: mana symbols or a life payment (RULE 702.21a). Anything longer is not a cost.
 _WARD_COST_RE = re.compile(r"(?:\{[^}]+\})+|pay \d+ life")
+#: "<keywords> [and] protection from <quality>" -- the keyword list and the protection quality of one "has" clause.
+_KEYWORDS_THEN_PROTECTION_RE = re.compile(
+    r"(?:(?P<pre>[a-z][a-z0-9 ,{}]*?)(?:,? and |, ))?protection from (?P<quality>[a-z][a-z ]*)")
+_RELATIVE_GROUP_RE = re.compile(r"\bthat(?:'s| are) ")
 _COUNTER_ON_SOURCE_RE = re.compile(r"counters? on ~")
+_COUNTERS_ON_SOURCE_AMOUNT_RE = re.compile(r"(?:the number of )?counters? on ~")
+_CREATURES_ENTERED_PHRASE = "the number of creatures that entered the battlefield under your control this turn"
+TOTAL_COUNTERS_ON_SOURCE_SELECTOR = "total_counters_on_source"
+#: `continuous.count_selector` name for the phrase above (the parser may not import `game/`).
+CREATURES_ENTERED_SELECTOR = "creatures_you_entered_this_turn"
 #: Subject words that make a phrase a host or the source rather than a group: "equipped artifact" is not the Equipment
 #: subject (the closed attached list above owns those), and a pronoun or "target" is not a standing group.
 _NOT_A_GROUP_WORDS = frozenset({"enchanted", "equipped", "fortified", "that", "those", "they", "target"})
@@ -160,6 +171,11 @@ def _selector(subject: str) -> Optional[dict]:
     unowned = text.endswith(_UNOWNED_TAIL)
     if unowned:
         text = text[: -len(_UNOWNED_TAIL)]
+    # "creature you control that's a Zombie or Mutant" (Hancock, Ghoulish Mayor): the relative clause is the adjective form
+    # "Zombie or Mutant creature you control" (RULE 205.3m: a union of creature types).
+    relative = re.fullmatch(r"creatures? you control that(?:'s| are) (?:an? )?([a-z]+(?: or [a-z]+)*)", text)
+    if relative:
+        text = f"{relative[1]} creatures you control"
     parsed = parse_object_phrase(text, plural=True)
     if parsed is None:
         return None
@@ -249,6 +265,12 @@ def _amount_selector(what: str, *, group: bool) -> "Optional[str | dict]":
     and for a group "the number of other Skeletons": each Skeleton excludes *itself*, the selector excludes the source):
     a selector is evaluated once against the source's controller."""
     # "on it" / "its": the host's own counters or characteristics, which the source-relative selector cannot read.
+    # RULE 122.1: "the number of counters on ~" is every counter on the source (Hancock, Ghoulish Mayor).
+    if _COUNTERS_ON_SOURCE_AMOUNT_RE.fullmatch(what):
+        return TOTAL_COUNTERS_ON_SOURCE_SELECTOR
+    # RULE 603.4 turn history: every creature that entered under your control this turn, tokens included (Kinbinding).
+    if what == _CREATURES_ENTERED_PHRASE:
+        return CREATURES_ENTERED_SELECTOR
     if re.search(r"\bits?\b", what) or (group and re.search(r"\b(?:other|another)\b", what)):
         return _affected_count(what) if group else None
     return parse_amount_phrase(what)
@@ -356,22 +378,41 @@ def _build(
             specs.append(EffectSpec("type_change", {"affects": affects, "set_creature_types": subtypes}))
             if color_letters:
                 specs.append(EffectSpec("color_change", {"affects": affects, "colors": color_letters, "set": True}))
+        elif name == "lose_all":
+            if attached:
+                return None  # an Aura's standalone "enchanted creature loses all abilities" keeps its compound-only rows
+            specs.append(EffectSpec("remove_all_abilities", {"affects": affects}))
         elif name == "lose":
             keywords = flag_keywords(m.group("kw"))
             if keywords is None:
                 return None
             specs.append(EffectSpec("remove_keyword", {"keywords": keywords, "affects": affects}))
         else:  # "keywords"
-            params = _keyword_params(m.group("kw"))
-            if params is None:
-                return None
-            specs.append(EffectSpec("grant_keyword", {**params, "affects": affects}))
+            # RULE 702.16a: "flying, lifelink, and protection from Vampires" -- protection carries a quality, so it is its
+            # own `grant_protection_static` beside the keyword grant (Katilda's Rising Dawn).
+            protection = _KEYWORDS_THEN_PROTECTION_RE.fullmatch(m.group("kw"))
+            prot_params = None
+            kw_text = m.group("kw")
+            if protection is not None:
+                prot_params = protection_params(protection.group("quality"))
+                if prot_params is None:
+                    return None
+                kw_text = protection.group("pre") or ""
+            if kw_text:
+                params = _keyword_params(kw_text)
+                if params is None:
+                    return None
+                specs.append(EffectSpec("grant_keyword", {**params, "affects": affects}))
+            if prot_params is not None:
+                specs.append(EffectSpec("grant_protection_static", {**prot_params, "affects": affects}))
     return specs or None
 
 
 def static_typed_group_statement(ctx: StaticContext) -> StaticResult:
     """"<group or host> <clause>, <clause>, and <clause>" -- see the module doc."""
     text = re.sub(r'^(~ has [a-z, ]+) and ("[^"]+")$', r'\1 and has \2', ctx.text)
+    # "enchanted creature has <keywords>, and it gets +X/+X ..." -- the pronoun is the host (RULE 303.4 / 301.5).
+    text = re.sub(rf"^((?:{ATTACHED_SUBJECT_PATTERN}) has [^,]+(?:, [^,]+)*), and it (?=gets? |has |have )", r"\1, and ", text)
     split = _SPLIT_RE.fullmatch(text)
     if split is None:
         return None
@@ -389,4 +430,9 @@ def static_typed_group_statement(ctx: StaticContext) -> StaticResult:
     if clauses is None:
         return None
     specs = _build(affects, clauses, attached=attached)
+    # A relative-clause group ("each creature you control that's a Wolf") takes no parametric grant: the engine's
+    # group grant of "ward {N}" is not verified for it, so that stays unclaimed.
+    if specs and _RELATIVE_GROUP_RE.search(subject) and any(
+            spec.params.get("ward_cost") or spec.params.get("parametric_keywords") for spec in specs):
+        return DECLINE
     return DECLINE if specs is None else specs

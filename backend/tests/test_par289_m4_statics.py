@@ -86,7 +86,7 @@ def test_claimed_real_cards_parse_modeled(name, type_line, text):
 
 @pytest.mark.parametrize("clause", [
     # The ward pattern must not swallow a condition as its cost.
-    "~ has haste and ward {10} as long as it was cast.",
+    "~ has haste and ward {10} as long as it was zzzzz.",
     # The folded "~" in a grant names the Equipment, a granted ability's "~" binds to the host.
     'equipped creature gets +1/+0 for each blood counter on ~ and has "{t}, sacrifice a creature: put a blood counter on ~."',
     # Unknown words are never guessed to be a type, colour or keyword.
@@ -101,6 +101,14 @@ def test_claimed_real_cards_parse_modeled(name, type_line, text):
 ])
 def test_unreadable_shapes_fail_closed(clause):
     assert static_effect_specs(clause) is None
+
+
+def test_ward_with_a_recognised_cast_condition_is_claimed_with_the_condition():
+    # PAR-342 (The Tarrasque): "it was cast" is the `was_cast` flag, so the ward cost stays {10} and the grant is gated.
+    specs = static_effect_specs("~ has haste and ward {10} as long as it was cast.")
+    assert specs is not None
+    assert all(spec.params.get("active_if") == {"kind": "flag", "flag": "was_cast"} for spec in specs)
+    assert any(spec.params.get("ward_cost") == "{10}" for spec in specs)
 
 
 # -- engine harness --------------------------------------------------------------------------------------------------

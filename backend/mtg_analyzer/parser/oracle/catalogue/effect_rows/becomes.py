@@ -117,6 +117,8 @@ _GROUPS: dict[str, dict[str, Any]] = {
     # PAR-342 (Tangletrove Kelp), RULE 205.3g: Clue is an artifact type, never a creature type, so the group is artifacts;
     # RULE 109.5: "other" excludes the source.
     "other clues you control": {"affects": battlefield_group(OF_YOU, "artifact", other=True, subtype="clue")},
+    # PAR-342 (Vihaan, Goldwaker), RULE 205.3g: Treasure is an artifact type, so the group is artifacts of that subtype.
+    "treasures you control": {"affects": battlefield_group(OF_YOU, "artifact", subtype="treasure")},
 }
 _SUBJECT = (
     rf"(?:(?P<may>you may have )?(?:{TARGET}|(?P<extra>{_EXTRA_TARGET_ALT})|(?P<own>~))|(?P<group>{'|'.join(_GROUPS)})|(?P<multi>(?:1 or more|any number of) target creatures)"

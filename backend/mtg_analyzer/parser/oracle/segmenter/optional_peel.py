@@ -20,6 +20,14 @@ MAY_HAVE_TARGET_GET_RE = re.compile(
     re.IGNORECASE,
 )
 
+#: PAR-342: "you may have it / Treasures you control become <characteristics> in addition to its other types ..."
+#: (Shadow Puppeteers, Vihaan, Goldwaker). Only the additive characteristic change over a pronoun or a plural group of
+#: yours: a copy ("become a copy of ..."), "no longer suspected" and the source's own "~ becomes" keep their own rows.
+MAY_HAVE_BECOME_RE = re.compile(
+    r"(\byou may )have (?P<subject>it|[a-z]+s you control) (?P<verb>become) (?=(?!a copy )[^.]*in addition to (?:its|their) other)",
+    re.IGNORECASE,
+)
+
 #: "you may have <subject> get ... . If you do, sacrifice it at the beginning of the next end step." (Hazoret's Favor,
 #: Junkyo Bell, Attack-in-the-Box): the pump and its sacrifice rider are one optional unit (RULE 608.2c), so the
 #: caller wraps both; the rider names the pumped creature by pronoun.
@@ -30,7 +38,8 @@ MAY_HAVE_GET_THEN_SACRIFICE_RE = re.compile(
 )
 
 #: A plural group subject keeps the plural verb ("other attacking creatures get"), every singular one takes the "s".
-_PLURAL_GROUP_RE = re.compile(r"(?:(?:other|all) )?(?:[a-z]+ )?creatures(?: you control)?", re.IGNORECASE)
+_PLURAL_GROUP_RE = re.compile(
+    r"(?:(?:other|all) )?(?:[a-z]+ )?creatures(?: you control)?|[a-z]+s you control", re.IGNORECASE)
 
 
 def rewrite_may_have_get(body: str) -> str:
@@ -39,7 +48,7 @@ def rewrite_may_have_get(body: str) -> str:
         plural = _PLURAL_GROUP_RE.fullmatch(m.group("subject")) is not None
         verb = m.group("verb") if plural else m.group("verb") + "s"
         return f"{m.group(1)}{m.group('subject')} {verb} "
-    return MAY_HAVE_TARGET_GET_RE.sub(_sub, body)
+    return MAY_HAVE_BECOME_RE.sub(_sub, MAY_HAVE_TARGET_GET_RE.sub(_sub, body))
 
 
 
@@ -133,7 +142,7 @@ def peel_optional(body: str) -> tuple[str, bool]:
         return body, False  # PAR-316: the rider is the optional action; the payoff is its "if you do"
     if MAY_HAVE_GET_THEN_SACRIFICE_RE.fullmatch(body):
         return body, False  # the optional pump and its sacrifice rider stay one unit (parsed in effect_body)
-    if MAY_HAVE_TARGET_GET_RE.match(body):
+    if MAY_HAVE_TARGET_GET_RE.match(body) or MAY_HAVE_BECOME_RE.match(body):
         # RULE 603.5/603.3d: targets are required when the trigger is put on
         # the stack; only applying the pump is optional on resolution.
         return body, False

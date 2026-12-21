@@ -396,13 +396,16 @@ def static_opponents_enter_tapped(ctx: StaticContext) -> StaticResult:
         specs = []
         for part in m.group("parts").split(" and "):
             nonbasic = part.startswith("nonbasic ")
-            word = part[len("nonbasic "):] if nonbasic else part
+            snow = part.startswith("snow ")  # RULE 205.4c: the snow supertype (Reidane, God of the Worthy)
+            word = part.split(" ", 1)[1] if nonbasic or snow else part
             card_type = singularize(word)
             if card_type not in CARD_TYPE_WORDS:
                 return DECLINE
             filt: dict = {"card_type": card_type}
             if nonbasic:
                 filt["nonbasic"] = True
+            if snow:
+                filt["snow"] = True
             specs.append(EffectSpec("enters_tapped_static", {"affects": scoped_group_selector("opponents", filt)}))
         return claim(specs)
     return None

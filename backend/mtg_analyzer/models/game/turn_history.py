@@ -326,6 +326,13 @@ def nontoken_creatures_entered(events: Events) -> "defaultdict[str, int]":
                   where=lambda e: "creature" in (e.get("object_types") or []) and not e.get("is_token"))
 
 
+def creatures_entered(events: Events) -> "defaultdict[str, int]":
+    """Creatures (tokens included) that entered under each player's control (Kinbinding's "the number of creatures
+    that entered the battlefield under your control this turn")."""
+    return _tally(events, EventType.ENTERS_BATTLEFIELD, "controller_id",
+                  where=lambda e: "creature" in (e.get("object_types") or []))
+
+
 def tokens_entered(events: Events) -> "defaultdict[str, int]":
     """Tokens that entered under each player's control (Thalisse, Reverent Medium's "the number of
     tokens you created this turn"): every token is created onto the battlefield here, so its entry is its

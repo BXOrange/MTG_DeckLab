@@ -30,7 +30,7 @@ from ..count_phrase import parse_amount_phrase
 #: permanent's own controller" way `game/continuous.py`'s
 #: `_PLAYER_SUBJECT_GRANTED_EVENTS` documents.
 GRANTABLE_TRIGGER_EVENTS = frozenset(
-    {"ENTERS_BATTLEFIELD", "LEAVES_BATTLEFIELD", "STATE_CHECK", "DIES", "ATTACKS", "ATTACKS_ALONE", "BLOCKS", "UNTAPPED", "TAPPED", "DAMAGE", "BECOMES_TARGET",
+    {"ENTERS_BATTLEFIELD", "LEAVES_BATTLEFIELD", "STATE_CHECK", "DIES", "ATTACKS", "ATTACKS_ALONE", "BLOCKS", "BECOMES_BLOCKED", "UNTAPPED", "TAPPED", "DAMAGE", "BECOMES_TARGET",
      "STEP_BEGIN", "LIFE_GAINED", "DRAW", "SPELL_CAST", "CREATURES_DEALT_COMBAT_DAMAGE_TO_PLAYER"}
 )
 #: PAR-32: trigger-dict gate keys that survive re-granting unchanged — a

@@ -569,7 +569,7 @@ TRIGGER_PROHIBITION_RE = re.compile(
 # restricted, only her lands are) rather than one flag for the whole
 # clause; one spec is emitted per part (Blind Obedience/Thalia alike).
 OPPONENTS_ENTER_TAPPED_RE = re.compile(
-    r"(?P<parts>(?:nonbasic )?[a-z]+(?: and (?:nonbasic )?[a-z]+)*) your opponents control enter tapped",
+    r"(?P<parts>(?:nonbasic |snow )?[a-z]+(?: and (?:nonbasic |snow )?[a-z]+)*) your opponents control enter tapped",
     re.IGNORECASE,
 )
 

@@ -683,6 +683,37 @@ def _fold_it_and_group_gain(text: str) -> str:
     )
 
 
+#: PAR-342 / RULE 303.4 / 301.5: "Equipped creature gets +1/+1. As long as it's legendary, it gets an additional +2/+2."
+#: (Tenza) -- the later sentence's "it" is the equipment's host, so it reads as the host's own condition.
+_ATTACHED_HOST_RE = re.compile(r"(?:^|\. |\n)(?P<host>equipped|enchanted) (?:creature|permanent|land)\b")
+_ATTACHED_IT_CONDITION_RE = re.compile(r"(?<![a-z])as long as it(?:'s| is) (?P<what>[a-z]+), it ")
+
+
+def _fold_attached_it_condition(text: str) -> str:
+    host = _ATTACHED_HOST_RE.search(text)
+    if host is None:
+        return text
+    folded = _ATTACHED_IT_CONDITION_RE.sub(
+        lambda m: f"as long as {host.group('host')} creature is {m.group('what')}, it " if m.start() > host.end() else m.group(0),
+        text,
+    )
+    # Each conditional sentence is its own static ability (RULE 604.1), so it gets its own line.
+    return re.sub(r"\. (?=as long as (?:equipped|enchanted) creature is [a-z]+, it )", ".\n", folded)
+
+
+#: PAR-342 / RULE 614.1c: "~ enters tapped and with 3 coin counters on it." (Noble's Purse) is two replacement
+#: effects of the same entry, written as the two sentences the rows already read.
+_ENTERS_TAPPED_AND_WITH_RE = re.compile(
+    r"(?<![\w~])(?P<subject>~|this [a-z]+) enters(?: the battlefield)? tapped and with (?P<tail>[^.\n]+)"
+)
+
+
+def _fold_enters_tapped_and_with(text: str) -> str:
+    return _ENTERS_TAPPED_AND_WITH_RE.sub(
+        lambda m: f"{m.group('subject')} enters tapped\n{m.group('subject')} enters with {m.group('tail')}", text,
+    )
+
+
 def normalize(text: str, name: Optional[str] = None, keywords: Optional[list[str]] = None) -> str:
     """Canonicalise ``text`` for the segmenter and handler table (docs/09).
 
@@ -715,6 +746,8 @@ def normalize(text: str, name: Optional[str] = None, keywords: Optional[list[str
     text = _fold_each_opponent_dig_that_player(text)
     text = _fold_spell_color_list(text)
     text = _fold_it_and_group_gain(text)
+    text = _fold_attached_it_condition(text)
+    text = _fold_enters_tapped_and_with(text)
     # Collapse horizontal whitespace only; keep '\n' as the ability separator.
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r" *\n *", "\n", text)
