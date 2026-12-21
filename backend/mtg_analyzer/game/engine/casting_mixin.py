@@ -900,21 +900,18 @@ class CastingMixin:
         )
         ids = {entry["instance_id"] for entry in options}
         return [o for o in self.state.permanents() if o.instance_id in ids]
-    def _bargain_candidate(self, player: Player) -> Optional[GameObject]:
-        """A permanent ``player`` could sacrifice to Bargain (RULE 701.x):
-        "an artifact, enchantment, or **token**".
+    def _bargain_pool(self, player: Player) -> list[GameObject]:
+        """RULE 702.166a/b: every permanent ``player`` could sacrifice to Bargain -- "an artifact, enchantment, or token"."""
+        return [obj for obj in self.state.permanents_controlled_by(player.id)
+                if obj.is_token or obj.is_artifact or obj.is_enchantment]
 
-        An auto-pick, like every other non-interactive cost choice here
-        (`_sacrifice_candidate`) — and deliberately preferring a **token**,
-        since sacrificing a Treasure/Clue is what a real player bargains
-        with, and only a *worse* choice (a real artifact/enchantment) is
-        left if no token is available.
-        """
-        candidates = [
-            obj
-            for obj in self.state.permanents_controlled_by(player.id)
-            if obj.is_token or obj.is_artifact or obj.is_enchantment
-        ]
+    def _bargain_candidate(self, player: Player, chosen_id: Optional[int] = None) -> Optional[GameObject]:
+        """The permanent ``player`` sacrifices to Bargain: the caster's pick ``chosen_id`` (RULE 601.2b, answered with
+        ``sacrifice_choices``; BUG-110) when one is given, else (a caller with nobody to ask) an auto-pick preferring a token,
+        since sacrificing a Treasure/Clue is what a real player bargains with."""
+        candidates = self._bargain_pool(player)
+        if chosen_id is not None:
+            return next((o for o in candidates if o.instance_id == chosen_id), None)
         if not candidates:
             return None
         return next((o for o in candidates if o.is_token), candidates[0])
@@ -1626,7 +1623,8 @@ class CastingMixin:
             if (x and not alt_cast_cost.mana.has_variable and self.rules.mana_cost_of(card).has_variable
                     and getattr(alt_cast_cost, "granted", False)):
                 return False  # RULE 107.3b: an alternative cost without X fixes the spell's X at zero (Jodah ruling)
-            if not self._can_pay_alt_cast_cost(player, obj, alt_cast_cost):
+            if not self._can_pay_alt_cast_cost(player, obj, alt_cast_cost, self._alt_cast_additions(
+                    player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback, x=x, pay_additional=pay_additional)):
                 return False
         elif (self.state.has_free_cast_permission(obj)
               and not self._has_resolution_play_permission(player, obj)):
@@ -1931,7 +1929,7 @@ class CastingMixin:
         keywords = obj.parametric_keywords
         return bool((keywords.get("kicker") or {}).get("multi") or (keywords.get("squad") or {}).get("cost"))
 
-    def max_affordable_kicker(self, player: Player, obj: GameObject) -> int:
+    def max_affordable_kicker(self, player: Player, obj: GameObject, alt_cost: bool = False) -> int:
         """The highest number of times ``player`` could pay Kicker and still
         cast ``obj`` (RULE 702.33) — 0 or 1 for a plain Kicker, 0..N for
         Multikicker. Mirrors `max_affordable_x`'s "scan down from an upper
@@ -1954,6 +1952,12 @@ class CastingMixin:
         if squad.get("discard"):
             upper = min(upper, sum(card is not obj for card in player.hand) // squad["discard"])
         for kicked in range(upper, -1, -1):
+            if alt_cost:
+                # RULE 118.9d (BUG-110): an alternative-cost cast is only offered against the mana actually in the pool
+                # (`_can_pay_alt_cast_cost`), so the real `can_cast` is the whole test.
+                if self.can_cast(player, obj, kicked=kicked, alt_cost=True):
+                    return kicked
+                continue
             if not self.can_cast(player, obj, kicked=kicked, assume_mana_available=True):
                 continue
             cost = self.effective_cast_cost(player, obj, kicked=kicked)
@@ -3201,6 +3205,12 @@ class CastingMixin:
         with self._mode_effects_applied(obj, mode, alt_cost=alt_cost):
             escalate_count = self._escalate_tap_count(obj, mode)
             additional = getattr(obj, "additional_cast_cost", None)
+            bargain_pick = None
+            if bargained and sacrifice_choices is not None and additional is None:
+                # RULE 702.166a/b, 601.2b: the single permanent a bargained cast sacrifices is the caster's pick.
+                if len(sacrifice_choices) != 1 or self._bargain_candidate(player, sacrifice_choices[0]) is None:
+                    raise ValueError("Choose one artifact, enchantment or token you control to sacrifice for Bargain")
+                bargain_pick, sacrifice_choices = sacrifice_choices[0], None
             keyword_extras = self._keyword_additional_costs(obj, kicked, buyback, entwine)
             for extra in keyword_extras:
                 # BUG-105 / RULE 601.2b: the non-mana part of a paid kicker or buyback is part of this cast's additional
@@ -3604,7 +3614,8 @@ class CastingMixin:
                 alt_tax = self.commander_tax(player, obj)  # read before the card leaves the command zone
                 result = self.rules.cast_without_paying(player, obj, targets, target_groups, defer_cast_event=True)
                 self._alt_cast_announced_x = None
-                splice_payment = self._pay_alt_cast_cost(player, obj, announced_alt_cost, alt_tax)
+                splice_payment = self._pay_alt_cast_cost(player, obj, announced_alt_cost, alt_tax, self._alt_cast_additions(
+                    player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback, x=x, pay_additional=pay_additional))
                 if self._alt_cast_announced_x is not None:
                     result.x = self._alt_cast_announced_x
                     self._alt_cast_announced_x = None
@@ -3786,7 +3797,7 @@ class CastingMixin:
             # "if this spell was bargained" condition can read it.
             obj.bargained = False
             if bargained:
-                victim = self._bargain_candidate(player)
+                victim = self._bargain_candidate(player, bargain_pick)
                 if victim is not None:
                     self.rules.put_into_graveyard(victim)
                     obj.bargained = True
@@ -4608,21 +4619,47 @@ class CastingMixin:
         is owed. Reductions cannot push a zero cost below zero (RULE 118.7)."""
         if replicate_mechanic.has_added_cost(obj):
             return None  # its added cost is priced and paid by the replicate branch
-        base = self._add_kicker_and_buyback_mana(
+        base = self._cast_additions_mana(
             ManaCost.parse("{0}").increase_generic(self.commander_tax(player, obj)), player, obj,
-            kicked=kicked, kicker_x=kicker_x, buyback=buyback)
-        # RULE 118.9 / 601.2b: an additional cost's mana ("pay {B}" of "forage or pay {B}", a waterbend) is owed too.
+            kicked=kicked, kicker_x=kicker_x, buyback=buyback, x=x, pay_additional=pay_additional)
+        cost = self._adjust_cost(base, player, obj)
+        return cost if cost.symbols else None
+
+    def _cast_additions_mana(self, base: "ManaCost", player: Player, obj: GameObject, *, kicked: Any, kicker_x: int,
+                             buyback: bool, x: int, pay_additional: bool) -> "ManaCost":
+        """``base`` plus the mana of the additional costs this cast pays: Kicker and Buyback (RULE 702.33a, 702.27a) and the
+        spell's own additional mana ("pay {B}" of "forage or pay {B}", a waterbend; RULE 601.2b)."""
+        base = self._add_kicker_and_buyback_mana(base, player, obj, kicked=kicked, kicker_x=kicker_x, buyback=buyback)
         add_cost = getattr(obj, "additional_cast_cost", None)
         if add_cost is not None and add_cost.mana.symbols:
             optional = getattr(obj, "additional_cast_cost_optional", False)
             if (add_cost.sacrifice_or_mana and not pay_additional) or (
                     not add_cost.sacrifice_or_mana and (not optional or pay_additional)):
                 base = base.add(add_cost.mana.with_x(x) if add_cost.mana.has_variable else add_cost.mana)
-        cost = self._adjust_cost(base, player, obj)
-        return cost if cost.symbols else None
+        return base
+
+    @staticmethod
+    def _with_extra_mana(cost: "ActivationCost", extra: "ManaCost") -> "ActivationCost":
+        """``cost`` with ``extra`` mana added, keeping the dynamic grant attributes `dataclasses.replace` drops."""
+        added = dataclasses.replace(cost, mana=cost.mana.add(extra))
+        for carried in ("grant_key", "granted"):
+            if hasattr(cost, carried):
+                setattr(added, carried, getattr(cost, carried))
+        return added
+
+    def _alt_cast_additions(self, player: Player, obj: GameObject, kicked: Any = 0, kicker_x: int = 0,
+                            buyback: bool = False, x: int = 0, pay_additional: bool = False) -> Optional["ManaCost"]:
+        """RULE 118.9d (BUG-110): an alternative cost replaces only the mana cost, so the mana of Kicker, Buyback and the
+        spell's own additional cost is owed on top of it; ``None`` when there is none. The commander tax and the cost
+        modifiers are already in the alternative cost's own adjustment (`_granted_alt_cost_adjusted`)."""
+        if getattr(obj, "_splice_alternative", False) or getattr(obj, "_replicate_alternative", False):
+            return None  # the splice / replicate alternative already carries its added mana
+        extra = self._cast_additions_mana(ManaCost(), player, obj, kicked=kicked, kicker_x=kicker_x,
+                                          buyback=buyback, x=x, pay_additional=pay_additional)
+        return extra if extra.symbols else None
 
     def _can_pay_alt_cast_cost(
-        self, player: Player, obj: GameObject, cost: Optional["ActivationCost"]
+        self, player: Player, obj: GameObject, cost: Optional["ActivationCost"], extra: Optional["ManaCost"] = None,
     ) -> bool:
         """RULE 118.9: whether ``player`` can pay ``obj``'s own
         `GameObject.alt_cast_cost` right now — the payment half of
@@ -4639,6 +4676,8 @@ class CastingMixin:
                               or getattr(obj, "_replicate_alternative", False))
         if splice_alternative:
             cost = dataclasses.replace(cost, mana=self._adjust_cost(cost.mana, player, obj))
+        if extra is not None:
+            cost = self._with_extra_mana(cost, extra)  # RULE 118.9d: Kicker etc. on top of the alternative cost
         if cost.mana.symbols and not player.mana_pool.can_pay(
             cost.mana, **(splice.payment_options(self.state, player, obj, cost.mana) if splice_alternative
                           else {"life_available": player.life, "require_source_kind": cost.mana_source_kind}),
@@ -4791,6 +4830,7 @@ class CastingMixin:
 
     def _pay_alt_cast_cost(
         self, player: Player, obj: GameObject, cost: Optional["ActivationCost"], tax: Optional[int] = None,
+        extra: Optional["ManaCost"] = None,
     ) -> Optional[dict]:
         """Pay ``obj``'s RULE 118.9 alternative cost, assumed already
         checked payable by `_can_pay_alt_cast_cost`. ``tax`` is the commander tax read before the spell left the
@@ -4803,6 +4843,8 @@ class CastingMixin:
                               or getattr(obj, "_replicate_alternative", False))
         if splice_alternative:
             cost = dataclasses.replace(cost, mana=self._adjust_cost(cost.mana, player, obj))
+        if extra is not None:
+            cost = self._with_extra_mana(cost, extra)  # RULE 118.9d: Kicker etc. on top of the alternative cost
         splice_payment = None
         if splice_alternative:
             splice_payment = splice.pay_added_mana(self.rules, player, obj, cost.mana)

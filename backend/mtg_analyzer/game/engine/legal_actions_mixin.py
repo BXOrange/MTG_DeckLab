@@ -586,6 +586,44 @@ class LegalActionsMixin:
                 "options": [option(card) for card in self._graveyard_exile_cost_candidates(
                     player, len(player.graveyard), exile_filter) if card is not obj]}
 
+    def _alt_offer_additional_fields(
+        self, player: Player, obj: GameObject, action: dict[str, Any], *, alt_cost: bool, pay_additional: bool,
+    ) -> None:
+        """RULE 118.9d / 601.2b: an alternative cost (or free cast) replaces only the mana cost, so the spell's own additional
+        costs are still announced and paid -- BUG-110. The offer carries the caster's picks for them (Village Rites'
+        sacrifice under Fist of Suns), locks while the mandatory one is unpayable, and lists Kicker for an
+        alternative-cost cast (the optional "pay it" siblings are built by `_offer_cast`)."""
+        additional = getattr(obj, "additional_cast_cost", None)
+        optional = getattr(obj, "additional_cast_cost_optional", False)
+        if additional is not None and additional.either_alt is not None and pay_additional:
+            additional = additional.either_alt
+        if additional is not None and not additional.is_free:
+            paying = not optional or pay_additional
+            if optional:
+                action["additional_cost_optional"] = True
+            if paying:
+                if pay_additional:
+                    action["pay_additional"] = True
+                action["additional_cost_label"] = additional.label()
+                picks: dict[str, Any] = {}
+                self._additional_cost_choice_fields(player, obj, picks, additional, True)
+                for key, value in picks.items():
+                    action.setdefault(key, value)  # an Emerge/Offering pick already on the offer stays
+                if not self._can_pay_additional_cast_cost(
+                        player, obj, getattr(obj, "additional_cast_cost", None), x=0, pay_additional=pay_additional):
+                    action["locked"] = True
+                    action["lock_reason"] = "Zusätzliche Kosten nicht bezahlbar"
+        if alt_cost and self._kicker_cost(obj) is not None:
+            # RULE 702.33a: Kicker is an additional cost, payable on top of an alternative cost.
+            kicker_cost = self._kicker_cost(obj)
+            action["has_kicker"] = True
+            kicker_text = ((obj.parametric_keywords or {}).get("kicker") or {}).get("cost")
+            action["kicker_cost"] = kicker_text if kicker_text and self._keyword_additional_costs(obj, 1) else kicker_cost.raw
+            action["kicker_multi"] = self._repeatable_extra_mana_cost(obj)
+            action["max_kicker"] = self.max_affordable_kicker(player, obj, alt_cost=True)
+            if kicker_costs.is_multi_cost(obj):
+                action["kicker_costs"] = kicker_costs.kicker_cost_texts(obj)
+
     @splice.with_splice
     @replicate_mechanic.offer_payments
     def _cast_action(
@@ -774,6 +812,10 @@ class LegalActionsMixin:
             # one.  Clients must round-trip this flag when casting.
             action["bargained"] = True
             action["bargain_cost_label"] = "Bargain"
+            # RULE 702.166a/b, 601.2b: the sacrificed artifact, enchantment or token is the caster's pick.
+            action["sacrifice_count_cost"] = {
+                "count": 1, "options": [{"instance_id": c.instance_id, "name": c.name}
+                                        for c in self._bargain_pool(player)]}
         if mode is not None:
             action["mode"] = mode
             action["mode_description"] = self._mode_description(obj, mode)
@@ -853,6 +895,7 @@ class LegalActionsMixin:
                     color = self._evoke_exile_hand_color(obj)
                     if color is not None:
                         action["evoke_cost_label"] = f"Exile a {color} card from your hand"
+            self._alt_offer_additional_fields(player, obj, action, alt_cost=alt_cost, pay_additional=pay_additional)
         else:
             # RULE 702.42a: the Entwine offer is the same "both modes" action as
             # RULE 700.2e's, but priced — so it carries its cost and locks when
@@ -1476,6 +1519,17 @@ class LegalActionsMixin:
             mana = locked
         return mana_potential.is_castable_via_potential(self, player, mana,
             reserved_ids=self._activation_reserved_taps(player, source, ability, minimum_x))
+
+    def _offer_alt_cost_additional_variants(self, actions: list[dict[str, Any]], player: Player, obj: GameObject) -> None:
+        """RULE 118.9d / 601.2b (BUG-110): beside an alternative-cost cast, the paid siblings for the spell's optional additional
+        costs -- Bargain, and a non-evidence "you may <cost>" (evidence has its own sibling in `_offer_cast`)."""
+        if "bargain" in getattr(obj, "intrinsic_keywords", set()) and self.can_cast(player, obj, alt_cost=True, bargained=True):
+            actions.append(self._cast_action(player, obj, alt_cost=True, bargained=True))
+        optional = getattr(obj, "additional_cast_cost", None)
+        if (optional is not None and getattr(obj, "additional_cast_cost_optional", False)
+                and not optional.collect_evidence and self.can_cast(player, obj, alt_cost=True, pay_additional=True)):
+            actions.append(self._cast_action(player, obj, alt_cost=True, pay_additional=True))
+
     @splice.offer_spliced_casts
     def _offer_cast(self, actions: list[dict[str, Any]], player: Player, obj: GameObject) -> None:
         """Append the right cast offer(s) for ``obj``: one `_cast_action`
@@ -1597,6 +1651,7 @@ class LegalActionsMixin:
                     if len(offers) > 1:
                         both["graveyard_exile_costs"] = offers
                     actions.append(both)
+            self._offer_alt_cost_additional_variants(actions, player, obj)
         from ..blitz import costs_for
 
         for index, option in enumerate(costs_for(self.state, player, obj)):

@@ -776,6 +776,22 @@ gameplay and rewind regressions live in
 - **Scope:** Pithing Spyglass names a keyword or ability word rather than a card and remains outside this card-name grammar. BUG-36 subsequently moved ordinary as-enters choices into `GameState`, preserving their entry continuation through clone/undo; see **State-owned as-enters choices**. Protector, Read Ahead and enter-as-copy choices retain separate engine-owned continuations. A typed name the game has never seen is accepted unchecked, as in PAR-203.
 - **Tests:** `tests/test_mec134_named_card_statics.py`.
 
+### Additional costs under an alternative cost (BUG-110, RULE 118.9d, 601.2b, 702.33a, 702.166)
+
+- **What:** an alternative cost or free cast (Fist of Suns, evoke, surge, "without paying") replaced the whole cost: Village Rites
+  sacrificed the first creature without asking, Kicker (Rite of Replication) and Bargain (Torch the Tower) could not be paid on top, and
+  Kicker/Buyback mana was never charged on an alternative-cost cast.
+- **How:** `_alt_offer_additional_fields` puts the printed additional cost (label, the same pickers as the printed-cost offer, a lock when
+  the mandatory part is unpayable) and Kicker on alternative-cost offers; `_offer_alt_cost_additional_variants` adds the bargained and
+  optional "you may" siblings. `_alt_cast_additions` charges Kicker, Buyback and the spell's additional mana on top of the alternative cost
+  (`_cast_additions_mana`, shared with `_free_cast_cost`; splice and replicate alternatives already carry it).
+- **Bargain pick:** every bargained offer, plain or alternative, lists the artifacts, enchantments and tokens you control in
+  `sacrifice_count_cost`; the cast sacrifices the named one and auto-picks only when no pick is sent.
+- **Scope checked:** no printed card combines Kicker with evoke or surge, or Bargain with another sacrifice cost, so those offer paths
+  carry no extra fields.
+- **Vocabulary:** no new effect type, param key or target kind; parser output unchanged.
+- **Tests:** `test_bug110_alt_cost_additional_costs.py`.
+
 ### A printed "may" is asked (BUG-109, RULE 608.2d, 510.1c, 609.3, PARSER_VERSION 1204)
 
 - **What:** covered cards whose "may" the engine took for the player. Found by comparing every covered card's printed "may" with its specs,
@@ -816,7 +832,7 @@ gameplay and rewind regressions live in
   Memory Vampire has real targets for the mill and for the reflexive cast; Incinerator of the Guilty's X is announced.
 - **Vocabulary:** no new effect type or target kind. `memory_vampire_combat` takes the existing key `target_kind` (patient role). Model counts
   unchanged: handler rows 1,082, static rows 187, line rows 81, effect types 807, param keys 782. Pool diff: only Feed the Cycle changed.
-- **Known limit:** an alternative cost plus an optional additional cost are offered together only for collect evidence (BUG-110).
+- **Later:** BUG-110 offers every additional cost beside an alternative cost (see **Additional costs under an alternative cost**).
 - **Tests:** `test_bug108_player_picks.py`, `test_bug108_graveyard_picks.py`, `frontend/tests/test_bug108_evidence_cost_board.py`.
 
 ### Choices representing different card types (RULE 205.2a–b)

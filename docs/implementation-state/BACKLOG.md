@@ -162,10 +162,6 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
-- **BUG-110 · Offers with an alternative cost leave out every additional cost.** Village Rites through Fist of Suns sacrifices the first creature
-  without asking; Kicker (Rite of Replication) and Bargain (Torch the Tower) cannot be paid on top (RULE 118.9d, 601.2b). `_cast_action` builds
-  the additional-cost part only for the printed cost; only "you may collect evidence N" is offered with both.
-
 ## REL — Release & deployment
 
 - **REL-1 · Hash-pinned dependency lock.** `requirements.txt` has only `>=` bounds;
