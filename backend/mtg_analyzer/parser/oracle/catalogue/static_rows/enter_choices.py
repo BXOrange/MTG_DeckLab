@@ -8,6 +8,7 @@ from ..named_choice import enter_card_name_specs
 from ...spec import EffectSpec, ParserProvenance
 from ..counters import ENTER_COUNTER_CHOICE_RE, parse_counter_choice_items
 from ..characteristic_phrase import KEYWORD_WORDS
+from ...subtype_forms import singular_subtype
 from ..clause_hooks import segment_line
 from .object_scope import and_filters, group_selector, parse_scope, scope_color_filter, scoped_group_selector, singularize
 from .combat_restrictions import ATTACHED_SUBJECT_PATTERN
@@ -301,7 +302,7 @@ IS_CHOSEN_TYPE_RE = re.compile(
 # has to be claimed by one regex (the segmenter splits on newlines, not
 # sentences); leaving the tail unmatched would fail the whole clause closed.
 GROUP_TYPE_ADDITION_RE = re.compile(
-    r"(?:each )?(?P<body>[a-z][a-z ]*?) you control (?:is|are) (?:an? )?(?P<words>[a-z]+(?: [a-z]+)*?) "
+    r"(?:each )?(?P<body>[a-z][a-z ]*?) you control(?P<unowned> but don'?t own)? (?:is|are) (?:an? )?(?P<words>[a-z]+(?: [a-z]+)*?) "
     r"in addition to (?:its|their) other (?:creature )?types",
     re.IGNORECASE,
 )
@@ -312,7 +313,8 @@ def type_addition_plural_words(words: str) -> Optional[dict]:
     each word either as printed or singularized; ``None`` if any word is in neither vocabulary."""
     singular: list[str] = []
     for word in words.lower().split():
-        for candidate in (word, singularize(word)):
+        # `singular_subtype` reads the irregular plurals the suffix strip cannot ("mercenaries", "allies").
+        for candidate in (word, singularize(word), singular_subtype(word) or word):
             if type_addition_params(candidate) is not None:
                 singular.append(candidate)
                 break

@@ -2721,6 +2721,24 @@ def player_static_protections(state: "GameState", player: "Player") -> set[str]:
     return quals
 
 
+#: The protection quality of "protection from each of your opponents" (`combat.is_protected_from` reads the same token off a
+#: permanent's own text): the protected object's *opponents* are the source's controller when that is another player.
+OPPONENTS_PROTECTION_QUALITY = "each of your opponents"
+
+
+def player_static_protection_covers(state: "GameState", player: "Player", source: "GameObject") -> bool:
+    """RULE 702.16: whether a standing grant gives ``player`` protection from ``source`` (a quality it matches, or "each of
+    your opponents" when the source is controlled by anyone else, RULE 702.16k)."""
+    from . import combat
+
+    quals = player_static_protections(state, player)
+    if OPPONENTS_PROTECTION_QUALITY in quals:
+        controller_id = getattr(source, "controller_id", None)
+        if controller_id is not None and controller_id != player.id:
+            return True
+    return combat.protection_qualities_cover(quals, source)
+
+
 def player_protected_from_source(state, player, source) -> bool:
     """RULE 702.16b: player protection excludes targeting, including own sources."""
     from . import combat
@@ -2732,7 +2750,7 @@ def player_protected_from_source(state, player, source) -> bool:
     if any(getattr(effect, "protected_from_player_id", None) == source.controller_id
            for effect in player.player_effects):
         return True
-    return combat.protection_qualities_cover(player_static_protections(state, player), source)
+    return player_static_protection_covers(state, player, source)
 
 
 #: Mirrors `effect_binder._SUBJECT_EVENT_KEYS` — which event-data key

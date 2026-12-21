@@ -583,6 +583,10 @@ ALL_ENTER_TAPPED_RE = re.compile(
     re.IGNORECASE,
 )
 
+# "Non-<Subtype> <type>[s] enter tapped." (Phyrexian Censor, PAR-342): the same board-wide rule, narrowed by the shared
+# characteristic grammar's negated-subtype phrase (`without_subtype`, validated against the creature-type vocabulary).
+NEGATED_SUBTYPE_ENTER_TAPPED_RE = re.compile(r"(?P<phrase>non-?[a-z]+ [a-z]+) enter tapped", re.IGNORECASE)
+
 #: WUBRG basic-land-type word → the mana colour it taps for (RULE 305.6) —
 #: a small local copy of `game/mana_abilities.BASIC_LAND_MANA`'s data (the
 #: front-end can't import `game/`, and it's five literal pairs, not worth a

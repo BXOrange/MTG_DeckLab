@@ -1333,6 +1333,9 @@ _GROUP = (
     # control" row below so "other" isn't swallowed by it.
     r"|each other creature you control"
     r"|each other creature"
+    # PAR-342: "creatures you control with defender gain exalted until end of turn" (Rammas Echor) -- the keyword-qualified
+    # group; `parse_count_phrase` reads the `keyword` filter and fails closed on a word outside the keyword vocabulary.
+    r"|creatures you control with [a-z]+(?: strike)?"
     r"|each creature you control"
     # "all creatures you control gain deathtouch until end of turn" (Venom
     # Connoisseur) — the same group as "creatures you control", with the

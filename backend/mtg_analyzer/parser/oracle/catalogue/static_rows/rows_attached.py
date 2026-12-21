@@ -106,10 +106,22 @@ def static_attached_protection(ctx: StaticContext) -> StaticResult:
     return None
 
 
+#: RULE 702.16k: "You have protection from each of your opponents." (Absolute Virtue) -- player protection from every object an
+#: opponent controls. A player carries no text of its own, so it is a standing `grant_protection_static` with
+#: ``protects_controller`` (the Serra's Emissary / Runed Halo shape) whose quality is the one `combat.is_protected_from`
+#: already reads off a permanent's own "protection from each of your opponents".
+PROTECTION_FROM_OPPONENTS_QUALITY = "each of your opponents"
+
+
 def static_group_protection(ctx: StaticContext) -> StaticResult:
     text = ctx.text
     m = GROUP_PROTECTION_RE.fullmatch(text)
     if m is not None:
+        if (m.group("body") == "you" and not m.group("scope") and not m.group("yours")
+                and m.group("quality") == PROTECTION_FROM_OPPONENTS_QUALITY):
+            return [EffectSpec("grant_protection_static", {
+                "affects": "objects", "protects_controller": True, "protections": [PROTECTION_FROM_OPPONENTS_QUALITY],
+            })]
         params = protection_params(m.group("quality"))
         if params is None:
             return DECLINE

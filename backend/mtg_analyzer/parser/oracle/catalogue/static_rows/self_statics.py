@@ -328,6 +328,14 @@ def _static_or_replacement_specs(inner: str) -> Optional[list[EffectSpec]]:
     specs = static_effect_specs(inner)
     if specs:
         return specs
+    # RULE 604.1: "~ and other Knights you control have flying." (Dion) is two standing grants sharing one
+    # predicate: the source itself, then the "other ..." group (which never includes the source).
+    shared = _SELF_AND_OTHER_GROUP_HAVE_RE.fullmatch(inner)
+    if shared is not None:
+        own = static_effect_specs(f"~ has {shared.group('rest')}")
+        group = static_effect_specs(f"{shared.group('group')} have {shared.group('rest')}")
+        if own and group:
+            return [*own, *group]
     return replacement_clause_specs(inner)
 
 
@@ -337,6 +345,9 @@ _THAT_CREATURE_PLURAL_VERBS_RE = re.compile(r"\b(?:gets|has)\b")
 
 
 _ALSO_GET_RE = re.compile(r"\balso (get|have)\b")
+
+#: "~ and other <group> you control have <keywords>" -- the self-plus-group keyword grant `_static_or_replacement_specs` splits.
+_SELF_AND_OTHER_GROUP_HAVE_RE = re.compile(r"~ and (?P<group>other [a-z-]+ you control) have (?P<rest>.+)")
 
 
 def _is_exactly_one_creature_you_control(condition: dict) -> bool:

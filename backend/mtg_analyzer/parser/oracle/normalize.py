@@ -143,7 +143,7 @@ _ABILITY_WORD_RE = re.compile(
     # "Descend 4 — As long as there are four or more permanent cards in your graveyard, …" / "Descend 8 — …"
     # (Lost Caverns of Ixalan): RULE 207.2c label; the numbered form is not a keyword slug Scryfall's list strips.
     r"|descend (?:4|8)"
-    r"|psionic spells|wild magic surge|sneak attack|siege monster|cone of cold|focus beam|perfect illumination"
+    r"|dominate monster|psionic spells|wild magic surge|sneak attack|siege monster|cone of cold|focus beam|perfect illumination"
     r"|dark (?:one|1)'s own luck)\s*—\s*",
     re.MULTILINE,
 )
@@ -669,6 +669,20 @@ def _fold_spell_color_list(text: str) -> str:
     return _SPELL_COLOR_LIST_RE.sub(lambda m: f"a {m.group('colors')} spell", text)
 
 
+#: PAR-342 / RULE 611.2a: "it and Zombies you control gain deathtouch until end of turn" (Wand of Orcus) is two grants that
+#: share one duration -- the triggering object, then the named group. Split so each half reads through its own row.
+_IT_AND_GROUP_GAIN_RE = re.compile(
+    r"\bit and (?P<group>[a-z]+ you control) gain (?P<keywords>[a-z]+(?:(?:, | and |, and )[a-z]+)*) until end of turn"
+)
+
+
+def _fold_it_and_group_gain(text: str) -> str:
+    return _IT_AND_GROUP_GAIN_RE.sub(
+        lambda m: f"it gains {m.group('keywords')} until end of turn. "
+                  f"{m.group('group')} gain {m.group('keywords')} until end of turn", text,
+    )
+
+
 def normalize(text: str, name: Optional[str] = None, keywords: Optional[list[str]] = None) -> str:
     """Canonicalise ``text`` for the segmenter and handler table (docs/09).
 
@@ -700,6 +714,7 @@ def normalize(text: str, name: Optional[str] = None, keywords: Optional[list[str
     text = _fold_shared_damage_draw(text)
     text = _fold_each_opponent_dig_that_player(text)
     text = _fold_spell_color_list(text)
+    text = _fold_it_and_group_gain(text)
     # Collapse horizontal whitespace only; keep '\n' as the ability separator.
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r" *\n *", "\n", text)

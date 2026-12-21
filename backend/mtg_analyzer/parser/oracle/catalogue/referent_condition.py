@@ -83,6 +83,8 @@ _CAST_RE = re.compile(
 _THRESHOLD_RE = re.compile(
     rf"{_POSSESSIVE} (?P<what>{_CHARACTERISTIC_WORDS}) (?:is|was) (?P<n>\d+) or (?P<dir>greater|more|less|fewer)"
 )
+#: PAR-342 (Amalia Benavides Aguirre): "if its power is exactly 20" -- a bound on both sides.
+_EXACT_THRESHOLD_RE = re.compile(rf"{_POSSESSIVE} (?P<what>{_CHARACTERISTIC_WORDS}) (?:is|was) exactly (?P<n>\d+)")
 _SIZE_RE = re.compile(rf"{_SUBJECT} (?:is|was) (?P<p>\d+)/(?P<t>\d+)")
 _COMPARE_RE = re.compile(
     rf"{_POSSESSIVE} (?P<what>power|toughness) (?:is|was) (?P<dir>greater|less) than "
@@ -139,6 +141,10 @@ def parse_referent_condition(text: str) -> Optional[dict[str, Any]]:
     if m is not None:
         bound = "min" if m.group("dir") in _LOWER_WORDS else "max"
         return {"kind": _CHARACTERISTICS[m.group("what")], bound: int(m.group("n"))}
+    m = _EXACT_THRESHOLD_RE.fullmatch(phrase)
+    if m is not None:
+        exact = int(m.group("n"))
+        return {"kind": _CHARACTERISTICS[m.group("what")], "min": exact, "max": exact}
     m = _SIZE_RE.fullmatch(phrase)
     if m is not None:
         power, toughness = int(m.group("p")), int(m.group("t"))

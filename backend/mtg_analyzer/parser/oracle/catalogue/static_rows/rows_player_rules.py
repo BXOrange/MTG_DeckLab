@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 from ..casting_window import parse_linked_play
+from ..characteristic_phrase import parse_object_phrase
 from ..alt_cost_grant import parse_granted_alt_cast_cost, parse_granted_free_cast
 from ..library_permission import parse_graveyard_cast_permission, parse_top_library_permission
 from ...spec import EffectSpec
@@ -13,6 +14,7 @@ from .object_scope import group_selector, scoped_group_selector, singularize
 from .combat_restrictions import ATTACHED_ABILITY_LOSS_RE, NO_UNTAP_ATTACHED_RE, color_statement_specs
 from .cost_patterns import (
     ALL_ENTER_TAPPED_RE,
+    NEGATED_SUBTYPE_ENTER_TAPPED_RE,
     BASIC_LAND_WORDS,
     GRAVEYARD_LAND_PLAY_PERMISSION_RE,
     GRAVEYARD_LIBRARY_CAST_PROHIBITION_RE,
@@ -408,6 +410,12 @@ def static_opponents_enter_tapped(ctx: StaticContext) -> StaticResult:
 
 def static_all_enter_tapped(ctx: StaticContext) -> StaticResult:
     text = ctx.text
+    negated = NEGATED_SUBTYPE_ENTER_TAPPED_RE.fullmatch(text)
+    if negated is not None:
+        parsed = parse_object_phrase(negated.group("phrase"), plural=True)
+        # "nonbasic lands" is a supertype negation, not a subtype one: it falls through to the row below.
+        if parsed is not None and parsed[1] is None and "without_subtype" in parsed[0]:
+            return claim([EffectSpec("enters_tapped_static", {"affects": group_selector(False, parsed[0])})])
     m = ALL_ENTER_TAPPED_RE.fullmatch(text)
     if m is not None:
         card_types = [singularize(w) for w in m.group("words").split(" and ")]
@@ -471,3 +479,4 @@ def static_all_basic_type_becomes(ctx: StaticContext) -> StaticResult:
         "affects": group_selector(False, {"card_type": "land", "subtype": old}),  # every player's lands of the old type
         "set_land_types": [new],
     })]
+

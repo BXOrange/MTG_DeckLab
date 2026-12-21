@@ -111,6 +111,12 @@ def static_group_type_addition(ctx: StaticContext) -> StaticResult:
         added = type_addition_plural_words(m.group("words"))
         if params is None or added is None:
             return DECLINE
+        if m.group("unowned"):
+            # RULE 108.3: "but don't own" -- the owner is another player (Laughing Jasper Flint).
+            affects = params.get("affects")
+            if not isinstance(affects, dict):
+                return DECLINE
+            params = {**params, "affects": {**affects, "filter": {**affects["filter"], "not_owned_by_you": True}}}
         return [EffectSpec("type_change", {**params, **added})]
     return None
 

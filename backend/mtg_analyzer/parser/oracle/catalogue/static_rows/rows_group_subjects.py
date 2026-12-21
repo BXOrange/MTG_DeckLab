@@ -5,6 +5,9 @@
 * "[other] legendary permanents you control have indestructible." -- a supertype group over every permanent type
   (Avacyn's Memorial); `parse_scope` only knows creature-type scopes, so this is its own row.
 
+* "each creature you control has vigilance if it's white, hexproof if it's blue, ..." -- one keyword per colour clause
+  (Scion of Draco): a standing grant per clause, each to the group narrowed by that colour.
+
 * "each land gets +2/+2 as long as it's a creature." / "each Vehicle you control gets +1/+1 as long as it's a creature."
   -- the per-object "as long as it's a creature" folds into the group's own filter (Earth Surge, Depala).
 
@@ -23,6 +26,7 @@ from ...spec import EffectSpec
 from ..subtype_vocabulary import SUBTYPES
 from .keyword_flags import flag_keywords
 from .matcher_types import StaticContext, StaticResult
+from .anthem_patterns import COLOR_LETTERS
 from .object_scope import group_selector
 
 _KEYWORDS = r"[a-z][a-z, ]*?"
@@ -60,7 +64,7 @@ def _type_list(text: str) -> Optional[list[str]]:
 def static_each_creature_thats(ctx: StaticContext) -> StaticResult:
     m = _EACH_THATS_RE.fullmatch(ctx.text)
     if m is None:
-        return None
+        return _each_creature_colour_conditional_grant(ctx)
     types = _type_list(m.group("types"))
     if types is None:
         return None
@@ -107,3 +111,27 @@ def static_each_permanent_gets_if_creature(ctx: StaticContext) -> StaticResult:
         return None
     affects = group_selector(bool(m.group("yours")), filt)
     return [EffectSpec("anthem", {"power": int(m.group("p")), "toughness": int(m.group("t")), "affects": affects})]
+
+
+#: One "<keywords> if it's <colour>" clause of the colour-conditional grant; ``and`` may open the last clause.
+_COLOUR_CLAUSE = rf"(?:and )?{_KEYWORDS} if it's (?:{'|'.join(COLOR_LETTERS)})"
+_COLOUR_CONDITIONAL_GRANT_RE = re.compile(
+    rf"each creature (?P<yours>you control) has (?P<clauses>{_COLOUR_CLAUSE}(?:, {_COLOUR_CLAUSE})+)"
+)
+_COLOUR_CLAUSE_PARTS_RE = re.compile(rf"(?:and )?(?P<kw>{_KEYWORDS}) if it's (?P<colour>{'|'.join(COLOR_LETTERS)})")
+
+
+def _each_creature_colour_conditional_grant(ctx: StaticContext) -> StaticResult:
+    m = _COLOUR_CONDITIONAL_GRANT_RE.fullmatch(ctx.text)
+    if m is None:
+        return None
+    specs: list[EffectSpec] = []
+    for clause in m.group("clauses").split(", "):
+        part = _COLOUR_CLAUSE_PARTS_RE.fullmatch(clause)
+        keywords = flag_keywords(part.group("kw")) if part else None
+        if part is None or keywords is None:
+            return None
+        # RULE 105.2: "if it's white" is the object's own colour, tested per object by the group filter.
+        affects = group_selector(True, {"card_type": "creature", "color": COLOR_LETTERS[part.group("colour")]})
+        specs.append(EffectSpec("grant_keyword", {"keywords": keywords, "affects": affects}))
+    return specs
