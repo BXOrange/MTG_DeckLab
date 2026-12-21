@@ -103,7 +103,7 @@ _BODY = (
     r"(?P<ckw>,(?! loses)(?: [a-z ]+?,)+ and (?!gains|has|loses)[a-z ]+?)?"
     r"(?P<loses>,? (?:and )?loses all abilities)?"
     rf'(?: with (?:(?P<wkw>{_KEYWORDS})(?: and )?)?(?:"(?P<wability>[^\"]+)")?)?'
-    r"(?P<addition> in addition to its other (?P<scope>types|colors and types|colors))?"
+    r"(?P<addition> in addition to (?:its|their) other (?P<scope>types|colors and types|colors))?"
     rf'(?:,? and (?:gains|has) (?:(?P<kw>{_KEYWORDS})(?: and )?)?(?:"(?P<ability>[^\"]+)")?)?'
     rf"(?:,? (?:and )?loses (?P<losekw>{_KEYWORDS}))?"
     r"(?: named (?P<name>[a-z0-9', -]+?))?"
@@ -114,6 +114,9 @@ _BODY = (
 _GROUPS: dict[str, dict[str, Any]] = {
     "vehicles you control": {"affects": battlefield_group(OF_YOU, None, subtype="vehicle")},
     "artifacts you control": {"affects": battlefield_group(OF_YOU, "artifact")},
+    # PAR-342 (Tangletrove Kelp), RULE 205.3g: Clue is an artifact type, never a creature type, so the group is artifacts;
+    # RULE 109.5: "other" excludes the source.
+    "other clues you control": {"affects": battlefield_group(OF_YOU, "artifact", other=True, subtype="clue")},
 }
 _SUBJECT = (
     rf"(?:(?P<may>you may have )?(?:{TARGET}|(?P<extra>{_EXTRA_TARGET_ALT})|(?P<own>~))|(?P<group>{'|'.join(_GROUPS)})|(?P<multi>(?:1 or more|any number of) target creatures)"

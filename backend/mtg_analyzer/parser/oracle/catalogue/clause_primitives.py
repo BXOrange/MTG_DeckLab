@@ -320,6 +320,12 @@ def announces_creature_target(specs: list[EffectSpec]) -> bool:
     # the returned permanent is what the rider's "it" names (`ReturnSelfToBattlefieldEffect` sets it).
     if last.type == "return_self_to_battlefield":
         return True
+    # PAR-342 (Grimoire of the Dead): "put all creature cards from all graveyards onto the battlefield under your control.
+    # They're black Zombies in addition ..." -- the mass return leaves every returned card on `created_objects`, which the
+    # plural pronoun's rider reads (`GrantUntilEffect.previous_subject`'s fallback).
+    if (last.type == "return_from_graveyard" and last.params.get("players")
+            and last.params.get("destination") == "battlefield"):
+        return True
     # "Counter target spell. Discover X, where X is that spell's mana
     # value." (Hurl into History/Access Denied/Overwhelming Intellect/Spell
     # Swindle-shaped, PAR-71) — a ``counter`` spec's own RULE 115 target is

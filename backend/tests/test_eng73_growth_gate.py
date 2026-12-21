@@ -57,7 +57,9 @@ EFFECT_TYPE_CEILING = 808
 #: PAR-330 raised it 1075 -> 1081: three `face_down_pile` rows (graveyard / source-and-top manifest, source-and-top put back) and three
 #: `separate_piles` rows (Whims of the Fates' three random piles, Stand or Fall's blockers, Fight or Flight's attackers).
 #: PAR-339 batch 5 raised it 1081 -> 1082: `unless_pays`, the one row for "<effect> unless <player> pays <cost>" (16 cards).
-HANDLER_ROW_CEILING = 1082
+#: PAR-342 M5 raised it 1082 -> 1085: `draw_hand_shortfall` ("draw cards equal to the difference" below a hand size), `grant_help_pay_next_spell`
+#: (the next spell has convoke / improvise / delve) and `creature_types_target` (a target creature gains or loses all creature types).
+HANDLER_ROW_CEILING = 1085
 #: ENG-77: the two grammar tables the gate did not see (193 static rows at v1177 had become 200 at v1192).
 STATIC_ROW_CEILING = 188
 LINE_ROW_CEILING = 81

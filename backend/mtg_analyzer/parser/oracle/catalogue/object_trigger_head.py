@@ -712,7 +712,16 @@ def _block_quantity_head(m: re.Match[str], condition: dict[str, Any]) -> Optiona
     return ObjectHead(events, condition, trigger)
 
 
+#: PAR-342 (Mirror Shield): the relation read from the other side, "a creature with deathtouch blocks or becomes blocked by ~".
+#: Either creature blocks the other, so it is the same relation as "~ blocks or becomes blocked by a creature with
+#: deathtouch" (RULE 509.1a / 509.3a: the blocker and the blocked creature are each a party to the block).
+_BLOCK_RELATION_REVERSED = re.compile(r"^(?P<other>(?:a|an) .+?) blocks or becomes blocked by ~$")
+
+
 def _parse_block_relation_head(cond: str) -> Optional[ObjectHead]:
+    reversed_form = _BLOCK_RELATION_REVERSED.match(cond)
+    if reversed_form is not None:
+        cond = f"~ blocks or becomes blocked by {reversed_form.group('other')}"
     m = _BLOCK_RELATION.match(cond)
     if m is None:
         return None

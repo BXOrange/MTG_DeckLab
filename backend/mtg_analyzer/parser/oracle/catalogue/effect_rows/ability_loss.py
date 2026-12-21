@@ -157,7 +157,29 @@ _GROUP_TAIL = (_TAIL.replace("loses all", "loses? all").replace(" and has base",
 _LOSES_GROUP_RE = compile_clause(
     rf"(?:each )?creatures? (?P<controller>you control|your opponents control|target player controls) {_GROUP_TAIL}")
 
+#: PAR-342 (Amoeboid Changeling), RULE 205.3m / 702.73: "target creature gains all creature types until end of turn" (it is
+#: every creature type, the Changeling reading `static_rows` gives "is every creature type") and "loses all creature types"
+#: (its creature types are replaced by none). Layer 4 (RULE 613.1d); a later "gains a creature type" still adds to the set.
+_CREATURE_TYPES_RE = compile_clause(
+    rf"{TARGET} (?P<verb>gains|loses) all creature types(?: (?P<dur>{FIXED_DURATION_PATTERN}))?"
+)
+
+
+def _creature_types(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    kind = resolve_target_kind(m.group("target"))
+    if kind != "creature" or "permanent" in (kind or ""):
+        return None
+    params = ({"add_subtypes": ["Changeling"]} if m.group("verb") == "gains" else {"set_creature_types": []})
+    duration = FIXED_DURATIONS[m.group("dur").lower()] if m.group("dur") else _NO_DURATION
+    subject: dict = {"target_kind": kind}
+    if target_is_optional(m):
+        subject["optional"] = True
+    return [EffectSpec("grant_until", {
+        "static": {"type": "type_change", "params": params}, "duration": duration, **subject})]
+
+
 ROWS: list[EffectHandler] = [
+    EffectHandler("creature_types_target", _CREATURE_TYPES_RE, _creature_types),
     EffectHandler("loses_all_abilities_self", _LOSES_SELF_RE, _loses_self),
     EffectHandler("loses_all_abilities_group", _LOSES_GROUP_RE, _loses_group),
     EffectHandler("loses_all_abilities_target", _LOSES_TARGET_RE, _loses_target),

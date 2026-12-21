@@ -113,10 +113,11 @@ def qualified_player_set(text: str) -> Optional[dict]:
     Reuse the standing condition vocabulary with each candidate as "you".
     Resolution-local "this way" outcomes deliberately require their own record.
     """
-    match = re.fullmatch(r'(?P<set>each (?:other player|player|opponent)) who (?P<cond>.+)', text)
+    # PAR-342 (Tinybones): "each opponent **with** no cards in hand" is "each opponent **who has** no cards in hand".
+    match = re.fullmatch(r'(?P<set>each (?:other player|player|opponent)) (?P<intro>who|with) (?P<cond>.+)', text)
     if match is None:
         return None
-    condition = match['cond']
+    condition = ('has ' if match['intro'] == 'with' else '') + match['cond']
     if re.search(r'\b(?:you|your|this way|that|those|them|it)\b', condition):
         return None
     history = re.fullmatch(r'lost (?:(?P<n>\d+) or more )?life this turn', condition)

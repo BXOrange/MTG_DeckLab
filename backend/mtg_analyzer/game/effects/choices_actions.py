@@ -3851,8 +3851,12 @@ class ReturnDyingSubjectToBattlefieldEffect(GameEffect):
     def __init__(self, destination: str = "battlefield", under_your_control: bool = False,
                  tapped: bool = False, extra_counters: Optional[dict] = None,
                  return_source_transformed: bool = False, source_hand_mana_cost: str = "",
+                 return_effects: Optional[list[dict]] = None,
                  source: Optional["GameObject"] = None) -> None:
         super().__init__(source)
+        #: PAR-342 (Grave Betrayal): effects that follow a successful return and read the returned permanent as "it" /
+        #: "that creature" (RULE 608.2c), e.g. "That creature is a black Zombie in addition to its other colors and types."
+        self.return_effects = list(return_effects or [])
         self.destination = destination if destination in {"hand", "battlefield"} else "battlefield"
         self.under_your_control = under_your_control
         self.tapped = tapped
@@ -3879,6 +3883,14 @@ class ReturnDyingSubjectToBattlefieldEffect(GameEffect):
             returned = obj.zone == expected
             if returned:
                 context.created_objects.append(obj)
+                if self.return_effects:
+                    from .composition import _build  # function-scoped: composition imports this module's siblings
+                    from .core import _apply_effects_partitioned
+
+                    _apply_effects_partitioned(
+                        _build(self.return_effects, self.source), context, None, None, source=self.source,
+                        previous_targets=[obj], created_objects=[obj], created_sink=context.created_objects,
+                    )
         source = self.source
         # RULE 400.7f: the host's leaves trigger can find the Aura's immediate
         # graveyard visit after the unattached-Aura SBA, even though it died later.

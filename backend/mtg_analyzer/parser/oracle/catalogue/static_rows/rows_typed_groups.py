@@ -101,6 +101,8 @@ _NOT_A_GROUP_WORDS = frozenset({"enchanted", "equipped", "fortified", "that", "t
 #: The bonus clauses that need a creature group; a base-P/T clause may ride along a "is a creature" addition (Opalescence).
 _PT_CLAUSES = frozenset({"pump", "pump_each", "pump_x"})
 _PLURAL_ES = "es"
+#: The trailing owner qualifier of a controlled group ("creatures you control but don't own").
+_UNOWNED_TAIL = " but don't own"
 #: The `pt_set` / `type_change` ``pt_selector`` value reading each affected object's own mana value
 #: (`game.continuous.PT_SELECTOR_MANA_VALUE`; the parser may not import `game/`).
 _MANA_VALUE_SELECTOR = "mana_value"
@@ -154,6 +156,10 @@ def _selector(subject: str) -> Optional[dict]:
         })
     if _NOT_A_GROUP_WORDS.intersection(words):
         return None
+    # RULE 108.3 / 109.4: "creatures you control but don't own" -- controlled by you, owned by another player (Don Andres).
+    unowned = text.endswith(_UNOWNED_TAIL)
+    if unowned:
+        text = text[: -len(_UNOWNED_TAIL)]
     parsed = parse_object_phrase(text, plural=True)
     if parsed is None:
         return None
@@ -163,6 +169,8 @@ def _selector(subject: str) -> Optional[dict]:
         return None
     if other:
         filt["not_reference"] = True  # RULE 109.5
+    if unowned:
+        filt["not_owned_by_you"] = True
     owner = {"you": "you", "not_you": "opponents", None: "any"}.get(controller)
     if owner is None:
         return None

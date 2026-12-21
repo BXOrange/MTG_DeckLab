@@ -16,6 +16,7 @@ from ..named_groups import OF_YOU, battlefield_group
 from .reveal_until_other import parse_reveal_until_other
 from ..emblem_statics import emblem_static_effect_specs
 from ..spell_phrase import parse_spell_class
+from ..static_rows.enter_choices import type_addition_plural_words
 from ..static_handlers import static_effect_specs, type_addition_params, quoted_ability_grant_effects_list, flag_keywords_and_ward
 from ..subgrammars import (
     COLOR_LETTERS,
@@ -1845,15 +1846,18 @@ _BECOMES_IN_ADDITION_BODY = (
     # spelling of the same base P/T a leading "4/4" gives.
     r"(?: with base power and toughness (?P<bp2>\d+)/(?P<bt2>\d+))?"
     rf"(?: with (?P<kws>{BIA_KEYWORD_LIST}))?"
-    r" in addition to its other (?P<scope>colors and types|colors|types)"
+    r" in addition to (?:its|their) other (?P<scope>colors and types|colors|types)"
     rf"(?: and gains (?P<kw>{BIA_KEYWORD}))?"
+    # PAR-342 (Xu-Ifit): "...a Skeleton in addition to its other types **and has no abilities**" -- RULE 613.1f layer 6.
+    r"(?P<noabil> and has no abilities)?"
     r"(?P<eot> until end of turn)?"
 )
 #: "it"/"that creature" — only offered once the previous clause announced a pick. "it's a …" is the
 #: rider spelling after a put/return ("put a flying counter on it. It's a Spirit in addition …").
 _BECOMES_IN_ADDITION_PREVIOUS_RE = compile_clause(
+    # PAR-342 (Grimoire of the Dead): the plural pronoun after a mass return, "they're black Zombies in addition to ...".
     rf"(?:(?P<prev>it)(?: becomes|'s)|(?P<prev2>that (?:creature|permanent|land|artifact)|each of those creatures)"
-    rf"(?: becomes| is))"
+    rf"(?: becomes| is)|(?P<prev3>they)(?: become|'re| are))"
     rf"{_BECOMES_IN_ADDITION_BODY}"
 )
 #: "it" after a counter put on the source (Phantom Train) — the source itself, see
@@ -1876,7 +1880,10 @@ def _becomes_in_addition(m: re.Match[str]) -> Optional[list[EffectSpec]]:
             added_colors.append(COLOR_LETTERS[words.pop(0)])
         if not added_colors or (scope == "colors" and words):
             return None
-    type_params = type_addition_params(" ".join(words)) if words else {}
+    # The plural pronoun's words are plural nouns ("zombies"); read each word as printed or singularized.
+    plural = bool(m.groupdict().get("prev3"))
+    type_params = ((type_addition_plural_words(" ".join(words)) if plural else type_addition_params(" ".join(words)))
+                   if words else {})
     if type_params is None:
         return None
     base_pt = (m.group("bp"), m.group("bt")) if m.group("bp") is not None else (m.group("bp2"), m.group("bt2"))
@@ -1904,8 +1911,10 @@ def _becomes_in_addition(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     if keywords:
         params["extra_statics"] = [*params.get("extra_statics", []),
                                    {"type": "grant_keyword", "params": {"keywords": keywords}}]
+    if m.group("noabil"):
+        params["extra_statics"] = [*params.get("extra_statics", []), {"type": "remove_all_abilities", "params": {}}]
     groups = m.groupdict()
-    if groups.get("prev") or groups.get("prev2"):
+    if groups.get("prev") or groups.get("prev2") or groups.get("prev3"):
         params["previous_subject"] = True
         params["target_kind"] = None
     elif groups.get("self"):
@@ -2727,5 +2736,13 @@ ROWS: list[EffectHandler] = [
         lambda m: [EffectSpec("grant_flash_until_eot", {
             "next_only": True, **({"card_types": [m.group("kind")]} if m.group("kind") else {}),
         })],
+    ),
+    # PAR-342 (Wand of the Worldsoul), RULE 702.51 / 702.126 / 702.66: "The next spell you cast this turn has convoke" -- the
+    # one-shot cost-helper grant Archway of Innovation hand-authors, on the same next-spell record (it is no flash permission,
+    # `casting_mixin` skips a help-pay record when it collects flash grants).
+    EffectHandler(
+        "grant_help_pay_next_spell",
+        compile_clause(r"the next spell you cast this turn has (?P<kw>convoke|improvise|delve)"),
+        lambda m: [EffectSpec("grant_flash_until_eot", {"next_only": True, "keyword": m.group("kw")})],
     ),
 ]

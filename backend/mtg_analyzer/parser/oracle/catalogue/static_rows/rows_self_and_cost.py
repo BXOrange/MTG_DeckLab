@@ -378,11 +378,36 @@ def static_conditional_otherwise(ctx: StaticContext) -> StaticResult:
     return claim(otherwise) if otherwise is not None else None
 
 
+#: PAR-342 (Radiant Destiny): "<group> get +N/+N. As long as <condition>, they also have <keywords>." -- a second
+#: sentence whose "they" is the first sentence's group. The pronoun is replaced by that subject and the sentence read by the
+#: ordinary conditional grant (RULE 611.3a / 613: one static per sentence, the same group in both).
+_ANTHEM_THEN_CONDITIONAL_GRANT_RE = re.compile(
+    r"(?P<first>(?P<subject>[a-z][a-z ,/~]*?) gets? [+-]\d+/[+-]\d+)\. as long as (?P<cond>[^,.]+), "
+    r"(?:they|it) also (?:have|has) (?P<kw>[a-z][a-z ,]*)",
+    re.IGNORECASE,
+)
+
+
+def _anthem_then_conditional_grant(text: str) -> StaticResult:
+    m = _ANTHEM_THEN_CONDITIONAL_GRANT_RE.fullmatch(text)
+    if m is None:
+        return None
+    first = static_effect_specs(m.group("first"))
+    second = static_effect_specs(f"as long as {m.group('cond')}, {m.group('subject')} have {m.group('kw')}")
+    if first is None or second is None or len(second) != 1 or second[0].type != "grant_keyword":
+        return DECLINE
+    return claim([*first, *second])
+
+
 def static_conditional_static_specs(ctx: StaticContext) -> StaticResult:
     text = ctx.text
     conditional = conditional_static_specs(text)
     if conditional is not None:
         return claim(conditional)
+    # "<group> get +1/+1. As long as <cond>, they also have <keyword>." (Radiant Destiny): two statics on one line.
+    two_sentence = _anthem_then_conditional_grant(ctx.text)
+    if two_sentence is not None:
+        return two_sentence
     # PAR-318 / RULE 604.3 + 613.6: a run of whole "as long as <cond>, <static>." sentences on one line (Gaea's Liege:
     # its power and toughness follow one count while it is not attacking, another while it is). Each sentence is its own
     # gated static; one that fails to parse fails the whole line closed.

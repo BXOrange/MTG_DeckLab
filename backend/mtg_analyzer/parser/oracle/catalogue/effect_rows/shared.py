@@ -1180,7 +1180,13 @@ def pump_target_creature_filter(m: re.Match[str]) -> Optional[dict]:
 
 #: "Creatures **target player controls** get -2/-2 until end of turn" — the group scoped to the player the spell
 #: targets (`PumpEffect.group_player`): written for "you", evaluated for that player.
-_TARGET_PLAYER_GROUP_RE = re.compile(r"creatures target (player|opponent) controls")
+_TARGET_PLAYER_GROUP_RE = re.compile(r"creatures (target (?:player|opponent)|that player) controls")
+#: PAR-342 (Silumgar, the Drifting Death): the group's player as `PumpEffect.group_player` names it -- the targeted player or
+#: opponent, or the player the firing event names (RULE 508.1b: the defending player of the attack that fired the trigger; the segmenter reads
+#: "defending player" under a combat head as "that player").
+_PUMP_GROUP_PLAYERS = {
+    "target player": "player", "target opponent": "opponent", "that player": "event_player",
+}
 
 
 def pump_(m: re.Match[str]) -> Optional[list[EffectSpec]]:
@@ -1195,7 +1201,7 @@ def pump_(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         "toughness": signed_int(m.group("t")),
     }
     if scoped:
-        params["group_player"] = scoped.group(1)
+        params["group_player"] = _PUMP_GROUP_PLAYERS[scoped.group(1)]
     keywords: list[str] = []
     parametric: list[dict[str, object]] = []
     if m.groupdict().get("kw"):
@@ -1343,7 +1349,7 @@ _GROUP = (
     r"|all creatures you control"
     r"|creatures you control|all creatures"
     r"|creatures your opponents control|creatures you don'?t control|permanents your opponents control"
-    r"|creatures target (?:player|opponent) controls"
+    r"|creatures (?:target (?:player|opponent)|that player) controls"
     r"|permanents you control|elves you control|elf creatures you control"
     # PAR-109: "Dragons you control get +1/+0 until end of turn" (Lathliss, Ran and Shaw) — any plural subtype
     # or "<adjective> creatures" group; `_group_selector` (the count-phrase grammar) fails closed on a word that

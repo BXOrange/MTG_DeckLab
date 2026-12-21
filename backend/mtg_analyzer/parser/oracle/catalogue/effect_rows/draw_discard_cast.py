@@ -94,6 +94,24 @@ def _draw_half_x(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec("draw", {"count": amount})]
 
 
+#: PAR-342 (Iymrith, Desert Doom): "[then] if you have fewer than N cards in hand, draw cards equal to the difference" --
+#: the shortfall to N (RULE 107.1b: a draw count below zero is zero), so a hand of N or more draws nothing. The condition and
+#: the count are one measurement, `max(0, N - hand size)`.
+_DRAW_HAND_SHORTFALL_RE = compile_clause(
+    r"(?:then )?if you have fewer than (?P<n>\d+) cards in hand, draw cards equal to the difference"
+)
+#: A negative measured count draws nothing (RULE 107.1b), the floor the shortfall is clamped to.
+_NO_CARDS_FLOOR = 0
+
+
+def _draw_hand_shortfall(m: re.Match[str]) -> list[EffectSpec]:
+    return [EffectSpec("draw", {"count": {
+        "kind": "fixed", "amount": int(m.group("n")),
+        "minus": {"kind": "resource", "resource": "hand_size", "of": "you"},
+        "minimum": _NO_CARDS_FLOOR,
+    }})]
+
+
 def _draw_that_many(m: re.Match[str]) -> list[EffectSpec]:
     return [EffectSpec("draw", {"count_from_trigger_event": "amount"})]
 
@@ -2312,6 +2330,7 @@ ROWS: list[EffectHandler] = [
     # "draw a card at the beginning of the next turn's upkeep" (RULE 603.7
     # delayed trigger) — Clairvoyance/Balduvian Rage/Carrier Pigeons-shaped.
     EffectHandler("draw_half_x", _DRAW_HALF_X_RE, _draw_half_x),
+    EffectHandler("draw_hand_shortfall", _DRAW_HAND_SHORTFALL_RE, _draw_hand_shortfall),
     EffectHandler(
         "draw_next_upkeep",
         compile_clause(rf"(?:you )?draws? {COUNT} cards? at the beginning of the next turn's upkeep"),

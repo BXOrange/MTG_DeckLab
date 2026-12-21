@@ -63,8 +63,17 @@ def delayed_dying_return_specs(body):
     if not re.match(r'return (?:it|that card|that creature) to the battlefield', body):
         return None
     schedule = _SCHEDULE.search(body)
-    if schedule is None or body[schedule.end():].strip(' .'):
+    if schedule is None:
         return None
+    # PAR-342 (Grave Betrayal): a following sentence about the returned permanent ("That creature is a black Zombie in
+    # addition to its other colors and types.") is read with the returned card as its antecedent and rides the delayed return,
+    # the one point at which that permanent exists (RULE 400.7: it is a new object once returned).
+    tail = body[schedule.end():].strip(' .')
+    rider = None
+    if tail:
+        rider = [spec.to_dict() for spec in (parse_effect_body(tail, reading=ClauseReading(previous_subject=True)) or [])]
+        if not rider or any(spec['type'] != 'grant_until' for spec in rider):
+            return None
     # The pronoun and "that card" name the same dying card; the self-subject grammar below reads the pronoun form.
     head = re.sub(r'^return (?:that card|that creature) ', 'return it ', body[:schedule.start()].strip().rstrip('.'))
     returned = parse_effect_body(head, reading=ClauseReading(self_subject=True))
@@ -77,6 +86,8 @@ def delayed_dying_return_specs(body):
     when = schedule['when']
     params.update(step='upkeep' if 'upkeep' in when else 'begin_combat' if 'combat' in when else 'end',
                   scope='controller' if when.startswith('your') else 'any')
+    if rider:
+        params['return_effects'] = rider
     return [EffectSpec('delay_return_dying_subject', params)]
 
 

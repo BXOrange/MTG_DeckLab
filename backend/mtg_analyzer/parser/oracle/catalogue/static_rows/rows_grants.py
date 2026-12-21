@@ -73,6 +73,7 @@ from .enter_choices import (
     type_addition_plural_words,
 )
 from .self_statics import for_each_count_selector, granted_trigger_doubler
+from ..clause_hooks import static_effect_specs
 from .matcher_types import DECLINE, StaticContext, StaticResult, claim
 
 def static_control_grant(ctx: StaticContext) -> StaticResult:

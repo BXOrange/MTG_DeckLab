@@ -419,6 +419,9 @@ def _list_part_alternative(word: str) -> Optional[dict]:
         return {"card_type": "artifact", "subtype": singular.capitalize()}
     if singular in CREATURE_SUBTYPES:
         return {"card_type": "creature", "subtype": singular.capitalize()}
+    irregular = singular_subtype(word)  # RULE 205.3m: an irregular plural ("mice" is Mouse, which `singularize` cannot see)
+    if irregular is not None:
+        return {"card_type": "creature", "subtype": irregular.capitalize()}
     return None
 
 
@@ -682,7 +685,7 @@ def parse_scope_params(scope: _Scope, m: "re.Match[str]") -> dict:
     (RULE 613: the same set the retired flat ``subtype``/``color``/``tokens``/``card_type``/``exclude_self``
     params and named selectors picked out).
     """
-    other = bool(m.group("scope"))
+    other = bool(m.group("scope")) or bool(m.groupdict().get("other_than"))
     yours = bool(m.group("yours"))
     filt: dict = {} if scope.permanents else {"card_type": "creature"}  # "Commanders you control" is any permanent
     if scope.subtype_card_type:  # PAR-289: "Forests you control" are lands (RULE 205.3i), not creatures

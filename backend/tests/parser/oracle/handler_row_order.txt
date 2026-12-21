@@ -133,6 +133,7 @@ target_player_loot
 you_and_target_opponent_draw
 draw
 draw_half_x
+draw_hand_shortfall
 draw_next_upkeep
 recover_milled
 exile_milled
@@ -770,6 +771,7 @@ pump_and_grant_indefinite
 pump_grant_while_tapped
 group_cant_attack_this_turn
 cant_attack_or_block_until
+creature_types_target
 loses_all_abilities_self
 loses_all_abilities_group
 loses_all_abilities_target
@@ -992,6 +994,7 @@ ring_tempts_you
 grant_flash_until_eot
 extra_etb_counter_this_turn
 grant_flash_next_spell
+grant_help_pay_next_spell
 add_mana_party
 add_counters_self_party
 choose_target_add_counters_party

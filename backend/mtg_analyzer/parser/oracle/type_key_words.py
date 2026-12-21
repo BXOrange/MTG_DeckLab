@@ -85,7 +85,7 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     ('owner_puts_on_top_or_bottom', 'chooser'): frozenset({'controller'}),
     ('pay_cost_then', 'payer'): frozenset({'attached_permanent', 'controller', 'defending_player', 'event_controller', 'event_player', 'previous_target_controller', 'previous_target_owner', 'target', 'target_controller', 'trigger_subject_controller'}),
     ('prevent_all_life_gain', 'scope'): frozenset({'enchanted', 'opponents'}),
-    ('pump', 'group_player'): frozenset({'opponent', 'player'}),
+    ('pump', 'group_player'): frozenset({'event_player', 'opponent', 'player'}),
     ('put_revealed_card', 'destination'): frozenset({'battlefield', 'battlefield_attacking', 'battlefield_tapped', 'exile', 'graveyard', 'hand'}),
     ('put_revealed_card', 'whose'): frozenset({'defending_player'}),
     ('return_all_exiled_with', 'destination'): frozenset({'hand'}),

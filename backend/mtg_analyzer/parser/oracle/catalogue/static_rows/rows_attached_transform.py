@@ -28,6 +28,7 @@ from typing import Optional
 from .....models.cards.creature_types import CREATURE_SUBTYPES
 from .....models.cards.subtype_types import SUBTYPES_BY_CARD_TYPE
 from ...spec import EffectSpec
+from ..clause_primitives import split_keywords_with_parametric
 from ..subgrammars import COLOR_LETTERS
 from .cost_patterns import BASIC_LAND_WORDS
 from .granted_abilities import quoted_ability_grant_effects_list, type_addition_params
@@ -202,7 +203,10 @@ def static_attached_permanent_is(ctx: StaticContext) -> StaticResult:
 # -- self statement "~ has <keywords> and is a <type> in addition to its other types" -----------------------------------
 
 _SELF_TYPE_ADDITION_RE = re.compile(
-    r"~ (?:has (?P<kw>[a-z][a-z, ]*?) and )?is an? (?P<words>[a-z]+(?: [a-z]+)*?) in addition to its other types"
+    # PAR-342 (Idol of False Gods): an optional base "P/T" ahead of the types ("it's a 0/0 creature in addition to its other
+    # types", RULE 613.4b) and a keyword list after them ("... and it has annihilator 2").
+    r"~ (?:has (?P<kw>[a-z][a-z, ]*?) and )?is an? (?:(?P<bp>\d+)/(?P<bt>\d+) )?(?P<words>[a-z]+(?: [a-z]+)*?)"
+    r" in addition to its other types(?: and (?:it )?has (?P<kw_after>[a-z0-9][a-z0-9, ]*))?"
 )
 
 
@@ -220,4 +224,16 @@ def static_self_type_addition(ctx: StaticContext) -> StaticResult:
             return None
         specs.append(EffectSpec("grant_keyword", {"affects": "self", "keywords": keywords}))
     specs.append(EffectSpec("type_change", {"affects": "self", **type_params}))  # RULE 205.1b / 613.1d
+    if m.group("bp") is not None:
+        if "creature" not in type_params.get("add_types", []):
+            return None  # a base power and toughness belongs to a creature (RULE 208.1)
+        specs.append(EffectSpec("pt_set", {"affects": "self", "power": int(m.group("bp")), "toughness": int(m.group("bt"))}))
+    if m.group("kw_after"):
+        split = split_keywords_with_parametric(m.group("kw_after"))
+        if split is None:
+            return None
+        flags, parametric = split
+        specs.append(EffectSpec("grant_keyword", {
+            "affects": "self", **({"keywords": flags} if flags else {}),
+            **({"parametric_keywords": parametric} if parametric else {})}))
     return specs

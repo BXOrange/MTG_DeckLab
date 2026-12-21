@@ -138,6 +138,7 @@ EffectRegistry.register("delay_return_dying_subject", lambda p: DelayReturnDying
     step=p.get('step', 'end'), scope=p.get('scope', 'any'),
     under_your_control=bool(p.get('under_your_control', False)),
     tapped=bool(p.get('tapped', False)), extra_counters=p.get('extra_counters'),
+    return_effects=p.get('return_effects'),
 ))
 EffectRegistry.register("recover_instead_of_losing", lambda p: RecoverInsteadOfLosingEffect())
 EffectRegistry.register("die_to_exile_this_turn", lambda p: InstallDieToExileThisTurnEffect(p.get("subject", "any")))
@@ -3818,6 +3819,7 @@ EffectRegistry.register(
         tapped=bool(p.get("tapped", False)), extra_counters=p.get("extra_counters"),
         return_source_transformed=bool(p.get("return_source_transformed", False)),
         source_hand_mana_cost=p.get("source_hand_mana_cost", ""),
+        return_effects=p.get("return_effects"),
     ),
 )
 EffectRegistry.register(
@@ -4777,7 +4779,7 @@ EffectRegistry.register(
             # type (`chosen_type`, stamped by its "choose a basic land type" enter choice), read fresh every recompute.
             **({"set_land_types_from_source": True} if p.get("set_land_types_from_source") else {}),
             # RULE 205.1a / 205.3m: the creature types the object has instead of its own ("becomes a Dragon").
-            **({"set_creature_types": list(p["set_creature_types"])} if p.get("set_creature_types") else {}),
+            **({"set_creature_types": list(p["set_creature_types"])} if p.get("set_creature_types") is not None else {}),
             "power": p.get("power"),
             "toughness": p.get("toughness"),
             # "…becomes an artifact creature with power and toughness each

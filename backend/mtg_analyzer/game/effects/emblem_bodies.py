@@ -61,11 +61,12 @@ class _ReturnCapturedDyingSubjectEffect(ReturnDyingSubjectToBattlefieldEffect):
 class DelayReturnDyingSubjectEffect(GameEffect):
     """RULE 603.7: remember one death and return that graveyard incarnation."""
     def __init__(self, source=None, step='end', scope='any',
-                 under_your_control=False, tapped=False, extra_counters=None):
+                 under_your_control=False, tapped=False, extra_counters=None, return_effects=None):
         super().__init__(source)
         self.step, self.scope = step, scope
         self.entry_options = dict(under_your_control=under_your_control,
-                                  tapped=tapped, extra_counters=extra_counters)
+                                  tapped=tapped, extra_counters=extra_counters,
+                                  **({'return_effects': return_effects} if return_effects else {}))
 
     def apply(self,context,targets=None):
         event=context.trigger_event

@@ -3136,7 +3136,8 @@ def _replace_land_types(obj: "GameObject", new_types, *, basic_strips_abilities:
 def _replace_creature_types(obj: "GameObject", new_types) -> None:
     """RULE 205.1a / 205.3m: "becomes a Dragon" replaces the creature types and keeps every other subtype (an
     animated land stays a Forest, an Equipment stays an Equipment)."""
-    kept = {t for t in _current_subtypes(obj) if t.lower() not in CREATURE_SUBTYPES}
+    # RULE 702.73a / 205.3m: the every-creature-type marker is itself a creature type, so it goes with the rest.
+    kept = {t for t in _current_subtypes(obj) if t.lower() not in CREATURE_SUBTYPES and t.lower() != ALL_CREATURE_TYPES}
     obj._derived_subtypes = kept | {str(t) for t in new_types}
 
 

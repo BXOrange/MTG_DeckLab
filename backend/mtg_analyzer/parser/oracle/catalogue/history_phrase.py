@@ -151,7 +151,7 @@ _PRESENT_VERBS = {"discarded": "discard", "sacrificed": "sacrifice", "cycled or 
 def _player_event(text: str, negated: bool, who: str = "you") -> Optional[dict[str, Any]]:
     """``<who> <verb> …`` (already stripped of the subject and any negation) → a condition."""
     subject_condition, head_subject = _SUBJECTS[who]
-    if who != "you" and (negated or not re.match(r"^(?:cast|sacrificed) ", text)):
+    if who != "you" and (negated or not re.match(r"^(?:cast|sacrificed|discarded) ", text)):
         return None  # only the opponent / any-player readings the cost and count phrases print
     if text in ("created a token", "create a token"):
         # A token is created under its creator's control, so "you created a token" is "a token
@@ -235,6 +235,9 @@ def _combat_condition(text: str) -> Optional[dict[str, Any]]:
     return None
 
 
+_ANY_DISCARD_GATE = re.compile(r"(?:an opponent|a player) discarded an? cards?")
+
+
 def parse_history_condition(text: str, *, tally: bool = False) -> Optional[dict[str, Any]]:
     """A "… this turn" condition phrase → an ``event_this_turn`` condition, or ``None``.
 
@@ -257,7 +260,9 @@ def parse_history_condition(text: str, *, tally: bool = False) -> Optional[dict[
         return _player_event(stripped[negation.end():], negated=True)
     if _YOU.match(stripped):
         return _player_event(_YOU.sub("", stripped, count=1), negated=False)
-    other = _OTHER_SUBJECT.match(stripped) if tally else None
+    # PAR-342 (Tinybones, Trinket Thief): "an opponent discarded a card this turn" is a gate of at least one, which a
+    # total over every opponent's discards answers exactly (unlike "cast 2 or more", which needs one player's tally).
+    other = _OTHER_SUBJECT.match(stripped) if (tally or _ANY_DISCARD_GATE.fullmatch(stripped)) else None
     if other is not None:
         return _player_event(stripped[other.end():], negated=False, who=other.group("who"))
     return _object_event(stripped)

@@ -115,8 +115,10 @@ _QUAL_TAIL = (
 # have <keywords>]"  (anthem, +grant)
 ANTHEM_RE = re.compile(
     r"(?:(?P<scope>other) )?(?P<body>[a-z][a-z ,/]*?)(?P<yours> you control)?"
-    rf"{CHOSEN_TAIL}{_QUAL_TAIL} "
-    r"get (?P<p>[+-]\d+)/(?P<t>[+-]\d+)"
+    # PAR-342 (Lifecraft Engine): "each creature you control of the chosen type **other than ~** gets +1/+1" -- the
+    # trailing spelling of "other" (RULE 109.5: the source itself is not in the group).
+    rf"{CHOSEN_TAIL}(?P<other_than> other than ~)?{_QUAL_TAIL} "
+    r"gets? (?P<p>[+-]\d+)/(?P<t>[+-]\d+)"
     # PAR-65: braces/digits alongside the ordinary bare-word list admit
     # Ward's own "{cost}" (`_flag_keywords_and_ward`, not `flag_keywords`).
     r"(?: and have (?P<kw>[a-z0-9][a-z0-9,{}— ]*)"

@@ -893,10 +893,31 @@ class GrantUntilEffect(GameEffect):
                     self._park_static(context, durations, payload, controller_id, [chosen_id])
             else:
                 self._park_static(context, durations, payload, controller_id, chosen_ids)
+        if self.previous_subject and any(p.get("type") == "remove_all_abilities" for p in payloads):
+            self._suppress_own_enters_triggers(context, chosen_ids)
         # A new continuous effect changes derived characteristics immediately
         # (RULE 613.1) — the caller's SBA pass would get there anyway, but a
         # grant whose effect isn't visible until then reads as a bug.
         context.recompute()
+
+    @staticmethod
+    def _suppress_own_enters_triggers(context: GameContext, entered_ids: list[Any]) -> None:
+        """RULE 614.12 / 603.6a: "Return it to the battlefield. It ... has no abilities." (Xu-Ifit) -- the ability loss is part
+        of how the permanent enters, created by the same instruction, so its own enters trigger never triggers. Only the
+        enters triggers of the objects this instruction just put onto the battlefield are dropped; an ability loss from any
+        other effect does not cancel a trigger that already triggered (RULE 113.7a)."""
+        engine = getattr(context, "engine", None)
+        pending = getattr(engine, "pending_triggers", None)
+        if not pending:
+            return
+        ids = set(entered_ids)
+        pending[:] = [
+            firing for firing in pending
+            if not (getattr(firing[0], "trigger_event", None) == EventType.ENTERS_BATTLEFIELD
+                    and getattr(firing[0], "source", None) is not None
+                    and firing[0].source.instance_id in ids
+                    and firing[1] is not None and firing[1].get("instance_id") == firing[0].source.instance_id)
+        ]
 
     @staticmethod
     def _split_open_requirements(
@@ -2498,7 +2519,9 @@ class PumpEffect(GameEffect):
         #: "**Creatures target player controls** get -2/-2 until end of turn" (Arms of Hadar, How to Start a Riot):
         #: the ``selector`` group is written for "you" and evaluated for the player this effect targets
         #: (``"player"`` / ``"opponent"``, RULE 115), the `DealDamageEffect.group_player` shape.
-        self.group_player = group_player if group_player in ("player", "opponent") else None
+        #: PAR-342 (Silumgar, the Drifting Death): also "that player" (`event_player`) -- the defending player an ATTACKS
+        #: event names (RULE 508.1b), read off the firing event, so the group needs no target.
+        self.group_player = group_player if group_player in ("player", "opponent", "event_player") else None
         #: PAR-102: "gains your choice of flying, vigilance, or haste until end of turn" — the flag
         #: keywords the controller picks one of at resolution (`RulesEngine._request_keyword_choice`).
         self.keyword_options = [str(k) for k in (keyword_options or [])]
@@ -2603,7 +2626,7 @@ class PumpEffect(GameEffect):
         self._attached_mode = target_kind == "attached_permanent"
         self.target_operand = target_operand
         self.target_group_index = target_group_index
-        if self.group_player is not None and selector is not None and target_kind is None:
+        if self.group_player in ("player", "opponent") and selector is not None and target_kind is None:
             self.target_spec = TargetSpec(kind=self.group_player)
         if target_kind is not None and not self._attached_mode and not previous_subject and target_operand is None:
             # PAR-15: "any number of target creatures each get +N/+N [and
@@ -2804,7 +2827,16 @@ class PumpEffect(GameEffect):
                 group = previous_group_objects(context, self.source, selector)
             else:
                 controller_id = getattr(_controller_of(self.source, context), 'id', None)
-                if self.group_player is not None:
+                if self.group_player == "event_player":
+                    from .core import _event_scope_player
+                    from .attachments_transforms import PLAYER_SCOPED_GROUP_KEY
+
+                    chosen = _event_scope_player(context)
+                    if chosen is None:
+                        return  # no attacked player on the firing event (RULE 506.2): nobody to scope the group to
+                    controller_id = chosen.id
+                    context.previous_selector = {PLAYER_SCOPED_GROUP_KEY: selector, "controller_id": controller_id}
+                elif self.group_player is not None:
                     chosen = targets[0] if targets else None
                     if chosen is None or getattr(chosen, "instance_id", None) is not None:
                         return  # the player target is gone / illegal: nothing to scope the group to
