@@ -1025,6 +1025,9 @@ def _structured_selector_objects(
         or (scope == "opponents" and p.id != controller_id)
         or (scope == "chosen" and source is not None
             and p.id == getattr(source, "chosen_player_id", None))
+        # RULE 303.4: "creatures **enchanted player** controls" (Curse of Death's Hold) -- the player this Aura is on.
+        or (scope == "enchanted_player" and source is not None
+            and p.id == getattr(source, "attached_to", None))
         # "…for each tapped creature **its controller** controls" (Observed Stasis) — the controller of the
         # permanent this Aura/Equipment is attached to.
         or (scope == "attached_controller" and source is not None

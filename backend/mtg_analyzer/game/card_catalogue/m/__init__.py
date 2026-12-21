@@ -138,3 +138,4 @@ from . import malboro  # noqa: F401
 from . import midnight_oil  # noqa: F401
 from . import marina_vendrell_s_grimoire  # noqa: F401
 from . import mirran_safehouse  # noqa: F401
+from . import m_baku_jabari_chieftain  # noqa: F401

@@ -191,3 +191,7 @@ from . import chthonian_nightmare  # noqa: F401
 from . import collective_inferno  # noqa: F401
 from . import cursed_rack  # noqa: F401
 from . import charisma  # noqa: F401
+from . import curse_of_death_s_hold  # noqa: F401
+from . import cylian_sunsinger  # noqa: F401
+from . import crag_saurian  # noqa: F401
+from . import case_of_the_trampled_garden  # noqa: F401

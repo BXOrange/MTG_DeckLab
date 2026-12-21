@@ -271,3 +271,8 @@ from . import shifting_sky  # noqa: F401
 from . import skill_borrower  # noqa: F401
 from . import seasinger  # noqa: F401
 from . import scarwood_bandits  # noqa: F401
+from . import seven_dwarves  # noqa: F401
+from . import strider_ranger_of_the_north  # noqa: F401
+from . import savage_alliance  # noqa: F401
+from . import sygg_s_command  # noqa: F401
+from . import starke_of_rath  # noqa: F401

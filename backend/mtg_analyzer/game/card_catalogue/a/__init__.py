@@ -137,3 +137,6 @@ from . import alandra_sky_dreamer  # noqa: F401
 from . import aurelia_exemplar_of_justice  # noqa: F401
 from . import ageless_sentinels  # noqa: F401
 from . import armament_of_nyx  # noqa: F401
+from . import angelic_guardian  # noqa: F401
+from . import arm_the_cathars  # noqa: F401
+from . import assembly_worker  # noqa: F401

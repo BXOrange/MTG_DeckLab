@@ -1882,14 +1882,17 @@ class GainControlBySourceEffect(GameEffect):
             gain_control(context.state, self.source, new_controller_id)
             context.recompute()
             return
-        if self.recipient == "previous_subject_controller":
+        if self.recipient in ("previous_subject_controller", "damage_source_controller"):
             # PAR-287, RULE 608.2h: "its controller gains control of ~" (Act of Authority) -- the controller of the
             # antecedent permanent (an exiled object keeps its `controller_id`, never falling back to its owner), not
             # the opponent the plain recipient has the controller choose. No antecedent object, no change.
             from .. import effect_operands
 
-            new_controller = effect_operands.player_for(
-                {"of": "previous_subject", "as": "controller"}, context, self.source, targets)
+            # RULE 608.2h: "that source's controller gains control of ~" (Crag Saurian) -- the DAMAGE event records the
+            # controller, so it survives the source leaving.
+            operand = ({"of": "damage_source_controller"} if self.recipient == "damage_source_controller"
+                       else {"of": "previous_subject", "as": "controller"})
+            new_controller = effect_operands.player_for(operand, context, self.source, targets)
             if new_controller is None or new_controller.has_lost or new_controller.id == self.source.controller_id:
                 return
             if gain_control(context.state, self.source, new_controller.id):

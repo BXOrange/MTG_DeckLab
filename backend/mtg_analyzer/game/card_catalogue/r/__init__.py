@@ -112,3 +112,6 @@ from . import reconnaissance  # noqa: F401
 from . import rankle_master_of_pranks  # noqa: F401
 from . import raging_river  # noqa: F401
 from . import ray_of_frost  # noqa: F401
+from . import rabid_attack  # noqa: F401
+from . import razorgrass_invoker  # noqa: F401
+from . import relic_axe  # noqa: F401

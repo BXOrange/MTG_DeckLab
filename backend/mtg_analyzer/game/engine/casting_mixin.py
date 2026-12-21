@@ -3408,6 +3408,16 @@ class CastingMixin:
             if target_groups is None:
                 target_groups = partition_targets(spell_target_specs(obj), targets)
             validate_that_player_groups(spell_target_specs(obj), target_groups, obj.name)
+            # RULE 115.3 / 109.5: a requirement worded "other"/"another" (``distinct_from_others``) never repeats a pick
+            # of an earlier requirement of the same spell (Arm the Cathars' "up to one other target creature").
+            _announced_specs = spell_target_specs(obj)
+            if target_groups and len(target_groups) == len(_announced_specs):
+                _taken: set[Any] = set()
+                for _spec, _picks in zip(_announced_specs, target_groups):
+                    _ids = {getattr(p, "instance_id", getattr(p, "id", getattr(p, "stack_id", None))) for p in _picks}
+                    if _spec.distinct_from_others and _ids & _taken:
+                        raise ValueError("an \"other\" target repeats an earlier target of the spell")
+                    _taken |= _ids
             if (getattr(self.state, "_physical_cast_validation", False)
                     or self.state.resolution_play_choice is not None
                     or (additional is not None and additional.sacrifice_count)
