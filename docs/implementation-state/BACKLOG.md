@@ -109,14 +109,20 @@ other ≈ 2,700 need at least one new filler, ≥ 90 % of those fillers single-c
 
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
 - **MEC-191 · Statics of other permanents that change how an object enters (RULE 614.12).** Nothing applies a characteristic change or a granted as-enters choice to another entering permanent. Cards: Displaced Dinosaurs ("as a historic permanent you control enters, it becomes a 7/7 Dinosaur"), Barbara Wright ("Sagas you control have read ahead").
-- **MEC-192 · Colour and type changes for cards outside the battlefield and for every player's objects (RULE 611.3c, 613.1d-e).** The off-battlefield layer adds only subtypes, and only to its controller's own cards. Cards: Painter's Servant; check Celestial Dawn, Mycosynth Lattice, Encroaching Mycosynth, Biotransference.
 - **MEC-195 · Snow and basic supertype changes in layer 4 (RULE 205.4a, 205.4g, 613.1d).** `GameObject.has_supertype` notes that no modeled effect adds or removes basic, snow or world. Cards: Glittering Frost, Thermal Flux, Arcum's Weathervane, Melting, Rimefeather Owl, Rootpath Purifier (its library land cards overlap MEC-192).
-- **MEC-198 · Variable landwalk grants and landwalk removal (RULE 702.14, 613.1f).** `combat._landwalk_slugs` re-reads printed keywords and oracle text, so `remove_keywords` cannot remove printed landwalk, and nothing grants landwalk of a derived or chosen land type. Cards: Hammerheim, Magnigoth Treefolk, Excavator; check Giant Slug, Illusionary Presence, Traveler's Cloak, Barbarian Guides, Scarwood Hag.
+- **MEC-198 · Landwalk of a chosen land type (RULE 702.14, 613.1f).** Removal and derived/cost-referent landwalk exist
+  (`combat._landwalk_slugs`); nothing stores a chosen land type (any land type, not only basic) and grants its
+  landwalk. Cards: Giant Slug, Illusionary Presence (upkeep choice), Traveler's Cloak (choice as the Aura enters),
+  Barbarian Guides (choice on activation, snow landwalk, delayed return to hand).
 - **MEC-199 · Rules-accurate time travel (RULE 701.56a).** `RulesEngine.time_travel` always removes a time counter from
   your suspended cards and adds one to your permanents; the rule is a per-object choice (add, remove or neither) for
   each permanent you control and suspended card you own that has a time counter, applied at once. Cards: The Tenth Doctor
   (its first ability is buildable with `dig_until` plus MEC-188's `time_counters_on_exiled.count`); re-check every
   claimed time-travel card against the choice.
+- **MEC-200 · Player-wide mana-spend restriction (RULE 609.4b).** Nothing makes a player spend some mana only as
+  though it were colourless (MEC-174 restricts mana by its own rider, not by player). Celestial Dawn: "You may spend
+  white mana as though it were mana of any color. You may spend other mana only as though it were colorless mana";
+  its type and colour clauses already work with MEC-192's off-battlefield layer. Every payment path must honour it.
 
 ## PLR — Player management
 

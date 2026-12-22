@@ -3764,6 +3764,13 @@ Trigger heads that count a group within one event, built as shared event aggrega
 
 ## Continuous Effects & Layer System
 
+### Colour and type changes off the battlefield and for every player's cards (MEC-192, RULE 611.3c, 613.1d-e)
+
+- **What:** the off-battlefield layer reached only subtypes of its controller's own cards. A new `off_battlefield: "all_cards"` scope covers every card in every non-battlefield zone and every spell, whoever owns it; `_apply_off_battlefield_types` stamps `add_types` as well as subtypes, narrowed by the new `off_battlefield_filter` (e.g. "nonland permanent cards"); `_apply_off_battlefield_colors` re-applies layer-5 colour abilities in timestamp order to non-battlefield objects and stack spells, so a newer floating recolour (Ersatz Gnomes) beats an older Painter's Servant. `spend_mana_as_any_color.all_players` and `grant_any_color_for_activation` with `each_player` give Mycosynth Lattice's third clause for casts and activations; the `ManaPool` "color" wildcard now lets colourless mana pay a coloured pip (RULE 609.4b, Lattice ruling; also Chromatic Orrery, Agatha's Soul Cauldron, Quicksilver Elemental).
+- **Cards:** Painter's Servant, Mycosynth Lattice, Encroaching Mycosynth, Biotransference, Ersatz Gnomes (authored). Celestial Dawn's spend restriction moved to MEC-200.
+- **Metamodel:** no new effect type or target kind. New keys: `off_battlefield_filter` (filter) on `type_change` and `color_change`; `off_battlefield` reused on `color_change`; `all_players` on `spend_mana_as_any_color`. New categorical value `off_battlefield: all_cards` (engine scope constant). `GameObject.characteristic_card` now skips property-derived type flags (`Card.is_artifact` follows the rewritten type line), found by `accept_authored.py`.
+- **Tests:** `tests/game/catalogue/cards/test_mec192_colour_type_outside_battlefield.py`.
+
 ### Durations bounded by source control (RULE 611.2b)
 
 `source_controlled_by_you` compares the source's live controller with the

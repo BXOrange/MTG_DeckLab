@@ -223,10 +223,25 @@ CARD_OWNERS: dict[str, str] = {
     "Rootpath Purifier": "MEC-195",
     "Melting": "MEC-195",
     "Tesak, Judith's Hellhound": "MEC-191",
+    # Landwalk of a chosen land type (MEC-198 residue, 2026-12-22): stored choice, any land type.
+    "Giant Slug": "MEC-198", "Illusionary Presence": "MEC-198", "Traveler's Cloak": "MEC-198",
+    "Barbarian Guides": "MEC-198",
+    "Celestial Dawn": "MEC-200",
 }
 #: Card -> a one-line hint at what its open sentence needs, kept from the retired family routing (2026-12-21 triage).
 #: Routes nothing; the work queue prints it beside the card. Drop the entry once the card is covered.
 GAP_NOTES: dict[str, str] = {
+    # PAR-353 wave 2 (2026-12-22): returned to the queue; the hint names the existing primitive or the file that was
+    # off-limits that wave.
+    "Cunning Rhetoric": "durable play-from-exile exists (Valakut Exploration, Vulcan Mind Meld)",
+    "Gonti, Night Minister": "durable play-from-exile exists (Valakut Exploration, Vulcan Mind Meld)",
+    "Brainstealer Dragon": "durable play-from-exile exists (Valakut Exploration, Vulcan Mind Meld)",
+    "Tinybones, Bauble Burglar": "durable play-from-exile exists (Valakut Exploration, Vulcan Mind Meld)",
+    "Forge Anew": "instant-speed equip on your turn (continuous.py static + activation_mixin)",
+    "Semblance Anvil": "cost reduction: spell shares a card type with the imprinted card (continuous.py)",
+    "The Black Gate": "block restriction for a chosen player's creatures (combat.blocker_allowed); player with most life",
+    "The Darkness Crystal": "target kind: creature card exiled with this source (target_frames.py)",
+    "Ruthless Technomancer": "\"X can't be 0\" on an activated cost (spec.py cost keys)",
     "Akroma, Vision of Ixidor": "+1/+1 per listed keyword",
     "Angelic Aberration": "\"any number\" sacrifice -> \"that many\"",
     "Archon of Coronation": "\"damage doesn't cause you to lose life\"",

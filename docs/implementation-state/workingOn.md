@@ -72,48 +72,34 @@ Block template (do not change this, copy below the line, fill in there):
 
 ## PAR-353 · Authoring track
 
-- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2)
-- **Goal of this run:** first milestone `backend/scripts/accept_authored.py` (acceptance gate); batches 1–2 from the head of `slot_inventory.py queue PAR-353`.
-- **Done:** —
-- **In progress:** wave 2: gate (ticket-worker); batch 1 (card-author): Chain of Vapor, The Black Gate, Comet Storm, Malcolm, Alluring Scoundrel, Twinning Staff, Call Forth the Tempest, The Last Agni Kai, Rise of the Witch-king, Overpowering Attack, Everybody Lives!, Semblance Anvil, Bruvac the Grandiloquent, The Mindskinner, Scourge of Fleets, Pact of the Serpent, Lightning, Army of One, Oblivion Sower, Whelming Wave, Mimic Vat, Agitator Ant, Firebender Ascension, Oath of Teferi, Tinybones, the Pickpocket, Kogla and Yidaro, Deadpool, Trading Card. Batch 2 (card-author): The Darkness Crystal, Forge Anew, Odric, Lunarch Marshal, Goblin Welder, Seize the Spotlight, The Eternal Wanderer, Wild Magic Surge, Quartzwood Crasher, Ruthless Technomancer, Dragonfire Blade, Klauth, Unrivaled Ancient, Descendants' Path, Brainstealer Dragon, Invert Polarity, Nine-Lives Familiar, Gonti, Night Minister, Ringsight, Kozilek, the Broken Reality, The Earth King, The Chain Veil, Tinybones, Bauble Burglar, Court of Ambition, Mari, the Killing Quill, Cunning Rhetoric.
-- **Next step:** merge wave-2 gate and batches 1–2; next batches from queue rank > 2691 (Mycosynth Lattice held for MEC-192).
-- **Decisions:** batches interleave the queue head so both get a similar rank mix.
-- **Baselines / artefacts:** queue at PARSER_VERSION 1218: PAR-353 2,739 open cards.
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2 merged)
+- **Goal of this run:** acceptance gate, then batches from the head of `slot_inventory.py queue PAR-353`.
+- **Done:** M1 gate `backend/scripts/accept_authored.py` (authored, frames, bind, execute via smoke, test; `--strict`, `--test`, `--no-tests`); first run caught two real defects in wave 2. Batch 1 merged (14 authored: Whelming Wave, Scourge of Fleets, Pact of the Serpent, Chain of Vapor, Bruvac the Grandiloquent, The Mindskinner, Kogla and Yidaro, The Last Agni Kai, Overpowering Attack, Tinybones, the Pickpocket, Malcolm, Alluring Scoundrel, Call Forth the Tempest, Rise of the Witch-king, Lightning, Army of One; `tests/test_par353_batch_1.py`). Batch 2 merged (7 authored: Court of Ambition, Odric, Lunarch Marshal, Invert Polarity, The Earth King, Quartzwood Crasher, The Eternal Wanderer, Descendants' Path; `tests/test_par353_batch_2.py`). All 21 pass the gate. Running count: 21 authored by the track.
+- **In progress:** —
+- **Next step:** (1) cluster the `needs:` residue below (grep + `engine_bench.py primitives`; one MEC ticket per mechanism, a single-card rules gap goes back to the queue with a GAP_NOTES hint); (2) next batches from the queue head (wave-2 returns first: the four durable-exile cards, Forge Anew, Semblance Anvil, The Black Gate, The Darkness Crystal, Ruthless Technomancer have GAP_NOTES hints), then rank > 2691. Every card-author runs `accept_authored.py` on its cards before reporting.
+- **Decisions:** batches interleave the queue head. Workers were barred from `continuous.py`/`combat.py`/parser files while MEC workers held them; five `needs:` came only from that bar (GAP_NOTES). Batch 2's "durable exile-play missing" was wrong (Valakut Exploration, Vulcan Mind Meld pattern exists).
+- **Baselines / artefacts:** --full-cache pass: 79c4dc43 + lock re-pin (32,062 passed, 22 skipped, 6m43s parallel). queue at PARSER_VERSION 1218: PAR-353 2,739 open. Wave 2 rate: 21 cards / 2 author-workers / ≈ 30 min wall.
 - **Known failures:** —
-- **Residue:** —
-
+- **Residue:** `needs:` to cluster: Comet Storm (target count scales with multikicker), Twinning Staff (copy +1 replacement), Oblivion Sower (exile top N of target player's library, then their lands from exile under your control), Everybody Lives! (all-player hexproof / can't lose life / can't win or lose), Oath of Teferi (loyalty activation count raised by a static), Mimic Vat (token copy of linked-exile card + delayed exile), Agitator Ant (APNAP each-player choice then counters + goad), Firebender Ascension (copy an attack-caused trigger), Deadpool, Trading Card (exchange text boxes), Ringsight (search: shares a colour with a legendary creature you control), Nine-Lives Familiar (return with counters minus one from LKI), Mari, the Killing Quill (grant to creature types + hit-counter removal in exile), Goblin Welder (two-target swap, both checked on resolution), Kozilek, the Broken Reality (up to two target players manifest from hand). Not attempted (back to queue): Seize the Spotlight, Wild Magic Surge, Dragonfire Blade, Klauth, Unrivaled Ancient, The Chain Veil.
 ## PAR-354 · Compositional slot-frame fallback
 
-- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2, spike day 1)
-- **Goal of this run:** spike: the top verb family by composition-candidate count (`slot_inventory.py queue PAR-354`).
-- **Done:** —
-- **In progress:** wave 2 ticket-worker.
-- **Next step:** merge the wave-2 milestone; record cards claimed.
-- **Decisions:** spike = 3 working days on the top two verb families; verdict compares cards/day with PAR-353 over the same period.
-- **Baselines / artefacts:** PAR-354 owns 1,807 cards at v1218. Spike log (date: cards claimed): —
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2 merged, spike day 1)
+- **Goal of this run:** spike: top two verb families by composition-candidate count.
+- **Done:** hook in `segmenter/effect_body._parse_effect_body_unstamped` (runs last), `parser/oracle/catalogue/slot_frames.py` (`FRAMES`, `slot_frame_specs`), frame 1 `top_card_sort` (look at / reveal the top card, conditional put, optional rest; emits only `inspect_top_choose`). PARSER_VERSION 1219. +7 cards (Parcelbeast, Wickerfolk Thresher, N'Yami-Class Mother Ship, Dryad Greenseeker, Domri Rade, Frost Augur, Momir Vig, Simic Visionary), 0 lost, 0 changed; `tests/test_par354_slot_frames.py` (20, engine-executed). Specs checked against oracle text by the orchestrator.
+- **In progress:** —
+- **Next step:** spike day 2: the multi-card reveal-and-sort chain within "put" (≈ 60 sentences: "put the rest on the bottom in a random order", "put one of them into your hand", "from among them onto the battlefield"; extend the inspection lead and carry the "among them" referent; check each against `inspect_cards` first). Fallback: "put N counters on <referent>" (≈ 45 sentences, referent-blocked).
+- **Decisions:** verb ranking over the 1,805 owned cards: put 196, return 145, gain 128, cast 120, choose 119, exile 118, deal 107, create 102. "return" blockers are one-off sub-grammar gaps, not a shared frame. Splitting "return it and the Auras attached to it" is unsound (Auras fall off once it leaves).
+- **Baselines / artefacts:** --full-cache pass: 79c4dc43 + lock re-pin (32,062 passed, 22 skipped, 6m43s parallel). PAR-354 owns 1,807 cards at v1218. Spike log (date: cards claimed / worker-hours): 2026-12-22: 7 / ≈ 2.5 h. Comparison (same day, PAR-353): 21 cards / 2 workers / ≈ 0.5 h wall each.
 - **Known failures:** —
-- **Residue:** —
+- **Residue:** top-card cluster: Skyclave Aerialist, Jadzi (trigger head); Archghoul of Thraben, Sarinth Steelseeker, Territory Culler, Traveling Botanist, Bucolic Ranch, Lantern of Revealing, Lurking Predators, Nylea, Keen-Eyed, Aid from the Cowl, Bison Whistle (optional second choice for the rest: engine change or chained-choice node). Chapter/table prefix gap (53 sentences, 40 cards) untouched.
+## MEC-198 · Landwalk of a chosen land type
 
-## MEC-192 · Colour and type changes off the battlefield and for every player's objects
-
-- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2)
-- **Goal of this run:** whole ticket (routed: Painter's Servant, Ersatz Gnomes; check Celestial Dawn, Mycosynth Lattice, Encroaching Mycosynth, Biotransference).
-- **Done:** —
-- **In progress:** wave 2 ticket-worker.
-- **Next step:** merge the wave-2 result.
-- **Decisions:** —
-- **Baselines / artefacts:** —
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2 merged)
+- **Goal of this run:** the variable-landwalk ticket; rescoped after wave 2 to the chosen-land-type residue.
+- **Done:** `combat._landwalk_slugs` reads `removed_keywords`/`temp_removed_keywords` (`LANDWALK_FAMILY` removal, RULE 613.7); `combat_restriction` kind `landwalk_of_controlled_types` (basic types among the controller's lands, live); `pump.landwalk_of_cost_referent` (sacrificed land's last-known basic types). Hammerheim, Magnigoth Treefolk, Excavator authored; `tests/test_mec198_landwalk_variable.py`. Scarwood Hag already MODELED.
+- **In progress:** —
+- **Next step:** stored chosen land type (any land type) plus a combat reader that turns it into `<type>walk`; cards Giant Slug, Illusionary Presence (upkeep choice), Traveler's Cloak (as-enters choice), Barbarian Guides (activation choice, snow landwalk, delayed return). Also the display line for `landwalk_of_controlled_types` in `continuous.py` (≈ line 8365).
+- **Decisions:** permanent family removal keeps `granted_keywords` (layer 6 already dropped earlier grants). Known limit: an until-end-of-turn family removal also removes landwalk granted after it (same as the existing temp-removal handling).
+- **Baselines / artefacts:** --full-cache pass: 79c4dc43 + lock re-pin (32,062 passed, 22 skipped, 6m43s parallel). —
 - **Known failures:** —
-- **Residue:** —
-
-## MEC-198 · Variable landwalk grants and landwalk removal
-
-- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2)
-- **Goal of this run:** whole ticket (routed: Hammerheim, Magnigoth Treefolk, Excavator).
-- **Done:** —
-- **In progress:** wave 2 ticket-worker.
-- **Next step:** merge the wave-2 result.
-- **Decisions:** —
-- **Baselines / artefacts:** —
-- **Known failures:** —
-- **Residue:** —
+- **Residue:** the four routed cards and the display line (Next step).
