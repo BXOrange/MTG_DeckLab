@@ -2655,6 +2655,8 @@ def commander_color_identity(state: "GameState", controller_id: str) -> frozense
 #: grant (the controller's permanents); the second is each affected object's own colours ("each of its colors", RULE 105.2).
 PROTECTION_COLORS_AMONG_YOUR_PERMANENTS = "your_permanents"
 PROTECTION_COLORS_AMONG_ITS_OWN = "its_own"
+#: RULE 702.21: the keyword slug a "loses ward" removal and `parametric_keywords` / `granted_ward_cost` are named by.
+WARD_KEYWORD = "ward"
 
 
 def _protection_qualities(ability: StaticAbility, state: "GameState") -> set[str]:
@@ -3631,6 +3633,7 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                 }
                 obj._removed_keywords.clear()
                 obj._granted_parametric_keywords.clear()
+                obj.granted_ward_cost = None  # RULE 613.1f/702.21: an earlier-granted ward is an ability too
                 # RULE 613.7: this removes static abilities granted earlier
                 # in the layer; a later grant may create them again.
                 obj._granted_static_abilities.clear()
@@ -3688,6 +3691,8 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                     if getattr(triggered, "granted_keyword", None) not in remove_keywords
                 ]
                 obj._removed_keywords.update(remove_keywords)
+                if WARD_KEYWORD in {str(keyword).lower() for keyword in remove_keywords}:
+                    obj.granted_ward_cost = None  # RULE 613.7: only a ward granted earlier is removed; a later grant re-adds
                 _trace(obj, 6, _source_name(ability), "loses " + ", ".join(remove_keywords))
             if ability.params.get("protection_from_colors_among") == PROTECTION_COLORS_AMONG_ITS_OWN:
                 own_colors = set(obj.colors)
@@ -3973,6 +3978,8 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                        duration="end_of_turn")
         if obj.temp_removed_keywords:
             obj._removed_keywords.update(obj.temp_removed_keywords)
+            if WARD_KEYWORD in {str(keyword).lower() for keyword in obj.temp_removed_keywords}:
+                obj.granted_ward_cost = None  # RULE 702.21: "until end of turn" loss covers a granted ward too
             attributed_removed: set[str] = set()
             for entry in obj.temp_effects:
                 removed = entry.get("removed_keywords") or []

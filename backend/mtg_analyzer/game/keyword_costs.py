@@ -10,6 +10,7 @@ picks, X bound to the spell's X, one simultaneous payment) pays it and no keywor
 from __future__ import annotations
 
 import dataclasses
+import re
 from typing import Any, Optional
 
 from ..models.mana.mana_cost import ManaCost
@@ -76,13 +77,30 @@ def _add_counted(name: str, mine: Any, theirs: Any) -> Any:
     return None
 
 
+#: RULE 702.21b: player-counter counts a ward's "where X is the number of ..." may name (Minthara's experience counters), keyed
+#: by the phrase after "the number of" and valued with the `continuous.count_selector` name that reads them. The creature/land
+#: counts the parser also recognises live in its own `WARD_X_SELECTOR_PHRASES`; these are the game-side additions.
+_WARD_PLAYER_COUNTER_SELECTORS: dict[str, str] = {
+    "experience counters you have": "experience_counters_you_have",
+}
+_WARD_X_CLAUSE_RE = re.compile(r"where x is the number of (?P<phrase>[a-z ]+?)\s*(?=[.\n]|$)", re.IGNORECASE)
+
+
+def _with_player_counter_selector(cost: ActivationCost, text: str) -> ActivationCost:
+    """RULE 702.21b: read the X of a ward whose "where X is ..." names a player's counters (the shared cost scanner leaves
+    ``x_selector`` unset for it, so X would stay 0)."""
+    if cost.mana.has_variable and cost.x_selector is None and (clause := _WARD_X_CLAUSE_RE.search(text)):
+        cost.x_selector = _WARD_PLAYER_COUNTER_SELECTORS.get(clause.group("phrase").strip().lower())
+    return cost
+
+
 def ward_cost(text: Any) -> ActivationCost:
     """RULE 702.21a: a ward's printed cost. "Discard a card or pay {2}" is a choice the paying player makes when the ward
     ability resolves, so each alternative is one entry of `ActivationCost.cast_alternatives` (the same "choose one of these
     costs" container an additional cast cost uses) and the cost itself is the first of them only for reading its label."""
     parts = cost_choice_alternatives(str(text))
     if len(parts) < 2:
-        return parse_activation_cost(str(text))
+        return _with_player_counter_selector(parse_activation_cost(str(text)), str(text))
     return ActivationCost(cast_alternatives=[parse_activation_cost(part) for part in parts], raw=str(text))
 
 

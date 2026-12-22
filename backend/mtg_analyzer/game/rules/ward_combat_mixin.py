@@ -277,8 +277,12 @@ class WardCombatMixin:
                 continue  # RULE 400.7 / 707.10c: an unchanged stale target is not this new object.
             if not isinstance(target, GameObject) or target not in self.state.permanents():
                 continue  # RULE 702.21: ward functions on battlefield permanents.
-            ward = (getattr(target, "parametric_keywords", None) or {}).get("ward")
-            cost_text = ward.get("cost") if ward else None
+            ward = (getattr(target, "parametric_keywords", None) or {}).get(continuous.WARD_KEYWORD)
+            # RULE 613.1f / 702.21: a permanent that lost all abilities, or lost ward ("Shay Cormac": until end of turn),
+            # has no printed ward either; a ward granted after the loss is `granted_ward_cost`, read below.
+            ward_lost = target.loses_all_abilities or continuous.WARD_KEYWORD in {
+                str(keyword).lower() for keyword in target.removed_keywords | target.temp_removed_keywords}
+            cost_text = ward.get("cost") if ward and not ward_lost else None
             if not cost_text:
                 # A *granted* Ward (`GrantWardEffect` — Hexing Squelcher's
                 # "Other creatures you control have 'Ward—Pay 2 life.'"),

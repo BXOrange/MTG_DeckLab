@@ -2012,8 +2012,15 @@ def is_protected_from(
     # have protection from Rats", Flickering Ward's "Enchanted creature has
     # protection from the chosen color"; re-derived every `continuous.
     # recompute` pass, so it stops applying on its own when its source goes).
+    # RULE 613.1f / 702.16: a permanent that lost all abilities has no printed protection (a grant that came after the loss
+    # is `granted_protections`, which `continuous.recompute` keeps); one that lost "protection" (Shay Cormac) has none at all.
+    if "protection" in {_normalize(str(k)) for k in
+                        (*getattr(obj, "removed_keywords", ()), *getattr(obj, "temp_removed_keywords", ()))}:
+        return False
+    printed_quals = (frozenset() if getattr(obj, "loses_all_abilities", False)
+                     else protections_of_text(obj.effective_oracle_text))
     quals = (
-        protections_of_text(obj.effective_oracle_text)
+        printed_quals
         | frozenset(getattr(obj, "temp_protections", None) or set())
         | frozenset(getattr(obj, "granted_protections", None) or set())
     )
