@@ -36,6 +36,8 @@ behavioral limitation.
 - **Files:** `mtg_analyzer/config.py`, `mtg_analyzer/config.json`, `api/app.py`, `services/dynamic_analysis.py`, `setup/start.py`, `tests/test_config_and_workers.py`
 - **Why:** One uvicorn process is deliberate — the game-session manager, lobby and analysis job registry are in-memory process-wide singletons (`api/dependencies.py`), so…
 
+- **BUG-114 (config test on a fresh checkout):** `config.json` is Git-ignored (only `config.example.json` is committed), yet the source-of-truth test read the real file, so the default suite failed on every fresh checkout. The assertions moved into one helper; the always-run test points `MTG_CONFIG_FILE` at the committed example, and a second test checks the machine-local `config.json` only when it exists. Nothing asserted was weakened.
+
 ### Configuration: offline-safe startup
 
 - **What:** Made `./start.sh` guaranteed connectionless: `setup/install.py` installs `pip --no-index [--find-links wheelhouse]` first (fast + offline-safe) and only falls b…

@@ -164,10 +164,7 @@ other ≈ 2,700 need at least one new filler, ≥ 90 % of those fillers single-c
 
 ## BUG — Bugs
 
-- **BUG-114 · Config test expects an untracked file.** `tests/services/test_config_and_workers.py::TestConfigFile::
-  test_shipped_config_json_parses_and_is_the_source_of_truth` reads `backend/mtg_analyzer/config.json`, which
-  `.gitignore` excludes (only `config.example.json` is committed), so the default suite fails on a fresh checkout.
-  Test the committed example file (and the real file only when present) without weakening what it asserts.
+-No Tickets-
 
 ## REL — Release & deployment
 
