@@ -2078,6 +2078,11 @@ manifested instants/sorceries are excluded.
   Cyber Conversion, Ixidron (as-enters replacement plus face-down P/T CDA), Master of the Veil, Mischievous Quanar, Wall
   of Deceit. No new param keys. Vesuvan Shapeshifter turned out to be authored as another card (BUG-113).
 - **Tests:** `tests/test_mec196_turn_face_down.py`.
+- **Vesuvan Shapeshifter (BUG-113):** the entry modelled another card; it is now `enter_as_copy` with
+  `until_turned_face_down` (duration) and `as_turned_face_up` (rider), plus the granted optional upkeep line "turn this
+  creature face down" over `turn_face_down` (RULE 707.9a, so its clones get it too). Turning face down ends the copy
+  before the face-up snapshot is stored; turning face up offers a new choice (`GameState.pending_face_up_copy` survives
+  clone/undo); declining leaves a 0/0. `tests/test_bug113_vesuvan_shapeshifter.py`.
 
 ### Fixed-count time counters and granted suspend (MEC-188, RULE 702.62a, 122.1)
 

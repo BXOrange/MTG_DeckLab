@@ -168,10 +168,7 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
-- **BUG-113 · Vesuvan Shapeshifter is authored as a different card.** `card_catalogue/v/vesuvan_shapeshifter.py`
-  models "as long as untapped, may copy"; the card is morph plus "as it enters or is turned face up, it may become a
-  copy of a creature, except it has this triggered ability" and an upkeep trigger to turn it face down (RULE 708.2,
-  707.9). Needs a copy that lasts until the permanent is turned face down (`turn_face_down` from MEC-196 exists).
+-No Tickets-
 
 ## REL — Release & deployment
 

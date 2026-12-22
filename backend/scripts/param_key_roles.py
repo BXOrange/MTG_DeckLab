@@ -82,6 +82,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         toughness_if_kicked up_to what_count x_cap_from_trigger_event x_from_trigger_event x_multiplier
     """.split()),
     "duration": frozenset("""
+        until_turned_face_down
         after_current_phase after_second_main duration during_next_turn keep_until return_step until_end_of_turn
         until_lose until_nonland until_opponent_monarch until_source_leaves
     """.split()),
@@ -159,6 +160,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         categories description descriptions labels note prompt reason result_name template
     """.split()),
     "rider": frozenset("""
+        as_turned_face_up
         fixed_new_word granted_statics
         keyword_options_removed
         colored_only

@@ -13,19 +13,11 @@ from tests.test_par290_restrictions import _engine, _named, _real
 
 import pytest
 
-from mtg_analyzer.parser.oracle import frame_check
 
 NAME = "Vesuvan Shapeshifter"
 # {3}{U}{U}: enough for the printed cost with slack.
 FACE_UP_POOL = {"U": 2, "C": 6}
 CHOICE = "enter_as_copy"
-
-
-@pytest.fixture(autouse=True)
-def _frames_not_yet_regenerated(monkeypatch):
-    """`until_turned_face_down` / `as_turned_face_up` join the `enter_as_copy` frame when `frames.py` is regenerated;
-    until then the frame check would reject the authored card. Harmless once the frame carries them."""
-    monkeypatch.setattr(frame_check, "ENFORCE", False)
 
 
 def _setup():

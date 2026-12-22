@@ -886,7 +886,7 @@ class CopiesMixin:
             )
         )
         # RULE 708.8 / 614.1c: "as ~ is turned face up, you may choose another creature" (Vesuvan Shapeshifter).
-        self.offer_copy_as_turned_face_up(obj)
+        self._offer_copy_as_turned_face_up(obj)
         if not self.state.pending_face_up_copy:  # else SBAs run once the choice is answered
             self.check_state_based_actions()
         return True

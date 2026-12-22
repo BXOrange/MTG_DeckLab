@@ -3292,7 +3292,7 @@ class CastingResolutionMixin:
             self.choose_protector(obj, str(answer) if answer is not None else None)
         if continuation is not None:
             continuation()
-    def offer_copy_as_turned_face_up(self, obj: GameObject) -> None:
+    def _offer_copy_as_turned_face_up(self, obj: GameObject) -> None:
         """RULE 708.8 / 614.1c: "as ~ is turned face up, you may choose another creature" (Vesuvan Shapeshifter). Offers
         the same choice an entering permanent gets; nothing to resume afterwards, the permanent is already in play."""
         effect = next((e for e in obj.enter_as_copy_effects if e.as_turned_face_up), None)
