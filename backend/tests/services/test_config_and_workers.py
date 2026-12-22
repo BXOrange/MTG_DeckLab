@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib
 import json
 import os
+from pathlib import Path
 
 import anyio
 import pytest
@@ -19,6 +20,9 @@ from mtg_analyzer.services.dynamic_analysis import (
     run_dynamic_analysis,
 )
 from tests.support.cards import cheap_creature as _cheap_creature, commander as _commander, forest as _forest
+
+
+_CONFIG_DIR = Path(__file__).resolve().parents[2] / "mtg_analyzer"
 
 
 def _reload_config(monkeypatch, *, config_file=None, env=None):
@@ -93,17 +97,33 @@ class TestConfigFile:
             cfg = _reload_config(monkeypatch, config_file=path)
         assert cfg.SERVER_THREAD_WORKERS == 40
 
-    def test_shipped_config_json_parses_and_is_the_source_of_truth(self, monkeypatch):
-        """The committed config.json must parse and actually feed config.py
-        (whatever values it currently holds — it's meant to be edited)."""
-        cfg = _reload_config(monkeypatch)  # no MTG_CONFIG_FILE override -> the real file
-        data = json.loads(cfg.CONFIG_FILE.read_text())
+    @staticmethod
+    def _assert_file_feeds_config(cfg, path):
+        data = json.loads(path.read_text())
         assert set(data) >= {"logging", "scryfall", "multiplayer", "workers", "paths"}
         assert cfg.SERVER_THREAD_WORKERS == data["workers"]["server_threads"]
         assert cfg.DYNAMIC_ANALYSIS_WORKERS == data["workers"]["dynamic_analysis_workers"]
         assert cfg.DYNAMIC_ANALYSIS_MATCH_WORKERS == data["workers"]["dynamic_analysis_match_processes"]
         assert cfg.LOG_LEVEL == data["logging"]["level"].upper()
         assert cfg.USER_AGENT == data["scryfall"]["user_agent"]
+
+    def test_shipped_config_example_parses_and_is_the_source_of_truth(self, monkeypatch):
+        """The committed config.example.json must parse and actually feed
+        config.py. config.json itself is machine-local and Git-ignored, so
+        a fresh checkout only has the example."""
+        example = _CONFIG_DIR / "config.example.json"
+        cfg = _reload_config(monkeypatch, config_file=example)
+        assert cfg.CONFIG_FILE == example
+        self._assert_file_feeds_config(cfg, example)
+
+    @pytest.mark.skipif(not (_CONFIG_DIR / "config.json").is_file(), reason="machine-local config.json absent")
+    def test_local_config_json_parses_and_is_the_source_of_truth(self, monkeypatch):
+        """When a local config.json exists (no MTG_CONFIG_FILE override ->
+        the default path), it must parse and feed config.py whatever values
+        it holds."""
+        cfg = _reload_config(monkeypatch)
+        assert cfg.CONFIG_FILE == _CONFIG_DIR / "config.json"
+        self._assert_file_feeds_config(cfg, cfg.CONFIG_FILE)
 
 
 class TestLoggingSetup:
