@@ -276,3 +276,7 @@ from . import strider_ranger_of_the_north  # noqa: F401
 from . import savage_alliance  # noqa: F401
 from . import sygg_s_command  # noqa: F401
 from . import starke_of_rath  # noqa: F401
+from . import shaper_parasite  # noqa: F401
+from . import sparkspitter  # noqa: F401
+from . import shape_stealer  # noqa: F401
+from . import sita_varma_masked_racer  # noqa: F401

@@ -115,3 +115,6 @@ from . import ray_of_frost  # noqa: F401
 from . import rabid_attack  # noqa: F401
 from . import razorgrass_invoker  # noqa: F401
 from . import relic_axe  # noqa: F401
+from . import rapid_fire  # noqa: F401
+from . import riptide_mangler  # noqa: F401
+from . import rampaging_growth  # noqa: F401

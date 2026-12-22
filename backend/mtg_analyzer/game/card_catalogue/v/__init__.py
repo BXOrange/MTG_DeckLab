@@ -51,3 +51,4 @@ from . import venser_shaper_savant  # noqa: F401
 from . import varragoth_bloodsky_sire  # noqa: F401
 from . import valakut_exploration  # noqa: F401
 from . import vodalian_war_machine  # noqa: F401
+from . import venarian_gold  # noqa: F401

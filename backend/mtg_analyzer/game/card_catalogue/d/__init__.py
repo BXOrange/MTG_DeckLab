@@ -128,3 +128,4 @@ from . import dune_chanter  # noqa: F401
 from . import deepwood_elder  # noqa: F401
 from . import dominaria_s_judgment  # noqa: F401
 from . import drana_kalastria_bloodchief  # noqa: F401
+from . import duskmantle_seer  # noqa: F401
