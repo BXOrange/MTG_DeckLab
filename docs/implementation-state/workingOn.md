@@ -45,3 +45,39 @@ Block template (do not change this, copy below the line, fill in there):
 - **Known failures:** <red tests and whether they are ours or pre-existing>
 - **Residue:** <what is still open once a run ends part-done — clusters, blockers, cards>
 ```
+
+## ENG-79 · Parallel test loop
+
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 1)
+- **Goal of this run:** pytest-xdist in run_tests.py by default, one xdist_group for full_cache_parse users, order dependencies fixed, request-guard waits shortened; counts match serial run.
+- **Done:** —
+- **In progress:** wave 1 ticket-worker (worktree).
+- **Next step:** merge wave-1 worker result, verify counts serial vs parallel.
+- **Decisions:** —
+- **Baselines / artefacts:** serial `-q` ≈ 13 min, `--full-cache` ≈ 11 min (ticket text).
+- **Known failures:** BUG-114's config test fails on a fresh checkout (pre-existing, own ticket).
+- **Residue:** —
+
+## PAR-355 · Slot inventory, work queue and parallel pool parse
+
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 1)
+- **Goal of this run:** port the v1218 prototype to `slot_inventory.py`, reproduce its numbers; parallel pool parse with identical results.
+- **Done:** —
+- **In progress:** wave 1 ticket-worker (worktree).
+- **Next step:** merge wave-1 worker result, check reproduction of v1218 numbers (1,815 candidates of 4,559 open).
+- **Decisions:** —
+- **Baselines / artefacts:** prototype `backend/data/exports/slot-inventory-prototype-v1218/`, PARSER_VERSION 1218.
+- **Known failures:** —
+- **Residue:** —
+
+## BUG-114 · Config test expects an untracked file
+
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 1)
+- **Goal of this run:** whole ticket.
+- **Done:** —
+- **In progress:** wave 1 ticket-worker (worktree).
+- **Next step:** merge wave-1 worker result.
+- **Decisions:** —
+- **Baselines / artefacts:** —
+- **Known failures:** —
+- **Residue:** —
