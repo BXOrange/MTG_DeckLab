@@ -275,7 +275,9 @@ class TestPublicSurfaceShrank:
         # RulesEngine method — the RULE 701.19 destruction replacement.
         # PAR-292 M27: shuffle_objects_into_libraries is called by `GameContext` (`ReturnToLibraryEffect`), the
         # RULE 701.24a "shuffle ~ and <objects> into their owners' libraries" operation (each library shuffled once).
-        assert count <= 182, f"RulesEngine still exposes {count} public methods"
+        # MEC-196: turn_permanent_face_down is called by `TurnFaceDownEffect`, the RULE 708.2a in-place operation
+        # (the before-entry `turn_face_down` cannot be reused on a battlefield permanent).
+        assert count <= 183, f"RulesEngine still exposes {count} public methods"
 
     def test_the_dispatcher_is_no_longer_a_cascade(self) -> None:
         source = inspect.getsource(GameEngine.resolve_pending_choice)

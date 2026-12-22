@@ -34,7 +34,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         from_previous from_self from_target_kind grantor_subject graveyard_incarnations group group_other
         group_relation group_word hand_ids host_target ids instance_ids kept_ids mover mover_kind object_ids
         other other_instance_id other_kind other_than pending_ids per_target permanent_target_kind
-        previous_group previous_pool previous_subject protected protected_target_kind recipient recipient_group
+        previous_group previous_pool previous_subject from_cost_exiled protected protected_target_kind recipient recipient_group
         recipient_subject recipient_target_kind recipient_union recipient_visits redirect_to redirect_to_source
         reference referent referent_ids sacrifice_what self_source self_subject self_target single_target source
         source_affects source_group source_id source_incarnation source_instance_id source_is_self

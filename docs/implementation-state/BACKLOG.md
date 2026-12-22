@@ -111,17 +111,19 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 ## MEC — Game mechanic
 
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
-- **MEC-188 · Fixed-count time counters and granted suspend on any exiled card (RULE 702.62a, 122.1).** `time_counters_on_exiled` adds counters equal to mana value only, `exile_hand_card` has no fixed count, `ExileEffect.exile_counters` has no `grant_suspend`, and an "exile a card from your hand" cost publishes no exiled-card referent. Cards: Suspend, Jhoira of the Ghitu, Doom's Time Platform, Sibylline Soothsayer, Taigam, Master Opportunist, The Tenth Doctor.
 - **MEC-189 · Targeted text change with a word chosen on resolution (RULE 612.2).** `text_change` is a static whose replacement map is fixed at bind time; a one-shot change of one target's colour word, basic land type or creature type is missing. Cards: New Blood, Sleight of Mind, Mind Bend, Trait Doctoring, Glamerdye, Crystal Spray, Alter Reality, Magical Hack, Spectral Shift, Whim of Volrath, Artificial Evolution, Balduvian Shaman.
 - **MEC-190 · Ward as a removable keyword with a dynamic cost (RULE 702.21, 613.1f).** `check_ward` reads the printed or granted ward cost and ignores `removed_keywords`; the cost is parsed once, so "ward {X}" cannot follow a count. Cards: Shay Cormac, Minthara, Merciless Soul. Verify first whether a creature with printed ward that loses all abilities still triggers ward (then it is a BUG).
 - **MEC-191 · Statics of other permanents that change how an object enters (RULE 614.12).** Nothing applies a characteristic change or a granted as-enters choice to another entering permanent. Cards: Displaced Dinosaurs ("as a historic permanent you control enters, it becomes a 7/7 Dinosaur"), Barbara Wright ("Sagas you control have read ahead").
 - **MEC-192 · Colour and type changes for cards outside the battlefield and for every player's objects (RULE 611.3c, 613.1d-e).** The off-battlefield layer adds only subtypes, and only to its controller's own cards. Cards: Painter's Servant; check Celestial Dawn, Mycosynth Lattice, Encroaching Mycosynth, Biotransference.
 - **MEC-193 · The targeting half of player protection (RULE 702.16e).** `PlayerShieldEffect` prevents damage only; "you gain protection from everything" must also stop targeting and enchanting. Cards: The Stasis Coffin; check the existing claims of The One Ring, Teferi's Protection, Perch Protection and Absolute Virtue against it.
-- **MEC-194 · Extra votes, the "players finish voting" event and repeated villainous choices (RULE 701.38d, 701.55c).** The voting mixin has `vote` and `vote_object` only: no extra-vote count, no finished-voting event, no repeated villainous choice. Cards: The Valeyard, Ballot Broker, Grudge Keeper, Brago's Representative, Erestor of the Council (promoted from `singletons.md` after its second deferral), Model of Unity, Tivit, Seller of Secrets.
 - **MEC-195 · Snow and basic supertype changes in layer 4 (RULE 205.4a, 205.4g, 613.1d).** `GameObject.has_supertype` notes that no modeled effect adds or removes basic, snow or world. Cards: Glittering Frost, Thermal Flux, Arcum's Weathervane, Melting, Rimefeather Owl, Rootpath Purifier (its library land cards overlap MEC-192).
-- **MEC-196 · Turn a permanent on the battlefield face down (RULE 708.2a-b).** `RulesEngine.turn_face_down` is only used before a card enters (manifest, morph, returns); no effect type turns a permanent face down in place, and 708.2b makes it a no-op on an already face-down one. Cards: Skittish Valesk, Backslide, Cyber Conversion, Ixidron, Master of the Veil, Mischievous Quanar, Wall of Deceit; check the hand-authored Vesuvan Shapeshifter for a simplification.
 - **MEC-197 · Ability loss with exceptions, off the battlefield, and the "no abilities" predicate (RULE 613.1f, 613.7f, 605.1a).** `remove_all_abilities` only removes everything from battlefield objects: missing "except mana abilities", "all other abilities" (sparing the same effect's grant), loss for cards in graveyards, and a "creatures with no abilities" filter. Cards: Blood Sun, Toxicrene, Lithoform Blight, Yixlid Jailer, Muraganda Petroglyphs; check Ruxa, Patient Professor, Jasmine Boreal of the Seven, Rise from the Wreck.
 - **MEC-198 · Variable landwalk grants and landwalk removal (RULE 702.14, 613.1f).** `combat._landwalk_slugs` re-reads printed keywords and oracle text, so `remove_keywords` cannot remove printed landwalk, and nothing grants landwalk of a derived or chosen land type. Cards: Hammerheim, Magnigoth Treefolk, Excavator; check Giant Slug, Illusionary Presence, Traveler's Cloak, Barbarian Guides, Scarwood Hag.
+- **MEC-199 · Rules-accurate time travel (RULE 701.56a).** `RulesEngine.time_travel` always removes a time counter from
+  your suspended cards and adds one to your permanents; the rule is a per-object choice (add, remove or neither) for
+  each permanent you control and suspended card you own that has a time counter, applied at once. Cards: The Tenth Doctor
+  (its first ability is buildable with `dig_until` plus MEC-188's `time_counters_on_exiled.count`); re-check every
+  claimed time-travel card against the choice.
 
 ## PLR — Player management
 
@@ -169,12 +171,10 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
-- **BUG-111 · Shields of Velis Vel gives "all creature types" to the spell, not the creatures.** Executed: the +0/+1 reaches the
-  targeted player's creatures, but the IR is `grant_until` with `self_subject: True` and no group `affects`, so the changeling
-  grant lands on the spell (RULE 205.3m, 611.2c). Fix the group subject, and check other "<group> gain all creature types" claims.
-- **BUG-112 · "Caves you control have ..." binds a creature group.** `singularize("caves")` gives "caf", so
-  `object_scope._list_part_alternative` misses the land type and `singular_subtype()` returns `{card_type: creature,
-  subtype: Cave}` (RULE 205.3i: Cave is a land type). Latent: no MODELED card carries it (Forgotten Monument is hand-authored).
+- **BUG-113 · Vesuvan Shapeshifter is authored as a different card.** `card_catalogue/v/vesuvan_shapeshifter.py`
+  models "as long as untapped, may copy"; the card is morph plus "as it enters or is turned face up, it may become a
+  copy of a creature, except it has this triggered ability" and an upkeep trigger to turn it face down (RULE 708.2,
+  707.9). Needs a copy that lasts until the permanent is turned face down (`turn_face_down` from MEC-196 exists).
 
 ## REL — Release & deployment
 

@@ -46,62 +46,38 @@ Block template (do not change this, copy below the line, fill in there):
 - **Residue:** <what is still open once a run ends part-done — clusters, blockers, cards>
 ```
 
-## BUG-111 · Shields of Velis Vel grants all creature types to the spell
-
-- **Started / last update:** 2026-12-22 / 2026-12-22
-- **Goal of this run:** close the ticket (group subject for the changeling grant + sweep of other claims)
-- **Done:** –
-- **In progress:** delegated to ticket-worker
-- **Next step:** reproduce with engine_bench.py, fix the group subject in the parser handler
-- **Decisions:** –
-- **Baselines / artefacts:** HEAD e045f81e, PARSER_VERSION 1217
-- **Known failures:** baseline reds: `test_config_and_workers.py::...test_shipped_config_json_parses_and_is_the_source_of_truth` (local config.json missing), `test_dynamic_analysis.py::...test_worker_pool_bounds_concurrent_jobs` (timing-flaky)
-- **Residue:** –
-
-## BUG-112 · "Caves you control have ..." binds a creature group
-
-- **Started / last update:** 2026-12-22 / 2026-12-22
-- **Goal of this run:** close the ticket (singularize caves → cave)
-- **Done:** –
-- **In progress:** delegated to ticket-worker
-- **Next step:** fix singularize/object_scope, add parser test
-- **Decisions:** –
-- **Baselines / artefacts:** HEAD e045f81e, PARSER_VERSION 1217
-- **Known failures:** baseline reds: `test_config_and_workers.py::...test_shipped_config_json_parses_and_is_the_source_of_truth` (local config.json missing), `test_dynamic_analysis.py::...test_worker_pool_bounds_concurrent_jobs` (timing-flaky)
-- **Residue:** –
-
-## MEC-194 · Extra votes, finished voting, repeated villainous choices
+## MEC-189 · Targeted text change with a word chosen on resolution
 
 - **Started / last update:** 2026-12-22 / 2026-12-22
 - **Goal of this run:** engine primitive + hand-authored cards (worktree track, no parser edits)
 - **Done:** –
-- **In progress:** delegated to ticket-worker
-- **Next step:** grep voting mixin, build primitive, author the ticket's cards
+- **In progress:** delegated to ticket-worker in a worktree based on eec439aa
+- **Next step:** see the backlog text; grep existing primitives with engine_bench.py first
 - **Decisions:** –
-- **Baselines / artefacts:** HEAD e045f81e, PARSER_VERSION 1217
-- **Known failures:** baseline reds: `test_config_and_workers.py::...test_shipped_config_json_parses_and_is_the_source_of_truth` (local config.json missing), `test_dynamic_analysis.py::...test_worker_pool_bounds_concurrent_jobs` (timing-flaky)
+- **Baselines / artefacts:** base eec439aa
+- **Known failures:** baseline reds: local config.json test, timing-flaky worker-pool test; frames.py stale until the orchestrator regenerates it after merging MEC-188/194/196
 - **Residue:** –
 
-## MEC-196 · Turn a permanent face down in place
+## MEC-193 · The targeting half of player protection
 
 - **Started / last update:** 2026-12-22 / 2026-12-22
 - **Goal of this run:** engine primitive + hand-authored cards (worktree track, no parser edits)
 - **Done:** –
-- **In progress:** delegated to ticket-worker
-- **Next step:** build turn_face_down effect for battlefield permanents, author the ticket's cards
+- **In progress:** delegated to ticket-worker in a worktree based on eec439aa
+- **Next step:** see the backlog text; grep existing primitives with engine_bench.py first
 - **Decisions:** –
-- **Baselines / artefacts:** HEAD e045f81e, PARSER_VERSION 1217
-- **Known failures:** baseline reds: `test_config_and_workers.py::...test_shipped_config_json_parses_and_is_the_source_of_truth` (local config.json missing), `test_dynamic_analysis.py::...test_worker_pool_bounds_concurrent_jobs` (timing-flaky)
+- **Baselines / artefacts:** base eec439aa
+- **Known failures:** baseline reds: local config.json test, timing-flaky worker-pool test; frames.py stale until the orchestrator regenerates it after merging MEC-188/194/196
 - **Residue:** –
 
-## MEC-188 · Fixed-count time counters and granted suspend
+## MEC-190 · Ward as a removable keyword with a dynamic cost
 
 - **Started / last update:** 2026-12-22 / 2026-12-22
 - **Goal of this run:** engine primitive + hand-authored cards (worktree track, no parser edits)
 - **Done:** –
-- **In progress:** delegated to ticket-worker
-- **Next step:** extend exile/time-counter primitives, author the ticket's cards
+- **In progress:** delegated to ticket-worker in a worktree based on eec439aa
+- **Next step:** see the backlog text; grep existing primitives with engine_bench.py first
 - **Decisions:** –
-- **Baselines / artefacts:** HEAD e045f81e, PARSER_VERSION 1217
-- **Known failures:** baseline reds: `test_config_and_workers.py::...test_shipped_config_json_parses_and_is_the_source_of_truth` (local config.json missing), `test_dynamic_analysis.py::...test_worker_pool_bounds_concurrent_jobs` (timing-flaky)
+- **Baselines / artefacts:** base eec439aa
+- **Known failures:** baseline reds: local config.json test, timing-flaky worker-pool test; frames.py stale until the orchestrator regenerates it after merging MEC-188/194/196
 - **Residue:** –

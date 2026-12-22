@@ -1844,6 +1844,12 @@ changes made by `control.gain_control` only (an Aura's layer-2 change is a docum
 - **What:** The Conspiracy / "Will of the Council" / "Council's Dilemma" voting subsystem.
 - **Files:** `models/game_state.py` (`_pending_vote`/`_pending_object_vote` — actually on `RulesEngine.__init__`, `game/rules_engine.py`; `forced_vote_controller_id`), `game/rules/misc_mixin.py` (`request_vote`/`_advance_vote`/`_vote_decider`/`resolve_vote_choice`/`_tally_and_apply_vote`/`_advance_expropriate_gain_control`/`request_object_vote`/`_advance_object_vote`/`resolve_object_vote_choice`/`_tally_and_apply_object_vote`; `CHOOSE_OBJECT_ACTIONS` + `_apply_chosen_object` `gain_control`), `game/engine/turn_loop_mixin.py` (`vote`/`vote_object` dispatch; `_step_cleanup` clears `forced_vote_controller_id`), `game/effects/core.py` (`VoteEffect.winner_specs`, `ObjectVoteEffect`, `SetForcedVoterEffect`, `ExpropriateGainControlEffect`, `TakeExtraTurnEffect.count`, `GrantUntilEffect.self_subject`, `AddCountersEffect.ring_bearer` + `EffectRegistry`), `game/static_conditions.py` (`another_subtype_entered_this_turn`), `parser/oracle/catalogue/handlers.py` (`_vote_winner_protection`/`_vote_object`/`_vote_expropriate`/`_forced_vote`/`_add_counters_ring_bearer` + `EffectHandler`s), `parser/oracle/segmenter.py` (`_ANOTHER_SUBTYPE_ENTERED_IF_RE` in the phase-trigger branch), `parser/oracle/gate.py` (PARSER_VERSION 124 → 173), `services/bots.py` (`Bot.answer_choice` random vote), `frontend/src/js/gameBoardView.js` (`CHOICE_ICONS`, `vote_object` thumbnails).
 
+- **Extra votes, finished voting, villainous choice repeats (MEC-194):** statics `extra_vote` (`count`, `optional`,
+  RULE 701.38d: asked right after the player's first vote) and `extra_villainous_choice` (RULE 701.55c, one extra face per
+  opposing source); every ballot is recorded and `EventType.PLAYERS_FINISHED_VOTING` fires after the outcome; `for_each`
+  `over.vote_group` and amount `vote_group_count` (closed vocabulary: opponents voted apart / alike, you and opponents
+  voted alike). Helpers in `game/voting.py`. Cards: Brago's Representative, Ballot Broker, The Valeyard, Tivit, Grudge
+  Keeper, Erestor of the Council, Model of Unity. `tests/test_mec194_extra_votes_and_vote_events.py`.
 ### Airbend (RULE 701.65) (PAR-29, PARSER_VERSION 123) + qualifier widening & trigger-subject form (PAR-30, PARSER_VERSION 144) + airbend-a-spell — PAR-30 Airbend residue cluster closed (PARSER_VERSION 145)
 
 - **What:** The second Avatar: The Last Airbender bending action.
@@ -2061,6 +2067,29 @@ introduce no second answer protocol.
 up, restricted to the captured graveyard incarnation of a permanent card.
 Face-up ETB abilities do not trigger; turn-face-up abilities do. Tokens and
 manifested instants/sorceries are excluded.
+
+### Turning a permanent face down in place (MEC-196, RULE 708.2a-b)
+
+- **What:** effect `turn_face_down` (group or target, `optional`, `kind`, `add_types`/`add_subtypes` listed by the
+  effect) over `RulesEngine.turn_permanent_face_down`: the same object becomes the 2/2 face-down creature, keeps
+  counters, damage, tapped state and controller, fires nothing, and is a no-op on an already face-down or double-faced
+  permanent. `combat.has` reads morph and disguise as cost-bearing keywords ("creature with a morph ability").
+- **Why a new type:** the existing face-down path only runs before a card enters. 7 cards: Skittish Valesk, Backslide,
+  Cyber Conversion, Ixidron (as-enters replacement plus face-down P/T CDA), Master of the Veil, Mischievous Quanar, Wall
+  of Deceit. No new param keys. Vesuvan Shapeshifter turned out to be authored as another card (BUG-113).
+- **Tests:** `tests/test_mec196_turn_face_down.py`.
+
+### Fixed-count time counters and granted suspend (MEC-188, RULE 702.62a, 122.1)
+
+- **What:** `time_counters_on_exiled.count` (fixed count instead of mana value) and `.from_cost_exiled` (the card an
+  activation cost exiled, read from the activation event's exact visit, RULE 400.7; classed patient); `exile.grant_suspend`
+  ("if it doesn't have suspend, it gains suspend"); `exile.spell_or_permanent` exiles a spell off the stack; the cost key
+  `exile_hand_filter` ("exile a nonland card from your hand") checked at affordability and payment; `dig_until` with an
+  exile hit publishes the hit as "that card". No new effect types.
+- **Cards:** Suspend, Jhoira of the Ghitu, Doom's Time Platform, Sibylline Soothsayer, Taigam, Master Opportunist, each
+  played through to the free cast. The Tenth Doctor waits on rules-accurate time travel (MEC-199); no card needed a
+  fixed-count `exile_hand_card`, so that item was dropped.
+- **Tests:** `tests/test_mec188_time_counters_suspend.py`.
 
 ### Face-down land returns, manifest from hand, turn-face-up triggers, resolution-time choices (PLAY-ALL, Jump Scare!)
 
@@ -8438,6 +8467,11 @@ sentence structure, a parallel hand-authoring track in its own worktree, and res
   local `config.json` red); two full-cache pins updated to the new readings (Dress Down, Summons of Saruman).
 - **Tests:** `tests/test_par342_*.py` (milestones and hand-authored batches A–F).
 
+- **Follow-ups (BUG-111, BUG-112, PARSER_VERSION 1218):** "creatures target player controls get +N/+N and gain|lose all
+  creature types" now grants on that player's creatures (`target_kind` player, `group_controller: target_player`,
+  `lock_group`, RULE 611.2c), not on the spell (Shields of Velis Vel; Ego Erasure newly MODELED). `singularize_plural`
+  (`subtype_forms.py`) reads "-ves" as "-f" only for vocabulary subtypes, so "caves" is the land type Cave, not "caf"
+  (RULE 205.3i). Spec diff: +1 card, 1 changed, 0 lost. No new types or keys. `tests/test_bug111_112_type_group_scope.py`.
 ### Costs: modifiers, additional costs, payments, granted spell keywords (PAR-339, PARSER_VERSION 1193 – 1198)
 
 Closed at zero open Commander-legal cards that close in it (103 at the start). One shared reader per question instead of a

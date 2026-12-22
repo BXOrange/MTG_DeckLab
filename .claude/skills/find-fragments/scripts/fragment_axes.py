@@ -282,11 +282,8 @@ CARD_OWNERS: dict[str, str] = {
     "Erdwal Illuminator": "PAR-353",                     # "whenever you investigate": no INVESTIGATED event
     "Archon of Coronation": "PAR-353",                   # "damage doesn't cause you to lose life"
     "Akroma, Vision of Ixidor": "PAR-353",               # +1/+1 per listed keyword
-    # `grant_until` cannot follow a targeted player's group (same root cause as BUG-111).
-    "Ego Erasure": "BUG-111",
-    "Mass Diminish": "BUG-111",
+    "Mass Diminish": "PAR-353",                          # base P/T over a targeted player's group (BUG-111's shape)
     # Missing engine mechanisms, one MEC ticket each.
-    "Suspend": "MEC-188", "Jhoira of the Ghitu": "MEC-188", "Doom's Time Platform": "MEC-188",
     "New Blood": "MEC-189", "Sleight of Mind": "MEC-189", "Mind Bend": "MEC-189", "Trait Doctoring": "MEC-189",
     "Glamerdye": "MEC-189", "Crystal Spray": "MEC-189", "Alter Reality": "MEC-189", "Magical Hack": "MEC-189",
     "Spectral Shift": "MEC-189", "Whim of Volrath": "MEC-189",
@@ -306,10 +303,8 @@ CARD_OWNERS: dict[str, str] = {
     "Viral Spawning": "PAR-345",                         # self flashback from the graveyard
     "Lilah, Undefeated Slickshot": "PAR-345",            # exile-as-resolves + plot
     "Ersatz Gnomes": "MEC-192",                          # recolour a spell on the stack
-    "The Valeyard": "MEC-194", "Ballot Broker": "MEC-194", "Grudge Keeper": "MEC-194",
     "Glittering Frost": "MEC-195", "Thermal Flux": "MEC-195", "Arcum's Weathervane": "MEC-195",
     "Rootpath Purifier": "MEC-195",
-    "Skittish Valesk": "MEC-196",
     "Golgothian Sylex": "PAR-353",                       # "originally printed in <set>" (3 cards in all)
     "Sanctum Lurker": "PAR-353", "Archelos, Lagoon Mystic": "PAR-353", "Skullbriar, the Walking Grave": "PAR-353",
     "Me, the Immortal": "PAR-353", "Lena, Selfless Champion": "PAR-353", "Winter, Misanthropic Guide": "PAR-353",
@@ -329,7 +324,7 @@ CARD_OWNERS: dict[str, str] = {
     "Muraganda Petroglyphs": "MEC-197", "Toxicrene": "MEC-197", "Blood Sun": "MEC-197", "Lithoform Blight": "MEC-197",
     "Yixlid Jailer": "MEC-197",
     "Hammerheim": "MEC-198", "Magnigoth Treefolk": "MEC-198", "Excavator": "MEC-198",
-    "Sinister Concierge": "MEC-188",
+    "Sinister Concierge": "PAR-353",                     # MEC-188's grant_suspend + time counter count, hand-author
     "Melting": "MEC-195",
     "Tesak, Judith's Hellhound": "MEC-191",
     "Donal, Herald of Wings": "PAR-350", "Mishra, Eminent One": "PAR-350", "Absorbing Man": "PAR-350",

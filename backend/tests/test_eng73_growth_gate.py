@@ -48,7 +48,10 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 #: turn-scoped flag that replaces the declare-blockers declaration with block piles; no existing continuous type switches a combat step's procedure).
 #: MEC-182 raised it 807 -> 808: `choose_blocks_this_turn` (Odric, Brutal Hordechief; an alias of `create_continuous_effect` like
 #: `block_by_piles_this_turn`: a turn-scoped who-declares modifier naming the player that makes every opponent's block declaration).
-EFFECT_TYPE_CEILING = 808
+#: MEC-196 and MEC-194 raised it 807 live -> 810: `turn_face_down` (RULE 708.2a in place, 7 cards; the existing face-down
+#: path only runs before entry), `extra_vote` (RULE 701.38d, 4 cards) and `extra_villainous_choice` (RULE 701.55c, The
+#: Valeyard; a static on the opposing controller that no vote or choice type can express).
+EFFECT_TYPE_CEILING = 810
 #: PAR-336 M2 raised the handler-row ceiling 1069 -> 1072: three rows with no existing shape to widen -- `you_and_group_hexproof`
 #: (a player half beside a group grant), `life_lock_and_group_keywords` (two effects in one printed clause) and
 #: `counter_spell_or_ability_targeting` (a stack union narrowed by what the item targets).
