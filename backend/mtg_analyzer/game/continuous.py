@@ -8469,6 +8469,12 @@ def _describe_combat_restriction(entry: dict[str, Any]) -> str:
         return f"can't {verb} unless its controller pays a cost"
     if kind == "extra_blocks":
         return f"can block {entry.get('count', 1)} additional creature(s) each combat"
+    # RULE 702.14: the MEC-198 landwalk grants (Magnigoth Treefolk; Traveler's Cloak and the other chosen-type cards).
+    if kind == "landwalk_of_controlled_types":
+        return "has landwalk of each basic land type among lands its controller controls"
+    if kind == "landwalk_granted":
+        snow = "snow " if (entry.get("filter") or {}).get("supertype") == "snow" else ""
+        return f"has {snow}landwalk of the chosen land type"
     if kind == "crew_station_power_multiplier":
         return f"stations Spacecraft and crews Vehicles as though its power were multiplied by {entry.get('count', 1)}"
     if kind in ("crew_power_bonus", "saddle_power_bonus"):
