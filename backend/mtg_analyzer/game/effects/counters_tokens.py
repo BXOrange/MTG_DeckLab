@@ -4396,9 +4396,17 @@ class EnterAsCopyReplacement(GameEffect):
         token_set_colors: Optional[list[str]] = None,
         enter_tapped: bool = False,
         copy_counters: bool = False,
+        until_turned_face_down: bool = False,
+        as_turned_face_up: bool = False,
     ) -> None:
         super().__init__(None)
         self.target_kind = target_kind
+        #: "...until ~ is turned face down, it becomes a copy of that creature" (Vesuvan Shapeshifter, RULE 707.9 /
+        #: 708.2): the copy is a duration layer that `RulesEngine.turn_face_down` ends.
+        self.until_turned_face_down = bool(until_turned_face_down)
+        #: "As ~ enters or is turned face up, you may choose..." (RULE 708.8 / 614.1c): the same choice is offered
+        #: again each time the permanent is turned face up (`RulesEngine.turn_face_up`).
+        self.as_turned_face_up = bool(as_turned_face_up)
         #: "You may have ~ enter **tapped** as a copy of …" (Callidus Assassin) -- the permanent enters tapped only
         #: when the player takes the copy option (RULE 614.12); declining leaves it entering as itself, untapped.
         self.enter_tapped = bool(enter_tapped)

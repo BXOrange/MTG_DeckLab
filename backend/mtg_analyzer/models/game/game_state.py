@@ -1032,6 +1032,9 @@ class GameState:
         #: RULE 305.1 / 614.12: a land being played that waits on a pre-entry choice
         #: (``{"obj", "player_id", "from_zone", "grant"}``); cleared when the land enters.
         self.pending_land_entry: Optional[dict[str, Any]] = None
+        #: RULE 708.8 / 614.1c: a permanent just turned face up that waits on its "as ~ is turned face up, you may
+        #: choose another creature" answer (``{"obj", "incarnation"}``); the object stays on the battlefield.
+        self.pending_face_up_copy: Optional[dict[str, Any]] = None
         #: RULE 111.5 / 614.12: a token being created that waits on a pre-entry choice
         #: (``{"obj", "token_card", "controller_id", "remaining"}`` -- tokens of the batch still to create).
         self.pending_token_entry: Optional[dict[str, Any]] = None
@@ -1379,7 +1382,7 @@ class GameState:
             obj = self.pending_permanent_entry["obj"]
             if obj.instance_id == instance_id:
                 return obj
-        for entry in (self.pending_land_entry, self.pending_token_entry):
+        for entry in (self.pending_land_entry, self.pending_token_entry, self.pending_face_up_copy):
             if entry and entry["obj"].instance_id == instance_id:
                 return entry["obj"]
         for obj in self.battlefield:

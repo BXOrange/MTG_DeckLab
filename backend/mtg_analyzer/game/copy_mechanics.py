@@ -49,6 +49,11 @@ _FACE_ATTRS: tuple[str, ...] = (
 )
 
 
+#: Duration of a copy that lasts "until ~ is turned face down" (Vesuvan Shapeshifter): no clock window ever expires it,
+#: `end_copies_until_turned_face_down` does when the permanent is turned face down.
+UNTIL_TURNED_FACE_DOWN = "until_turned_face_down"
+
+
 def snapshot_face(obj: GameObject) -> dict[str, Any]:
     """Capture ``obj``'s current `Card` + catalogue-derived bindings.
 
@@ -256,3 +261,23 @@ def expire_copies(state, window: str) -> bool:
         if layers and all(layer['duration'] is None for layer in layers):
             layers.clear()
     return changed
+
+
+def end_copies_until_turned_face_down(obj: GameObject) -> None:
+    """RULE 708.2 / 707.9: the permanent is turned face down, so every "until ~ is turned face down" copy layer ends and
+    it is its own printed card again *before* the face-down snapshot is taken (turning it face up later restores the
+    card, not the stale copy). A newer timed copy layered on top keeps winning, as in `expire_copies`."""
+    layers = obj._duration_copy_layers
+    index = 0
+    while index < len(layers):
+        layer = layers[index]
+        if layer['duration'] != UNTIL_TURNED_FACE_DOWN:
+            index += 1
+            continue
+        if index + 1 < len(layers):
+            layers[index + 1]['base'] = layer['base']
+        else:
+            restore_face(obj, layer['base'])
+        layers.pop(index)
+    if layers and all(layer['duration'] is None for layer in layers):
+        layers.clear()

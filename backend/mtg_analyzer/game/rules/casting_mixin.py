@@ -3292,7 +3292,18 @@ class CastingResolutionMixin:
             self.choose_protector(obj, str(answer) if answer is not None else None)
         if continuation is not None:
             continuation()
-    def _offer_enter_as_copy(self, obj: GameObject, continuation: Callable[[], None]) -> None:
+    def offer_copy_as_turned_face_up(self, obj: GameObject) -> None:
+        """RULE 708.8 / 614.1c: "as ~ is turned face up, you may choose another creature" (Vesuvan Shapeshifter). Offers
+        the same choice an entering permanent gets; nothing to resume afterwards, the permanent is already in play."""
+        effect = next((e for e in obj.enter_as_copy_effects if e.as_turned_face_up), None)
+        if effect is None:
+            return
+        self.state.pending_face_up_copy = {"obj": obj, "incarnation": obj.zone_incarnation}
+        self._offer_enter_as_copy(obj, lambda: None, exclude_self=True)
+        if not self.state.pending_choice:  # no creature to choose: nothing pauses
+            self.state.pending_face_up_copy = None
+
+    def _offer_enter_as_copy(self, obj: GameObject, continuation: Callable[[], None], exclude_self: bool = False) -> None:
         """RULE 614.1c/614.12: offer ``obj``'s "you may have this enter as a
         copy of target X" choice *before* it's added to the battlefield.
 
@@ -3312,6 +3323,8 @@ class CastingResolutionMixin:
         # RULE 115.1: "as a copy of any ..." makes a choice, never targets.
         # No source means hexproof/shroud/protection do not restrict this pool.
         options = legal_targets(self.state, obj.controller_id, spec, source=None)
+        if exclude_self:  # "choose another creature": the permanent itself is on the battlefield already
+            options = [o for o in options if o.get("instance_id") != obj.instance_id]
         if not options:
             continuation()
             return
@@ -3358,6 +3371,15 @@ class CastingResolutionMixin:
             obj = entry["obj"]
             effect = obj.enter_as_copy_effects[0]
             continuation = lambda: self._offer_enter_choices(obj, self._enter_choice_exit(obj))
+        if obj is None and self.state.pending_face_up_copy:
+            # RULE 708.8: an "as ~ is turned face up" choice; the permanent is already on the battlefield, so there
+            # is no entry tail to resume.
+            entry = self.state.pending_face_up_copy
+            if entry["obj"].zone_incarnation == entry["incarnation"]:
+                obj = entry["obj"]
+                effect = next((e for e in obj.enter_as_copy_effects if e.as_turned_face_up), None)
+        was_face_up_choice = self.state.pending_face_up_copy is not None
+        self.state.pending_face_up_copy = None
         self._pending_enter_as_copy_obj = None
         self._pending_enter_as_copy_effect = None
         self._pending_enter_as_copy_continuation = None
@@ -3419,7 +3441,9 @@ class CastingResolutionMixin:
                     ] or None,
                     not_legendary=getattr(effect, "not_legendary", False),
                     set_colors=effect.token_set_colors if as_token else None,
-                    duration='end_of_turn' if effect.until_end_of_turn else None,
+                    # RULE 707.9 / 708.2: Vesuvan Shapeshifter's copy lasts until it is turned face down.
+                    duration=('end_of_turn' if effect.until_end_of_turn
+                              else copy_mechanics.UNTIL_TURNED_FACE_DOWN if effect.until_turned_face_down else None),
                 )
                 if effect.enter_tapped:
                     # RULE 614.12: the replacement makes it enter tapped; the battlefield-entry tail below re-reads
@@ -3472,6 +3496,8 @@ class CastingResolutionMixin:
                     )
         if continuation is not None:
             continuation()
+        if was_face_up_choice:
+            self.check_state_based_actions()  # a face-up Vesuvan that copied nothing is a 0/0
     def _finish_land_entry(self, entry: dict[str, Any]) -> None:
         """RULE 305.1 / 614.12: the land play's tail once its "as ~ enters" choices are answered. ``entry`` is the
         state-owned ``pending_land_entry`` (`GameEngine.play_land`), so it also runs after a clone/undo."""

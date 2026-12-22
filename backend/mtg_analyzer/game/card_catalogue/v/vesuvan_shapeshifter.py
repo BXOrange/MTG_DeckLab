@@ -1,49 +1,47 @@
 from __future__ import annotations
 
 from ....parser.oracle.spec import AbilitySpec, EffectSpec
-from ...card_registry.core import register
+from ....models.game.events import EventType
+from ...card_registry.core import register, register_ability_line
+
+#: The ability the copy gains (RULE 707.9a), as the card words it.
+_UPKEEP_FACE_DOWN_LINE = "At the beginning of your upkeep, you may turn this creature face down."
+
+
+def _upkeep_face_down() -> list[AbilitySpec]:
+    """The granted ability itself (RULE 707.9a): a "may" trigger at your upkeep that turns the source face down
+    (`turn_face_down` on the source, MEC-196). The parser has no row for "turn this creature face down" yet."""
+    return [AbilitySpec(
+        "triggered", [EffectSpec("turn_face_down", {})],
+        trigger={"event": EventType.STEP_BEGIN, "filter": {"step": "upkeep"}, "phase_relation": "you"},
+        optional=True, raw_text=_UPKEEP_FACE_DOWN_LINE,
+    )]
 
 
 def _vesuvan_shapeshifter() -> list[AbilitySpec]:
-    """You may have this creature enter the battlefield as a copy of any
-    creature on the battlefield, except it's a Shapeshifter in addition to
-    its other types.
-    As long as ~ is untapped, you may have it be a copy of another target
-    creature, except it's a Shapeshifter in addition to its other types.
+    """Morph {1}{U}
+    As this creature enters or is turned face up, you may choose another creature. If you do, until this creature is
+    turned face down, it becomes a copy of that creature, except it has "At the beginning of your upkeep, you may turn
+    this creature face down."
 
-    — Vesuvan Shapeshifter: the driving real-card example for the layer-1
-    *conditional/continuous* copy mechanism (`game/continuous.py`'s
-    `_apply_copy_layer`), unlike the three ETB-only cards above (Clever
-    Impersonator/Phantasmal Image/Copy Artifact), which copy once and never
-    revert. Three specs: the same RULE 614.1c/614.12 `enter_as_copy`
-    replacement those use for its own ETB half; a `static` `conditional_copy`
-    spec driving the continuous layer-1 pass (reverts the instant it's
-    tapped, per the real card's "as long as untapped" wording); and an
-    `activated` spec exposing "choose a new target" — RULE 707.9's "special
-    action" isn't modeled as its own timing category, so this is simplified
-    to a costless, sorcery-speed-only activated ability instead (same
-    simplification tier as other documented ones in this file). Per the real
-    Vesuvan Shapeshifter ruling, copying a creature with no similar ability
-    *locks in* — the copied creature's own abilities replace this one's
-    `conditional_copy`/`set_copy_target` entirely (RULE 707.2), so there's
-    nothing left to revert or re-target with until something else grants an
-    equivalent ability.
+    — BUG-113. One `enter_as_copy` choice (RULE 614.1c: made as it enters, "choose", not a target) that is offered
+    again each time it is turned face up (`as_turned_face_up`, RULE 708.8); the copy is a duration layer that ends
+    when it is turned face down (`until_turned_face_down`, RULE 707.9 / 708.2), where it is the face-down 2/2 and its
+    own card again underneath. The granted upkeep trigger is part of the copy's copiable values (RULE 707.9a), so a
+    Clone of it has it too (official ruling). Morph is a keyword the binder docks from the card text.
     """
     return [
         AbilitySpec(
             "enter_replacement",
-            [EffectSpec("enter_as_copy", {"target_kind": "creature", "add_subtypes": ["Shapeshifter"]})],
-        ),
-        AbilitySpec(
-            "static",
-            [EffectSpec("conditional_copy", {"requires_untapped": True, "add_subtypes": ["Shapeshifter"]})],
-        ),
-        AbilitySpec(
-            "activated",
-            [EffectSpec("set_copy_target", {"target_kind": "creature"})],
-            cost={"sorcery_speed_only": True},
+            [EffectSpec("enter_as_copy", {
+                "target_kind": "creature",
+                "until_turned_face_down": True,
+                "as_turned_face_up": True,
+                "add_ability_lines": [_UPKEEP_FACE_DOWN_LINE],
+            })],
         ),
     ]
 
 
+register_ability_line(_UPKEEP_FACE_DOWN_LINE, _upkeep_face_down)
 register("Vesuvan Shapeshifter", _vesuvan_shapeshifter)

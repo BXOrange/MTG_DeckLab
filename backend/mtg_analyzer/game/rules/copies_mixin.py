@@ -821,6 +821,8 @@ class CopiesMixin:
         characteristics are exactly what the rule that made it face down
         lists — nothing is read off the card underneath.
         """
+        if not obj.face_down:
+            copy_mechanics.end_copies_until_turned_face_down(obj)
         obj.turn_face_down(face_down.face_down_card(kind), kind)
         if kind in face_down.WARD_KINDS:
             obj.intrinsic_keywords = {"ward"}
@@ -883,7 +885,10 @@ class CopiesMixin:
                 object_types=sorted(obj.type_words),
             )
         )
-        self.check_state_based_actions()
+        # RULE 708.8 / 614.1c: "as ~ is turned face up, you may choose another creature" (Vesuvan Shapeshifter).
+        self.offer_copy_as_turned_face_up(obj)
+        if not self.state.pending_face_up_copy:  # else SBAs run once the choice is answered
+            self.check_state_based_actions()
         return True
     def manifest(self, player: Player, count: int = 1, kind: str = "manifest") -> list[GameObject]:
         """Manifest (RULE 701.40a) or cloak (RULE 701.58a) the top ``count``

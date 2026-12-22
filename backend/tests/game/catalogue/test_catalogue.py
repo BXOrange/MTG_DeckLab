@@ -418,16 +418,14 @@ def test_copy_artifact_carries_the_enchantment_type_override():
 
 
 def test_vesuvan_shapeshifter_specs_shape():
+    # BUG-113: one enter-as-copy choice, offered again when turned face up, lasting until turned face down.
     card = Card(id="VS", name="Vesuvan Shapeshifter", type_line="Creature — Shapeshifter",
-                is_creature=True, power=2, toughness=2)
-    triggered, static, activated = card_registry.specs_for(card)
-    assert triggered.ability_kind == "enter_replacement"
-    assert triggered.effects[0].type == "enter_as_copy"
-    assert static.ability_kind == "static"
-    assert static.effects[0].type == "conditional_copy"
-    assert static.effects[0].params["requires_untapped"] is True
-    assert activated.ability_kind == "activated"
-    assert activated.effects[0].type == "set_copy_target"
+                is_creature=True, power=0, toughness=0)
+    [spec] = card_registry.specs_for(card)
+    assert spec.ability_kind == "enter_replacement"
+    assert spec.effects[0].type == "enter_as_copy"
+    assert spec.effects[0].params["until_turned_face_down"] is True
+    assert spec.effects[0].params["as_turned_face_up"] is True
 
 
 def test_cursed_mirror_specs_shape():

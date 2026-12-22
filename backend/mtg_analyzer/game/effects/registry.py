@@ -3135,6 +3135,8 @@ EffectRegistry.register(
         token_set_colors=p.get("token_set_colors"),
         enter_tapped=bool(p.get("tapped", False)),  # ENG-71 M4: `tapped`, as every "enters tapped" spells it
         copy_counters=bool(p.get("copy_counters", False)),
+        until_turned_face_down=bool(p.get("until_turned_face_down", False)),
+        as_turned_face_up=bool(p.get("as_turned_face_up", False)),
     ),
 )
 EffectRegistry.register(
