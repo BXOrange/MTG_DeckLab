@@ -75,7 +75,7 @@ Block template (do not change this, copy below the line, fill in there):
 - **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2 merged)
 - **Goal of this run:** acceptance gate, then batches from the head of `slot_inventory.py queue PAR-353`.
 - **Done:** M1 gate `backend/scripts/accept_authored.py` (authored, frames, bind, execute via smoke, test; `--strict`, `--test`, `--no-tests`); first run caught two real defects in wave 2. Batch 1 merged (14 authored: Whelming Wave, Scourge of Fleets, Pact of the Serpent, Chain of Vapor, Bruvac the Grandiloquent, The Mindskinner, Kogla and Yidaro, The Last Agni Kai, Overpowering Attack, Tinybones, the Pickpocket, Malcolm, Alluring Scoundrel, Call Forth the Tempest, Rise of the Witch-king, Lightning, Army of One; `tests/test_par353_batch_1.py`). Batch 2 merged (7 authored: Court of Ambition, Odric, Lunarch Marshal, Invert Polarity, The Earth King, Quartzwood Crasher, The Eternal Wanderer, Descendants' Path; `tests/test_par353_batch_2.py`). All 21 pass the gate. Running count: 21 authored by the track.
-- **In progress:** —
+- **In progress:** wave 3 (2026-12-22): batch 3 (owns continuous.py): Forge Anew, Semblance Anvil, Seize the Spotlight, Klauth, Unrivaled Ancient, Mirri, Weatherlight Duelist, Cosmos Elixir, Sire of Stagnation, Kefka, Court Mage // Kefka, Ruler of Ruin, Virtue of Strength // Garenbrig Growth, Fatal Push, Gathering Stone, Xantcha, Sleeper Agent, Marauding Raptor, Increasing Vengeance, Edgar Markov. Batch 4 (may add to parser/oracle/target_frames.py and spec.py cost keys): The Darkness Crystal, Ruthless Technomancer, Wild Magic Surge, Dragonfire Blade, The Chain Veil, Twilight Diviner, Murkfiend Liege, Ugin's Labyrinth, Court of Cunning, Fated Firepower, Repulsive Mutation, Wyll's Reversal, Wash Away, Library of Leng, Biomancer's Familiar. Batch 5: Brainstealer Dragon, Gonti, Night Minister, Tinybones, Bauble Burglar, Cunning Rhetoric, Nalfeshnee, Ultima, Origin of Oblivion, Tishana's Tidebinder, Sovereign Okinec Ahau, Doppelgang, Eclipsed Realms, Yenna, Redtooth Regent, Abyssal Harvester, Athreos, God of Passage, Zellix, Sanity Flayer, Gluntch, the Bestower.
 - **Next step:** (1) cluster the `needs:` residue below (grep + `engine_bench.py primitives`; one MEC ticket per mechanism, a single-card rules gap goes back to the queue with a GAP_NOTES hint); (2) next batches from the queue head (wave-2 returns first: the four durable-exile cards, Forge Anew, Semblance Anvil, The Black Gate, The Darkness Crystal, Ruthless Technomancer have GAP_NOTES hints), then rank > 2691. Every card-author runs `accept_authored.py` on its cards before reporting.
 - **Decisions:** batches interleave the queue head. Workers were barred from `continuous.py`/`combat.py`/parser files while MEC workers held them; five `needs:` came only from that bar (GAP_NOTES). Batch 2's "durable exile-play missing" was wrong (Valakut Exploration, Vulcan Mind Meld pattern exists).
 - **Baselines / artefacts:** --full-cache pass: 79c4dc43 + lock re-pin (32,062 passed, 22 skipped, 6m43s parallel). queue at PARSER_VERSION 1218: PAR-353 2,739 open. Wave 2 rate: 21 cards / 2 author-workers / ≈ 30 min wall.
@@ -86,7 +86,7 @@ Block template (do not change this, copy below the line, fill in there):
 - **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2 merged, spike day 1)
 - **Goal of this run:** spike: top two verb families by composition-candidate count.
 - **Done:** hook in `segmenter/effect_body._parse_effect_body_unstamped` (runs last), `parser/oracle/catalogue/slot_frames.py` (`FRAMES`, `slot_frame_specs`), frame 1 `top_card_sort` (look at / reveal the top card, conditional put, optional rest; emits only `inspect_top_choose`). PARSER_VERSION 1219. +7 cards (Parcelbeast, Wickerfolk Thresher, N'Yami-Class Mother Ship, Dryad Greenseeker, Domri Rade, Frost Augur, Momir Vig, Simic Visionary), 0 lost, 0 changed; `tests/test_par354_slot_frames.py` (20, engine-executed). Specs checked against oracle text by the orchestrator.
-- **In progress:** —
+- **In progress:** wave 3 ticket-worker: spike day 2 (multi-card reveal-and-sort chain).
 - **Next step:** spike day 2: the multi-card reveal-and-sort chain within "put" (≈ 60 sentences: "put the rest on the bottom in a random order", "put one of them into your hand", "from among them onto the battlefield"; extend the inspection lead and carry the "among them" referent; check each against `inspect_cards` first). Fallback: "put N counters on <referent>" (≈ 45 sentences, referent-blocked).
 - **Decisions:** verb ranking over the 1,805 owned cards: put 196, return 145, gain 128, cast 120, choose 119, exile 118, deal 107, create 102. "return" blockers are one-off sub-grammar gaps, not a shared frame. Splitting "return it and the Auras attached to it" is unsound (Auras fall off once it leaves).
 - **Baselines / artefacts:** --full-cache pass: 79c4dc43 + lock re-pin (32,062 passed, 22 skipped, 6m43s parallel). PAR-354 owns 1,807 cards at v1218. Spike log (date: cards claimed / worker-hours): 2026-12-22: 7 / ≈ 2.5 h. Comparison (same day, PAR-353): 21 cards / 2 workers / ≈ 0.5 h wall each.
@@ -97,9 +97,21 @@ Block template (do not change this, copy below the line, fill in there):
 - **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2 merged)
 - **Goal of this run:** the variable-landwalk ticket; rescoped after wave 2 to the chosen-land-type residue.
 - **Done:** `combat._landwalk_slugs` reads `removed_keywords`/`temp_removed_keywords` (`LANDWALK_FAMILY` removal, RULE 613.7); `combat_restriction` kind `landwalk_of_controlled_types` (basic types among the controller's lands, live); `pump.landwalk_of_cost_referent` (sacrificed land's last-known basic types). Hammerheim, Magnigoth Treefolk, Excavator authored; `tests/test_mec198_landwalk_variable.py`. Scarwood Hag already MODELED.
-- **In progress:** —
+- **In progress:** wave 3 ticket-worker: chosen land type landwalk.
 - **Next step:** stored chosen land type (any land type) plus a combat reader that turns it into `<type>walk`; cards Giant Slug, Illusionary Presence (upkeep choice), Traveler's Cloak (as-enters choice), Barbarian Guides (activation choice, snow landwalk, delayed return). Also the display line for `landwalk_of_controlled_types` in `continuous.py` (≈ line 8365).
 - **Decisions:** permanent family removal keeps `granted_keywords` (layer 6 already dropped earlier grants). Known limit: an until-end-of-turn family removal also removes landwalk granted after it (same as the existing temp-removal handling).
 - **Baselines / artefacts:** --full-cache pass: 79c4dc43 + lock re-pin (32,062 passed, 22 skipped, 6m43s parallel). —
 - **Known failures:** —
 - **Residue:** the four routed cards and the display line (Next step).
+
+## MEC-200 · Player-wide mana-spend restriction
+
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 3)
+- **Goal of this run:** whole ticket (Celestial Dawn).
+- **Done:** —
+- **In progress:** wave 3 ticket-worker.
+- **Next step:** merge the wave-3 result.
+- **Decisions:** —
+- **Baselines / artefacts:** —
+- **Known failures:** —
+- **Residue:** —
