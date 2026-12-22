@@ -286,3 +286,4 @@ from . import sita_varma_masked_racer  # noqa: F401
 from . import skittish_valesk  # noqa: F401
 from . import sleight_of_mind  # noqa: F401
 from . import spectral_shift  # noqa: F401
+from . import scourge_of_fleets  # noqa: F401

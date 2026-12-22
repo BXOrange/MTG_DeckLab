@@ -663,9 +663,13 @@ class CastWindowFromExiledPoolEffect(GameEffect):
         linked: bool = False, own_only: bool = False, only_lands: bool = False, source: Optional["GameObject"] = None,
         duration: Optional[str] = None, condition: Optional[dict] = None, exile_instead: bool = False,
         from_previous: bool = False, max_casts: Optional[int] = None, rest_to_bottom: bool = False,
-        face_down_pool: bool = False, life_payment: bool = False,
+        face_down_pool: bool = False, life_payment: bool = False, discarded_pool: bool = False,
     ) -> None:
         super().__init__(source)
+        #: RULE 608.2c (Malcolm, Alluring Scoundrel): "you may cast the discarded card" -- the pool is the card(s) the
+        #: preceding discard instruction of this resolution put into the graveyard (`effect_amounts.this_way_objects`,
+        #: read from the `mark_event_log` window), so it is still the very card, not a later card with the same name.
+        self.discarded_pool = bool(discarded_pool)
         #: RULE 118.9 rider "If you cast a spell this way, pay life equal to its mana value rather than pay its mana
         #: cost" (Inside Information, Xander's Pact); only on a windowed (not resolution-local) grant.
         self.life_payment = bool(life_payment)
@@ -698,6 +702,10 @@ class CastWindowFromExiledPoolEffect(GameEffect):
         self.exile_instead = bool(exile_instead)
 
     def _pool(self, context: GameContext) -> list[Any]:
+        if self.discarded_pool:
+            from ..effect_amounts import this_way_objects  # function-scoped: effect_amounts imports this package
+
+            return [obj for obj in this_way_objects(context, self.source, "discarded") if obj.zone.value == self.pool_zone]
         if self.from_previous:
             # RULE 406.3 / 400.7: the pick's own exile visit. A face-down card (an "exile one face down" pick) is
             # still the pick's, unlike the linked / latest pools below that skip face-down cards: the window's text

@@ -121,3 +121,4 @@ from . import rapid_fire  # noqa: F401
 from . import riptide_mangler  # noqa: F401
 from . import rampaging_growth  # noqa: F401
 from . import ruxa_patient_professor  # noqa: F401
+from . import rise_of_the_witch_king  # noqa: F401

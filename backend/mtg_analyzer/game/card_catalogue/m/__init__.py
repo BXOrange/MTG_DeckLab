@@ -152,3 +152,4 @@ from . import mischievous_quanar  # noqa: F401
 from . import mind_bend  # noqa: F401
 from . import magical_hack  # noqa: F401
 from . import magnigoth_treefolk  # noqa: F401
+from . import malcolm_alluring_scoundrel  # noqa: F401

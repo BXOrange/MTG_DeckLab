@@ -33,6 +33,8 @@ from ...models.game.game_state import DelayedTrigger, GameState, StackItem
 
 #: Prefix of a `sacrifice` count that keeps N and sacrifices the rest ("all_but_one", "all_but_6").
 ALL_BUT_PREFIX = "all_but_"
+#: A prevention rider's ``recipient`` naming every opponent of the shield's controller ("each opponent mills that many cards").
+EACH_OPPONENT_RECIPIENT = "each_opponent"
 from ...models.mana.mana_cost import ManaCost
 from ...models.game.player import Player
 from ...parser.oracle.catalogue.keywords import parse_keywords
@@ -2586,6 +2588,14 @@ class DamageDeathMixin:
             self.deal_damage(source_controller, prevented, source=source_obj)
             return
         recipient_key = rider.get("recipient", "you")
+        if kind == "mill" and recipient_key == EACH_OPPONENT_RECIPIENT:
+            # "…prevent that damage and each opponent mills that many cards" (The Mindskinner). RULE 608.2f: the opponents
+            # mill at the same time (`simultaneous`), each by the one prevented amount.
+            with self.state.simultaneous():
+                for opponent in self.state.living_players_apnap():
+                    if opponent.id != shield_controller_id:
+                        self.mill(opponent, prevented * int(rider.get("factor", 1)))
+            return
         recipient_id = (
             shield_controller_id if recipient_key == "you" else event.get("source_controller_id")
         )

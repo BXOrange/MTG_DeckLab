@@ -39,17 +39,32 @@ class InstallDamageReplacementThisTurnEffect(GameEffect):
 
     TURN_DURATION = InstallDieToExileThisTurnEffect.TURN_DURATION
 
-    def __init__(self, replacement, params, source=None):
+    def __init__(self, replacement, params, source=None, until_your_next_turn=False, recipient_from_trigger=False):
         super().__init__(source)
         self.replacement = replacement
         self.params = dict(params or {})
+        #: "…until your next turn" (RULE 611.2b): the replacement lasts until this effect's controller's next turn begins
+        #: (`player_effects` sweep by ``until_next_turn_of``) instead of the end of this turn.
+        self.until_your_next_turn = bool(until_your_next_turn)
+        #: "…damage to **that player** or a permanent that player controls": the player the firing trigger's DAMAGE
+        #: event hit, read now (RULE 611.2c) into the replacement's ``recipient_player_id``.
+        self.recipient_from_trigger = bool(recipient_from_trigger)
 
     def apply(self, context, targets=None):
         from .replacements import ReplacementRegistry
         player = context.state.player_by_id(self.source.controller_id)
         if player is None:
             return
-        effect = ReplacementRegistry.create(self.replacement, self.params)
+        params = dict(self.params)
+        if self.recipient_from_trigger:
+            hit = (context.trigger_event or {}).get("target_id")
+            if hit is None:
+                return
+            params["recipient_player_id"] = hit
+        effect = ReplacementRegistry.create(self.replacement, params)
         effect.source = self.source
-        effect.duration = self.TURN_DURATION
+        if self.until_your_next_turn:
+            effect.until_next_turn_of = player.id
+        else:
+            effect.duration = self.TURN_DURATION
         player.player_effects.append(effect)

@@ -1168,6 +1168,13 @@ class ReturnFromGraveyardEffect(GameEffect):
             return
         found = legal_targets(context.state, player.id, self._pool_spec, self.source)
         ids = {item["instance_id"] for item in found}
+        if self._mass_exclude_sacrificed:
+            # RULE 608.2c "return **another** permanent card" (Rise of the Witch-king): never the card this player just
+            # sacrificed, read from the `mark_event_log` window's SACRIFICE events (or the paid sacrifice cost).
+            from ..effect_amounts import discarded_this_way  # function-scoped: effect_amounts imports this package
+
+            ids -= {e.get("instance_id") for e in discarded_this_way(context, self.source, None, False, "sacrificed", player.id)}
+            ids.discard(getattr(self.source, "sacrificed_cost_instance_id", None))
         if self.previous_pool:
             ids &= {obj.instance_id for obj in context.previous_targets
                     if getattr(obj, "instance_id", None) is not None}

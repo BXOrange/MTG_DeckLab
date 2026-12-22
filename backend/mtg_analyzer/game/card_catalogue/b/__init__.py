@@ -119,3 +119,4 @@ from . import brink_of_madness  # noqa: F401
 from . import bloodline_culling  # noqa: F401
 from . import backslide  # noqa: F401
 from . import balduvian_shaman  # noqa: F401
+from . import bruvac_the_grandiloquent  # noqa: F401

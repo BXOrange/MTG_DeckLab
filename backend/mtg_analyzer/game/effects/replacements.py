@@ -614,6 +614,9 @@ def _double_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
     creature_only = bool(params.get("creature_only", False))
     to_opponent_only = bool(params.get("to_opponent_only", False))
     multiplier = int(params.get("multiplier", 2))
+    #: "…would deal damage to **that player** or a permanent that player controls" (Lightning, Army of One's Stagger): one
+    #: named player (RULE 109.4), fixed as the effect that installs this replacement resolves (RULE 611.2c).
+    recipient_player_id = params.get("recipient_player_id")
     effect = ReplacementEffect(
         event_type=EventType.DAMAGE,
         replacement_fn=lambda e, c: e,  # replaced below once `effect` exists
@@ -634,6 +637,14 @@ def _double_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
                 return False
         if not _damage_source_scope_ok(params, effect, event, context):
             return False
+        if recipient_player_id is not None:
+            if event.get("is_player"):
+                if event.get("target_id") != recipient_player_id:
+                    return False
+            else:
+                target_obj = context.state.find_object(event.get("target_id"))
+                if target_obj is None or target_obj.controller_id != recipient_player_id:
+                    return False
         if to_opponent_only:
             src = effect.source
             if src is None:
@@ -1405,6 +1416,8 @@ def _mill_replacement(params: dict[str, Any]) -> ReplacementEffect:
     effect's controller: ``"opponents"`` (default) or ``"you"``; read off the `EventType.WOULD_MILL` event's ``player_id``.
     """
     plus = int(params.get("plus", 0))
+    #: "they mill twice that many cards instead" (Bruvac the Grandiloquent): the milled count is multiplied before ``plus``.
+    multiplier = int(params.get("multiplier", 1))
     scope = str(params.get("scope", "opponents"))
     effect = ReplacementEffect(
         event_type=EventType.WOULD_MILL,
@@ -1421,7 +1434,7 @@ def _mill_replacement(params: dict[str, Any]) -> ReplacementEffect:
 
     def replace(event: GameEvent, context: GameContext) -> Optional[GameEvent]:
         count = int(event.get("count", 0) or 0)
-        return event.copy_with(count=count + plus) if count > 0 else event
+        return event.copy_with(count=count * multiplier + plus) if count > 0 else event
 
     effect.replacement_fn = replace
     effect.condition = _applies  # RULE 616.1e — see _prevent_damage_replacement

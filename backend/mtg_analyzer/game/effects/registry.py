@@ -143,7 +143,8 @@ EffectRegistry.register("delay_return_dying_subject", lambda p: DelayReturnDying
 EffectRegistry.register("recover_instead_of_losing", lambda p: RecoverInsteadOfLosingEffect())
 EffectRegistry.register("die_to_exile_this_turn", lambda p: InstallDieToExileThisTurnEffect(p.get("subject", "any")))
 EffectRegistry.register("damage_replacement_this_turn", lambda p: InstallDamageReplacementThisTurnEffect(
-    p.get("replacement"), p.get("params")))
+    p.get("replacement"), p.get("params"), until_your_next_turn=bool(p.get("until_your_next_turn", False)),
+    recipient_from_trigger=bool(p.get("recipient_from_trigger", False))))
 EffectRegistry.register("next_draw_replacement", lambda p: InstallNextDrawReplacementEffect(p.get("effects")))
 EffectRegistry.register("next_loss_replacement", lambda p: InstallNextLossReplacementEffect(p.get("effects")))
 EffectRegistry.register('linked_exile_permission', lambda p: StaticAbility(
@@ -1650,6 +1651,8 @@ EffectRegistry.register(
     lambda p: CastGraveyardInstantSorceryFreeExileEffect(
         pick=bool(p.get("pick", False)), max_mana_value=p.get("max_mana_value"),
         target_kind=p.get("target_kind", "any_graveyard_instant_or_sorcery"),
+        free=bool(p.get("free", True)), exile_instead=bool(p.get("exile_instead", True)),
+        mana_wildcard=p.get("mana_wildcard"),
     ),
 )
 EffectRegistry.register(
@@ -3703,6 +3706,7 @@ EffectRegistry.register(
         exile_instead=bool(p.get("exile_instead", False)), from_previous=bool(p.get("from_previous", False)),
         max_casts=p.get("max_casts"), rest_to_bottom=bool(p.get("rest_to_bottom", False)),
         face_down_pool=bool(p.get("face_down_pool", False)), life_payment=bool(p.get("life_payment", False)),
+        discarded_pool=bool(p.get("discarded_pool", False)),
     ),
 )
 EffectRegistry.register(

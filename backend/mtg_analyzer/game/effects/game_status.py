@@ -403,8 +403,16 @@ class CastGraveyardInstantSorceryFreeExileEffect(GameEffect):
     def __init__(
         self, source: Optional["GameObject"] = None, pick: bool = False, max_mana_value: Optional[int] = None,
         target_kind: str = "any_graveyard_instant_or_sorcery",
+        free: bool = True, exile_instead: bool = True, mana_wildcard: Optional[str] = None,
     ) -> None:
         super().__init__(source)
+        #: Tinybones, the Pickpocket ("you may cast target nonland permanent card from that player's graveyard, and mana of
+        #: any type can be spent to cast that spell"): the targeted window with its own cost paid (RULE 118.9 is the
+        #: default; ``free`` False pays the mana cost), no exile rider (RULE 614.1 applies only where printed) and a
+        #: ``mana_wildcard`` spend permission (RULE 609.4).
+        self.free = bool(free)
+        self.exile_instead = bool(exile_instead)
+        self.mana_wildcard = mana_wildcard
         self.pick = bool(pick)
         self.max_mana_value = None if max_mana_value is None else int(max_mana_value)
         #: "…cast target instant card from **your** graveyard…" (Torrential Gearhulk) narrows Impulsivity's target.
@@ -432,7 +440,8 @@ class CastGraveyardInstantSorceryFreeExileEffect(GameEffect):
         # every RULE 115 target through the ordinary cast flow. The scoped
         # permission casts directly from the graveyard during resolution.
         context.engine._request_resolution_play(
-            player, [target], zone="graveyard", free=True, only_spells=True, exile_after_cast=True,
+            player, [target], zone="graveyard", free=self.free, only_spells=True, exile_after_cast=self.exile_instead,
+            mana_wildcard=self.mana_wildcard,
         )
 
 

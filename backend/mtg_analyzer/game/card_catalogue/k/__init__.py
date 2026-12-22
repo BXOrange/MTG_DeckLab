@@ -72,3 +72,4 @@ from . import kolodin_triumph_caster  # noqa: F401
 from . import kaito_bane_of_nightmares  # noqa: F401
 from . import kaheera_the_orphanguard  # noqa: F401
 from . import kitsune_ace  # noqa: F401
+from . import kogla_and_yidaro  # noqa: F401

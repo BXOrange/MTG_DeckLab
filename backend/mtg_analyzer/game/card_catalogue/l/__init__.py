@@ -82,3 +82,4 @@ from . import lamplight_phoenix  # noqa: F401
 from . import liberator_urza_s_battlethopter  # noqa: F401
 from . import life_and_limb  # noqa: F401
 from . import lutri_the_spellchaser  # noqa: F401
+from . import lightning_army_of_one  # noqa: F401

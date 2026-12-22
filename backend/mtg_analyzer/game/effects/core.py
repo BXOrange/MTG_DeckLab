@@ -214,6 +214,10 @@ class GameContext:
         #: RULE 120.9: actual damage beyond the amount needed to be lethal.
         self.fight_results: list[dict] = []
         self.excess_damage_this_way: int = 0
+        #: RULE 120.9 / 701.14a: the excess damage only the *second* creature of each fight was dealt (the receipt of the
+        #: fighter's hit, ``receipts[0]``), for "if the creature the opponent controls is dealt excess damage this way, add
+        #: that much {R}" (The Last Agni Kai); `excess_damage_this_way` above sums both creatures.
+        self.excess_damage_to_fought_this_way: int = 0
         #: "You gain life equal to the damage dealt this way." (Corrupt, Syphon Soul) -- the damage this
         #: resolution actually dealt (RULE 120.3, after prevention), summed over every hit. Unlike the tallies
         #: `_apply_effects_partitioned` saves and restores per nested body, this one runs for the whole
@@ -1659,6 +1663,7 @@ def _apply_effects_partitioned(
     outer_latest_milled_visits = context.latest_milled_visits
     outer_life_lost = getattr(context, "life_lost_this_way", 0)
     outer_excess_damage = getattr(context, "excess_damage_this_way", 0)
+    outer_excess_to_fought = getattr(context, "excess_damage_to_fought_this_way", 0)
     outer_fight_results = context.fight_results
     outer_permanents_destroyed = getattr(context, "permanents_destroyed_this_way", 0)
     outer_objects_exiled = getattr(context, "objects_exiled_this_way", 0)
@@ -1694,6 +1699,7 @@ def _apply_effects_partitioned(
     created_before_run = len(context.created_objects)
     context.life_lost_this_way = life_lost_this_way
     context.excess_damage_this_way = excess_damage_this_way
+    context.excess_damage_to_fought_this_way = 0
     context.fight_results = fight_results if fight_results is not None else []
     accounted_fight_excess = 0
 
@@ -1702,6 +1708,8 @@ def _apply_effects_partitioned(
         excess = sum(max(0, r["dealt"]-r["lethal"]) for frame in context.fight_results for r in frame["receipts"])
         context.excess_damage_this_way += excess-accounted_fight_excess
         accounted_fight_excess = excess
+        context.excess_damage_to_fought_this_way = sum(
+            max(0, frame["receipts"][0]["dealt"]-frame["receipts"][0]["lethal"]) for frame in context.fight_results)
         for frame in context.fight_results:
             for r in frame["receipts"]:
                 hit = r.get("damaged")
@@ -1894,6 +1902,7 @@ def _apply_effects_partitioned(
         context.latest_milled_visits = outer_latest_milled_visits
         context.life_lost_this_way = outer_life_lost
         context.excess_damage_this_way = outer_excess_damage
+        context.excess_damage_to_fought_this_way = outer_excess_to_fought
         context.fight_results = outer_fight_results
         context.permanents_destroyed_this_way = outer_permanents_destroyed
         context.objects_exiled_this_way = outer_objects_exiled

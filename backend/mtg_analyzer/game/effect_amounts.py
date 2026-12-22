@@ -440,8 +440,12 @@ def _base(
             # RULE 109.5: "you" is the resolving ability's controller, even after its source changes control.
             reference = copy(source)
             reference.controller_id = controller_id
+        # RULE 202.3: "the total mana value of the spells you've cast this turn" sums the cast event's own ``mana_value``
+        # (the value the spell had as it was cast, X included), the sibling of the counters' ``sum_amount``.
+        sum_field = "amount" if amount.get("sum_amount") is True else (
+            amount["sum_field"] if amount.get("sum_field") in EVENT_COUNT_SUM_FIELDS else None)
         tally = _events_this_turn_matching(context.state, trigger, reference, controller_id, amount.get("scope"),
-                                          sum_field="amount" if amount.get("sum_amount") is True else None)
+                                          sum_field=sum_field)
         # RULE 601.2i: "... other than the first" -- the first matching event is not counted, and no tally goes below 0.
         return max(0, tally - 1) if amount.get("exclude_first") is True else tally
 
@@ -848,6 +852,11 @@ _CONTEXT_POOL_FIELDS: dict[str, str] = {"exiled": "exiled_objects", "destroyed":
                                          "returned_card": "returned_card_objects"}
 
 
+#: The numeric event fields an `event_count` amount may sum instead of counting events (``sum_amount`` is the
+#: counters' ``amount``): a cast event's ``mana_value``.
+EVENT_COUNT_SUM_FIELDS: frozenset[str] = frozenset({"mana_value"})
+
+
 def this_way_objects(context: "GameContext", source: Any, pool: str) -> list[Any]:
     """The objects ``pool`` holds for the resolution now running -- the one resolver every typed "this way" amount and
     condition reads. An unknown pool, or one nothing has filled yet, is empty (never a guess)."""
@@ -871,8 +880,9 @@ def this_way_matching(context: "GameContext", source: Any, spec: dict[str, Any])
     pool = str(spec.get("pool", ""))
     if pool not in THIS_WAY_POOLS:
         return []
+    by_you = getattr(source, "controller_id", None) if spec.get("of") == "you" and pool in THIS_WAY_EVENTS else None
     if pool in THIS_WAY_EVENTS and not (spec.get("subtype") or spec.get("color")):
-        return discarded_this_way(context, source, spec.get("card_type"), bool(spec.get("negate")), pool)
+        return discarded_this_way(context, source, spec.get("card_type"), bool(spec.get("negate")), pool, by_you)
     return [o for o in this_way_objects(context, source, pool) if this_way_matches(o, spec)]
 
 
@@ -936,7 +946,7 @@ def this_way_matches(obj: Any, spec: dict[str, Any]) -> bool:
 
 def discarded_this_way(
     context: "GameContext", source: Any, card_type: Optional[str] = None, negate: bool = False,
-    pool: str = "discarded",
+    pool: str = "discarded", player_id: Optional[str] = None,
 ) -> list[Any]:
     """The ``DISCARD_CARD`` / ``SACRIFICE`` events (``pool``) logged since the source's `MarkEventLogEffect` window opened
     (RULE 608.2c: "this way" is exactly what the instruction before it discarded / sacrificed). The window lives on the
@@ -949,6 +959,8 @@ def discarded_this_way(
     kind = THIS_WAY_EVENTS[pool]
     zone = THIS_WAY_EVENT_ZONES.get(pool)
     events = [e for e in context.state.event_log[start:] if e.type == kind and (zone is None or e.get("to_zone") == zone)]
+    if player_id is not None:  # "if you sacrificed a creature this way": only that player's own events (RULE 701.17a)
+        events = [e for e in events if e.get("player_id") == player_id]
     if not wanted:
         return events
     return [e for e in events if type_marker_matches(e.get("object_types") or (), wanted) != negate]
