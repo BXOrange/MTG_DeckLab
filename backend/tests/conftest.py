@@ -30,10 +30,16 @@ socket and fail in restricted sandboxes. Run them with `--socket-tests`.
 In-process TestClient HTTP/WebSocket tests remain in the standard suite.
 """
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+# PAR-355's `scripts/parallel_pool.ordered_map` forks per-card parse workers. Inside a pytest process (and an
+# xdist worker's execnet threads) fork() of a multi-threaded process can deadlock, so scripts that tests drive
+# parse serially unless a test passes `jobs` explicitly.
+os.environ.setdefault("MTG_PARSE_JOBS", "1")
 
 #: Module-name prefixes that are always full-cache regressions.
 _FULL_CACHE_MODULE_PREFIXES = ("test_cube_batch",)

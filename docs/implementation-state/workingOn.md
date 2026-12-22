@@ -48,36 +48,24 @@ Block template (do not change this, copy below the line, fill in there):
 
 ## ENG-79 · Parallel test loop
 
-- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 1)
-- **Goal of this run:** pytest-xdist in run_tests.py by default, one xdist_group for full_cache_parse users, order dependencies fixed, request-guard waits shortened; counts match serial run.
-- **Done:** —
-- **In progress:** wave 1 ticket-worker (worktree).
-- **Next step:** merge wave-1 worker result, verify counts serial vs parallel.
-- **Decisions:** —
-- **Baselines / artefacts:** serial `-q` ≈ 13 min, `--full-cache` ≈ 11 min (ticket text).
-- **Known failures:** BUG-114's config test fails on a fresh checkout (pre-existing, own ticket).
-- **Residue:** —
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 1 merged)
+- **Goal of this run:** parallel suite by default with counts equal to the serial run.
+- **Done:** `run_tests.py` defaults to `-n auto --dist loadgroup --timeout 60` (`--serial` opts out, serial fallback without xdist); `pytest-xdist>=3.5` in `requirements-dev.txt`; conftest puts every `full_cache_parse` user in one `xdist_group`; `OPERATIONS.md` and agent notes. Counts match serial (`--full-cache` 32003 both). No order dependency found. `test_dynamic_analysis.py` polling deadlines raised to a named ceiling (load flake under 10 workers). The `test_request_guard.py` 5 s waits do not reproduce (file runs in < 1 s): ticket text stale, nothing to change.
+- **In progress:** —
+- **Next step:** split or share the parses behind the long `--full-cache` tests (`test_par175_clause_linkage.py` ≈ 250 s each, `test_bug105_nonmana_keyword_costs.py::test_every_modeled_card_stores_a_keyword_cost_whole` ≈ 290 s setup, `test_bug87_frame_bounds.py::test_no_covered_card_binds_a_target_bound_its_frame_ignores` ≈ 150 s; e.g. move them onto `full_cache_parse`), shave `-q` collection (≈ 30 s per worker), re-measure on an idle host, then close.
+- **Decisions:** 60 s per-test ceiling only under xdist (`pytest.ini` keeps 20 s serial). A fresh worktree needs `backend/cache/test` seeded and `requirements.txt` + `requirements-dev.txt` installed before a whole-suite run.
+- **Baselines / artefacts:** wave 1 merged tree, idle-ish host: `-q` 2m12s parallel (serial ≈ 10–13 min). `--full-cache` ≈ 6.5 min parallel under load (worker measurement).
+- **Known failures:** `test_mec76_dance_packages.py::test_dance_deck_has_no_remaining_unmodeled_cards` and `test_card_color_table_full_cache.py::test_checked_in_table_is_current` failed in the worker's worktree runs (passes alone / undiagnosed); not red in the wave-1 `-q` run on the main tree.
+- **Residue:** targets `-q` < 2 min and `--full-cache` < 4 min not yet met (see Next step).
 
 ## PAR-355 · Slot inventory, work queue and parallel pool parse
 
-- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 1)
-- **Goal of this run:** port the v1218 prototype to `slot_inventory.py`, reproduce its numbers; parallel pool parse with identical results.
-- **Done:** —
-- **In progress:** wave 1 ticket-worker (worktree).
-- **Next step:** merge wave-1 worker result, check reproduction of v1218 numbers (1,815 candidates of 4,559 open).
-- **Decisions:** —
-- **Baselines / artefacts:** prototype `backend/data/exports/slot-inventory-prototype-v1218/`, PARSER_VERSION 1218.
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 1 merged)
+- **Goal of this run:** slot inventory + queues, parallel pool parse with identical results.
+- **Done:** `slot_inventory.py` (`build`, `queue [OWNER] --head N`), reproduces v1218 exactly (4,559 open, 1,815 candidates, filler occurrences identical); lexicon noise fixed (`FUNCTION_WORD_SUBTYPES`: of, will, control; count unchanged, 2 cards swapped each way). `backend/scripts/parallel_pool.ordered_map` (fork, order-preserving) in `parser_probe.py`, `coverage_report.py` (also the evidence-hash pass, orchestrator fix: 99 s → 49 s), `find_fragments.py`; `fragment_axes.load_candidates`. Serial and parallel outputs byte-identical. Suite parses serially by default (`MTG_PARSE_JOBS=1` in conftest: fork in a multi-threaded pytest worker can deadlock). Owner split: PAR-353 2,739, PAR-354 1,807, MEC 13.
+- **In progress:** —
+- **Next step:** get `find_fragments` (42 s), `slot_inventory build` (43 s) and `coverage_report --commander-legal-only --no-db` (49 s) under 40 s on an idle host (share the per-process parse between the scans, or a cheaper `card_coverage`); optionally warn in `load_candidates` when the file's parser version is stale. Then close.
+- **Decisions:** the queues are usable now; the remaining work is speed only, so the directive's step 2 tracks start without waiting for it.
+- **Baselines / artefacts:** idle host, wave 1: `parser_probe snapshot` 36 s (serial 207 s). Outputs in `backend/data/exports/slot-inventory/` (Git-ignored), PARSER_VERSION 1218.
 - **Known failures:** —
-- **Residue:** —
-
-## BUG-114 · Config test expects an untracked file
-
-- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 1)
-- **Goal of this run:** whole ticket.
-- **Done:** —
-- **In progress:** wave 1 ticket-worker (worktree).
-- **Next step:** merge wave-1 worker result.
-- **Decisions:** —
-- **Baselines / artefacts:** —
-- **Known failures:** —
-- **Residue:** —
+- **Residue:** the three tool timings above.

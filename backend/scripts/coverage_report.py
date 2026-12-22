@@ -149,8 +149,12 @@ def main() -> None:
         cards, cov_db, status=status)
     ranks = popularity.load_ranks()
     by_name = {getattr(card, "name", "") or "": card for card in cards}
+    covered_names = [name for name, state in status.items() if state == "covered"]
+    # `evidence_hash` re-derives each card's specs (a parse); the parse caches live in the forked workers of
+    # `measure`, so the hashes are computed the same forked, order-preserving way (PAR-355).
+    evidence_hashes = ordered_map(cov.evidence_hash, [by_name[name] for name in covered_names])
     evidence, bind_failures = behaviour_evidence.measure_evidence(
-        ((name, cov.evidence_hash(by_name[name]), by_name[name]) for name, state in status.items() if state == "covered"),
+        ((name, chash, by_name[name]) for name, chash in zip(covered_names, evidence_hashes)),
         cov_db, run_bound=args.evidence)
     evidence_buckets = {level: dict(popularity.bucket_histogram(
         [name for name, (got, _) in evidence.items() if got == level], ranks))
