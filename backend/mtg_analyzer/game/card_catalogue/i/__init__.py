@@ -72,3 +72,4 @@ from . import intrude_on_the_mind  # noqa: F401
 from . import inkfathom_witch  # noqa: F401
 from . import ixidron  # noqa: F401
 from . import invert_polarity  # noqa: F401
+from . import increasing_vengeance  # noqa: F401

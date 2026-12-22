@@ -597,6 +597,13 @@ class DealDamageEffect(GameEffect):
             if recipient is not None:
                 context.deal_damage(recipient, self._amount_for(recipient, context), self.source)
             return
+        if self.recipient_subject == "trigger_subject_object":
+            # "Whenever another creature you control enters, ~ deals 2 damage to **it**" (Marauding Raptor): the object the
+            # firing event names, damaged only while it is still a battlefield permanent (RULE 608.2b).
+            entered = context.state.find_object((context.trigger_event or {}).get("instance_id"))
+            if entered is not None and getattr(entered, "zone", None) == Zone.BATTLEFIELD:
+                context.deal_damage(entered, self._amount_for(entered, context), self.source)
+            return
         if self.recipient_subject == "attached_permanent_object":
             # "~ deals that much damage to **that creature**" under an Aura's own trigger (Guilty Conscience): the
             # host itself (RULE 303.4), damaged only while it is still a battlefield permanent.

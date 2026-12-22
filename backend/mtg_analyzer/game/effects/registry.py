@@ -152,6 +152,13 @@ EffectRegistry.register('linked_exile_permission', lambda p: StaticAbility(
 EffectRegistry.register("opponent_draw_step", lambda p: StaticAbility("opponent_draw_step", affects="controller"))
 EffectRegistry.register("sideboard_cast_permission", lambda p: StaticAbility("sideboard_cast_permission", affects="controller"))
 EffectRegistry.register("loyalty_instant_timing", lambda p: StaticAbility("loyalty_instant_timing", affects="controller"))
+# "During your turn, you may activate equip abilities any time you could cast an instant." (Forge Anew, PAR-353): the
+# ability family is the existing ``ability_kind`` key (also read by ``cost_reduction``); consulted by
+# `continuous.activation_instant_timing` from `GameEngine._can_activate_ability`.
+EffectRegistry.register(
+    "activation_instant_timing",
+    lambda p: StaticAbility("activation_instant_timing", affects="controller", params={"ability_kind": str(p["ability_kind"])}),
+)
 EffectRegistry.register("put_library_top_on_bottom", lambda p: PutLibraryTopOnBottomEffect())
 EffectRegistry.register("reveal_top_library", lambda p: StaticAbility("reveal_top_library", affects="you"))
 EffectRegistry.register("reveal_opponents_hands", lambda p: StaticAbility(
@@ -4882,7 +4889,9 @@ EffectRegistry.register(
     lambda p: StaticAbility(
         "mana_multiplier",
         affects="self",
-        params={"multiplier": int(p.get("multiplier", 2) or 2)},
+        params={"multiplier": int(p.get("multiplier", 2) or 2),
+                # Virtue of Strength: only a tapped basic land is multiplied.
+                **({"basic_lands_only": True} if p.get("basic_lands_only") else {})},
     ),
 )
 EffectRegistry.register(
@@ -5272,6 +5281,8 @@ EffectRegistry.register(
             **({"other_spells": True} if p.get("other_spells") else {}),
             # Cloud Key: the type is the one chosen as the source entered (`chosen_mode`).
             **({"spell_type_from_source_mode": True} if p.get("spell_type_from_source_mode") else {}),
+            # Semblance Anvil: spells sharing a card type with the card remembered by the source's Imprint link.
+            **({"spell_shares_type_with_imprinted": True} if p.get("spell_shares_type_with_imprinted") else {}),
             # ``scope="activation"`` (Power Artifact-shaped "Enchanted
             # artifact's activated abilities cost {2} less to activate.") —
             # a *different* cost this same "cost" layer/StaticAbility shape

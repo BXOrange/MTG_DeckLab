@@ -283,7 +283,7 @@ class ManaMixin:
             # color`) into the concrete ``monocolored_spell`` restriction
             # `_restriction_allows_cast` checks.
             restriction = {"kind": "monocolored_spell", "color": source.chosen_color}
-        multiplier = continuous.mana_production_multiplier_for(self.state, player)
+        multiplier = continuous.mana_production_multiplier_for(self.state, player, source)
         if multiplier > 1:
             # RULE 605.1: "If you tap a permanent for mana, it produces N
             # times as much of that mana instead." (Nyxbloom Ancient) — a

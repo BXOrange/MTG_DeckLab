@@ -510,6 +510,10 @@ class CopySpellEffect(GameEffect):
         """The fixed ``count``, or the live board/history count ``count_selector`` names."""
         if self.count_from_trigger_event:
             return int((context.trigger_event or {}).get(self.count_from_trigger_event, 0))
+        if isinstance(self.count, dict):
+            # "Copy it. If this spell was cast from a graveyard, copy that spell twice instead." (Increasing Vengeance):
+            # an amount node (RULE 608.2c), read as the spell resolves.
+            return max(0, self._measured(self.count, context, None))
         if self.count_selector is None:
             return self.count
         from ..continuous import count_selector as _count_selector  # avoid import cycle

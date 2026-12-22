@@ -121,9 +121,9 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         remove_counter_kind_for_x requires_counter resolve_if_color restrict_to_source sacrifice_type
         saddlers_only same_graveyard same_turn_only second_creature_filter select_filter self_only
         share_land_type shared_creature_type shares shares_type shares_type_with shares_type_with_trigger snow
-        sorcery_speed_only source_filter source_only spell_cast_from spell_not_owned spell_criteria
+        basic_lands_only sorcery_speed_only source_filter source_only spell_cast_from spell_not_owned spell_criteria
         spell_filter spell_or_ability spell_or_permanent spell_shares_creature_type_with_source
-        spell_type_from_source_mode spell_types subject_type subtype
+        spell_shares_type_with_imprinted spell_type_from_source_mode spell_types subject_type subtype
         subtype_any subtype_from_source subtypes tapped_attacking tapped_if_types this_turn_only
         to_opponent_only type type_filter type_from_source_mode types victim_filter with_opponent with_source
         without_card_types without_subtype x_color your_effects_only your_sources_only zone zones

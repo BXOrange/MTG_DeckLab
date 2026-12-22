@@ -92,3 +92,5 @@ from . import fraying_sanity  # noqa: F401
 from . import fendeep_summoner  # noqa: F401
 from . import floating_shield  # noqa: F401
 from . import fated_firepower  # noqa: F401
+from . import forge_anew  # noqa: F401
+from . import fatal_push  # noqa: F401

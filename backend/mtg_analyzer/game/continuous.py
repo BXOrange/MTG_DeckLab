@@ -5057,6 +5057,15 @@ def cost_reduction_for(
             chosen_type = getattr(ability.source, "chosen_mode", None)
             if not chosen_type or obj is None or not _spell_type_matches(obj, chosen_type):
                 continue
+        if ability.params.get("spell_shares_type_with_imprinted"):
+            # Semblance Anvil's "spells you cast that share a card type with the exiled card" (RULE 205.2a, 601.2f): the
+            # card remembered by the source's Imprint link, read live; no exiled card, or no common card type, no discount.
+            from .linked_exile import remembered_card
+            imprinted = remembered_card(state, ability.source)
+            if imprinted is None or obj is None or not any(
+                _has_card_type(obj, t) and _has_card_type(imprinted, t) for t in _CARD_TYPE_ATTRS if t != "permanent"
+            ):
+                continue
         # "Spells you cast from anywhere other than your hand cost {N} less."
         # (Advanced Reconstruction level 3, PAR-60) — the spell's own
         # cast-origin flags; ``obj is None`` (offer-time probe) leaves the
@@ -5248,7 +5257,7 @@ def hexproof_ignored_for(state: "GameState", controller_id: Optional[str], targe
     return any(scope == "permanent" or getattr(target, "is_creature", False) for _players, scope in grants)
 
 
-def mana_production_multiplier_for(state: "GameState", player: "Player") -> int:
+def mana_production_multiplier_for(state: "GameState", player: "Player", source: Optional["GameObject"] = None) -> int:
     """"If you tap a permanent for mana, it produces N times as much of
     that mana instead." (Nyxbloom Ancient/Mana Reflection/Zendikar
     Resurgent-shaped) — scoped to the *tapping* player owning the
@@ -5261,12 +5270,20 @@ def mana_production_multiplier_for(state: "GameState", player: "Player") -> int:
     (two Nyxbloom Ancients don't make mana ×6); the highest multiplier in
     play wins, mirroring `cost_floor_for`'s same "take the max" reading of
     several independent floor/multiplier effects.
+
+    ``source`` is the permanent being tapped; a ``basic_lands_only`` static ("If you tap a **basic land** for mana, it
+    produces three times as much of that mana instead", Virtue of Strength) multiplies only a basic land (RULE 205.4a:
+    the Basic supertype), so it never applies where no tapped permanent is known.
     """
     multiplier = 1
     for ability in _battlefield_static_abilities(state):
         if ability.layer != "mana_multiplier":
             continue
         if getattr(ability.source, "controller_id", None) != player.id:
+            continue
+        if ability.params.get("basic_lands_only") and not (
+            source is not None and source.is_land and card_matches_criteria(source.card, {"basic": True})
+        ):
             continue
         multiplier = max(multiplier, int(ability.params.get("multiplier", 1) or 1))
     return multiplier
@@ -5349,6 +5366,20 @@ def proliferate_multiplier(state: "GameState", controller_id: Optional[str]) -> 
         and getattr(ability.source, "controller_id", None) == controller_id
     )
     return 2 ** doublers
+
+
+def activation_instant_timing(state: "GameState", player: "Player", attach_kind: Optional[str]) -> bool:
+    """RULE 602.5d / 117.1b: whether a standing "During your turn, you may activate <kind> abilities any time you could
+    cast an instant" static (Forge Anew's equip clause) lets ``player`` activate an ability of ``attach_kind`` outside
+    sorcery timing. Only the static's own controller, and only during that player's turn."""
+    if not attach_kind or state.active_player is not player:
+        return False
+    return any(
+        ability.layer == "activation_instant_timing" and not _static_ability_ceased(ability)
+        and ability.params.get("ability_kind") == attach_kind
+        and getattr(ability.source, "controller_id", None) == player.id
+        for ability in _battlefield_static_abilities(state)
+    )
 
 
 def forced_sorcery_speed_only(state: "GameState", player: "Player") -> bool:
@@ -8330,7 +8361,7 @@ def enters_tapped_from_static(state: "GameState", obj: "GameObject") -> bool:
 #: UI's layer-trace panel rather than a bare "99", same treatment "cost"
 #: already got before any of these existed.
 _NON_RULE_613_LAYERS: frozenset[str] = frozenset(
-    {"linked_exile_permission", "loyalty_instant_timing", "cost", "no_untap", "no_untap_optional", "untap_each_untap_step", "activate_as_though_haste", "enters_tapped", "activation_prohibition", "damage_source_prevention",
+    {"linked_exile_permission", "loyalty_instant_timing", "activation_instant_timing", "cost", "no_untap", "no_untap_optional", "untap_each_untap_step", "activate_as_though_haste", "enters_tapped", "activation_prohibition", "damage_source_prevention",
      "cast_limit", "cast_prohibition", "land_play_prohibition", "draw_limit", "trigger_prohibition", "untap_cap",
      "extra_land_drop", "no_max_hand_size", "hand_size_set", "hand_size_modifier", "ignore_legend_rule", "radiation_life_gain", "grant_escape", "grant_retrace", "grant_beam_me_up", "grant_warp",
      "combat_restriction", "goaded", "any_color_for_activation", "skip_untap_step",

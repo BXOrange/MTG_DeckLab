@@ -1178,6 +1178,10 @@ def trigger_player_antecedent(state: "GameState", event: Any) -> Optional[str]:
     if event_type in ("SPELL_CAST", "LAND_PLAYED", "LIFE_LOST"):
         # RULE 603.2c / 305.1 / 119.3: the player who cast, played the land, or lost the life.
         return event.get("player_id")
+    if event_type == "ENTERS_BATTLEFIELD":
+        # RULE 603.2c / 608.2h: "Whenever a land an opponent controls enters, that player ..." (Sire of Stagnation) is
+        # the entering permanent's controller.
+        return event.get("controller_id")
     if event_type == "STEP_BEGIN":
         active = getattr(state, "active_player", None)
         return getattr(active, "id", None)

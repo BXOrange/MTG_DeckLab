@@ -43,6 +43,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional
 
 from . import effect_conditions
+from ..models.cards.type_line import type_line_type_words
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .effects.core import GameContext
@@ -195,6 +196,9 @@ AMOUNT_KINDS: frozenset[str] = frozenset(
         "this_way_count",
         "this_way_sum",
         "this_way_max",
+        # RULE 205.2a (PAR-353, Kefka, Court Mage): how many *distinct card types* the pool's members have -- "a card for
+        # each card type among cards discarded this way". ``pool`` only (a multi-type card counts each of its types).
+        "this_way_card_types",
         # The larger of two measurements — ``left`` / ``right`` are themselves amounts.
         "greater_of",
         # "the difference between that creature's power and its toughness" (Jaws of Defeat) — |left - right|.
@@ -482,6 +486,16 @@ def _base(
         if kind == "this_way_max":
             return this_way_greatest(context, source, amount, characteristic)
         return this_way_sum(context, source, amount, characteristic)
+
+    if kind == "this_way_card_types":
+        # RULE 608.2h: a discarded / sacrificed member is read from its event's snapshot of the types it had (the object is
+        # already elsewhere); the object pools read the objects. Supertypes and subtypes are not card types.
+        pool = str(amount.get("pool", ""))
+        if pool in THIS_WAY_EVENTS:
+            members = [e.get("object_types") or () for e in discarded_this_way(context, source, None, False, pool)]
+        else:
+            members = [type_line_type_words(o.card.type_line) for o in this_way_objects(context, source, pool)]
+        return len({str(t).lower() for words in members for t in words} & CARD_TYPES)
 
     if kind in ("discarded_this_way", "sacrificed_this_way"):
         return len(discarded_this_way(
@@ -847,6 +861,11 @@ THIS_WAY_EVENT_ZONES: dict[str, str] = {"returned": "hand"}
 #: The "<verb>ed this way" pools by name (RULE 608.2c: "this way" is exactly what the instruction before it did).
 #: Three live on `GameContext` and are reset per resolution; discard and sacrifice are read from the `mark_event_log`
 #: window (`THIS_WAY_EVENTS`) because their instruction can pause for the affected player's answer.
+#: RULE 205.2a: the card types (not supertypes, subtypes or the engine's "permanent" marker) a "for each card type among"
+#: count looks at.
+CARD_TYPES: frozenset[str] = frozenset({
+    "artifact", "battle", "creature", "enchantment", "instant", "kindred", "land", "planeswalker", "sorcery",
+})
 THIS_WAY_POOLS: frozenset[str] = frozenset({"exiled", "destroyed", "milled", "discarded", "sacrificed", "returned", "revealed", "returned_card"})
 _CONTEXT_POOL_FIELDS: dict[str, str] = {"exiled": "exiled_objects", "destroyed": "destroyed_objects", "milled": "milled_objects", "revealed": "revealed_objects",
                                          "returned_card": "returned_card_objects"}

@@ -53,3 +53,4 @@ from . import varragoth_bloodsky_sire  # noqa: F401
 from . import valakut_exploration  # noqa: F401
 from . import vodalian_war_machine  # noqa: F401
 from . import venarian_gold  # noqa: F401
+from . import virtue_of_strength  # noqa: F401
