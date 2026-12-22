@@ -5368,15 +5368,20 @@ def proliferate_multiplier(state: "GameState", controller_id: Optional[str]) -> 
     return 2 ** doublers
 
 
-def activation_instant_timing(state: "GameState", player: "Player", attach_kind: Optional[str]) -> bool:
-    """RULE 602.5d / 117.1b: whether a standing "During your turn, you may activate <kind> abilities any time you could
-    cast an instant" static (Forge Anew's equip clause) lets ``player`` activate an ability of ``attach_kind`` outside
-    sorcery timing. Only the static's own controller, and only during that player's turn."""
-    if not attach_kind or state.active_player is not player:
+LOYALTY_ABILITY_KIND = "loyalty"  # default `ability_kind` of `loyalty_instant_timing` (the emblem form)
+
+
+def instant_activation_timing(state: "GameState", player: "Player", ability_kind: Optional[str]) -> bool:
+    """RULE 602.5d / 117.1b: whether a standing `loyalty_instant_timing` static lets ``player`` activate an ability of
+    ``ability_kind`` any time they could cast an instant: the emblem's loyalty form, or Forge Anew's "During your turn,
+    ... equip abilities". Only the static's own controller; every kind but loyalty only during that player's turn."""
+    if not ability_kind:
+        return False
+    if ability_kind != LOYALTY_ABILITY_KIND and state.active_player is not player:
         return False
     return any(
-        ability.layer == "activation_instant_timing" and not _static_ability_ceased(ability)
-        and ability.params.get("ability_kind") == attach_kind
+        ability.layer == "loyalty_instant_timing" and not _static_ability_ceased(ability)
+        and ability.params.get("ability_kind", LOYALTY_ABILITY_KIND) == ability_kind
         and getattr(ability.source, "controller_id", None) == player.id
         for ability in _battlefield_static_abilities(state)
     )
@@ -8361,7 +8366,7 @@ def enters_tapped_from_static(state: "GameState", obj: "GameObject") -> bool:
 #: UI's layer-trace panel rather than a bare "99", same treatment "cost"
 #: already got before any of these existed.
 _NON_RULE_613_LAYERS: frozenset[str] = frozenset(
-    {"linked_exile_permission", "loyalty_instant_timing", "activation_instant_timing", "cost", "no_untap", "no_untap_optional", "untap_each_untap_step", "activate_as_though_haste", "enters_tapped", "activation_prohibition", "damage_source_prevention",
+    {"linked_exile_permission", "loyalty_instant_timing", "cost", "no_untap", "no_untap_optional", "untap_each_untap_step", "activate_as_though_haste", "enters_tapped", "activation_prohibition", "damage_source_prevention",
      "cast_limit", "cast_prohibition", "land_play_prohibition", "draw_limit", "trigger_prohibition", "untap_cap",
      "extra_land_drop", "no_max_hand_size", "hand_size_set", "hand_size_modifier", "ignore_legend_rule", "radiation_life_gain", "grant_escape", "grant_retrace", "grant_beam_me_up", "grant_warp",
      "combat_restriction", "goaded", "any_color_for_activation", "skip_untap_step",

@@ -151,14 +151,16 @@ EffectRegistry.register('linked_exile_permission', lambda p: StaticAbility(
     'linked_exile_permission', affects='controller', params=dict(p)))
 EffectRegistry.register("opponent_draw_step", lambda p: StaticAbility("opponent_draw_step", affects="controller"))
 EffectRegistry.register("sideboard_cast_permission", lambda p: StaticAbility("sideboard_cast_permission", affects="controller"))
-EffectRegistry.register("loyalty_instant_timing", lambda p: StaticAbility("loyalty_instant_timing", affects="controller"))
-# "During your turn, you may activate equip abilities any time you could cast an instant." (Forge Anew, PAR-353): the
-# ability family is the existing ``ability_kind`` key (also read by ``cost_reduction``); consulted by
-# `continuous.activation_instant_timing` from `GameEngine._can_activate_ability`.
-EffectRegistry.register(
-    "activation_instant_timing",
-    lambda p: StaticAbility("activation_instant_timing", affects="controller", params={"ability_kind": str(p["ability_kind"])}),
-)
+# RULE 602.5d: "you may activate <kind> abilities any time you could cast an instant". ``ability_kind`` is the existing
+# key (also read by ``cost_reduction``); absent it means loyalty abilities (the emblem form), "equip" is Forge Anew's
+# own-turn form. One reader: `continuous.instant_activation_timing`.
+def _loyalty_instant_timing(p):
+    from .. import continuous  # function-scoped: continuous imports the effects package
+    return StaticAbility("loyalty_instant_timing", affects="controller",
+                         params={"ability_kind": str(p.get("ability_kind", continuous.LOYALTY_ABILITY_KIND))})
+
+
+EffectRegistry.register("loyalty_instant_timing", _loyalty_instant_timing)
 EffectRegistry.register("put_library_top_on_bottom", lambda p: PutLibraryTopOnBottomEffect())
 EffectRegistry.register("reveal_top_library", lambda p: StaticAbility("reveal_top_library", affects="you"))
 EffectRegistry.register("reveal_opponents_hands", lambda p: StaticAbility(

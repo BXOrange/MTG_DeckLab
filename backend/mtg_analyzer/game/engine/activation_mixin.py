@@ -266,7 +266,7 @@ class ActivationMixin:
             return False
         if ability.cost.is_loyalty and not self._can_activate_loyalty(player, source):
             return False
-        if ability.cost.sorcery_speed_only and not self._sorcery_speed_ok(player) and not continuous.activation_instant_timing(
+        if ability.cost.sorcery_speed_only and not self._sorcery_speed_ok(player) and not continuous.instant_activation_timing(
             self.state, player, getattr(ability.cost, "attach_kind", None)
         ):
             # RULE 602.5d: "activate only as a sorcery" holds unless a static (Forge Anew) allows instant timing.

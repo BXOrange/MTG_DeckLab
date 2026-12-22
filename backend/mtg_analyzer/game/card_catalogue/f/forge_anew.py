@@ -12,8 +12,8 @@ def _forge_anew() -> list[AbilitySpec]:
     You may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.
 
     PAR-353: the first and third clauses are the parser's claimed specs. The instant-timing clause is the standing
-    `activation_instant_timing` static (``ability_kind: equip``, the key `cost_reduction` already uses), read by
-    `continuous.activation_instant_timing` where RULE 702.6a's "activate only as a sorcery" would otherwise apply
+    `loyalty_instant_timing` static (``ability_kind: equip``, the key `cost_reduction` already uses), read by
+    `continuous.instant_activation_timing` where RULE 702.6a's "activate only as a sorcery" would otherwise apply
     (RULE 602.5d); it is limited to the controller's own turn."""
     return [
         AbilitySpec(
@@ -29,7 +29,7 @@ def _forge_anew() -> list[AbilitySpec]:
         ),
         AbilitySpec(
             'static',
-            [EffectSpec('activation_instant_timing', {"ability_kind": 'equip'})],
+            [EffectSpec('loyalty_instant_timing', {"ability_kind": 'equip'})],
             raw_text='during your turn, you may activate equip abilities any time you could cast an instant.',
         ),
     ]

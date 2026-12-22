@@ -6,9 +6,7 @@ from .continuations import choice
 def loyalty_instant_timing(state, player):
     # RULE 114.4 / 606.3: a command-zone emblem grants timing to its
     # controller; the planeswalker's once-per-turn limit is unaffected.
-    return any(ability.layer == 'loyalty_instant_timing'
-               and ability.source.controller_id == player.id
-               for ability in continuous._battlefield_static_abilities(state))
+    return continuous.instant_activation_timing(state, player, continuous.LOYALTY_ABILITY_KIND)
 
 
 def request_untap_selection(rules, player, caps):
