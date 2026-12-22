@@ -66,8 +66,10 @@ venv/bin/python scripts/run_tests.py -q tests/test_par353_batch_<n>.py <test fil
 venv/bin/python scripts/smoke_modeled.py --names "<card 1>,<card 2>,..."
 ```
 
-If `backend/scripts/accept_authored.py` exists, run it over your cards too; it is the
-acceptance gate. Then make **one local commit** in your worktree with your modules, the
+Run the acceptance gate over your cards too (`venv/bin/python scripts/accept_authored.py "<card 1>" "<card 2>" ...`,
+about 1 s per card; `--test "Card=tests/x.py::node"` names a test, else it finds the card's test file; exit code is non-zero
+on any FAIL). It checks catalogue entry, frames, bind, one executed play and the card's test, and names the failing check;
+every card must PASS before you report it `authored`. A fix needing more than a ~30-line hook is `needs: <mechanism>`. Then make **one local commit** in your worktree with your modules, the
 `__init__.py` import lines, your test file and any hooks (message `PAR-353 batch <n>:
 <cards>`, ending with the attribution line the session instructs).
 

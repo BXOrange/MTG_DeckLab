@@ -171,6 +171,10 @@ genuinely doesn't exist yet — see the guide's §15 before adding one).
 
 ## 5. Tests, then close the loop
 
+**Acceptance gate:** `python scripts/accept_authored.py "Card A" "Card B"` (from `backend/`) prints PASS/FAIL per card
+(catalogue entry, frames, bind, one smoke execution, the card's test) and exits non-zero on any failure; run it on every
+card before calling it done (`--no-tests` for a quick pre-check, `--strict` to fail on smoke no-ops).
+
 Follow the guide's §13 checklist: `specs_for` returns the right kinds, twice
 returns non-identical objects, `bind_from_catalogue` populates the right
 `GameObject` list, and a real end-to-end test resolves the ability and
