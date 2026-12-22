@@ -110,19 +110,32 @@ other ≈ 2,700 need at least one new filler, ≥ 90 % of those fillers single-c
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
 - **MEC-191 · Statics of other permanents that change how an object enters (RULE 614.12).** Nothing applies a characteristic change or a granted as-enters choice to another entering permanent. Cards: Displaced Dinosaurs ("as a historic permanent you control enters, it becomes a 7/7 Dinosaur"), Barbara Wright ("Sagas you control have read ahead").
 - **MEC-195 · Snow and basic supertype changes in layer 4 (RULE 205.4a, 205.4g, 613.1d).** `GameObject.has_supertype` notes that no modeled effect adds or removes basic, snow or world. Cards: Glittering Frost, Thermal Flux, Arcum's Weathervane, Melting, Rimefeather Owl, Rootpath Purifier (its library land cards overlap MEC-192).
-- **MEC-198 · Landwalk of a chosen land type (RULE 702.14, 613.1f).** Removal and derived/cost-referent landwalk exist
-  (`combat._landwalk_slugs`); nothing stores a chosen land type (any land type, not only basic) and grants its
-  landwalk. Cards: Giant Slug, Illusionary Presence (upkeep choice), Traveler's Cloak (choice as the Aura enters),
-  Barbarian Guides (choice on activation, snow landwalk, delayed return to hand).
 - **MEC-199 · Rules-accurate time travel (RULE 701.56a).** `RulesEngine.time_travel` always removes a time counter from
   your suspended cards and adds one to your permanents; the rule is a per-object choice (add, remove or neither) for
   each permanent you control and suspended card you own that has a time counter, applied at once. Cards: The Tenth Doctor
   (its first ability is buildable with `dig_until` plus MEC-188's `time_counters_on_exiled.count`); re-check every
   claimed time-travel card against the choice.
-- **MEC-200 · Player-wide mana-spend restriction (RULE 609.4b).** Nothing makes a player spend some mana only as
-  though it were colourless (MEC-174 restricts mana by its own rider, not by player). Celestial Dawn: "You may spend
-  white mana as though it were mana of any color. You may spend other mana only as though it were colorless mana";
-  its type and colour clauses already work with MEC-192's off-battlefield layer. Every payment path must honour it.
+
+- **MEC-201 · Optional second choice for the rest of an inspected top card (RULE 608.2d).** `inspect_top_choose`
+  has a forced `rest_destination`; "if you don't put it into your hand, you may put it into your graveyard" / "otherwise,
+  you may put it on the bottom" needs an optional rest step (the `inspect_cards` conditional steps cannot say it: the
+  second choose overwrites `not_chosen`). Then claim through PAR-354's `top_card_sort` frame. Cards: Territory Culler,
+  Sarinth Steelseeker, Traveling Botanist, Vivien's Grizzly, The Biblioplex, Lurking Predators, Nylea, Keen-Eyed,
+  Lantern of Revealing, Bison Whistle, Aid from the Cowl, Archghoul of Thraben, Bucolic Ranch.
+- **MEC-202 · Kinship (ability word, RULE 207.2c).** "Look at the top card of your library. If it shares a creature type
+  with this creature, you may reveal it. If you do, <effect>": needs a condition on the looked-at card sharing a
+  creature type with the source (`revealed_shares_creature_type_with_yours` compares with your creatures, not the
+  source; changeling counts). Cards: Ink Dissolver, Kithkin Zephyrnaut, Leaf-Crowned Elder, Mudbutton Clanger,
+  Nightshade Schemers, Pyroclast Consul, Sensation Gorger, Squeaking Pie Grubfellows, Wandering Graybeard, Waterspout
+  Weavers, Winnower Patrol, Wolf-Skull Shaman.
+- **MEC-203 · Extra loyalty activations per turn (RULE 606.3).** `GameObject.activated_loyalty_this_turn` is a bool
+  checked in `activation_mixin`; a static that raises the per-turn limit (also for planeswalkers that arrive later,
+  The Chain Veil ruling 2014-07-18) and the "didn't activate a loyalty ability this turn" player condition are
+  missing. Cards: The Chain Veil, Oath of Teferi.
+- **MEC-204 · Cleave (RULE 702.148).** Recognition only (`parser/oracle/catalogue/keywords.py`): the alternative cost
+  that casts the spell without its bracketed text. Cards: Alchemist's Gambit, Dig Up, Dread Fugue, Fierce Retribution,
+  Inspired Idea, Lantern Flare, Lunar Rejection, Parasitic Grasp, Path of Peril, Wash Away, Winged Portent; re-check
+  the authored Alchemist's Retrieval (its module records the cleave drop).
 
 ## PLR — Player management
 

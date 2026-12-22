@@ -211,6 +211,19 @@ behavioral limitation.
 
 ## Mana System
 
+### Player-wide mana-spend restriction (MEC-200, RULE 609.4b)
+
+- **What:** `ManaPool.colorless_except` (a colour set or `None`): those colours pay any coloured pip, every other mana
+  pays only generic and {C} (coloured mana spent as colourless pays {C}; white spent "as any colour" does not).
+  `ManaPool._solve` applies it before any wildcard, so it covers every `can_pay`/`pay` path; `clone` and the
+  `mana_potential` scratch pools copy it. `game/mana_spend_restriction.refresh_mana_spend_restrictions` stamps each
+  controller's pool from statics in the new non-613 layer `mana_spend_restriction` on every recompute (intersection
+  over several sources), so it ends with its source.
+- **Card:** Celestial Dawn (lands are Plains; nonland permanents, spells you control and nonland cards you own outside
+  the battlefield are white, via MEC-192's off-battlefield layer; rulings 2006-09-25 checked).
+- **Metamodel:** no new effect type (a one-card type failed the ENG-73 growth gate and was folded): `spend_mana_as_any_color` with the new key `others_only_as_colorless` (rider) builds the restriction static instead of the wildcard; the new non-613 layer `mana_spend_restriction`.
+- **Tests:** `tests/game/catalogue/cards/test_mec200_celestial_dawn.py`.
+
 ### Mana-ability counter riders (PAR-155; RULE 106.6 / 605.3b)
 
 The mana grammar preserves printed counter quantities and immediate source/player
@@ -4121,6 +4134,23 @@ controller's own starting-life threshold. Group P/T modifiers can measure each r
 creature types, counters, mana symbols, bushido points or other matching creatures independently.
 
 ## Combat
+
+### Variable landwalk: removal, derived and chosen land types (MEC-198, RULE 702.14, 613.1f)
+
+- **What:** `combat._landwalk_slugs` re-read printed keywords and oracle text, so nothing could remove printed landwalk
+  or grant landwalk of a derived or chosen type. It now reads `removed_keywords` / `temp_removed_keywords` (the bare
+  `landwalk` slug removes the family, RULE 613.7; a permanent removal keeps later grants, which layer 6 already orders),
+  the `combat_restriction` kind `landwalk_of_controlled_types` (basic types among the controller's lands, read live),
+  `pump.landwalk_of_cost_referent` (the sacrificed land's last-known basic types) and the kind `landwalk_granted`
+  (`landwalk: chosen_land_type`, optional snow filter) over the existing `GameObject.chosen_land_type`, stored by
+  `choose_for_source` kind `land_type` (any land type, RULE 205.3i) or `choose_basic_land_type_on_enter` with
+  `any_land_type`. A seq resolves the chosen type when it applies, not at build time.
+- **Cards:** Hammerheim, Magnigoth Treefolk, Excavator, Giant Slug, Illusionary Presence, Traveler's Cloak, Barbarian
+  Guides. Known limit: an until-end-of-turn family removal also removes landwalk granted after it.
+- **Metamodel:** no new effect type or target kind. Keys `pump.landwalk_of_cost_referent` (rider), `any_land_type`
+  (filter); categorical values `landwalk_of_controlled_types`, `landwalk_granted`, choice kinds `land_type` /
+  `choose_land_type`.
+- **Tests:** `tests/test_mec198_landwalk_variable.py`, `tests/test_mec198_chosen_landwalk.py`.
 
 
 ### Enlist (MEC-153, RULE 702.154)
