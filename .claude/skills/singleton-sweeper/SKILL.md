@@ -52,18 +52,18 @@ one grammar shape.
    If an open PAR ticket already covers it, refine that ticket rather than
    duplicating it. A fuzzy suggestion is not enough to reopen shipped work;
    establish a current uncovered cluster first.
-4. **Promote a confirmed cluster together.** When the target and at least one
-   other card share a generalizable unclaimed shape, create or refine one
-   parser (`PAR-*`) ticket for the common grammar axis, not one ticket per
-   card. Write actionable open scope only, include representative card names
-   and the measured scope where useful, and size it through the
-   `extend-parser` workflow. Before assigning an ID, verify the next free PAR
-   ID against the current backlog and worklogs; stale ID hints are not
-   authoritative.
+4. **Route a confirmed cluster together.** When the target and at least two
+   other open cards (3 or more in all) share a generalizable unclaimed shape,
+   the cluster goes to PAR-354 (the compositional slot-frame fallback) as one
+   frame or filler item, not to a new per-family ticket. A shape that needs a
+   verified-absent engine primitive becomes one MEC ticket with its cards in
+   `CARD_OWNERS`. Two-card clusters stay with PAR-353 and are hand-authored.
+   Write actionable open scope only, with representative card names and the
+   measured scope.
 5. **Refactor related singleton rows in the same pass.** Search
    `singletons.md` for every confirmed member of the shared group. Remove
-   those rows from the singleton queue and make the common ticket their
-   tracked home. Leave unrelated cards in place. Do not move a card based on
+   those rows from the singleton queue and make PAR-354 or the MEC ticket
+   their tracked home. Leave unrelated cards in place. Do not move a card based on
    a fuzzy-only match until its shared parser shape is verified.
 6. **If it remains a singleton**, keep its queue row unchanged and hand it to
    [`hand-author-card`](../hand-author-card/SKILL.md). If work produces a
@@ -72,13 +72,13 @@ one grammar shape.
 
 ## Queue admission and order
 
-- **Admission:** a row enters `singletons.md` only after this sweep shows a
-  genuine single-card shape. A family ticket hand-authors its own leftovers
-  before it closes, so there is no residue to admit
+- **Admission:** `singletons.md` is optional notes for PAR-353, not the queue
+  itself: the queue is every open card that `owner_of` gives to PAR-353
   ([§9 rule 7](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)).
+  A row records a verified single-card shape with a gap note worth keeping.
   Record the card's EDHREC rank (raw store, `inspect-db`) in its row.
 - **Order:** sweep and author by EDHREC rank, best first. The queue is worked
-  to the end (PAR-353); only cards that are not Commander-legal are skipped.
+  to the end; banned and non-Commander-legal cards are no goal.
 
 The ticket and queue follow the repository's state rules in
 [`ticket-management`](../ticket-management/SKILL.md): backlog entries are

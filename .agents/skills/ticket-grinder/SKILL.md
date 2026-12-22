@@ -15,11 +15,16 @@ or editing this skill.
 ## Codex adaptation
 
 Run in the main agent. Translate Claude's Agent tool / subagent_type ticket-worker
-into the available Codex subagent tool, instructing each worker to read
-`.agents/skills/ticket-worker/SKILL.md`. Supply ticket ID, backlog text and
-workingOn.md block. This workflow explicitly requests delegation; parallel
-workers must touch disjoint files. If delegation tools are unavailable,
-report the limitation before starting the loop.
+and card-author into the available Codex subagent tool, instructing each worker to
+read `.agents/skills/ticket-worker/SKILL.md` or `.agents/skills/card-author/SKILL.md`.
+Supply ticket ID, backlog text and workingOn.md block (a card-author also its batch
+id and cards). This workflow explicitly requests delegation; parallel workers must
+touch disjoint files, in separate worktrees where available. If delegation tools are
+unavailable, report the limitation before starting the loop.
+
+Claude's `/loop` and `ScheduleWakeup` have no Codex equivalent: run one wave at a
+time as the canonical workflow describes, and stop after a stop condition or the
+wave limit it names for runs without `/loop`.
 
 Ignore Claude's model metadata and CLI invocation; inherit the current Codex
 model and effort unless the user requests otherwise. Invoke with `$ticket-grinder`.

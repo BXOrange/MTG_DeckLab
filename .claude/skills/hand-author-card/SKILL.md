@@ -35,15 +35,21 @@ AUTHOR=../.claude/skills/hand-author-card/scripts/author_card.py
 [§9 rule 7](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules):
 popular cards (EDHREC rank from the raw store, `inspect-db` skill) before the
 long tail. Hand-authoring is a standing track (PAR-353), not a last resort after the
-parser work: the goal is every Commander-legal card.
+parser work: the goal is every Commander-legal card (banned and non-legal cards are no goal).
+
+**Who authors which card:** `owner_of` in
+`.claude/skills/find-fragments/scripts/fragment_axes.py`. A card it gives to PAR-353
+(not a composition candidate, no MEC route) is authored here by default; nobody first
+tries a parser row for it. A composition candidate waits for PAR-354 (the slot-frame
+fallback) while that ticket's spike runs, then follows the PAR section of `BACKLOG.md`.
+A card routed to a MEC ticket waits for its primitive. If authoring needs an engine
+change larger than a small hook (≲ 30 lines with its test), stop and record
+`needs: <mechanism>` for the orchestrator instead of building it in the card batch.
 
 Per the guide's §1: only when `parse_oracle` can't fully claim the card, the
 ability is a **replacement effect** (no parser grammar yet at all), it needs
 a **real conditional trigger predicate** ("whenever you gain life", not just
-"whenever ~ enters"), or you're prototyping a new `EffectSpec` type. If a
-plain oracle-text handler would cover this card *and* a dozen others with the
-same template, that's `extend-parser` skill work instead — a handler fixes
-every card with that shape, a catalogue entry fixes one.
+"whenever ~ enters"), or you're prototyping a new `EffectSpec` type.
 
 ```bash
 python $AUTHOR text "Card Name"

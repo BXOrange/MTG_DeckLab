@@ -8559,6 +8559,29 @@ all cards.
 - `EVIDENCE_EPOCH` expires everything at once; raise it after a broad engine change, or to force the periodic full smoke run.
 - The change itself expires all rows once, so the ledger needs one full `smoke_modeled.py --write` run.
 
+### Two tracks over one queue (re-plan of 2026-12-22)
+
+Tests and small changes kept getting more expensive, and the twelve family tickets still added a whole-sentence row
+per shape. The owner asked for a fresh, data-checked plan. Scope: every Commander-legal card rules-accurate, except
+`NEVER_SUPPORTED` and DEFERRED; banned and non-Commander-legal cards are no goal.
+
+- Measured at v1218: 27,916 / 32,595 Commander-legal covered (85.6 %), 4,559 open, 406 of them in the EDHREC top
+  5,000. The backend suite runs in one process on 10 cores; the full-pool parse takes about 3 minutes single-threaded.
+- Data mining over 7,150 open sentences against 61,020 parser-modeled ones showed that the open tail is not unique
+  text but a sparse cross-product of finite parts: abstracting attributes leaves 6,196 of 6,419 shapes distinct, yet
+  only 5 % of sentences hold an unseen word, all unknown actions use 82 implemented verbs, and 1,815 cards (40 %)
+  consist only of slot fillers the parser already reads elsewhere, against 205 (4 %) it can compose today. The rest
+  mostly miss one filler, ≥ 90 % of them single-card. Tables, caveats and the strategy: `PARSER_LONG_TAIL.md`;
+  prototype scripts: `backend/data/exports/slot-inventory-prototype-v1218/` (Git-ignored).
+- PAR-340, 341 and 343 – 352 were retired without closing. Their open cards go to PAR-354 (compositional slot-frame
+  fallback, for composition candidates) or PAR-353 (authoring, everything else); PAR-355 ports the slot inventory and
+  parallelizes the pool parse, ENG-79 parallelizes the test suite. A priority directive at the top of `BACKLOG.md`
+  orders them.
+- `PACKAGE_OWNERS` and `closing_ticket` in `fragment_axes.py` became `owner_of`: a `CARD_OWNERS` MEC route (13 cards),
+  else PAR-354 for a candidate, else PAR-353. The 135 routes to retired tickets became `GAP_NOTES` (hints only).
+  `tests/test_par_package_owners.py` became `tests/test_par_card_owners.py`.
+- The loop: `ticket-grinder` runs the tracks, with the new `card-author` agent as the parallel authoring worker.
+
 ### One closing ticket per open card (re-cut of 2026-12-16)
 
 The family tickets overlapped, and cards below EDHREC rank 5,000 belonged to no ticket. The goal is now 100 % of the

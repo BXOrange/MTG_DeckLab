@@ -7,7 +7,7 @@
 | **Open points** | this file | Only open scope. No history, no residue. |
 | **Worklogs** | [Done_Backend.md](Done_Backend.md), [Done_Frontend.md](Done_Frontend.md) | What shipped and *why it was built that way*. |
 | **Examples** | [PARSER_LONG_TAIL.md](PARSER_LONG_TAIL.md) | Calibration samples + strategy for the parser tail. |
-| **Singleton queue** | [singletons.md](singletons.md) | One-off cards (confirmed via `parser_probe.py blocked` to share no cluster) — a queue for `hand-author-card`, never batched into a ticket; promote a pair that shares a shape. |
+| **Singleton queue** | [singletons.md](singletons.md) | One-off cards (confirmed via `parser_probe.py blocked` to share no cluster), part of PAR-353's authoring queue; a filler shared by ≥ 3 open cards goes to PAR-354 instead. |
 | **Working memory** | [workingOn.md](workingOn.md) | Resumable state of the ticket in progress, incl. a partly done ticket's **residue**. Read first when resuming; delete the block on close. |
 
 **Closing a ticket = deleting it here** and filing its narrative in the matching `Done_*.md`
@@ -16,6 +16,19 @@ terse open point (id, title, one clause) here; residue goes in its `workingOn.md
 are stable; reuse a retired id only for the same subject. Sequencing: a priority directive here, while one
 exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked tickets and permanent non-goals live in
 [DEFERRED.md](DEFERRED.md) (promote by moving the block back here).
+
+> **Priority directive (owner, 2026-12-22): fastest route to every Commander-legal card.** Data-mined re-plan
+> (`Done_Backend.md`, "Two tracks over one queue"): the open tail is a sparse cross-product of finite parts, so
+> composable cards go to a slot-frame fallback and cards with a new filler are authored in parallel.
+> Work order:
+> 1. **ENG-79** (parallel test loop) and **PAR-355** (slot inventory, work queue, parallel pool parse): prerequisites,
+>    disjoint files, may run in parallel. **BUG-114** whenever a worker is free.
+> 2. Then three tracks at once: **PAR-354** (parser track, one worker, spike first), **PAR-353** (authoring track, up
+>    to 3 `card-author` workers on disjoint batches), and the **MEC** tickets the tracks route cards to (one worker
+>    per engine area).
+>
+> Not paused: everything else keeps its normal eligibility. Exit: zero open Commander-legal cards except the
+> `NEVER_SUPPORTED` verdicts and `DEFERRED.md` items.
 
 | Prefix | Category |
 | --- | --- |
@@ -33,80 +46,64 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
 
 ## ENG — Game engine
 
+- **ENG-79 · Parallel test loop.** The 30.5k-test suite runs in one process on a 10-core host (≈ 13 min `-q`, ≈ 11 min
+  `--full-cache`). Add `pytest-xdist` to the backend dev requirements; `scripts/run_tests.py` runs `-n auto --dist
+  loadgroup` by default with an opt-out flag; every `full_cache_parse` user goes into one `xdist_group` so the session
+  pool parse runs once; fix (never skip) the order dependencies the parallel run exposes; replace the idle 5 s
+  websocket waits in `tests/api/test_request_guard.py` with a test-only timeout. Done when pass/skip/xfail counts match
+  the serial run and `-q` < 2 min, `--full-cache` < 4 min; update the ticket agents' and `OPERATIONS.md` test notes.
+
 ## PAR — Parser
 
 **Goal: 100 % of the Commander-legal pool.** Done means zero open Commander-legal cards, except the permanent
-`NEVER_SUPPORTED` verdicts ([DEFERRED.md](DEFERRED.md)). No card is parked because it is unpopular; popularity only
-orders the work. Cards that are not Commander-legal (Un-sets, the Horde deck, banned and special printings) are no goal
-of these tickets; they stay counted in the parked packages.
+`NEVER_SUPPORTED` verdicts and `DEFERRED.md` items. Banned and non-legal cards are no goal. No card is parked because
+it is unpopular; popularity only orders the work.
 
-Scan at PARSER_VERSION 1198 (2026-12-17): **4,927 open Commander-legal cards**, 471 of them in the EDHREC top 5,000.
+Scan at PARSER_VERSION 1218 (2026-12-22): **4,559 open Commander-legal cards** (406 in the EDHREC top 5,000). Slot
+inventory (prototype, `backend/data/exports/slot-inventory-prototype-v1218/`): **1,815** open cards consist only of
+noun phrases, conditions, amounts and verb frames that parser-modeled cards already use (composition candidates); the
+other ≈ 2,700 need at least one new filler, ≥ 90 % of those fillers single-card.
 
-1. **One owner per package.** The scan files every open sentence in one package; `PACKAGE_OWNERS` in
-   `.claude/skills/find-fragments/scripts/fragment_axes.py` names the one open ticket of each package, and
-   `backend/tests/test_par_package_owners.py` fails when a package has no open ticket. The card table with ticket and
-   sentences comes from `find_fragments.py --axes` (the "Tickets" section and the `-zuordnung.jsonl` file).
-2. **One closing ticket per card.** A card closes in the highest-numbered ticket its sentences need, so the *closes*
-   counts add up to the open pool. *touched* also counts cards that need a later ticket; *only* needs no other ticket.
-3. **Order.** Next work is the group with the highest popularity-weighted unlock per effort over all tickets
-   (`Score`; weights in `backend/scripts/popularity.py`): shared slots first, then per-card work by rank.
-   Ticket numbers are not a work order between families.
-4. **Closing a ticket.** The re-scan shows zero open Commander-legal cards that close in it. A clause shape that still
-   has fewer than 3 cards after the shared slots are built is hand-authored inside the ticket, not routed on. A missing
-   primitive becomes a `MEC` ticket only after a grep and `engine_bench.py` confirm it.
-5. **Evidence.** Before closing: full-pool spec diff without losses, newly claimed cards executed, backend suite with
-   `--full-cache`, smoke run over the changed cards. Growth of rows, types or keys pays its way
-   (`tests/test_eng73_growth_gate.py`: at least 3 cards per unit, or a recorded reason).
+1. **One owner per card.** `owner_of` in `.claude/skills/find-fragments/scripts/fragment_axes.py`: a card routed in
+   `CARD_OWNERS` (a confirmed missing mechanism) belongs to that MEC ticket; a composition candidate belongs to
+   PAR-354; every other open card belongs to PAR-353. `backend/tests/test_par_card_owners.py` fails when an owner is
+   not an open ticket. The scan's packages (`find_fragments.py --axes`) are diagnostics, not owners.
+2. **Order.** Within a track by popularity-weighted whole-card unlock (`backend/scripts/popularity.py`).
+3. **Parser changes** go through the PAR-354 fallback. A new shape row for one or two cards is not added; the card is
+   authored. The growth gate (`tests/test_eng73_growth_gate.py`) still applies.
+4. **Missing primitive.** Grep and `engine_bench.py primitives` first; then a MEC ticket and a `CARD_OWNERS` route for
+   its cards (drop the route once the card is covered).
+5. **Evidence.** Parser: full-pool spec diff without losses, newly claimed cards executed. Authoring: rulings checked,
+   one executed engine test per card. Both: whole suite once per merge wave, `--full-cache` at each run's end when
+   parser or engine code changed since the last pass.
 
-Counts below: closes / touched / only, then how many of the closing cards are in the top 5,000.
-
-- **PAR-340 · "This way" tallies, referents and amounts.** **88 / 369 / 88, top 10.** One tally mechanism: every
-  producer (discard, mill, exile, sacrifice, counter, tap, phase out, dice, coins) records what it moved, and "for
-  each ... this way", "that many" and "where X is ..." read the record. Missing producers: discard your hand (Balin),
-  any number of cards (Rites of Refusal), drawn this way (Read the Runes), countered this way (Swift Silence), phased
-  out this way. Amount phrases per `P1-B` vocabulary.
-- **PAR-341 · Replacements, conditional "instead" and conditions.** **410 / 780 / 380, top 35.** "If <condition>,
-  <effect> instead" as one wrapper over any claimed effect, "would" replacements by event, "as long as / if / unless"
-  vocabulary in `static_condition` (one function for statics, triggers and cost gates).
-- **PAR-343 · Object filters, mass effects with exceptions, sacrifice and destroy.** **110 / 191 / 99, top 14.**
-  "Except for", "other than", "that isn't ...", shared-quality filters; edicts with several types, scaling or
-  alternatives (Witch-king of Angmar); protection qualities the engine cannot judge yet
-  (`combat.protection_qualities_cover`: spells and permanents cast this turn, mana value bounds, counter kinds;
-  Emrakul, Reaver Titan).
-- **PAR-344 · Restrictions, combat, tapping, turn structure, phasing.** **382 / 555 / 326, top 32.** "Can't / must /
-  only" over a group and a window, attack and block requirements, divided combat damage, extra steps and phases, end
-  the turn (Sundial of the Infinite, Discontinuity), untap locks, phasing groups.
-- **PAR-345 · Cast permissions, alternative costs, exile linkage.** **421 / 741 / 265, top 47.** "You may cast / play
-  <class> from <zone> <window> <price>" as one permission frame, cards exiled with a source (Mimic Vat, The Darkness
-  Crystal), exile all from a zone (Identity Crisis), copies of exiled cards.
-  Also the cost sentences of cards that need more than a cost: casualty / conspire / replicate granted to a class of spells
-  (Anhelo, Wort, Djinn Illuminatus, Hatchery Sliver: the additional cost is bound to the printed object at load, a granted
-  one must be offered by the engine), "the next <class> spell you cast this turn has <keyword>" (Dark Apostle, Yidris:
-  `next_spell_flash_grants` and `next_spell_cascade_grants` are separate records) and "that spell gains rebound" (Narset,
-  Taigam). Base: `spell_class.keyword_grant_instances`.
-- **PAR-346 · Mana and energy.** **118 / 181 / 77, top 23.** Where-X amounts on any-colour hosts (Klauth, Sanctum of
-  Fruitful Harvest), mana for another player, "when that mana is spent" (Pyromancer's Goggles), mana that stays in the
-  pool, spend restrictions as a spell class.
-- **PAR-347 · Player actions and choices.** **543 / 877 / 315, top 47.** Another player chooses or acts; modal
-  variants ("choose up to X", "a mode that hasn't been chosen", modes on activated and chapter abilities), votes,
-  piles, secret choices, random picks from a group, chosen qualities, bidding in turn order.
-- **PAR-348 · Library, graveyard, zone changes, draw and discard.** **729 / 835 / 380, top 57.** Look / reveal /
-  put-the-rest frames, searches with a relation, mass and delayed returns, random discard with riders.
-- **PAR-349 · Trigger and cost heads, as-enters, face-down and transform.** **497 / 610 / 212, top 40.** Missing
-  trigger heads over the shared event vocabulary, multi-event heads, "as ~ enters, <action>" as a replacement (RULE
-  614.1c), enters-with riders (kicked, per count), face-down groups and transform conditions.
-- **PAR-350 · Tokens, counters, copies, attachments, control.** **590 / 612 / 296, top 71.** Token characteristics
-  from referents, several counter kinds in one instruction, counter moves, copy exceptions, attach to another object,
-  control exchanges and "under an opponent's control".
-- **PAR-351 · Damage and life.** **336 / 344 / 199, top 22.** Divided totals ("X plus 1", power as the total), excess
-  damage, damage redirection and prevention shapes, life exchanges and life set to a number.
-- **PAR-352 · Stack interaction and small families.** **196 / 197 / 108, top 23.** Counter / change target variants,
-  keyword actions with a rider, dice and coins, game-end and special rules, table rows, small modifiers, wrapper-only
-  re-measure cards and normalisation artefacts.
-- **PAR-353 · Hand-authoring queue.** **20 / 20 / 1, top 2.** The verified single-card shapes of
-  [singletons.md](singletons.md) plus sentences without a family, worked by EDHREC rank as a standing track beside the
-  family tickets: a batch per session, each card with its test. A shape that turns out to have siblings moves to its
-  family ticket. Closes with the last open Commander-legal card.
+- **PAR-353 · Authoring track.** Every open Commander-legal card `owner_of` gives to PAR-353 (non-candidates and the
+  rows of [singletons.md](singletons.md)), by EDHREC rank, in batches of 20–25 cards, up to 3 parallel `card-author`
+  workers (`.claude/agents/card-author.md`) on disjoint batches. First milestone: `backend/scripts/accept_authored.py`,
+  the per-card acceptance gate (frames valid via `parser/oracle/frame_check.py`, binds through `bind_from_catalogue`,
+  every ability executes once via the `scripts/smoke_modeled.py` executor, the card's test passes). A card that needs
+  more than a small engine hook (≲ 30 lines with test) is logged as `needs: <mechanism>` and routed per rule 4.
+  Composition candidates join the queue only if PAR-354's spike fails. Closes with the last card it owns.
+- **PAR-354 · Compositional slot-frame fallback.** A fallback stage that runs only on sentences that stay unclaimed
+  (the `pump_duration_rewrites` pattern; hook in `parser/oracle/segmenter/effect_body.py`, grammar in a new
+  `parser/oracle/catalogue/slot_frames.py`): one verb frame per verb with role slots (agent, patient NP, source and
+  destination zone, amount, condition, duration, rider), fillers from the existing sub-grammars (object filters and
+  `_GROUP` shapes, `count_phrase.py`, `characteristic_phrase.py`, the `static_condition` vocabulary, durations);
+  emits only existing nodes (`for_each`, `bind`/`effect_amounts.amount_of`, `if_else`, `optional`, `seq`) and
+  existing instruction types, cross-sentence referents through `previous_subject`/`previous_group`/this-way tallies.
+  Also the chapter/table prefix gap (53 sentences on 40 cards claim without their "i —"/"2 —" prefix). Fail-closed
+  where simultaneity (RULE 608.2), choice timing or the chooser is unclear. **Spike first:** 3 working days on the top
+  two verb families by candidate count; continue only if its cards/day is at least the authoring track's in the same
+  period, else hand its candidates to PAR-353. After the spike: slot fillers shared by ≥ 3 open cards. Scope: the
+  composition-candidate list of PAR-355 (prototype list until then). Closes at zero open cards it owns.
+- **PAR-355 · Slot inventory, work queue and parallel pool parse.** Port the prototype
+  (`backend/data/exports/slot-inventory-prototype-v1218/`, README there) into
+  `.claude/skills/find-fragments/scripts/slot_inventory.py` (read-only; corpus of open vs. parser-modeled sentences,
+  context-aware carrier test, slot-filler inventory, fix the lexicon noise named in the README); outputs the
+  composition-candidate list, per remaining card its novel fillers by slot kind, and the rank-ordered queues per owner
+  (`owner_of` reads the candidate list). Parallelize the full-pool parse (multiprocessing, deterministic merge) in
+  `parser_probe.py` (`snapshot`/`diff`), `scripts/coverage_report.py` and `find_fragments.py`: serial and parallel
+  results identical, < 40 s. Document in the find-fragments SKILL.md. Done when it reproduces the v1218 numbers.
 
 ## MEC — Game mechanic
 
@@ -167,7 +164,10 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 
 ## BUG — Bugs
 
--No Tickets-
+- **BUG-114 · Config test expects an untracked file.** `tests/services/test_config_and_workers.py::TestConfigFile::
+  test_shipped_config_json_parses_and_is_the_source_of_truth` reads `backend/mtg_analyzer/config.json`, which
+  `.gitignore` excludes (only `config.example.json` is committed), so the default suite fails on a fresh checkout.
+  Test the committed example file (and the real file only when present) without weakening what it asserts.
 
 ## REL — Release & deployment
 

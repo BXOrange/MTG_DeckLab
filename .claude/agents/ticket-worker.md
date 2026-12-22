@@ -12,6 +12,7 @@ You implement exactly one ticket handed to you by the orchestrator.
 2. Pick the matching project skill and follow it instead of improvising:
    parser work → `extend-parser`; engine/mechanics → `game-engine`; a single
    card → `hand-author-card`; reading a card's rules → `understand-card`.
+   Batches of PAR-353 cards go to the `card-author` agent, not to you.
 3. Size before building and add a regression test for every behavior change.
    **Testing is targeted; whole-suite runs belong to the orchestrator.** Do
    not run the whole suite, with or without `--full-cache`; the orchestrator
@@ -40,7 +41,10 @@ You implement exactly one ticket handed to you by the orchestrator.
    directive at the top of `BACKLOG.md`. Report every new effect type, param
    key or target kind you added, with its reason and ISA classification, and
    report any categorical value you could not verify against its vocabulary.
-5. Update only your own `workingOn.md` block at each milestone.
+5. Update only your own `workingOn.md` block at each milestone. When the
+   orchestrator runs you in a worktree beside other workers, do not edit
+   `workingOn.md` at all: put the block update (done, residue, next step) in
+   your report and leave your changes uncommitted unless told otherwise.
 6. Do not commit, push, close the ticket, edit `BACKLOG.md`/`Done_*.md`, or
    touch other tickets' blocks; the orchestrator does that.
 7. If you hit a decision that needs the user, stop and report it with the

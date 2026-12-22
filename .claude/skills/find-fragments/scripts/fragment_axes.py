@@ -16,7 +16,9 @@ claims, the row offers the slot and only the vocabulary is missing ("vokabel");
 if not, the row does not offer the slot at all ("slot").
 
 Deletion and substitution are diagnostics: an upper bound on what a package can
-unlock, never proof. READ-ONLY, like the rest of this skill.
+unlock, never proof. Packages say what kind of gap a sentence has; who closes a
+card is `owner_of` (MEC route, PAR-354 composition candidate, else PAR-353).
+READ-ONLY, like the rest of this skill.
 """
 
 from __future__ import annotations
@@ -204,146 +206,65 @@ FAMILY_PATTERNS = [
 ]
 _FAMILY_RES = [(name, re.compile(pattern)) for name, pattern in FAMILY_PATTERNS]
 
-#: Package -> the one open `BACKLOG.md` ticket that carries it (re-cut of 2026-12-16). Goal: every Commander-legal card
-#: covered, so no package may be without an owner. `tests/test_par_package_owners.py` fails when a package has no owner
-#: or an owner is no longer open; on closing a ticket, give its packages to another one or delete the emptied package.
-PACKAGE_OWNERS: dict[str, str] = {
-    FAMILY_TICKET_PREFIX + "Kostenmodifikatoren und Zusatzkosten": "PAR-345",
-    FAMILY_TICKET_PREFIX + "Optionale Zahlung (you may pay/if you do)": "PAR-345",
-    TICKET_AMOUNTS: "PAR-340",
-    TICKET_REFERENTS: "PAR-340",
-    FAMILY_TICKET_PREFIX + "Zähl- und Prozessanweisungen": "PAR-340",
-    TICKET_CONDITIONS: "PAR-341",
-    FAMILY_TICKET_PREFIX + "Ersatzeffekte (would/instead)": "PAR-341",
-    FAMILY_TICKET_PREFIX + "Bedingte Anweisungen (if/otherwise/when)": "PAR-341",
-    FAMILY_TICKET_PREFIX + "Statische Dauereffekte (as long as/has/gets)": "PAR-353",  # PAR-342 closed: new cards are hand-authored
-    FAMILY_TICKET_PREFIX + "P/T und Keyword-Vergabe": "PAR-353",  # PAR-342 closed: new cards are hand-authored
-    FAMILY_TICKET_PREFIX + "Charakteristik (ist/wird/Basis-P/T)": "PAR-353",  # PAR-342 closed: new cards are hand-authored
-    FAMILY_TICKET_PREFIX + "Textänderung": "PAR-353",  # MEC-189 closed: text-change residue is hand-authored
-    TICKET_FILTERS: "PAR-343",
-    FAMILY_TICKET_PREFIX + "Opfern/Zerstören": "PAR-343",
-    FAMILY_TICKET_PREFIX + "Einschränkungen (can't/must/only)": "PAR-344",
-    FAMILY_TICKET_PREFIX + "Kampf": "PAR-344",
-    FAMILY_TICKET_PREFIX + "Tappen/Enttappen": "PAR-344",
-    FAMILY_TICKET_PREFIX + "Zug und Phase": "PAR-344",
-    FAMILY_TICKET_PREFIX + "Phasing": "PAR-344",
-    FAMILY_TICKET_PREFIX + "Zauber-Erlaubnis und Alternativkosten": "PAR-345",
-    FAMILY_TICKET_PREFIX + "Exil und Bezug auf exilierte Karten": "PAR-345",
-    FAMILY_TICKET_PREFIX + "Mana und Energie": "PAR-346",
-    FAMILY_TICKET_PREFIX + "Spielerbezogene Aktionen": "PAR-347",
-    FAMILY_TICKET_PREFIX + "Wahl (choose/vote/random/benennen)": "PAR-347",
-    FAMILY_TICKET_PREFIX + "Bibliothek (ansehen/aufdecken/suchen/millen)": "PAR-348",
-    FAMILY_TICKET_PREFIX + "Friedhof (zurückbringen/reanimieren)": "PAR-348",
-    FAMILY_TICKET_PREFIX + "Zonenwechsel (return/put)": "PAR-348",
-    FAMILY_TICKET_PREFIX + "Ziehen/Abwerfen": "PAR-348",
-    TICKET_HEADS: "PAR-349",
-    FAMILY_TICKET_PREFIX + "As-enters und Enters-with": "PAR-349",
-    FAMILY_TICKET_PREFIX + "Face-down/Transform": "PAR-349",
-    FAMILY_TICKET_PREFIX + "Spielsteine": "PAR-350",
-    FAMILY_TICKET_PREFIX + "Marken": "PAR-350",
-    FAMILY_TICKET_PREFIX + "Kopie": "PAR-350",
-    FAMILY_TICKET_PREFIX + "Anlegen (Aura/Ausrüstung)": "PAR-350",
-    FAMILY_TICKET_PREFIX + "Kontrolle und Tausch": "PAR-350",
-    FAMILY_TICKET_PREFIX + "Schaden": "PAR-351",
-    FAMILY_TICKET_PREFIX + "Leben": "PAR-351",
-    FAMILY_TICKET_PREFIX + "Stapel: Neutralisieren und Ziele ändern": "PAR-352",
-    FAMILY_TICKET_PREFIX + "Würfel und Münze": "PAR-352",
-    FAMILY_TICKET_PREFIX + "Keyword-Aktionen (investigate/discover/goad …)": "PAR-352",
-    FAMILY_TICKET_PREFIX + "Spielausgang und Sonderregeln": "PAR-352",
-    FAMILY_TICKET_PREFIX + "Tabellen- und Variantenzeilen": "PAR-352",
-    FAMILY_TICKET_PREFIX + "Normalisierungs-Artefakte (Kartenname/Satzgrenze)": "PAR-352",
-    TICKET_SMALL_MODIFIERS: "PAR-352",
-    TICKET_REMEASURE: "PAR-352",
-    TICKET_SINGLETON_REVIEW: "PAR-353",
-}
-#: Card -> the open ticket that closes it, overriding its packages' owners. For cards a family ticket verified it cannot
-#: close itself (PAR-342 residue triage, 2026-12-21): the missing piece is named in another open ticket's text, or is a
-#: missing engine mechanism confirmed by grep and `engine_bench.py primitives` and filed as its own MEC ticket. Every
-#: value must be an open ticket (`tests/test_par_package_owners.py`); drop the entry once the card is covered.
+#: Track owners (re-plan of 2026-12-22, `BACKLOG.md` PAR rules). Packages are diagnostics now: they say what kind of
+#: gap a sentence has, not who closes the card. `owner_of` gives every open Commander-legal card exactly one open ticket;
+#: `tests/test_par_card_owners.py` fails when an owner is no longer open.
+#: The authoring track: every open card that is neither MEC-routed nor a composition candidate.
+DEFAULT_OWNER = "PAR-353"
+#: The compositional slot-frame fallback: cards whose every slot filler parser-modeled cards already use
+#: (the candidate list of the slot inventory, PAR-355).
+COMPOSITION_OWNER = "PAR-354"
+#: Card -> the MEC ticket that must land before the card can be covered: a missing engine mechanism confirmed by grep and
+#: `engine_bench.py primitives`. Overrides both tracks. Every value must be an open ticket (`tests/test_par_card_owners.py`);
+#: drop the entry once the card is covered.
 CARD_OWNERS: dict[str, str] = {
-    # Named in another family ticket's text.
-    "Ozai, the Phoenix King": "PAR-346",                 # mana that stays in the pool
-    "Deadly Tempest": "PAR-340",                         # per-controller "this way" tally
-    "Day of Black Sun": "PAR-340",                       # "those creatures" + resolve-time X referent
-    "Jin Sakai, Ghost of Tsushima": "PAR-341",           # intervening-if condition vocabulary
-    "Change of Plans": "PAR-344",                        # phasing a chosen subset
-    "Hunting Velociraptor": "PAR-345",                   # prowl granted to a spell class
-    "Silverquill, the Disputant": "PAR-345",             # casualty granted to a spell class
-    "Storm, Force of Nature": "PAR-345",                 # "the next ... spell has <keyword>"
-    "Judith, Carnage Connoisseur": "PAR-345",            # "that spell gains <keyword>"
-    "Bloodlord of Vaasgoth": "PAR-345",                  # "it gains bloodthirst" on the cast spell
-    "Nazgûl Battle-Mace": "PAR-347",                     # "unless that player pays 3 life"
-    "Shilgengar, Sire of Famine": "PAR-348",             # mass return with a finality counter
-    "Summoner's Grimoire": "PAR-349",                    # enters-with rider "tapped and attacking"
-    "Superior Spider-Man": "PAR-350",                    # copy exception with base P/T + reflexive exile
-    "Tawnos, the Toymaker": "PAR-350",                   # copy exception adding a type
-    "Overwhelming Victory": "PAR-351",                   # excess damage amount
-    # Single-card shapes: hand-authoring queue.
-    "Erdwal Illuminator": "PAR-353",                     # "whenever you investigate": no INVESTIGATED event
-    "Archon of Coronation": "PAR-353",                   # "damage doesn't cause you to lose life"
-    "Akroma, Vision of Ixidor": "PAR-353",               # +1/+1 per listed keyword
-    "Mass Diminish": "PAR-353",                          # base P/T over a targeted player's group (BUG-111's shape)
-    # Missing engine mechanisms, one MEC ticket each.
     "Displaced Dinosaurs": "MEC-191", "Barbara Wright": "MEC-191",
     "Painter's Servant": "MEC-192",
-    # Second triage wave (milestones 8-9, hand-authoring batches A-B).
-    "Angelic Aberration": "PAR-340",                     # "any number" sacrifice -> "that many"
-    "Scythe Specter": "PAR-340",                         # discard record + "cards discarded this way"
-    "Creeping Dread": "PAR-340",                         # comparison over the discard record
-    "Whispering Specter": "PAR-340",                     # poison count as an amount
-    "Skulking Killer": "PAR-341",                        # target's controller controls no other creatures
-    "Common Cause": "PAR-341",                           # "they all share a color"
-    "Sheltering Prayers": "PAR-341",                     # per-affected-player condition
-    "Keen-Eyed Curator": "PAR-345",                      # card types among cards exiled with ~
-    "Viral Spawning": "PAR-345",                         # self flashback from the graveyard
-    "Lilah, Undefeated Slickshot": "PAR-345",            # exile-as-resolves + plot
-    "Ersatz Gnomes": "MEC-192",                          # recolour a spell on the stack
+    "Ersatz Gnomes": "MEC-192",  # recolour a spell on the stack
     "Glittering Frost": "MEC-195", "Thermal Flux": "MEC-195", "Arcum's Weathervane": "MEC-195",
     "Rootpath Purifier": "MEC-195",
-    "Golgothian Sylex": "PAR-353",                       # "originally printed in <set>" (3 cards in all)
-    "Sanctum Lurker": "PAR-353", "Archelos, Lagoon Mystic": "PAR-353", "Skullbriar, the Walking Grave": "PAR-353",
-    "Me, the Immortal": "PAR-353", "Lena, Selfless Champion": "PAR-353", "Winter, Misanthropic Guide": "PAR-353",
-    "Bloodbraid Marauder": "PAR-353", "Volrath's Shapeshifter": "PAR-353", "The Muckslinger Gang": "PAR-353",
-    "Silumgar Scavenger": "PAR-353", "War Historian": "PAR-353", "Ruric Thar, Magecrusher": "PAR-353",
-    "Weeping Angel": "PAR-353", "Enduring Angel // Angelic Enforcer": "PAR-353",
-    "Wonder Man, Hollywood Hero": "PAR-353", "Johan": "PAR-353", "Dimensional Breach": "PAR-353",
-    "Ghostly Flame": "PAR-353", "Foraging Wickermaw": "PAR-353", "Serene Sleuth": "PAR-353",
-    "Otherworldly Escort": "PAR-353", "Cephalid Snitch": "PAR-353",
-    "Azure Beastbinder": "PAR-353", "Welcome to . . . // Jurassic Park": "PAR-353",  # one target-frame row each
-    # Third triage wave (v1216): the rest of PAR-342 that it cannot close itself.
-    "Peter Parker // Amazing Spider-Man": "PAR-345", "Crackling Spellslinger": "PAR-345",
-    "Anhelo, the Painter": "PAR-345", "Dark Apostle": "PAR-345", "Raiding Schemes": "PAR-345",
-    "Wort, the Raidmother": "PAR-345", "Ashad, the Lone Cyberman": "PAR-345", "Sloppity Bilepiper": "PAR-345",
-    "Smoldering Stagecoach": "PAR-345", "Rassilon, the War President": "PAR-345",
-    "Don & Raph, Hard Science": "PAR-345", "Threefold Signal": "PAR-345", "The Cloning of Shredder": "PAR-345",
-    "Jasmine Boreal of the Seven": "PAR-346",            # spend restriction: creature spells with no abilities
     "Hammerheim": "MEC-198", "Magnigoth Treefolk": "MEC-198", "Excavator": "MEC-198",
-    "Sinister Concierge": "PAR-353",                     # MEC-188's grant_suspend + time counter count, hand-author
     "Melting": "MEC-195",
     "Tesak, Judith's Hellhound": "MEC-191",
-    "Donal, Herald of Wings": "PAR-350", "Mishra, Eminent One": "PAR-350", "Absorbing Man": "PAR-350",
-    "Ludevic, Necrogenius // Olag, Ludevic's Hubris": "PAR-350", "Giant Inheritance": "PAR-350",
-    "Nettlevine Blight": "PAR-350", "Fractured Loyalty": "PAR-350",
-    "Archon of the Wild Rose": "PAR-343", "Favor of the Mighty": "PAR-343", "Stone Giant": "PAR-343",
-    "Crown of Fury": "PAR-343", "Crown of Vigor": "PAR-343", "Crown of Suspicion": "PAR-343",
-    "Meatsqueak, Hoard Lord": "PAR-340", "Aspect of Wolf": "PAR-340", "Balance of Power": "PAR-340",
-    "Errantry": "PAR-344",
-    "Bombur, Gentle Dreamer": "PAR-341", "Heroic Defiance": "PAR-341",
-    "Dormant Grove // Gnarled Grovestrider": "PAR-349", "Nick Fury, Spymaster": "PAR-349",
-    "Veteran's Voice": "PAR-349", "Flowerfoot Swordmaster": "PAR-349",
-    "Arni Brokenbrow": "PAR-352", "Dwarven Lightsmith": "PAR-352", "Meddle": "PAR-352", "Quicksilver Dragon": "PAR-352",
-    "Symbiote Spider-Man": "PAR-353", "Candlekeep Inspiration": "PAR-353", "Hand of Vecna": "PAR-353",
-    "Exchange of Words": "PAR-353", "Embiggen": "PAR-353", "Fungus Sliver": "PAR-353", "Vampiric Sliver": "PAR-353",
-    "Ms. Marvel, Kamala Khan": "PAR-353", "Ekthi, Contaminator Priest": "PAR-353",
-    "Jurin, Leading the Charge": "PAR-353", "Walker of the Wastes": "PAR-353", "Sensei Golden-Tail": "PAR-353",
-    "Titania's Song": "PAR-353", "Spark Rupture": "PAR-353", "Blue Dragon": "PAR-353",
-    "Monoist Circuit-Feeder": "PAR-353", "Gleam of Authority": "PAR-353", "Kodama of the Center Tree": "PAR-353",
-    "Adamaro, First to Desire": "PAR-353", "Blood Lust": "PAR-353", "Circle of the Moon Druid": "PAR-353",
-    "Spy Kit": "PAR-353", "Hankyu": "PAR-353", "Rakdos Riteknife": "PAR-353", "Slab Hammer": "PAR-353",
-    "Icatian Skirmishers": "PAR-353", "Samite Elder": "PAR-353", "Scalpelexis": "PAR-353", "Halfdane": "PAR-353",
-    "Stromgald Spy": "PAR-353", "Joint Assault": "PAR-353", "Paroxysm": "PAR-353", "Cycle of Life": "PAR-353",
-    "Kellan, Planar Trailblazer": "PAR-353", "The Bears of Littjara": "PAR-353", "Custody Battle": "PAR-353",
-    "Withercrown": "PAR-353", "Eon Frolicker": "PAR-353",
+}
+#: Card -> a one-line hint at what its open sentence needs, kept from the retired family routing (2026-12-21 triage).
+#: Routes nothing; the work queue prints it beside the card. Drop the entry once the card is covered.
+GAP_NOTES: dict[str, str] = {
+    "Akroma, Vision of Ixidor": "+1/+1 per listed keyword",
+    "Angelic Aberration": "\"any number\" sacrifice -> \"that many\"",
+    "Archon of Coronation": "\"damage doesn't cause you to lose life\"",
+    "Azure Beastbinder": "one target-frame row each",
+    "Bloodlord of Vaasgoth": "\"it gains bloodthirst\" on the cast spell",
+    "Change of Plans": "phasing a chosen subset",
+    "Common Cause": "\"they all share a color\"",
+    "Creeping Dread": "comparison over the discard record",
+    "Day of Black Sun": "\"those creatures\" + resolve-time X referent",
+    "Deadly Tempest": "per-controller \"this way\" tally",
+    "Erdwal Illuminator": "\"whenever you investigate\": no INVESTIGATED event",
+    "Golgothian Sylex": "\"originally printed in <set>\" (3 cards in all)",
+    "Hunting Velociraptor": "prowl granted to a spell class",
+    "Jasmine Boreal of the Seven": "spend restriction: creature spells with no abilities",
+    "Jin Sakai, Ghost of Tsushima": "intervening-if condition vocabulary",
+    "Judith, Carnage Connoisseur": "\"that spell gains <keyword>\"",
+    "Keen-Eyed Curator": "card types among cards exiled with ~",
+    "Lilah, Undefeated Slickshot": "exile-as-resolves + plot",
+    "Mass Diminish": "base P/T over a targeted player's group (BUG-111's shape)",
+    "Nazgûl Battle-Mace": "\"unless that player pays 3 life\"",
+    "Overwhelming Victory": "excess damage amount",
+    "Ozai, the Phoenix King": "mana that stays in the pool",
+    "Scythe Specter": "discard record + \"cards discarded this way\"",
+    "Sheltering Prayers": "per-affected-player condition",
+    "Shilgengar, Sire of Famine": "mass return with a finality counter",
+    "Silverquill, the Disputant": "casualty granted to a spell class",
+    "Sinister Concierge": "MEC-188's grant_suspend + time counter count, hand-author",
+    "Skulking Killer": "target's controller controls no other creatures",
+    "Storm, Force of Nature": "\"the next ... spell has <keyword>\"",
+    "Summoner's Grimoire": "enters-with rider \"tapped and attacking\"",
+    "Superior Spider-Man": "copy exception with base P/T + reflexive exile",
+    "Tawnos, the Toymaker": "copy exception adding a type",
+    "Viral Spawning": "self flashback from the graveyard",
+    "Welcome to . . . // Jurassic Park": "one target-frame row each",
+    "Whispering Specter": "poison count as an amount",
 }
 #: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
 PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})
@@ -360,43 +281,30 @@ def all_packages() -> set[str]:
             | {FAMILY_TICKET_PREFIX + name for name, _ in FAMILY_PATTERNS})
 
 
-def closing_ticket(packages: set[str]) -> str | None:
-    """The one ticket that finishes a card: the last to be worked of the owners its open sentences need.
+def owner_of(card: str, candidates: frozenset[str] | set[str] = frozenset()) -> str:
+    """The one open ticket that closes `card`: its MEC route, else PAR-354 for a composition candidate, else PAR-353."""
+    if card in CARD_OWNERS:
+        return CARD_OWNERS[card]
+    return COMPOSITION_OWNER if card in candidates else DEFAULT_OWNER
 
-    Tickets are numbered in working order, so the highest owner is where the card's last gap closes."""
-    owners = {PACKAGE_OWNERS[package] for package in packages if package in PACKAGE_OWNERS}
-    return max(owners, default=None)
 
-
-def owner_table(assignments: list[dict], remeasure: list[str], ranks: dict[str, int] | None) -> list[str]:
-    """Markdown rows: per ticket its cards, split by "closes the card" and "only this ticket is needed"."""
-    card_packages: dict[str, set[str]] = defaultdict(set)
-    for a in assignments:
-        card_packages[a["card"]] |= {a["ticket"], *a["also"]}
-    for name in remeasure:
-        card_packages[name].add(TICKET_REMEASURE)
-    touched, closes, only = Counter(), Counter(), Counter()
-    closes_top: Counter = Counter()
-    for card, packages in card_packages.items():
-        owners = {PACKAGE_OWNERS[package] for package in packages if package in PACKAGE_OWNERS}
-        if card in CARD_OWNERS:
-            owners = {CARD_OWNERS[card]}
-        touched.update(owners)
-        last = CARD_OWNERS.get(card) or closing_ticket(packages)
-        if last is None:
-            continue
-        closes[last] += 1
+def owner_table(assignments: list[dict], remeasure: list[str], ranks: dict[str, int] | None,
+                candidates: frozenset[str] | set[str] = frozenset()) -> list[str]:
+    """Markdown rows: per owning ticket its open cards and how many of them are in the top ranks."""
+    cards = {a["card"] for a in assignments} | set(remeasure)
+    owned, owned_top = Counter(), Counter()
+    for card in cards:
+        owner = owner_of(card, candidates)
+        owned[owner] += 1
         if (ranks or {}).get(card, TOP_RANK + 1) <= TOP_RANK:
-            closes_top[last] += 1
-        if len(owners) == 1:
-            only[last] += 1
+            owned_top[owner] += 1
+    note = "" if candidates else " Ohne Kandidatenliste (PAR-355) zählt jede nicht geroutete Karte zu PAR-353."
     lines = ["## Tickets", "",
-             "Jede offene Karte hat genau ein abschließendes Ticket (`schließt ab`): das letzte der Tickets, die ihre "
-             "Sätze brauchen. `nur` = Karten, die kein anderes Ticket brauchen.", "",
-             f"| Ticket | berührt | schließt ab | davon Top {TOP_RANK:,} | nur |",
-             "| --- | ---: | ---: | ---: | ---: |"]
-    lines += [f"| {t} | {touched[t]} | {closes[t]} | {closes_top[t]} | {only[t]} |" for t in sorted(touched)]
-    return lines + [f"| Summe | | {sum(closes.values())} | {sum(closes_top.values())} | |"]
+             "Jede offene Karte hat genau ein Ticket (`owner_of`): ihre MEC-Route, sonst PAR-354 für einen "
+             "Kompositionskandidaten, sonst PAR-353." + note, "",
+             f"| Ticket | Karten | davon Top {TOP_RANK:,} |", "| --- | ---: | ---: |"]
+    lines += [f"| {t} | {owned[t]} | {owned_top[t]} |" for t in sorted(owned)]
+    return lines + [f"| Summe | {sum(owned.values())} | {sum(owned_top.values())} |"]
 
 
 def split_body(row: dict) -> tuple[str, str]:

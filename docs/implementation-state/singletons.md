@@ -4,9 +4,9 @@
 
 ## Admission rule
 
-This file holds **verified single-card shapes only**: each card was checked with `parser_probe.py blocked` against a regex over its own unclaimed clause and came back **SOLO on 1** with no plausible sibling shape in the ~35k-card cache. A card that shares its shape with others belongs to the family ticket that owns its package. Shapes with fewer than 3 cards found while a family ticket is being worked are hand-authored inside that ticket, not routed here.
+This file holds **verified single-card shapes only**: each card was checked with `parser_probe.py blocked` against a regex over its own unclaimed clause and came back **SOLO on 1** with no plausible sibling shape in the ~35k-card cache.
 
-**This is the queue of PAR-353**, worked by rank in batches; no card is parked because it is unpopular. Entries stay UNMODELED until someone runs them through `hand-author-card` (or, for the few that need a wholly new interactive primitive first, through `game-engine`). Before picking one up, re-run its `parser_probe.py blocked` check (it lists the card's EDHREC bucket): a later, unrelated batch can turn a singleton into a two-card cluster, at which point it is **promoted out** into a family ticket instead of hand-authored alone. Delete a row once its card is closed (hand-authored or promoted), the same "closing = deleting" discipline as `BACKLOG.md`. See the `extend-parser` skill's "When to stop parsing and hand-author" and [11_CARD_CATALOGUE_AUTHORING_GUIDE.md](../Reference/11_CARD_CATALOGUE_AUTHORING_GUIDE.md).
+**Gap notes for PAR-353, not its queue.** Since 2026-12-22 PAR-353's queue is every open card that `owner_of` (`.claude/skills/find-fragments/scripts/fragment_axes.py`) gives to it, by EDHREC rank; a row here only keeps a verified gap note for its card. A shape shared by 3 or more open cards goes to PAR-354 (composition) or to a MEC ticket instead. Entries stay UNMODELED until someone runs them through `hand-author-card` (or, for the few that need a wholly new interactive primitive first, through `game-engine`). Delete a row once its card is closed, the same "closing = deleting" discipline as `BACKLOG.md`. Ticket names in the Notes and Source columns (PAR-336, PAR-343, …) are historical; those tickets are closed or retired. See the `extend-parser` skill's "When to stop parsing and hand-author" and [11_CARD_CATALOGUE_AUTHORING_GUIDE.md](../Reference/11_CARD_CATALOGUE_AUTHORING_GUIDE.md).
 
 ## Queue: verified single-card shapes, by EDHREC rank
 
@@ -653,7 +653,7 @@ This file holds **verified single-card shapes only**: each card was checked with
 
 ## Awaiting shape verification
 
-Commander Cube saved-deck audit of 2026-11-12: newly found gaps taken in as requested intake, marked *Shared-shape review pending*. Each row moves into the queue above once `parser_probe.py blocked` shows it solo, or into a family ticket once it shares a shape.
+Commander Cube saved-deck audit of 2026-11-12: newly found gaps taken in as requested intake, marked *Shared-shape review pending*. Each row moves into the queue above once `parser_probe.py blocked` shows it solo, or to PAR-354 (or a MEC ticket) once it shares a shape with at least two other open cards.
 
 | Rank | Card | Gap | Notes | Source |
 | ---: | --- | --- | --- | --- |

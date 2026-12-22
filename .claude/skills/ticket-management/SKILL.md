@@ -67,10 +67,12 @@ touches another state document.
   names every new effect type, param key and target kind with its reason, and
   the model counts against the baseline in
   [14_PARSER_GRAMMAR_DESIGN.md §9](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules).
-- A parser family ticket closes only at zero open Commander-legal cards that close in it; its last shapes are
-  hand-authored inside the ticket (closing rules: PAR section of `BACKLOG.md`). On closing, remove its packages from
-  `PACKAGE_OWNERS` (`.claude/skills/find-fragments/scripts/fragment_axes.py`) or hand them to another open ticket. Only `singleton-sweeper`-verified single-card
-  shapes go to `singletons.md`.
+- Every open Commander-legal card has exactly one closing ticket, `owner_of` in
+  `.claude/skills/find-fragments/scripts/fragment_axes.py`: a `CARD_OWNERS` MEC route, else PAR-354
+  (composition candidate), else PAR-353 (authoring). Rules: PAR section of `BACKLOG.md`. A MEC ticket that
+  blocks cards adds them to `CARD_OWNERS` when filed and removes them when it closes; it never closes while
+  a routed card is still open. Do not file new per-family PAR tickets for parser gaps: they go to PAR-354 or
+  PAR-353.
 
 ## Guardrails
 

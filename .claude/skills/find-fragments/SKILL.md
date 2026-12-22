@@ -91,10 +91,23 @@ object-grammar ticket.
 
 ## 3. Classify each top group
 
-- **PAR**: a parser handler/grammar suffices (`extend-parser` skill).
+- **PAR-354** (composition): every slot filler of the group already occurs in parser-modeled text
+  (slot inventory below); extend the slot-frame fallback, never add a whole-sentence shape row.
 - **MEC**: grep for an existing primitive first (`game-engine`, `engine_bench.py`);
   only a verified absent primitive is MEC, and a MEC ticket includes its parser.
-- **Singleton**: one-off, hand-author (`hand-author-card`).
+  Route its cards in `CARD_OWNERS`.
+- **PAR-353** (authoring): everything else, hand-authored by popularity (`hand-author-card`).
+
+### Slot inventory (PAR-355)
+
+The slot inventory splits each open sentence into slot fillers (noun phrase, verb frame, condition,
+amount, zone, duration) and checks each against the fillers of parser-modeled sentences. A card whose
+fillers are all known is a **composition candidate** (PAR-354); for every other card it lists the novel
+fillers by slot kind, which says which MEC primitive or authoring work it needs. The v1218 prototype and
+its numbers are in `backend/data/exports/slot-inventory-prototype-v1218/README.md` (Git-ignored);
+PAR-355 ports it to `scripts/slot_inventory.py` here. Until then, read candidates from the prototype's
+`composition_candidates.txt` and treat its counts as ceilings (regex extraction, "known" = occurs
+somewhere, not readable in every slot).
 
 ## 4. Plan
 
@@ -116,10 +129,11 @@ The priority directive at the top of `BACKLOG.md` overrides any ranking while it
   card belongs, not when it is worked. A package's `nur` count over the whole pool
   is dominated by cards nobody plays: since v912 the median EDHREC rank of
   unlocked cards was about 16,000.
-- Every package has one open ticket (`PACKAGE_OWNERS` in `fragment_axes.py`, checked by
-  `backend/tests/test_par_package_owners.py`). The "Tickets" table of `…-achsen.md` gives each card its one
-  closing ticket. A ticket hand-authors its last shapes; only a verified single-card shape
-  (`singleton-sweeper`) enters `singletons.md`.
+- Packages say what kind of gap a card has, not who closes it. Every open card has one closing
+  ticket, `owner_of` in `fragment_axes.py` (checked by `backend/tests/test_par_card_owners.py`): its
+  `CARD_OWNERS` MEC route, else PAR-354 if it is a composition candidate (slot inventory), else PAR-353
+  (authoring). The "Tickets" table of `…-achsen.md` prints that split. `GAP_NOTES` keeps per-card hints
+  and routes nothing.
 
 - A MODELED verdict is not runtime proof: execute newly unlocked cards
   (`engine_bench.py`); wrong-but-MODELED keeps turning up.

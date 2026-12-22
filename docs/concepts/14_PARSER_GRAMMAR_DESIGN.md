@@ -522,7 +522,11 @@ restating the rules. The tests and checks named in each rule enforce it.
    strings are added. The same holds for a class of spells: it is one `spell_filter`
    read by `spell_phrase` and judged by `game/spell_class.py`, never a key per quality.
 5. **Rows.** Widen a shared axis before adding a handler row (the `extend-parser`
-   handler recipe, "Decompose into atomic grammar units"). Every
+   handler recipe, "Decompose into atomic grammar units"). A sentence whose slot fillers
+   are all known (slot inventory, `find-fragments`) is claimed by extending the
+   compositional slot-frame fallback (PAR-354), never by a new whole-sentence row; a
+   sentence shape shared by fewer than 3 open cards gets no new row at all and is
+   hand-authored. Every
    `PARSER_VERSION_HISTORY.md` entry records handler rows, static rows, line rows,
    registered effect types and distinct param keys. Growth of a measure by N needs a
    line `Growth: <measure> +N for M cards (<reason>).` with M at least 3 N, or
@@ -544,10 +548,10 @@ restating the rules. The tests and checks named in each rule enforce it.
    over the full pool at least once per ten parser versions.
 7. **Priority.** Parser and authoring work is ordered by popularity-weighted
    whole-card unlocks (EDHREC rank from `RawCardStore`, offline). Popularity orders
-   the work; it does not end it: the goal is every Commander-legal card, so a family
-   ticket closes at zero open Commander-legal cards and hand-authors its own leftovers.
-   Every scan package has one open owner ticket (`PACKAGE_OWNERS`, `BACKLOG.md`).
-   Only verified single-card shapes enter `singletons.md`.
+   the work; it does not end it: the goal is every Commander-legal card (banned and
+   non-legal cards are no goal). Every open card has exactly one closing ticket
+   (`owner_of` in `fragment_axes.py`: its MEC route, else PAR-354 for a composition
+   candidate, else PAR-353 for authoring; rules in the PAR section of `BACKLOG.md`).
 8. **Measure the model, not only coverage.** After every closed parser or engine
    ticket, re-run `scripts/isa_report.py --registry` and compare against the
    baseline below. A rising count needs the reasons from rules 1, 2 and 5.

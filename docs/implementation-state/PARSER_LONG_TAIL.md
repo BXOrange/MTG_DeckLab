@@ -1,7 +1,8 @@
 # Oracle parser: long-tail strategy
 
-Goal: every Commander-legal card executable, except the permanent exclusions. Open work: the PAR
-tickets of [BACKLOG.md](BACKLOG.md), one closing ticket per open card. Parser recognition alone is not proof of gameplay support.
+Goal: every Commander-legal card executable, except the permanent exclusions; banned and non-Commander-legal
+cards are no goal. Open work: PAR-353, PAR-354, PAR-355 and the MEC tickets of [BACKLOG.md](BACKLOG.md), one closing
+ticket per open card (`owner_of`). Parser recognition alone is not proof of gameplay support.
 
 ## Sources of truth
 
@@ -14,25 +15,65 @@ tickets of [BACKLOG.md](BACKLOG.md), one closing ticket per open card. Parser re
 
 ## Where coverage stands
 
-Measured on 2026-12-16 at PARSER_VERSION 1193 (`coverage_report.py --no-db`; counts include hand-authored cards and
-exclude sticker sheets from the denominator):
+Measured on 2026-12-22 at PARSER_VERSION 1218 (`coverage_report.py --commander-legal-only --no-db`; counts include
+hand-authored cards and exclude sticker sheets from the denominator):
 
-- Commander-legal coverage (`coverage_report.py --commander-legal-only --no-db`) **27,420 / 32,595 (84.1%)**, 168
-  permanently unsupported, **5,055 open**. Whole cache **27,980 / 35,444 (78.9%)**, 1,346 permanently unsupported.
-- Commander-legal by EDHREC rank (covered / open, share covered): top 500 494 / 1 (99.8%), top 1,000 497 / 0 (100.0%),
-  top 2,000 980 / 17 (98.3%), top 5,000 2,533 / 467 (84.4%), rest 22,898 / 4,569 (83.4%), unranked 18 / 1 (94.7%).
+- Commander-legal coverage **27,916 / 32,595 (85.6%)**, 168 permanently unsupported, **4,559 open**.
+- By EDHREC rank (covered / open, share covered): top 500 495 / 0 (100.0%), top 1,000 496 / 1 (99.8%), top 2,000
+  980 / 17 (98.3%), top 5,000 2,594 / 406 (86.5%), rest 23,333 / 4,134 (84.9%), unranked 18 / 1 (94.7%).
   Popularity orders the work; weights live in `backend/scripts/popularity.py`.
-- Axis scan (`find_fragments.py --axes`, Commander-legal): 7,722 open sentences on the 5,055 cards. Each card has one
-  closing ticket in [BACKLOG.md](BACKLOG.md). With `--all-cards`: 6,167 open cards, 9,932 sentences (8,511 CORE: no
-  single-axis repair; 820 MOD, 293 HEAD, 183 REF, 125 BIND). Un-sets, the Horde deck and other cards outside
-  Commander are parked ([DEFERRED.md](DEFERRED.md)).
-- Single-card shapes are in [singletons.md](singletons.md), sorted by EDHREC rank.
+- Open text: 7,150 unclaimed sentences on 4,557 cards (the slot-inventory corpus below). Each card has one closing
+  ticket in [BACKLOG.md](BACKLOG.md). Un-sets, the Horde deck and other cards outside Commander are parked
+  ([DEFERRED.md](DEFERRED.md)).
 
 How the number moved since the first measurement (2026-09-15, v393, 45.0%), the per-ticket coverage gains and the
 older scans: [Done_Backend.md](Done_Backend.md) ("Coverage history before PAR-335").
 
 Measurements use the ledger-backed `scripts/coverage_report.py` and its
 `--commander-legal-only` scope; tests use isolated card/raw databases.
+
+## What the open tail is made of (data mining, v1218)
+
+The open sentences were compared with the 61,020 sentences of parser-MODELED cards (hand-authored cards excluded).
+Prototype scripts and outputs: `backend/data/exports/slot-inventory-prototype-v1218/` (Git-ignored); PAR-355 makes
+them a maintained tool.
+
+| Level | Finding |
+| --- | --- |
+| Exact sentence | 6,419 distinct shapes among 7,150 sentences: looks unique |
+| Attributes abstracted (types, subtypes, colours, players, zones, quantities, durations) | still 6,196 distinct: attributes are not what makes sentences unique |
+| Words | 5 % of open sentences contain a word unseen in modeled text (281 such words): the vocabulary is finite |
+| Verbs | every unknown action part uses one of 82 verbs, all implemented |
+| Slot fillers | noun phrases 84 % known, verb × argument frames 88 %, conditions 44 %, amounts 45 % |
+| Cards made only of known fillers | **1,815 (40 %)**, 167 in the top 5,000: the composition candidates |
+| What the parser composes today | 205 cards (4 %) are pure composition gaps when each part is tested inside a known-good sentence |
+| The other ≈ 2,700 cards | mostly miss one slot kind: noun phrase (606), frame (555), condition (409), amount (123); ≥ 90 % of novel fillers occur on one card |
+| Context | 62 % of open sentences contain a back-reference ("that card", "the rest", "this way"); 34 % depend on the previous sentence |
+
+**Reading.** The tail is a sparse cross-product of finite parts. It looks unique because the parser matches whole
+sentence shapes (about 1,090 handler rows) and the IR welds attributes onto action types (1,140 param keys, 800 used
+by one effect type, e.g. `damage.amount_if_kicked`). "Known" means the phrase occurs in some modeled sentence, not
+that the parser reads it in every slot, so 40 % is a ceiling and 4 % today's floor.
+
+## Strategy: two tracks over one queue
+
+1. **Composition (PAR-354).** A fail-closed slot-frame fallback that runs only on sentences left unclaimed (so it
+   cannot shadow an existing claim): one frame per verb with role slots (agent, patient, zones, amount, condition,
+   duration, rider), fillers from the existing sub-grammars, output only existing instructions and the composition
+   nodes `seq`, `if_else`, `optional`, `for_each`, `bind`. It refuses where RULE 608.2 simultaneity, choice timing
+   or the choosing player is unclear. A three-day spike on the top two verb families decides whether it keeps its
+   candidates; the measure is cards/day against the authoring track.
+2. **Authoring (PAR-353).** Every card with a novel filler is hand-authored by EDHREC rank, up to three workers in
+   parallel, each with one executed test per card. Engine changes beyond a small hook become `needs:` notes.
+3. **Primitives (MEC).** `needs:` notes and fallback refusals are clustered into MEC tickets (grep and
+   `engine_bench.py primitives` first), one worker per engine area.
+4. **Fast loop first (ENG-79, PAR-355).** Parallel tests and pool parse keep each milestone's verification in
+   minutes, and the slot inventory regenerates the queue after every batch.
+
+Each newly covered card is verified whole: parse → bind → execute, including nested effects and relevant faces,
+near misses, optional choices, changed or illegal targets, reference lifetimes and clone/undo. A ticket milestone
+runs the backend suite; a parser change also runs `parser_probe.py diff` (0 lost or changed modeled specs) and
+`--full-cache` at ticket close.
 
 ## Existing building blocks
 
@@ -47,38 +88,6 @@ Check their emitted specs and runtime before proposing another primitive.
 | References | Previous targets, trigger subjects, objects affected “this way” | [binding](../../backend/mtg_analyzer/game/binding/core.py), [targeting](../../backend/mtg_analyzer/game/targeting.py) |
 | Conditions/amounts | Conditions, counts, X and “for each” operands | [conditions](../../backend/mtg_analyzer/game/effect_conditions.py), [amounts](../../backend/mtg_analyzer/game/effect_amounts.py) |
 | Static abilities | Filters, characteristic changes, hand-size modifiers | [static grammar](../../backend/mtg_analyzer/parser/oracle/catalogue/static_handlers.py), [continuous effects](../../backend/mtg_analyzer/game/continuous.py) |
-
-## Coverage-maximization plan
-
-1. **Freeze input.** Use read-only SQLite backups, isolated test caches and
-   source/pool fingerprints. Preserve support exclusions. Report all cached
-   cards and Commander separately; never mix card and insert denominators.
-2. **Preserve complete blockers.** Catalogue every unresolved line with face,
-   ability/block and context. Extract all failing parts, not only one minimal
-   deletion span. Keep opaque dependencies; distinguish failed wrappers from
-   already-working mode bodies. Repair `rank --by span`, which currently
-   computes spans but ranks original lines.
-3. **Verify shared capabilities.** Separate grammar, composition/reference,
-   binding and engine gaps. Group semantic equivalents, preserving differing
-   meanings of identical words. Fragments such as “shuffle” or “if you do”
-   often indicate context gaps in existing operations.
-4. **Rank complete-card packages.** Record every card's remaining requirements
-   and prerequisites. Evaluate singles, pairs/triples and larger shared
-   packages by unique complete-card candidates per combined effort/risk.
-   Retain zero-SOLO groups: B+C can complete A+B / B+C / C+D's middle card.
-   Start with effect-partial cards, then keyword-only and other cards;
-   retain the entire supported pool in the objective.
-5. **Implement reusable axes.** Extend existing subjects, filters, amounts,
-   references and composition first. Deliver missing runtime, binding and
-   parser consumers together. Keep fail-closed behavior and security boundaries.
-6. **Verify whole cards.** Parse → bind → execute each newly covered structure,
-   including nested effects and relevant faces. Test near misses, optional
-   choices, changed/illegal targets, reference lifetimes and clone/undo.
-   Verify offered actions as well as effect resolution.
-7. **Measure and repeat.** Update parser version/history/lock, run the backend
-   suite including `--full-cache`, and independently inspect per-card gains
-   and losses on unchanged input. Rebuild dependencies after each package.
-   Route genuine singletons to hand-authoring after a full-pool comparison.
 
 ## Acceptance
 
