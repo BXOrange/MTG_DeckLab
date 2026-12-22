@@ -5,6 +5,7 @@ import re
 from itertools import combinations
 from typing import Any, Optional
 from ...models.cards import card_query
+from ...models.cards.subtype_types import land_type_options
 from ...models.game.events import EventType, GameEvent
 from ...models.game.game_object import GameObject, Zone
 from ...models.game.game_state import DelayedTrigger
@@ -274,7 +275,7 @@ class SourceChoicesMixin:
     #: PAR-203: which stamp on the source each "choose a ..." kind writes, and the filter sentinel that reads it.
     _NAMED_CHOICE_ATTRS: dict[str, str] = {
         "creature_type": "chosen_type", "color": "chosen_color", "card_name": "chosen_card_name",
-        "basic_land_type": "chosen_land_type", "colors": "chosen_colors",
+        "basic_land_type": "chosen_land_type", "land_type": "chosen_land_type", "colors": "chosen_colors",
         "parity": "chosen_parity", "card_type": "chosen_card_type",
     }
     #: RULE 608.2d "Choose odd or even." (zero is even, RULE 107 glossary): the answer ids and what the board shows.
@@ -307,6 +308,9 @@ class SourceChoicesMixin:
             return [{"id": color, "label": label} for color, label in self._ANY_COLOR_LABELS.items()]
         if kind == "basic_land_type":
             return [{"id": t, "label": t} for t in self._BASIC_LAND_TYPE_OPTIONS]
+        if kind == "land_type":
+            # RULE 305.6 / 205.3i: any land type that exists (basic or not), never a supertype such as snow.
+            return [{"id": t, "label": t} for t in land_type_options()]
         if kind == "parity":
             return [{"id": pid, "label": label} for pid, label in self._PARITY_OPTIONS]
         if kind == "card_type":
@@ -382,7 +386,7 @@ class SourceChoicesMixin:
             "kind": "choose_for_source",
             "player_id": player.id,
             "prompt": {"creature_type": "Kreaturentyp wählen", "color": "Farbe wählen",
-                       "card_name": "Kartennamen wählen", "basic_land_type": "Standardland-Typ wählen", "colors": "Eine oder mehrere Farben wählen",
+                       "card_name": "Kartennamen wählen", "basic_land_type": "Standardland-Typ wählen", "land_type": "Landtyp wählen", "colors": "Eine oder mehrere Farben wählen",
                        "parity": "Gerade oder ungerade wählen", "card_type": "Kartentyp wählen"}[kind],
             "options": options,
             # A type or a name can be any legal answer, not just a suggestion (RULE 205.3m, RULE 201.3).

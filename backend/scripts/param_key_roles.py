@@ -88,7 +88,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
     """.split()),
     "filter": frozenset("""
         target_color excluded_new_words
-        active_player_only and_dealt_by any_color any_color_choices any_controller artifact_creature
+        active_player_only and_dealt_by any_color any_color_choices any_controller any_land_type artifact_creature
         attached_only attacker_filter attacking by_sources_only card_criteria card_filter card_type card_types
         card_types_any cast_only chosen_type_creature_only color color_any color_from_source colors_from_source
         color_from_source_chosen_color color_from_source_noted_color colored colors combat_only controlled_only

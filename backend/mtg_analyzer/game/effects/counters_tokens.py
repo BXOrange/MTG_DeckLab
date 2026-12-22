@@ -4575,9 +4575,13 @@ class ChooseBasicLandTypeReplacement(GameEffect):
     subtype string either way and doesn't care which family produced it.
     """
 
-    def __init__(self, description: str = "") -> None:
+    def __init__(self, description: str = "", any_land_type: bool = False) -> None:
         super().__init__(None)
         self.description = description
+        #: "As ~ enters, choose a land type." (RULE 305.6, 205.3i -- Traveler's Cloak): any land type that exists, basic or
+        #: not. The pick is stamped on `GameObject.chosen_land_type` (the field ``$chosen_land_type`` and the
+        #: ``landwalk_granted`` reader share) instead of `chosen_type`.
+        self.any_land_type = any_land_type
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         return None  # consulted by RulesEngine._offer_enter_choices, not applied

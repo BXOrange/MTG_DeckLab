@@ -223,9 +223,6 @@ CARD_OWNERS: dict[str, str] = {
     "Rootpath Purifier": "MEC-195",
     "Melting": "MEC-195",
     "Tesak, Judith's Hellhound": "MEC-191",
-    # Landwalk of a chosen land type (MEC-198 residue, 2026-12-22): stored choice, any land type.
-    "Giant Slug": "MEC-198", "Illusionary Presence": "MEC-198", "Traveler's Cloak": "MEC-198",
-    "Barbarian Guides": "MEC-198",
     "Celestial Dawn": "MEC-200",
 }
 #: Card -> a one-line hint at what its open sentence needs, kept from the retired family routing (2026-12-21 triage).

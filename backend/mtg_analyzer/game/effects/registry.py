@@ -3156,7 +3156,7 @@ EffectRegistry.register(
 )
 EffectRegistry.register(
     "choose_basic_land_type_on_enter",  # "As ~ enters, choose a basic land type." (RULE 601.2b, PAR-4)
-    lambda p: ChooseBasicLandTypeReplacement(),
+    lambda p: ChooseBasicLandTypeReplacement(any_land_type=bool(p.get("any_land_type", False))),
 )
 EffectRegistry.register(
     # "As ~ enters the battlefield, choose a card name." (MEC-12, Pithing

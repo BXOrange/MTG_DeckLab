@@ -672,6 +672,12 @@ COMBAT_RESTRICTIONS: frozenset[str] = frozenset(
         # RULE 702.14 + 305.6: "for each basic land type among lands you control, ~ has landwalk of that type"
         # (Magnigoth Treefolk). Stamped on the permanent; `_landwalk_slugs` reads the controller's lands at block time.
         "landwalk_of_controlled_types",
+        # RULE 702.14 + 613.1f: "~ gains landwalk of the chosen type" / "enchanted creature has landwalk of the chosen type" /
+        # "target creature gains snow landwalk of the chosen type" (Giant Slug, Illusionary Presence, Traveler's Cloak,
+        # Barbarian Guides). ``landwalk`` is the land type (any land type, RULE 305.6 is only the basic subset), already
+        # resolved from the ``$chosen_land_type`` placeholder; ``filter.supertype`` names a supertype the land must also
+        # have ("snow"). Read by `_landwalk_slugs`, standing or until end of turn alike.
+        "landwalk_granted",
         # RULE 509.1a's resolve-time pairwise requirement — "target creature
         # blocks ~ this turn if able" (`GrantCombatRestrictionEffect`'s
         # ``restrict_to_source``, `filter={"instance_id": <the attacker>}`) —
@@ -2143,6 +2149,14 @@ def _landwalk_slugs(obj: "GameObject", own_lands: "Iterable[GameObject]" = ()) -
         if combat_restrictions(obj, "landwalk_of_controlled_types"):
             for land in own_lands:
                 slugs |= {subtype + LANDWALK_SUFFIX for subtype in LAND_SUBTYPES if land.has_subtype(subtype)}
+        # RULE 702.14 + 613.1f: landwalk of a type a player chose (the type is stored on the choosing object, see
+        # `source_relative_filter.resolve_source_relative_entry`); the optional supertype makes it "snow landwalk".
+        for entry in combat_restrictions(obj, "landwalk_granted"):
+            land_type = str(entry.get("landwalk") or "").strip().lower()
+            if not land_type or land_type.startswith("$"):
+                continue  # nothing was chosen (yet): no ability, never "every land"
+            supertype = str((entry.get("filter") or {}).get("supertype") or "").lower()
+            slugs.add(_normalize(supertype + land_type + LANDWALK_SUFFIX))
     # RULE 613.7 / 702.14: "loses all landwalk abilities" (Hammerheim) or the loss of one named landwalk. A keyword
     # removal names slugs, so it is read here for the parametric family too (the printed text and keyword list are
     # re-read above and would otherwise resurrect what layer 6 removed). Layer 6 already dropped the grants that

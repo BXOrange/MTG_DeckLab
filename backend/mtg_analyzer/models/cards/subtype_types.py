@@ -10,3 +10,13 @@ SUBTYPES_BY_CARD_TYPE = {
     'creature': CREATURE_SUBTYPES, 'kindred': CREATURE_SUBTYPES, 'tribal': CREATURE_SUBTYPES,
     'instant': SPELL_SUBTYPES, 'sorcery': SPELL_SUBTYPES, 'battle': frozenset({'siege'}),
 }
+
+
+def land_type_options() -> list[str]:
+    """RULE 205.3i: every land type a player can name for "choose a land type", display-cased, sorted.
+
+    The vocabulary lists Urza's twice (straight and typographic apostrophe); only the straight form is offered."""
+    return sorted(
+        "-".join(part[:1].upper() + part[1:] for part in subtype.split("-"))
+        for subtype in LAND_SUBTYPES if "’" not in subtype
+    )

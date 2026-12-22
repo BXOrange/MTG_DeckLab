@@ -871,6 +871,11 @@ class GrantCombatRestrictionEffect(GameEffect):
                 **dict(restriction.get("filter") or {}),
                 "instance_id": self.source.instance_id,
             }
+        # A restriction that reads the source's own stored choice ("landwalk of the chosen type", RULE 702.14) is read now,
+        # after the choice that precedes it in the same resolution (RULE 608.2d).
+        from ..source_relative_filter import resolve_source_relative_entry
+
+        restriction = resolve_source_relative_entry(restriction, self.source)
         for target in recipients:
             if target is not None:
                 target.temp_combat_restrictions.append(dict(restriction))

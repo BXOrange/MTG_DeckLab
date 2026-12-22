@@ -10,6 +10,7 @@ from . import banquet_guests  # noqa: F401
 from . import barad_d_r  # noqa: F401
 from . import baral_and_kari_zev  # noqa: F401
 from . import baral_chief_of_compliance  # noqa: F401
+from . import barbarian_guides  # noqa: F401
 from . import barret_avalanche_leader  # noqa: F401
 from . import barret_wallace  # noqa: F401
 from . import barrin_tolarian_archmage  # noqa: F401

@@ -28,6 +28,7 @@ import re
 from typing import Any, Callable, Optional, Union
 
 from ...models.cards import card_query
+from ...models.cards.subtype_types import land_type_options
 from ...models.cards.card import Card
 from ...models.game.emblem import Emblem
 from ...models.game.events import EventType, GameEvent
@@ -3722,6 +3723,10 @@ class CastingResolutionMixin:
             kind = "choose_card_type"
             prompt = "Kartentyp wählen"
             options = [{"id": quality, "label": label} for quality, label in _CARD_TYPE_OPTIONS]
+        elif isinstance(effect, ChooseBasicLandTypeReplacement) and effect.any_land_type:
+            kind = "choose_land_type"  # RULE 305.6 / 205.3i: any land type that exists, not just the five basic ones
+            prompt = "Landtyp wählen"
+            options = [{"id": t, "label": t} for t in land_type_options()]
         elif isinstance(effect, ChooseBasicLandTypeReplacement):
             kind = "choose_basic_land_type"
             prompt = "Standard-Landtyp wählen"
@@ -3919,7 +3924,7 @@ class CastingResolutionMixin:
 
     @continuations.choice(
         "choose_creature_type", "choose_color", "choose_named_mode",
-        "choose_basic_land_type", "choose_card_type", "choose_card_name", "choose_number", "choose_opponent_on_enter",
+        "choose_basic_land_type", "choose_land_type", "choose_card_type", "choose_card_name", "choose_number", "choose_opponent_on_enter",
         "choose_enter_counter",
         answer=continuations.ANSWER_STR,
         rule="601.2b",
@@ -3972,6 +3977,8 @@ class CastingResolutionMixin:
         if obj is not None and chosen is not None:
             if choice["kind"] in ("choose_creature_type", "choose_basic_land_type", "choose_card_type"):
                 obj.chosen_type = chosen
+            elif choice["kind"] == "choose_land_type":
+                obj.chosen_land_type = chosen
             elif choice["kind"] == "choose_named_mode":
                 obj.chosen_mode = chosen
             elif choice["kind"] == "choose_card_name":
