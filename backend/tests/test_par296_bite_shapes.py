@@ -145,8 +145,12 @@ def test_betrayal_at_the_vault_never_damages_the_dealer_as_an_other_target():
     mine = _put(eng, _creature("Mine", 3, 5), "p1")
     a = _put(eng, _creature("A", 1, 3), "p2")
     obj = _hand(eng, p1, card)
-    _resolve(eng, p1, obj, [mine, a, mine], {"G": 2, "C": 4})  # "other": the dealer picked twice is still no recipient
-    assert a not in eng.state.battlefield and (mine.damage_marked or 0) == 0
+    # RULE 115.3, 601.2c: an "other" target that repeats the dealer is an illegal announcement, refused at cast time.
+    p1.mana_pool.add_many({"G": 2, "C": 4})
+    with pytest.raises(ValueError, match="other"):
+        eng.cast_spell(p1, obj, targets=[mine, a, mine], x=0)
+    assert not eng.state.stack and obj in p1.hand
+    assert a in eng.state.battlefield and (mine.damage_marked or 0) == 0
 
 
 def test_spinning_wheel_kick_x_recipients_take_the_dealers_power():
@@ -351,8 +355,11 @@ def test_cosmic_hunger_hits_a_planeswalker_and_never_the_dealer():
     eng2, q1, q2 = _engine()
     mine2 = _put(eng2, _creature("Mine", 3, 5), "p1")
     obj2 = _hand(eng2, q1, card)
-    _resolve(eng2, q1, obj2, [mine2, mine2], {"G": 1, "C": 1})
-    assert (mine2.damage_marked or 0) == 0  # "another": the dealer is not a recipient
+    # RULE 115.3, 601.2c: "another" target picked as the dealer itself is refused at cast time, so it is never a recipient.
+    q1.mana_pool.add_many({"G": 1, "C": 1})
+    with pytest.raises(ValueError, match="other"):
+        eng2.cast_spell(q1, obj2, targets=[mine2, mine2], x=0)
+    assert not eng2.state.stack and obj2 in q1.hand and (mine2.damage_marked or 0) == 0
 
 
 def test_tandem_takedown_pumps_then_each_dealer_hits_the_other_target():
