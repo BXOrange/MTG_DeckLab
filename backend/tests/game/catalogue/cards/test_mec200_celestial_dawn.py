@@ -23,12 +23,14 @@ def test_type_and_colour_clauses_cover_lands_permanents_and_cards_you_own():
     land = card(engine, "Forest")
     bears = card(engine, "Grizzly Bears")
     in_hand = card(engine, "Grizzly Bears", zone=Zone.HAND)
-    instant = card(engine, "Lightning Bolt", zone=Zone.HAND)     # not a permanent card
+    instant = card(engine, "Lightning Bolt", zone=Zone.HAND)     # nonland card: white too
+    land_card = card(engine, "Forest", zone=Zone.HAND)
     theirs = card(engine, "Grizzly Bears", "p2", zone=Zone.HAND)
     engine.recompute_continuous_effects()
     assert land.has_subtype("Plains") and not land.has_subtype("Forest")
     assert bears.colors == {"W"} and in_hand.colors == {"W"}
-    assert instant.colors == {"R"} and theirs.colors == {"G"}
+    assert instant.colors == {"W"} and theirs.colors == {"G"}
+    assert land_card.colors == set() and not land_card.has_subtype("Plains")   # rulings 3 and 8
 
 
 def test_white_pays_any_colored_pip_and_other_mana_only_generic_or_colorless():
@@ -106,3 +108,34 @@ def test_auto_tap_planning_taps_the_white_source_for_a_colored_pip():
     assert find_tap_plan(engine, p1, ManaCost.parse("{R}{G}")) is not None   # two white mana pay both pips
     assert find_tap_plan(engine, p1, ManaCost.parse("{R}{G}{U}")) is None    # only two sources
     assert find_tap_plan(engine, p1, ManaCost.parse("{C}")) is None          # white is not colorless
+
+
+def test_spells_you_control_are_white_by_control_not_ownership():
+    engine, p1, p2 = _dawn_game()
+    mine = card(engine, "Lightning Bolt", zone=Zone.HAND)
+    main_phase(engine)
+    p1.mana_pool.add_many({"W": 1})
+    engine.cast_spell(p1, mine, targets=[p2])
+    assert mine.zone == Zone.STACK and mine.colors == {"W"}
+    # A spell an opponent controls (even one p1 owns) is not affected; one p1 controls but doesn't own is.
+    theirs = card(engine, "Lightning Bolt", "p2", zone=Zone.HAND)
+    p2.mana_pool.add_many({"R": 1})
+    engine.state.active_player_index = 1
+    engine.cast_spell(p2, theirs, targets=[p1])
+    assert theirs.zone == Zone.STACK and theirs.colors == {"R"}
+    theirs.controller_id = "p1"
+    for item in engine.state.stack:
+        if item.obj is theirs:
+            item.controller_id = "p1"
+    engine.recompute_continuous_effects()
+    assert theirs.colors == {"W"}
+
+
+def test_nonwhite_mana_already_in_the_pool_when_dawn_enters_pays_only_the_colorless_part():
+    engine = game(players=2)
+    p1 = engine.state.player_by_id("p1")
+    p1.mana_pool.add_many({"R": 2, "W": 1})
+    assert p1.mana_pool.can_pay(ManaCost.parse("{R}{R}"), life_available=20)
+    card(engine, "Celestial Dawn")
+    assert not p1.mana_pool.can_pay(ManaCost.parse("{R}{R}"), life_available=20)   # only one white
+    assert p1.mana_pool.can_pay(ManaCost.parse("{R}{1}"), life_available=20)       # R from W, generic from R
