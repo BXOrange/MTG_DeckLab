@@ -7,7 +7,7 @@ from typing import Any, NamedTuple, Optional
 from ...spec import EffectSpec
 from ..subgrammars import scope_adjective as _scope_adjective
 from ..characteristic_phrase import parse_object_phrase
-from ...subtype_forms import collective_members, singular_subtype
+from ...subtype_forms import collective_members, singular_subtype, singularize_plural
 from .....models.cards.creature_types import CREATURE_SUBTYPES
 from .....models.cards.subtype_types import LAND_SUBTYPES
 from .anthem_patterns import ARTIFACT_SUBTYPES, CARD_TYPE_WORDS, COLOR_WORDS, NONCREATURE_TYPES
@@ -462,11 +462,7 @@ def _bare_subtype_list_scope(parts: list[str], attacking: bool) -> "Optional[_Sc
 
 def singularize(word: str) -> str:
     """A plural creature type → singular ("goblins"→"goblin", "elves"→"elf")."""
-    if word.endswith("ves"):
-        return word[:-3] + "f"
-    if word.endswith("s"):
-        return word[:-1]
-    return word
+    return singularize_plural(word)
 
 
 def _scope_subtype(word: str) -> "Optional[str | _Scope]":

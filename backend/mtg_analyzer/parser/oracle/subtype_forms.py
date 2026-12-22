@@ -94,6 +94,17 @@ def singular_subtype(word: str) -> Optional[str]:
     return lowered if lowered in VOCABULARY else None
 
 
+def singularize_plural(word: str) -> str:
+    """A plural type word -> its singular by a plain suffix strip ("goblins"->"goblin", "caves"->"cave"), with the
+    "-ves" -> "-f" reading ("elves"->"elf", "wolves"->"wolf", "dwarves"->"dwarf") applied only when the "-f" word is a
+    vocabulary entry (BUG-112: "caves" is Cave, RULE 205.3i, never the nonexistent "caf")."""
+    if word.endswith("ves") and (word[:-3] + "f") in VOCABULARY:
+        return word[:-3] + "f"
+    if word.endswith("s"):
+        return word[:-1]
+    return word
+
+
 def collective_members(word: str) -> Optional[tuple[str, ...]]:
     """RULE 205.3m: "outlaw"/"outlaws" -> its member creature types, or ``None`` for any other word."""
     lowered = word.strip().lower()

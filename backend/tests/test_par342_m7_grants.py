@@ -244,11 +244,12 @@ def test_dont_move_destroys_tapped_creatures_and_then_every_creature_that_become
 
 # -- side gains of the shared phrases ("that's a <type> or <type>" groups, "lose all creature types", amass X) -----------
 
-def test_ego_erasure_stays_unmodeled_because_the_type_loss_would_follow_the_wrong_player():
+def test_ego_erasure_is_modeled_now_the_type_loss_follows_the_targeted_player():
+    # BUG-111: the grant carries the chosen player (`group_controller`), executed in test_bug111_112_type_group_scope.py.
     from mtg_analyzer.config import DB_PATH
     from mtg_analyzer.parser.oracle.gate import parse_oracle
     from mtg_analyzer.services.card_database import CardDatabase as Db
-    assert str(parse_oracle(Db(DB_PATH).get_card("Ego Erasure")).coverage) == "UNMODELED"
+    assert str(parse_oracle(Db(DB_PATH).get_card("Ego Erasure")).coverage) == "MODELED"
 
 
 def test_finneas_puts_counters_on_each_other_token_or_rabbit_when_it_attacks():

@@ -24,6 +24,7 @@ from typing import Any, Optional
 
 from .sacrifice_clause import ANY_COLOR_PREFIX, NAMED_PREFIX, SacrificeClause, read_sacrifice_clause
 from .subtype_vocabulary import SUBTYPES
+from ..subtype_forms import singularize_plural
 
 #: Every ``{...}`` token in a cost string.
 _BRACE_RE = re.compile(r"\{([^}]+)\}")
@@ -415,11 +416,7 @@ class CostScan:
 
 def singularize(word: str) -> str:
     """A plural creature type -> singular ("elves"->"elf", "goblins"->"goblin")."""
-    if word.endswith("ves"):
-        return word[:-3] + "f"
-    if word.endswith("s"):
-        return word[:-1]
-    return word
+    return singularize_plural(word)
 
 
 def permanent_word(*parts: Optional[str]) -> str:

@@ -475,7 +475,7 @@ def test_wargling_stays_unmodeled_because_the_leading_duration_covers_both_halve
 
 
 def test_creatures_target_player_controls_grants_stay_declined():
-    for name in ("Savage Alliance", "Ego Erasure", "Mass Diminish"):
+    for name in ("Savage Alliance", "Mass Diminish"):
         assert not _parser_verdict(name).modeled, name
 
 

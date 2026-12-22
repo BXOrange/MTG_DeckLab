@@ -165,21 +165,32 @@ def _pump_and_quoted_grant(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     return _pump_then_grant(m, {"type": inner.type, "params": dict(inner.params)})
 
 
+#: `PumpEffect.group_player` -> the player target kind the same-subject grant announces (`ability_loss._loses_group`'s shape).
+_GROUP_PLAYER_TARGET_KINDS = {"player": "player", "opponent": "opponent"}
+
+
 def _pump_then_grant(m: re.Match[str], static: dict) -> Optional[list[EffectSpec]]:
     """A `pump` for ``m``'s subject and P/T (+ flag keywords) followed by a `grant_until` of ``static`` on
     that same subject until end of turn — the shared tail of the "pump and also grant …" rows."""
     if m.groupdict().get("attached"):
         return None  # "enchanted creature gets … and has …" is a standing static, not a resolving effect
-    if re.search(r"controls$", m.groupdict().get("group") or "") and m.groupdict().get("verb", "").startswith("lose"):
-        # "creatures target player controls get -2/-0 and lose all creature types" (Ego Erasure): the pump follows the chosen
-        # player (`group_player`) but the layer-4 grant would still read the controller's own group, so it stays unclaimed.
-        return None
     pump = pump_(m)
     if pump is None:
         return None
+    scoped_player = pump[0].params.get("group_player")
     target_kind, selector = pump_target(m) or (None, None)
     grant: dict = {"static": static, "duration": "end_of_turn", "target_kind": None}
-    if target_kind:
+    if scoped_player in _GROUP_PLAYER_TARGET_KINDS:
+        # "creatures target player controls get +0/+1 and gain all creature types" (Shields of Velis Vel): RULE 611.2c, the
+        # grant affects that player's creatures as the spell resolves, never the spell. Same shape as the "lose all abilities"
+        # group row: the player is the chosen target, the selector is written for "you" and evaluated for that player.
+        grant["target_kind"] = _GROUP_PLAYER_TARGET_KINDS[scoped_player]
+        grant["group_controller"] = "target_player"
+        grant["lock_group"] = True
+        grant["static"]["params"]["affects"] = pump[0].params["selector"]
+    elif scoped_player is not None:
+        return None  # an event player's group ("defending player"): the layer-4 grant has no such scope
+    elif target_kind:
         grant["previous_subject"] = True
     elif selector:
         grant["static"]["params"]["affects"] = selector
