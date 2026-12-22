@@ -31,7 +31,9 @@ from . import linvala_the_preserver  # noqa: F401
 from . import lion_sash  # noqa: F401
 from . import liquimetal_torque  # noqa: F401
 from . import lithomantic_barrage  # noqa: F401
+from . import lizard_connors_s_curse  # noqa: F401
 from . import llawan_cephalid_empress  # noqa: F401
+from . import lo_and_li_twin_tutors  # noqa: F401
 from . import loamcrafter_faun  # noqa: F401
 from . import lobelia_defender_of_bag_end  # noqa: F401
 from . import loot_exuberant_explorer  # noqa: F401

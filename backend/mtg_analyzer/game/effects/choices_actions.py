@@ -4515,13 +4515,14 @@ class ChooseEffectOnResolutionEffect(GameEffect):
 
     def __init__(self, options: Optional[list[list[dict[str, Any]]]] = None,
                  descriptions: Optional[list[str]] = None, source: Optional["GameObject"] = None,
-                 target_kind: Optional[str] = None) -> None:
+                 target_kind: Optional[str] = None, optional: bool = False) -> None:
         super().__init__(source)
         self.options = [list(option) for option in (options or []) if option]
         self.descriptions = list(descriptions or [])
         # RULE 601.2c / 608.2d: a target the ability announces once, before any instruction is chosen ("target creature
         # gets +X/+X or -X/-X": Liliana of the Dark Realms); the chosen instruction then acts on that same target.
-        self.target_spec = TargetSpec(kind=target_kind) if target_kind is not None else None
+        # ``optional`` is RULE 115.1a's "up to one" (Ballroom Brawlers): declining the target still resolves the choice.
+        self.target_spec = TargetSpec(kind=target_kind, optional=optional) if target_kind is not None else None
 
     def apply(self, context, targets=None):
         controller = _controller_of(self.source, context)

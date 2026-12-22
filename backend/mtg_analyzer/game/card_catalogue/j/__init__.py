@@ -11,6 +11,7 @@ from . import jeska_thrice_reborn  # noqa: F401
 from . import jeweled_amulet  # noqa: F401
 from . import jhoira_weatherlight_corsair  # noqa: F401
 from . import jin_gitaxias_core_augur  # noqa: F401
+from . import jodah_s_avenger  # noqa: F401
 from . import jodah_the_unifier  # noqa: F401
 from . import jolrael_mwonvuli_recluse  # noqa: F401
 from . import junji_the_midnight_sky  # noqa: F401

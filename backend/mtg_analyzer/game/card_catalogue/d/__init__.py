@@ -20,6 +20,7 @@ from . import deadly_brew  # noqa: F401
 from . import deathmist_raptor  # noqa: F401
 from . import decimate  # noqa: F401
 from . import deepglow_skate  # noqa: F401
+from . import defiling_tears  # noqa: F401
 from . import defy_death  # noqa: F401
 from . import demonic_hordes  # noqa: F401
 from . import depthshaker_titan  # noqa: F401

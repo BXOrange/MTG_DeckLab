@@ -2,6 +2,7 @@
 from . import back_from_the_brink  # noqa: F401
 from . import backdraft_hellkite  # noqa: F401
 from . import baldin_century_herdmaster  # noqa: F401
+from . import ballroom_brawlers  # noqa: F401
 from . import balthier_and_fran  # noqa: F401
 from . import bane_of_progress  # noqa: F401
 from . import banquet_guests  # noqa: F401

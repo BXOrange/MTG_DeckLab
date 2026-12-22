@@ -36,6 +36,7 @@ from . import flourishing_defenses  # noqa: F401
 from . import flowering_of_the_white_tree  # noqa: F401
 from . import foggy_swamp_visions  # noqa: F401
 from . import forge_of_heroes  # noqa: F401
+from . import forgotten_monument  # noqa: F401
 from . import formless_genesis  # noqa: F401
 from . import forbidden_orchard  # noqa: F401
 from . import force_of_negation  # noqa: F401

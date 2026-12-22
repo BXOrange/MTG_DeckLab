@@ -281,10 +281,16 @@ def test_dress_down_and_underworld_breach_end_step_sac_claimed():
     BACKLOG.md)."""
     for name in ("Dress Down", "Underworld Breach"):
         result = parse_oracle(_card(name))
-        assert not result.modeled
         assert not any("sacrifice" in u and "enchantment" in u for u in result.unclaimed), (
             name, result.unclaimed
         )
+    # Underworld Breach keeps its separate static line unclaimed; Dress Down's "Creatures lose all abilities" is claimed
+    # since PAR-342 as the battlefield-wide ability loss on creatures (RULE 613.1f), so the whole card is modeled.
+    assert not parse_oracle(_card("Underworld Breach")).modeled
+    dress_down = parse_oracle(_card("Dress Down"))
+    assert dress_down.modeled
+    losses = [e.params for s in dress_down.specs for e in s.effects if e.type == "remove_all_abilities"]
+    assert losses == [{"affects": {"zone": "battlefield", "of": "any", "filter": {"card_type": "creature"}}}]
 
 
 # ---------------------------------------------------------------------------

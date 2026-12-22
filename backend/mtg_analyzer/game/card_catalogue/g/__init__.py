@@ -67,6 +67,7 @@ from . import grothama_all_devouring  # noqa: F401
 from . import groundskeeper  # noqa: F401
 from . import growing_dread  # noqa: F401
 from . import guardian_of_faith  # noqa: F401
+from . import guardian_of_the_ages  # noqa: F401
 from . import guardian_project  # noqa: F401
 from . import guardian_scalelord  # noqa: F401
 from . import guardian_sunmare  # noqa: F401

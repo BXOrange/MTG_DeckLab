@@ -2753,13 +2753,17 @@ class CastingMixin:
         # whatever it looks like when the spell eventually resolves.
         obj._modal_override_condition_met = self._modal_override_active(obj)
         try:
-            return self._cast_current_face(
+            result = self._cast_current_face(
                 player, obj, targets, x, mode=mode, kicked=kicked, kicker_x=kicker_x, buyback=buyback,
                 target_groups=target_groups, free=free, alt_cost=alt_cost, mutate=mutate,
                 mutate_under=mutate_under, bargained=bargained, entwine=entwine, blitz=blitz, evoke=evoke, warp=warp, surge=surge, exile_discount=exile_discount,
                 sacrifice_choice=sacrifice_choice, sacrifice_choices=sacrifice_choices, graveyard_sacrifice_choice=graveyard_sacrifice_choice, graveyard_exile_choices=graveyard_exile_choices, discard_choices=discard_choices, help_pay=help_pay,
                 pay_additional=pay_additional, teamwork=teamwork, teamwork_choices=teamwork_choices, tap_choices=tap_choices, hand_card_choices=hand_card_choices, counter_choices=counter_choices, chosen_type=chosen_type,
             )
+            # RULE 611.3a: a keyword the spell carries only on the stack (split second, lifelink) is read by the next
+            # priority holder, so derive it as the cast completes rather than at some later pass.
+            self.recompute_continuous_effects()
+            return result
         finally:
             if hasattr(obj, "_announced_division_effects"):
                 delattr(obj, "_announced_division_effects")

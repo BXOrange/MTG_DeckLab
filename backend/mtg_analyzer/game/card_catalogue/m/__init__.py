@@ -41,6 +41,7 @@ from . import meek_attack  # noqa: F401
 from . import memory_vampire  # noqa: F401
 from . import mercenaries  # noqa: F401
 from . import merchant_of_venom  # noqa: F401
+from . import mercurial_transformation  # noqa: F401
 from . import meren_of_clan_nel_toth  # noqa: F401
 from . import meriadoc_brandybuck  # noqa: F401
 from . import merry_warden_of_isengard  # noqa: F401
@@ -60,12 +61,14 @@ from . import mirrormind_crown  # noqa: F401
 from . import mirrorwing_dragon  # noqa: F401
 from . import misdirection  # noqa: F401
 from . import misleading_signpost  # noqa: F401
+from . import mist_dragon  # noqa: F401
 from . import mistveil_plains  # noqa: F401
 from . import misty_salon  # noqa: F401
 from . import mizzix_s_mastery  # noqa: F401
 from . import mnemonic_betrayal  # noqa: F401
 from . import mockingbird  # noqa: F401
 from . import modify_memory  # noqa: F401
+from . import molten_disaster  # noqa: F401
 from . import monstrous_onslaught  # noqa: F401
 from . import moon_blessed_cleric  # noqa: F401
 from . import moonsilver_key  # noqa: F401

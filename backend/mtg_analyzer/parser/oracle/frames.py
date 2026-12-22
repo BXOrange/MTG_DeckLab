@@ -1363,7 +1363,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'choose_color_on_enter': ('count',),
     'choose_creature_type_on_enter': (),
     'choose_distinctly_named_tokens_to_copy': (),
-    'choose_effect_on_resolution': ('descriptions', 'options', 'target_kind'),
+    'choose_effect_on_resolution': ('descriptions', 'optional', 'options', 'target_kind'),
     'choose_enter_counter': ('escape_only', 'options'),
     'choose_for_source': ('card_filter', 'kind', 'other_than'),
     'choose_hand_card_to_library_bottom': (),

@@ -216,10 +216,10 @@ PACKAGE_OWNERS: dict[str, str] = {
     TICKET_CONDITIONS: "PAR-341",
     FAMILY_TICKET_PREFIX + "Ersatzeffekte (would/instead)": "PAR-341",
     FAMILY_TICKET_PREFIX + "Bedingte Anweisungen (if/otherwise/when)": "PAR-341",
-    FAMILY_TICKET_PREFIX + "Statische Dauereffekte (as long as/has/gets)": "PAR-342",
-    FAMILY_TICKET_PREFIX + "P/T und Keyword-Vergabe": "PAR-342",
-    FAMILY_TICKET_PREFIX + "Charakteristik (ist/wird/Basis-P/T)": "PAR-342",
-    FAMILY_TICKET_PREFIX + "Textänderung": "PAR-342",
+    FAMILY_TICKET_PREFIX + "Statische Dauereffekte (as long as/has/gets)": "PAR-353",  # PAR-342 closed: new cards are hand-authored
+    FAMILY_TICKET_PREFIX + "P/T und Keyword-Vergabe": "PAR-353",  # PAR-342 closed: new cards are hand-authored
+    FAMILY_TICKET_PREFIX + "Charakteristik (ist/wird/Basis-P/T)": "PAR-353",  # PAR-342 closed: new cards are hand-authored
+    FAMILY_TICKET_PREFIX + "Textänderung": "MEC-189",  # PAR-342 closed: chosen-word text changes
     TICKET_FILTERS: "PAR-343",
     FAMILY_TICKET_PREFIX + "Opfern/Zerstören": "PAR-343",
     FAMILY_TICKET_PREFIX + "Einschränkungen (can't/must/only)": "PAR-344",

@@ -762,7 +762,10 @@ def test_summons_of_saruman_real_casting_body_is_composed_but_amass_x_stays_uncl
     specs = parse_effect_body(body)
     assert [spec.type for spec in specs] == ["mill", "cast_window_exiled_pool"]
     assert specs[1].params["card_filter"]["max_mana_value"] == "x"
-    assert not parse_oracle(card).modeled  # unrelated Amass X remains fail-closed
+    # Amass X shares the spell's X (set by the flashback cost "Exile X cards from your graveyard"), so the card is modeled.
+    result = parse_oracle(card)
+    assert result.modeled
+    assert [(e.type, e.params) for e in result.specs[1].effects][0] == ("amass", {"subtype": "Orc", "count": "x"})
 
 
 def test_latest_mill_window_cannot_follow_a_card_that_leaves_and_returns_to_graveyard():

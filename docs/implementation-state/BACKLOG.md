@@ -68,10 +68,6 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 - **PAR-341 · Replacements, conditional "instead" and conditions.** **410 / 780 / 380, top 35.** "If <condition>,
   <effect> instead" as one wrapper over any claimed effect, "would" replacements by event, "as long as / if / unless"
   vocabulary in `static_condition` (one function for statics, triggers and cost gates).
-- **PAR-342 · Static and quoted grants, P/T and keywords, characteristics, text changes.** **487 / 769 / 455, top
-  48.** Quoted ability grants to any group (the body goes through the normal parser), "has all activated abilities
-  of", keyword sharing (Odric), base P/T plus keyword in one sentence (the Mimic cycle: the duration must not stay
-  glued to the keyword), colour/type/text changes, protection from a chosen quality.
 - **PAR-343 · Object filters, mass effects with exceptions, sacrifice and destroy.** **110 / 191 / 99, top 14.**
   "Except for", "other than", "that isn't ...", shared-quality filters; edicts with several types, scaling or
   alternatives (Witch-king of Angmar); protection qualities the engine cannot judge yet
@@ -176,6 +172,9 @@ Counts below: closes / touched / only, then how many of the closing cards are in
 - **BUG-111 · Shields of Velis Vel gives "all creature types" to the spell, not the creatures.** Executed: the +0/+1 reaches the
   targeted player's creatures, but the IR is `grant_until` with `self_subject: True` and no group `affects`, so the changeling
   grant lands on the spell (RULE 205.3m, 611.2c). Fix the group subject, and check other "<group> gain all creature types" claims.
+- **BUG-112 · "Caves you control have ..." binds a creature group.** `singularize("caves")` gives "caf", so
+  `object_scope._list_part_alternative` misses the land type and `singular_subtype()` returns `{card_type: creature,
+  subtype: Cave}` (RULE 205.3i: Cave is a land type). Latent: no MODELED card carries it (Forgotten Monument is hand-authored).
 
 ## REL — Release & deployment
 

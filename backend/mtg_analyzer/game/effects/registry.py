@@ -6301,5 +6301,6 @@ EffectRegistry.register(
     # RULE 608.2d: "<A> or <B>" chosen as the ability resolves (Faces of the Past) -- `ChooseEffectOnResolutionEffect`.
     "choose_effect_on_resolution",
     lambda p: ChooseEffectOnResolutionEffect(
-        options=p.get("options"), descriptions=p.get("descriptions"), target_kind=p.get("target_kind")),
+        options=p.get("options"), descriptions=p.get("descriptions"), target_kind=p.get("target_kind"),
+        optional=bool(p.get("optional", False))),
 )

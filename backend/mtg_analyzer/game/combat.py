@@ -132,6 +132,10 @@ _ORACLE_PATTERNS: dict[str, re.Pattern[str]] = {
     }.items()
 }
 
+#: An instruction word earlier on the same line: a comma-separated keyword after it ("gains your choice of double strike,
+#: protection from red, vigilance, or shadow", Jodah's Avenger) is the list being granted, not a printed keyword line.
+_GRANT_PREFIX_RE = re.compile(r"\b(?:gains?|loses?|choice of)\b")
+
 #: "protection from <quality>" up to the clause end (a period/comma/semicolon/
 #: newline or end of text). Official templating repeats "from" for each
 #: quality on a multi-protection permanent ("Protection from red and from
@@ -209,7 +213,8 @@ def keywords_of(card: "Card") -> frozenset[str]:
         found.add(slug)
     if text:
         for slug, pattern in _ORACLE_PATTERNS.items():
-            if pattern.search(text):
+            if any(not _GRANT_PREFIX_RE.search(text[text.rfind("\n", 0, m.start()) + 1:m.start()])
+                   for m in pattern.finditer(text)):
                 found.add(slug)
         if protections_of_text(text):
             found.add("protection")

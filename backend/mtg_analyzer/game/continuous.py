@@ -4602,7 +4602,8 @@ def _apply_spell_keyword_grants(state: "GameState", abilities: list) -> None:
     spells = [item.obj for item in state.stack if item.kind == "spell" and item.obj is not None]
     for obj in spells:
         obj._granted_spell_keywords.clear()
-    if not _in_layer(abilities, "spell_keyword"):
+    if not _in_layer(abilities, "spell_keyword") and not any(
+            getattr(a, "layer", None) == "spell_keyword" for obj in spells for a in obj.static_effects):
         return
     for obj in spells:
         if obj.was_cast:

@@ -8407,6 +8407,37 @@ twelve static rows, each with its own `spell_*` keys, and judged in several plac
   none lost, 159 changed specs, each compared old against new.
 - **Tests:** `tests/test_eng76_spell_class.py`.
 
+### Static and quoted grants, P/T, keywords, characteristics (PAR-342, PARSER_VERSION 1205 – 1217)
+
+Closed at zero open Commander-legal cards that close in it (487 at the re-cut, 391 at v1211). Parser milestones by
+sentence structure, a parallel hand-authoring track in its own worktree, and residue routed to the ticket that owns it.
+- **Parser (12 milestones):** mass keyword and protection grants, static and quoted group grants, conditional grants
+  ("has/gets ... as long as / if / during", condition combinator `as_attached_controller`), group subjects (exact
+  "N/N", "an additional +N/+N", protection qualities "each of your opponents", "instant/sorcery spells", "non-<type>
+  creatures"), the `pump_duration_rewrites` fallback with refusal guards, base P/T and type changes (new row
+  `becomes_base_pt_equal`, RULE 613.4b; "becomes a <colour> <type> in addition to its other types", RULE 105.3), inert
+  commander deck-building lines (RULE 903.5), "the player with the most X gains control" (new row
+  `gain_control_by_most`, condition kind `any_player_has_most`), protection from quantified colours, timed player
+  hexproof/shroud, gated `skip_step`, a total-mana-value cap on a plural steal.
+- **Hand-authored:** 107 one-off cards in batches A–F plus single cards inside milestones (Gideon Blackblade, Aurelia,
+  Life and Limb, Malboro, Sylvan Advocate, Alloy Golem, ...), each with an executed engine test.
+- **Engine fixes found on the way:** the untap step decides held-tapped permanents before any untap (RULE 502.3, Kill
+  Switch); an "other" target that repeats an earlier target is refused at cast time (RULE 115.3, 601.2c); a revealed
+  card for a targeted player (`put_revealed_card.whose: target`); borrowed activated abilities from graveyards; the
+  oracle keyword scan ignores "gains your choice of ..." lists (Jodah's Avenger was always vigilant); spells read their
+  own `spell_keyword` statics and the board is recomputed as a cast completes (kicked split second).
+- **Residue routed (`CARD_OWNERS` in `fragment_axes.py`):** cards PAR-342 cannot close went to the open ticket whose text
+  names the gap (PAR-340, 341, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352), to the singleton queue PAR-353, to
+  BUG-111, or to new MEC-188 … MEC-198. Its packages moved to PAR-353 (text changes to MEC-189). New bugs filed:
+  BUG-111 (Shields of Velis Vel's changeling grant lands on the spell), BUG-112 (latent "Caves you control" creature group).
+- **Vocabulary:** handler rows 1,082 → 1,087 (each new row names a 3-card shape), param keys 782 → 783
+  (`grant_protection_static.protection_from_colors_among`, rider); static rows 187, line rows 81, effect types 807
+  unchanged; no new target kind. Authored-only keys: `hand_size_set.counter_kind`, `color_change.colors_from_source`,
+  `enters_tapped_static.played_only`, `pump.keyword_options_removed`, `become_saddled.previous_subject`, `lose_game.life`.
+- **Measured:** full-pool spec diff per milestone, 0 lost each time. Closing `--full-cache` run: 31,850 passed (only the
+  local `config.json` red); two full-cache pins updated to the new readings (Dress Down, Summons of Saruman).
+- **Tests:** `tests/test_par342_*.py` (milestones and hand-authored batches A–F).
+
 ### Costs: modifiers, additional costs, payments, granted spell keywords (PAR-339, PARSER_VERSION 1193 – 1198)
 
 Closed at zero open Commander-legal cards that close in it (103 at the start). One shared reader per question instead of a

@@ -175,7 +175,10 @@ def keyword_grant_amounts(state: "GameState", obj: "Optional[GameObject]", keywo
     cast = cast or _own_cast_event(state, obj)
     # RULE 601.2: "spells you cast" belongs to whoever cast it, even if another player now controls the spell.
     player_id, amounts = (obj.cast_by_player_id if cast is not None and obj.cast_by_player_id else obj.controller_id), []
-    for ability in (abilities if abilities is not None else continuous._battlefield_static_abilities(state)):
+    # RULE 702.61a / 611.3a: "If this spell was kicked, it has split second" (Molten Disaster) is a static the spell
+    # carries itself, so it works from the stack, where the battlefield scan cannot see it.
+    own = [a for a in getattr(obj, "static_effects", ()) if getattr(a, "layer", None) == "spell_keyword"]
+    for ability in [*(abilities if abilities is not None else continuous._battlefield_static_abilities(state)), *own]:
         source = ability.source
         if (ability.layer != "spell_keyword" or keyword not in ability.params.get("keywords", ())
                 or getattr(source, "controller_id", None) != player_id or continuous._static_ability_ceased(ability)
