@@ -1313,8 +1313,13 @@ class CoinFlipEffect(GameEffect):
         by_item: bool = False,
         win_trigger: Optional[list[dict[str, Any]]] = None,
         lose_trigger: Optional[list[dict[str, Any]]] = None,
+        target_kind: Optional[str] = None,
     ) -> None:
         super().__init__(source)
+        #: "Choose target spell, then flip a coin. If you win the flip, gain control of that spell ... If you lose the
+        #: flip, counter that spell." (Invert Polarity): the one RULE 115 target is announced by the flip itself
+        #: (RULE 601.2c) and handed to whichever branch runs, so both branches act on the same chosen object.
+        self.target_spec = TargetSpec(kind=target_kind) if target_kind is not None else None
         self.win_specs = list(win_effects or [])
         self.lose_specs = list(lose_effects or [])
         self.count = count

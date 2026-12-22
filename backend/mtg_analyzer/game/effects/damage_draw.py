@@ -1477,9 +1477,12 @@ class CastRevealedCardFreeEffect(GameEffect):
     ENG-37 B5.
     """
 
-    def __init__(self, whose: str = "you", source: Optional["GameObject"] = None) -> None:
+    def __init__(self, whose: str = "you", source: Optional["GameObject"] = None, bottom_if_not_cast: bool = False) -> None:
         super().__init__(source)
         self.whose = str(whose or "you")
+        #: "If you don't cast it, put it on the bottom of your library" (Descendants' Path): the revealed card, still in the
+        #: library, goes to the bottom once the offer closes without a cast (also when nothing can be cast, RULE 608.2c).
+        self.bottom_if_not_cast = bool(bottom_if_not_cast)
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         card = getattr(context, "revealed_card", None)
@@ -1487,6 +1490,12 @@ class CastRevealedCardFreeEffect(GameEffect):
             return
         player = _reveal_whose_player(self.whose, self.source, context, targets)
         if player is None:
+            return
+        if self.bottom_if_not_cast:
+            context.engine._request_resolution_play(
+                player, [card], only_spells=True, zone=card.zone.value, bottom_remaining=[card.instance_id],
+                bottom_visits={str(card.instance_id): card.zone_incarnation}, source=self.source,
+            )
             return
         context.choose_objects(
             player, [card], "cast_free", count=1, optional=True, source=self.source,

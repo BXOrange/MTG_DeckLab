@@ -213,6 +213,9 @@ CONTEXT_CONDITION_KINDS: frozenset[str] = frozenset(
         "shares_type_with_linked_exile",
         "linked_exile_cards_share_type",
         "revealed_card_on_library_top",
+        # Descendants' Path — the revealed card is a creature card sharing a creature type (RULE 205.3m) with a creature
+        # the ability's controller controls.
+        "revealed_shares_creature_type_with_yours",
         # Guardian Project — the entering creature (a *group* trigger's
         # subject, off the firing event) is nontoken and shares its name
         # with nothing else you control or have in your graveyard.
@@ -690,6 +693,21 @@ def _context_holds(
 
     if kind == "revealed_card_on_library_top":
         return revealed_card_on_library_top(context)
+
+    if kind == "revealed_shares_creature_type_with_yours":
+        from .continuous import creature_types_of  # function-scoped: continuous imports this module lazily
+
+        card = context.revealed_card
+        controller_id = _controller_id(source, context)
+        if card is None or controller_id is None:
+            return None
+        if "creature" not in card.type_words:  # a Kindred card has creature types but is not a creature card (RULE 205.3m)
+            return False
+        mine: set[str] = set()
+        for obj in context.state.permanents_controlled_by(controller_id):
+            if obj.is_creature:
+                mine |= creature_types_of(obj)
+        return bool(creature_types_of(card) & mine)
 
     if kind == "linked_exile_cards_share_type":
         if source is None:

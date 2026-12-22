@@ -549,7 +549,7 @@ EffectRegistry.register(
 EffectRegistry.register(
     # "You may cast that card without paying its mana cost." (ENG-37 B5).
     "cast_revealed_free",
-    lambda p: CastRevealedCardFreeEffect(whose=p.get("whose", "you")),
+    lambda p: CastRevealedCardFreeEffect(whose=p.get("whose", "you"), bottom_if_not_cast=bool(p.get("bottom_if_not_cast", False))),
 )
 EffectRegistry.register(
     "destroy",
@@ -3765,6 +3765,7 @@ EffectRegistry.register(
         count=p.get("count", 1), until_lose=bool(p.get("until_lose", False)),
         by_item=bool(p.get("by_item", False)),
         win_trigger=p.get("win_trigger"), lose_trigger=p.get("lose_trigger"),
+        target_kind=p.get("target_kind"),
     ),
 )
 EffectRegistry.register(

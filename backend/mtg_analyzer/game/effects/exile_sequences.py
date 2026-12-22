@@ -26,15 +26,18 @@ class _SuccessfulReturnEffect(GameEffect):
 
 
 class _ReturnPhaseEffect(GameEffect):
-    def __init__(self, effect, player_id, step, scope, source=None):
+    def __init__(self, effect, player_id, step, scope, source=None, step_player_id=None):
         super().__init__(source)
         self.effect, self.player_id = effect, player_id
         self.step, self.scope = step, scope
+        #: "at the beginning of **that player's** next end step" (The Eternal Wanderer): whose step it waits for, when
+        #: that is not the effect's controller (RULE 603.7).
+        self.step_player_id = step_player_id
 
     def apply(self, context, targets=None):
         if self.step:
             context.state.delayed_triggers.append(DelayedTrigger(
-                self.player_id, self.step, [self.effect], scope=self.scope))
+                self.player_id, self.step, [self.effect], scope=self.scope, step_player_id=self.step_player_id))
         else:
             outer = context.resolving_controller_id
             context.resolving_controller_id = self.player_id
@@ -209,7 +212,11 @@ class BlinkEffect(GameEffect):
         # Entry batches own the successful-return continuation. Keeping the
         # already-built body also preserves measurements across delayed firing.
         returned.after_effects = effects
-        phase = _ReturnPhaseEffect(returned, player.id, self.return_step, self.return_scope, self.source)
+        # ``return_scope == "owner"``: the exiled card's owner's own next such step (the delayed trigger's controller is
+        # still this effect's controller; only the step it waits for changes).
+        owner_scope = self.return_scope == 'owner'
+        phase = _ReturnPhaseEffect(returned, player.id, self.return_step, 'controller' if owner_scope else self.return_scope,
+                                   self.source, step_player_id=owner_id if owner_scope else None)
         _apply_effects_partitioned([*intervening, phase],
                                   context, [], None, source=self.source)
         self.returned_objects = returned.returned_objects

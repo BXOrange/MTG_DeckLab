@@ -14,3 +14,4 @@ from . import quark_humble_proprietor  # noqa: F401
 from . import q_stacking_the_deck  # noqa: F401
 from . import quest_for_renewal  # noqa: F401
 from . import quick_draw  # noqa: F401
+from . import quartzwood_crasher  # noqa: F401

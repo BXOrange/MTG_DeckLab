@@ -44,3 +44,4 @@ from . import overlord_of_the_hauntwoods  # noqa: F401
 from . import oviya_automech_artisan  # noqa: F401
 from . import olinda_the_oblivious  # noqa: F401
 from . import overpowering_attack  # noqa: F401
+from . import odric_lunarch_marshal  # noqa: F401

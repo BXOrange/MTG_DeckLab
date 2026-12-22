@@ -126,6 +126,7 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'beneficiary': ('agent', (), None),
     'blocked_by_self': ('condition', (), None),
     'blocking_self': ('condition', (), None),
+    'bottom_if_not_cast': ('rider', ('bool',), None),
     'bounce_owner': ('rider', ('bool',), None),
     'budget': ('amount', ('int', 'str'), None),
     'by_item': ('rider', ('bool',), None),
@@ -1357,7 +1358,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'player_id', 'power_gt_selector', 'power_lt_selector', 'scope', 'spell_types', 'subtype',
         'subtype_from_source', 'tokens', 'type_from_source_mode', 'zones',
     ),
-    'cast_revealed_free': ('whose',),
+    'cast_revealed_free': ('bottom_if_not_cast', 'whose'),
     'cast_target_elemental_from_graveyard_free': (),
     'cast_window_exiled_pool': (
         'any_number', 'card_filter', 'condition', 'discarded_pool', 'duration', 'exile_instead', 'face_down_pool',
@@ -1408,7 +1409,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'choose_void_counter_card': (),
     'clash': ('player', 'with_opponent'),
     'class_level': ('level',),
-    'coin_flip': ('by_item', 'count', 'lose_effects', 'lose_trigger', 'until_lose', 'win_effects', 'win_trigger'),
+    'coin_flip': (
+        'by_item', 'count', 'lose_effects', 'lose_trigger', 'target_kind', 'until_lose', 'win_effects',
+        'win_trigger',
+    ),
     'coin_flip_destroy_or_pay_repeat': ('destroy_own', 'visits'),
     'coin_of_fate_split': (),
     'collect_evidence': ('amount',),

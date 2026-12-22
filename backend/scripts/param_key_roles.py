@@ -160,7 +160,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         categories description descriptions labels note prompt reason result_name template
     """.split()),
     "rider": frozenset("""
-        as_turned_face_up
+        as_turned_face_up bottom_if_not_cast
         fixed_new_word granted_statics
         keyword_options_removed
         colored_only
