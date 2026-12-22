@@ -59,7 +59,8 @@ EFFECT_TYPE_CEILING = 808
 #: PAR-339 batch 5 raised it 1081 -> 1082: `unless_pays`, the one row for "<effect> unless <player> pays <cost>" (16 cards).
 #: PAR-342 M5 raised it 1082 -> 1085: `draw_hand_shortfall` ("draw cards equal to the difference" below a hand size), `grant_help_pay_next_spell`
 #: (the next spell has convoke / improvise / delve) and `creature_types_target` (a target creature gains or loses all creature types).
-HANDLER_ROW_CEILING = 1085
+#: PAR-342 M11 raised it 1085 -> 1086: `becomes_base_pt_equal` ("its base power and toughness become equal to <that creature>'s power and toughness" with the donor measured once at resolution; the measured-P/T row has no donor-creature reading).
+HANDLER_ROW_CEILING = 1086
 #: ENG-77: the two grammar tables the gate did not see (193 static rows at v1177 had become 200 at v1192).
 STATIC_ROW_CEILING = 188
 LINE_ROW_CEILING = 81

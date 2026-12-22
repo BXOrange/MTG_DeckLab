@@ -31,6 +31,7 @@ from ...spec import EffectSpec
 from ..clause_primitives import split_keywords_with_parametric
 from ..subgrammars import COLOR_LETTERS
 from .cost_patterns import BASIC_LAND_WORDS
+from .keyword_flags import BASIC_LAND_TYPE_LIST
 from .granted_abilities import quoted_ability_grant_effects_list, type_addition_params
 from .keyword_flags import flag_keywords, flag_keywords_and_ward
 from .matcher_types import DECLINE, StaticContext, StaticResult
@@ -41,6 +42,7 @@ _BASIC_LAND_TYPE_ALT = "plains|island|swamp|mountain|forest"
 _LAND_IS_BASIC_RE = re.compile(
     rf"enchanted land is (?:an? )?(?P<types>(?:{_BASIC_LAND_TYPE_ALT})(?:, (?:{_BASIC_LAND_TYPE_ALT}))*(?:,? and (?:{_BASIC_LAND_TYPE_ALT}))?)"
 )
+_LAND_IS_EVERY_BASIC_RE = re.compile(r"enchanted land is every basic land type in addition to its other types\.?")
 _LAND_IS_CHOSEN_RE = re.compile(r"enchanted land is the chosen type\.?")
 _BASE_PT = r"with base power and toughness (?P<p2>\d+)/(?P<t2>\d+)"
 _LOSES_THEN_RE = re.compile(
@@ -54,6 +56,12 @@ _IS_THEN_LOSES_RE = re.compile(
 _BASE_KEYWORD_LOSES_RE = re.compile(
     r"enchanted creature has base power and toughness (?P<p>\d+)/(?P<t>\d+), has (?P<kw>[a-z ]+), "
     r"and loses all other abilities"
+)
+#: PAR-342 (Deep Freeze): the same Aura, with the colour and creature type *added* ("... and is a blue Wall in addition to its other
+#: colors and types", RULE 205.1b / 105.3): base P/T, one keyword, the other abilities gone, and an added colour and subtype.
+_BASE_KEYWORD_LOSES_ADDITION_RE = re.compile(
+    r"enchanted creature has base power and toughness (?P<p>\d+)/(?P<t>\d+), has (?P<kw>[a-z ]+), "
+    r"loses all other abilities, and is an? (?P<color>[a-z]+) (?P<words>[a-z]+(?: [a-z]+)*?) in addition to its other colors and types"
 )
 #: PAR-342 (Spider-Man No More): the same Aura split over two sentences -- "Enchanted creature is a Citizen with base power and
 #: toughness 1/1. It has defender and loses all other abilities." The second sentence's "it" is the host (RULE 303.4).
@@ -104,6 +112,9 @@ def static_attached_land_basic_type(ctx: StaticContext) -> StaticResult:
     if _LAND_IS_CHOSEN_RE.fullmatch(ctx.text):
         # RULE 305.7 + 613.1d: the Aura's "as ~ enters, choose a basic land type" answer, read live off the Aura.
         return [EffectSpec("type_change", {**_ATTACHED, "set_land_types_from_source": True})]
+    if _LAND_IS_EVERY_BASIC_RE.fullmatch(ctx.text):
+        # RULE 305.6 / 613.4a: Nylea's Presence adds all five basic land types, as the group form (Dryad of the Ilysian Grove) does.
+        return [EffectSpec("type_change", {**_ATTACHED, "add_subtypes": list(BASIC_LAND_TYPE_LIST)})]
     m = _LAND_IS_BASIC_RE.fullmatch(ctx.text)
     if m is None:
         return None
@@ -131,6 +142,19 @@ def static_attached_loses_abilities_transform(ctx: StaticContext) -> StaticResul
             return DECLINE
         # RULE 613.7: "all other abilities" is everything but what this same Aura grants, so the removal comes first.
         return [types[0], EffectSpec("grant_keyword", {**_ATTACHED, "keywords": resolved[0]}), *types[1:]]
+    m = _BASE_KEYWORD_LOSES_ADDITION_RE.fullmatch(ctx.text)
+    if m is not None:
+        resolved = flag_keywords_and_ward(m.group("kw"))
+        type_params = type_addition_params(m.group("words"))
+        color = COLOR_LETTERS.get(m.group("color"))
+        if resolved is None or resolved[1] or not resolved[0] or type_params is None or color is None or m.group("color") == "colorless":
+            return DECLINE
+        base = _transform_specs(None, m.group("p"), m.group("t"), loses=True)
+        assert base is not None
+        # RULE 613.7: the removal first, so the keyword this same Aura grants survives it; colour (layer 5) and type (layer 4) add.
+        return [base[0], EffectSpec("grant_keyword", {**_ATTACHED, "keywords": resolved[0]}), *base[1:],
+                EffectSpec("type_change", {**_ATTACHED, **type_params}),
+                EffectSpec("color_change", {**_ATTACHED, "colors": [color], "set": False})]
     m = _BASE_KEYWORD_LOSES_RE.fullmatch(ctx.text)
     if m is not None:
         resolved = flag_keywords_and_ward(m.group("kw"))

@@ -100,7 +100,7 @@ _BODY = (
     rf"(?: and (?P<protection_tail>{_OPPONENT_PROTECTION}|{_SPELL_COLOR_PROTECTION}))?"
     r"(?: named (?P<name_before>[a-z0-9', -]+?))?"
     # "... base power and toughness 8/8, flying, and first strike"
-    r"(?P<ckw>,(?! loses)(?: [a-z ]+?,)+ and (?!gains|has|loses)[a-z ]+?)?"
+    r"(?P<ckw>,(?! loses)(?: [a-z ]+?,)+ and (?!(?:gains|has|loses)\b)[a-z ]+?)?"
     r"(?P<loses>,? (?:and )?loses all abilities)?"
     rf'(?: with (?:(?P<wkw>{_KEYWORDS})(?: and )?)?(?:"(?P<wability>[^\"]+)")?)?'
     r"(?P<addition> in addition to (?:its|their) other (?P<scope>types|colors and types|colors))?"
@@ -362,7 +362,9 @@ def _becomes(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSp
         return None  # "~ becomes the creature type of your choice until end of turn" is `choose_creature_type_until_eot`'s
     # Number agreement: "you may have ~ become" and a plural group take "become", every other subject "becomes".
     plural = bool(m.group("may") or m.group("group") or m.group("multi"))
-    if plural != (m.group("verb") == "become") or (m.group("may") and not m.group("own")):
+    # "you may have target land become ..." (Graceful Antelope, Workshop Elders): the target is announced with the ability and only
+    # applying the change is optional (RULE 601.2c / 608.2c); a group or pronoun subject has no such pick.
+    if plural != (m.group("verb") == "become") or (m.group("may") and not (m.group("own") or m.group("target"))):
         return None
     if bool(m.group("art")) == bool(m.group("group")) and not (m.group("colors") or m.group("choice")):
         return None  # a singular body takes its article, a plural group's body (artifact creatures) has none
@@ -496,6 +498,70 @@ def _measured_pt(m: re.Match[str], reading: ClauseReading) -> Optional[list[Effe
     return [inner]
 
 
+#: RULE 613.4b / 608.2h: "~'s base power and toughness become equal to that creature's power and toughness until end of turn"
+#: (Eldrazi Mimic), "its base power and toughness become equal to ~'s power and toughness ..." (Galion, Elvenking's Butler),
+#: "the base power and toughness of target Human you control become equal to ~'s ..." (Exuberant Wolfbear) and "... become
+#: x/x until end of turn, where x is ~'s power" (Unruly Krasis). The donor is measured once as the effect is created (RULE
+#: 611.2c: the set value does not follow later changes), so the layer-7b `pt_set` carries `bind` placeholders, as Amplifire's does.
+_BASE_PT_EQUAL_RE = compile_clause(
+    rf"(?:(?P<lead>{_DURATION}), )?(?:(?P<may>you may )?have )?"
+    rf"(?:(?P<own>~)'s base power and toughness become|(?P<pronoun>its) base power and toughness become"
+    rf"|the base power and toughness of {TARGET} become)"
+    r" (?:equal to (?P<donor>that creature|~)'s power and toughness"
+    rf"|x/x(?: (?P<xdur>{_DURATION}))?, where x is (?P<xdonor>~)'s power)"
+    rf"(?: (?P<dur>{_DURATION}))?"
+)
+
+
+def _base_pt_equal(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    stated = [w for w in (m.group("lead"), m.group("dur"), m.group("xdur")) if w]
+    if len(stated) != 1:
+        return None  # RULE 611.2a: exactly one stated duration; none would last for the rest of the game, which no printed card means
+    duration, condition = FIXED_DURATIONS.get(stated[0].lower()), None
+    if duration is None:
+        return None
+    if condition:
+        return None
+    donor_word = m.group("donor") or m.group("xdonor")
+    if donor_word == "~":
+        donor = "source"
+    elif reading.group_subject and not reading.previous_subject:
+        donor = "trigger_subject"
+    else:
+        return None
+    if m.group("own"):
+        subject: dict = {"self_subject": True, "target_kind": None}
+        if donor == "trigger_subject" and not reading.group_subject:
+            return None
+    elif m.group("pronoun"):
+        if not reading.previous_subject:
+            return None
+        subject = {"previous_subject": True, "target_kind": None}
+    else:
+        kind = resolve_target_kind(m.group("target"))
+        if not target_kind_allowed(kind, ("creature",)):
+            return None
+        subject = {"target_kind": kind}
+        if target_is_optional(m):
+            subject["optional"] = True
+        narrowing = {**(resolve_target_creature_state_filter(m.group("target")) or {}),
+                     **target_quality_filter(m.group("target"))}
+        if narrowing:
+            subject["creature_filter"] = narrowing
+    stats = ("power",) if m.group("xdonor") else ("power", "toughness")
+    inner = EffectSpec("grant_until", {
+        **subject, "duration": duration,
+        "static": {"type": "pt_set", "params": {
+            "power": "$becomes_p", "toughness": "$becomes_p" if m.group("xdonor") else "$becomes_t"}}})
+    for stat in reversed(stats):
+        inner = EffectSpec("bind", {"name": "becomes_p" if stat == "power" else "becomes_t",
+            "amount": {"kind": "characteristic", "characteristic": stat, "of": donor, **({"event_key": "instance_id"} if donor == "trigger_subject" else {})},
+            "effects": [inner.to_dict()]})
+    if m.group("may"):
+        return [EffectSpec("optional", {"effects": [inner.to_dict()]})]
+    return [inner]
+
+
 _REVEAL_MEASURED_RE = compile_clause(
     r"reveal cards from the top of your library until you reveal an? (?P<type>creature|artifact|enchantment|land) card\. "
     r"(?P<body>.+)\. put the revealed cards on the bottom of your library in a random order"
@@ -583,6 +649,7 @@ ROWS: list[EffectHandler] = [
     EffectHandler("becomes_and_group_grant", _BECOMES_AND_GROUP_GRANT_RE, _becomes_and_group_grant),
     EffectHandler("becomes_reveal_measured_pt", _REVEAL_MEASURED_RE, _reveal_measured),
     EffectHandler("becomes_measured_pt", _MEASURED_RE, _measured_pt, reading_aware=True),
+    EffectHandler("becomes_base_pt_equal", _BASE_PT_EQUAL_RE, _base_pt_equal, reading_aware=True),
     EffectHandler("becomes_characteristics", _BECOMES_RE, _becomes, reading_aware=True, fallback_for=(
         "animate_quoted_cda", "animate_self", "animate_self_leading_eot", "animate_target",
         "animate_target_base_pt_order", "animate_target_leading_eot", "becomes_in_addition",

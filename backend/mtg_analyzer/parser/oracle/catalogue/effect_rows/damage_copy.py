@@ -429,6 +429,10 @@ def _copy_except_modifier(piece: str, quoted: tuple[str, ...] = ()) -> Optional[
     pt = _COPY_EXCEPT_PT_RE.fullmatch(piece)
     if pt:
         mid = (pt.group("mid") or "").strip()
+        is_creature = bool(pt.group("creature"))
+        if mid.lower() == "creature":
+            # "they're 3/3 creatures in addition to their other types": the lazy `mid` swallowed the card type word.
+            mid, is_creature = "", True
         if any(w.rstrip("s") in _COPY_EXCEPT_REJECT_TYPE_WORDS for w in mid.lower().split()):
             return None
         colors, subtypes, is_artifact = split_token_mid_words(mid)
@@ -448,7 +452,7 @@ def _copy_except_modifier(piece: str, quoted: tuple[str, ...] = ()) -> Optional[
         # `Card.__init__`'s RULE 208.1 invariant (see `as_copy`'s own
         # PAR-30 note). Harmless (idempotent) when the original is already a
         # creature (God-Pharaoh's Gift / Hour of Eternity).
-        if pt.group("creature"):
+        if is_creature:
             add_types.append("Creature")
         if add_types:
             out["add_types"] = add_types
@@ -482,7 +486,9 @@ def parse_copy_except_tail(tail: str) -> Optional[dict]:
     pieces: list[str] = []
     for chunk in re.split(r",\s*(?:and\s+)?", tail.strip()):
         # "…in addition to its other colors **and types**" is one phrase, not a connector (PAR-135).
-        pieces.extend(p for p in re.split(r"\s+and\s+(?!types\b)", chunk) if p.strip())
+        # A keyword list stays whole ("they have vigilance and menace", Rebuild the City): "and" only opens a new piece before a
+        # new subject or verb ("and it's ...", "and is a ...", "and they have ...") or the stashed quoted ability.
+        pieces.extend(p for p in re.split(rf"\s+and\s+(?=(?:it|they|the (?:tokens?|copy)|is|are|isn'?t|has|have|{_COPY_EXCEPT_QUOTED})\b|{_COPY_EXCEPT_QUOTED})", chunk) if p.strip())
     if not pieces:
         return None
     merged: dict = {}

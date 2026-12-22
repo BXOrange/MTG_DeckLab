@@ -256,7 +256,9 @@ def _amount_grammar_selector(what: str, *, self_form: bool) -> "Optional[str | d
     outside the self form (RULE 301.5a), so a counter read there is measured on the affected object; a compound
     amount with a per-object pronoun needs per-term referent tracking and stays unclaimed."""
     # The amount grammar spells the count with its "the number of" head and a plural counter noun.
-    selector = parse_amount_phrase("the number of " + re.sub(r"\bcounter on\b", "counters on", what, count=1))
+    # "for each color among allies you control" is the singular spelling of "the number of colors among ..." (RULE 105.1).
+    plural = re.sub(r"^color among\b", "colors among", re.sub(r"\bcounter on\b", "counters on", what, count=1))
+    selector = parse_amount_phrase("the number of " + plural)
     if selector is None:
         return None
     if not self_form and _selector_has_key(selector, "not_reference"):

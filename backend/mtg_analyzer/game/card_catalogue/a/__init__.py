@@ -30,6 +30,7 @@ from . import alchemist_s_retrieval  # noqa: F401
 from . import alchemist_s_talent  # noqa: F401
 from . import all_is_dust  # noqa: F401
 from . import allosaurus_shepherd  # noqa: F401
+from . import alloy_golem  # noqa: F401
 from . import alms_collector  # noqa: F401
 from . import altar_of_dementia  # noqa: F401
 from . import altered_ego  # noqa: F401

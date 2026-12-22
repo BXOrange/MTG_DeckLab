@@ -40,6 +40,10 @@ _ZONE_SUFFIXES: list[tuple[str, dict[str, str]]] = [
     (" in the chosen player's hand", {"zone": "hand", "of": "chosen"}),
     (" in your library", {"zone": "library", "of": "you"}),
     (" in all players' hands", {"zone": "hand", "of": "any"}),
+    # RULE 400.2: every opponent's hand is a hidden zone the count still reads (its size is public, RULE 402.3).
+    (" in your opponents' hands", {"zone": "hand", "of": "opponents"}),
+    (" in opponents' hands", {"zone": "hand", "of": "opponents"}),
+    (" in each opponent's hand", {"zone": "hand", "of": "opponents"}),
     (" you own in exile", {"zone": "exile", "of": "you"}),
     (" in exile", {"zone": "exile", "of": "any"}),
 ]

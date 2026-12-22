@@ -87,7 +87,7 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     ('prevent_all_life_gain', 'scope'): frozenset({'enchanted', 'opponents'}),
     ('pump', 'group_player'): frozenset({'event_player', 'opponent', 'player'}),
     ('put_revealed_card', 'destination'): frozenset({'battlefield', 'battlefield_attacking', 'battlefield_tapped', 'exile', 'graveyard', 'hand'}),
-    ('put_revealed_card', 'whose'): frozenset({'defending_player'}),
+    ('put_revealed_card', 'whose'): frozenset({'defending_player', 'target'}),
     ('return_all_exiled_with', 'destination'): frozenset({'hand'}),
     ('return_dying_subject_to_battlefield', 'destination'): frozenset({'battlefield', 'hand'}),
     ('return_from_graveyard', 'chooser'): frozenset({'chosen_player'}),

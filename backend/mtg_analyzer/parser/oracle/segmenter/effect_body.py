@@ -966,6 +966,11 @@ def _parse_effect_body_inner(
         r"\b(you may )?have (it|~|target land(?: you control)?) become (?=an? \d+/\d+ )",
         r"\1\2 becomes ", body, flags=re.IGNORECASE,
     )
+    # The same without a "you may" in front (the trigger already took it off, Fantasticar): "have ~ become an artifact creature".
+    # With it, the row reads "you may have ~ become ..." as written (Ebony Fly), so only the bare spelling is rewritten.
+    body = re.sub(r"^have (~|it) become (?=an? )", r"\1 becomes ", body, flags=re.IGNORECASE)
+    # "you may have target land become a Plains until ~ leaves the battlefield" (Graceful Antelope): the chosen land, optional wrapper kept.
+    body = re.sub(r"\b(you may )?have (target land(?: you control)?) become (?=an? )", r"\1\2 becomes ", body, flags=re.IGNORECASE)
 
     # "destroy target nonbasic land you don't control and target nonbasic land you don't control." (Volcanic Offering):
     # one verb over two target phrases is two destroy instructions, in printed order (RULE 115.1).  One sentence only:
@@ -1963,6 +1968,10 @@ def _parse_effect_body_inner(
                 # "… . Then <effect>" sentence, unlike the explicit
                 # `, then` connector. It is sequencing, not effect grammar.
                 part = re.sub(r"^then\s+", "", part.strip(), flags=re.IGNORECASE)
+                if sep == CONNECTORS[0] and part.lower().startswith("until end of turn, ") and not part.endswith("."):
+                    # A sentence cut at the period is whole (the last one just lost its period to the body's own strip), and
+                    # the leading-duration rewrite only moves the clock of a sentence that closes there.
+                    part += "."
                 part = created_noun_to_pronoun(part, referents)
                 if collected and puts_counter_on_source(collected[-1]):
                     # RULE 109.5: the quoted ability belongs to the permanent just given a counter.

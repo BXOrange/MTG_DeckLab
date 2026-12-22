@@ -1873,9 +1873,14 @@ def _becomes_in_addition(m: re.Match[str]) -> Optional[list[EffectSpec]]:
     words = m.group("words").lower().split()
     scope = m.group("scope")
     added_colors: list[str] = []
+    set_colors: list[str] = []
     if scope == "types":
-        if any(w in COLOR_LETTERS for w in words):
-            return None  # "becomes a black Zombie in addition to its other types" replaces the colour
+        # RULE 105.3 / 205.1b: "becomes a blue Crab in addition to its other types" makes the object exactly that colour (only
+        # the types are added), so the leading colour words are a layer-5 colour *set*, not an addition.
+        while words and words[0] in COLOR_LETTERS and words[0] != "colorless":
+            set_colors.append(COLOR_LETTERS[words.pop(0)])
+        if not words or any(w in COLOR_LETTERS for w in words):
+            return None
     else:
         while words and words[0] in COLOR_LETTERS and words[0] != "colorless":
             added_colors.append(COLOR_LETTERS[words.pop(0)])
@@ -1897,6 +1902,8 @@ def _becomes_in_addition(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         statics.append({"type": "type_change", "params": type_params})
     if added_colors:
         statics.append({"type": "color", "params": {"colors": added_colors, "set": False}})
+    if set_colors:
+        statics.append({"type": "color", "params": {"colors": set_colors, "set": True}})
     params: dict[str, Any] = {
         "duration": "end_of_turn" if m.group("eot") else "rest_of_game",
         "static": statics[0],

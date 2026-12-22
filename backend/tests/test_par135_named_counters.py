@@ -559,8 +559,11 @@ def test_becomes_a_black_zombie_adds_the_colour_and_the_subtype():
 
 
 def test_a_colour_word_without_the_additive_tail_stays_unclaimed():
-    # "becomes a black Zombie in addition to its other types" replaces the colour — not modelled.
-    assert parse_effect_body("target creature becomes a black zombie in addition to its other types") is None
+    # PAR-342 M11: "becomes a black Zombie in addition to its other types" REPLACES the colour (RULE 105.3) and adds the
+    # type: a layer-5 colour set plus the added subtype, no longer unclaimed.
+    [spec] = parse_effect_body("target creature becomes a black zombie in addition to its other types")
+    assert spec.params["static"] == {"type": "type_change", "params": {"add_subtypes": ["Zombie"]}}
+    assert spec.params["extra_statics"] == [{"type": "color", "params": {"colors": ["B"], "set": True}}]
     assert parse_effect_body("target creature becomes a zombie in addition to its other colors and types") is None
 
 

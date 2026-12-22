@@ -45,7 +45,7 @@ def split_pump_pair(body: str) -> Optional[str]:
 #: "Until end of turn, other creatures you control get +1/+0 and gain menace and haste." -- one pump sentence, no second
 #: duration and no quoted ability (those keep their own rows).
 LEADING_DURATION_RE = re.compile(
-    rf"^{_END_OF_TURN}, (?P<body>[^.,\"]+? (?:gets?|gains?|has|have|becomes?) [^.,\"]+?)\.$", re.IGNORECASE,
+    rf"^{_END_OF_TURN}, (?P<body>[^.,\"]+? (?:gets?|gains?|has|have|becomes?) [^.\"]+?)\.$", re.IGNORECASE,
 )
 
 
@@ -70,10 +70,11 @@ def move_leading_duration(body: str) -> Optional[str]:
 
 
 #: The verbs that open a predicate of a coordinated target sentence ("gets +1/+0", "becomes black", "gains shadow", "has base ...").
-_PREDICATE_VERBS = r"(?:gets|gains|has|becomes)"
+_PREDICATE_VERBS = r"(?:gets|gains|has|becomes|loses)"
 _PREDICATE_BREAK_RE = re.compile(rf",? and (?={_PREDICATE_VERBS} )|, (?={_PREDICATE_VERBS} )")
 _TARGET_PREDICATES_RE = re.compile(
-    rf"^(?P<subject>(?:another )?target [a-z' ]+?) (?P<predicates>{_PREDICATE_VERBS} .+?) {_END_OF_TURN}\.?$", re.IGNORECASE,
+    rf"^(?P<subject>(?:another )?target [a-z' ]+?|~|that creature) (?P<predicates>{_PREDICATE_VERBS} .+?) {_END_OF_TURN}\.?$",
+    re.IGNORECASE,
 )
 
 
@@ -97,8 +98,10 @@ def split_target_predicates(body: str) -> Optional[str]:
     lead = " and ".join(sorted(pump_parts, key=lambda part: part.startswith("gains ")))
     if not pump_parts:
         lead, other_parts = other_parts[0], other_parts[1:]
+    # The source names itself again ("~"); a chosen or referenced creature is "it" (the creature the first sentence named).
+    pronoun = "~" if m.group("subject") == "~" else "it"
     sentences = [f"{m.group('subject')} {lead} {_END_OF_TURN}."]
-    sentences += [f"it {part} {_END_OF_TURN}." for part in other_parts]
+    sentences += [f"{pronoun} {part} {_END_OF_TURN}." for part in other_parts]
     return " ".join(sentences)
 
 
@@ -128,10 +131,24 @@ def for_each_before_duration(body: str) -> Optional[str]:
     return f"{m.group('head')} until end of turn {m.group('tail')}."
 
 
+_LEADING_COUNTER_TALLY_RE = re.compile(
+    rf"^for each (?P<unit>counter) removed, (?P<head>(?:~|it) gets? {_DELTA}) {_END_OF_TURN}\.?$", re.IGNORECASE,
+)
+
+
+def leading_counter_tally(body: str) -> Optional[str]:
+    """RULE 118.8 / 608.2c: "{1}, remove X ki counters from ~: For each counter removed, ~ gets +2/+0 until end of turn" (Blademane
+    Baku) -- the leading "for each" is the closing "for each counter removed this way" of the same pump, which reads the cost's tally."""
+    m = _LEADING_COUNTER_TALLY_RE.fullmatch(body.strip())
+    if m is None:
+        return None
+    return f"{m.group('head')} {_END_OF_TURN} for each {m.group('unit')} removed this way."
+
+
 def duration_rewrites(body: str) -> list[str]:
     """Every alternative spelling of ``body`` this module offers, in the order the table should try them: the pair split, the
     moved leading duration, the per-predicate split, and the per-predicate split of the moved leading duration."""
     moved = move_leading_duration(body)
-    candidates = [split_pump_pair(body), moved, target_other_than_source(body), for_each_before_duration(body), split_target_predicates(body),
+    candidates = [split_pump_pair(body), leading_counter_tally(body), moved, target_other_than_source(body), for_each_before_duration(body), split_target_predicates(body),
                   split_target_predicates(moved) if moved is not None else None]
     return [text for text in candidates if text is not None]

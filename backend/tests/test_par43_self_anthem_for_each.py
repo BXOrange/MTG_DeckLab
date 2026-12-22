@@ -84,7 +84,11 @@ def test_unwired_quantity_fails_closed():
     # PAR-342 wired "opponent you have" (RULE 102.2); the equipped form is executed in test_par342_m6_grants.
     wired = static_effect_specs("~ gets +1/+1 for each opponent you have")
     assert wired is not None and wired[0].params["power_count"] == "opponents_you_have"
-    assert static_effect_specs("~ gets +1/+1 for each color among allies you control") is None
+    # PAR-342 M11 wired "color among <group>" (RULE 105.2: each color counts once however many members show it).
+    allies = static_effect_specs("~ gets +1/+1 for each color among allies you control")
+    assert allies is not None and allies[0].params["power_count"] == {
+        "zone": "battlefield", "of": "you", "filter": {"subtype": "ally"}, "distinct": "color"}
+    assert static_effect_specs("~ gets +1/+1 for each color among moonbeams in your hand") is None
 
 
 def test_board_wide_equipment_you_control_parses():
