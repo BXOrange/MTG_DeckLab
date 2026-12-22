@@ -219,7 +219,7 @@ PACKAGE_OWNERS: dict[str, str] = {
     FAMILY_TICKET_PREFIX + "Statische Dauereffekte (as long as/has/gets)": "PAR-353",  # PAR-342 closed: new cards are hand-authored
     FAMILY_TICKET_PREFIX + "P/T und Keyword-Vergabe": "PAR-353",  # PAR-342 closed: new cards are hand-authored
     FAMILY_TICKET_PREFIX + "Charakteristik (ist/wird/Basis-P/T)": "PAR-353",  # PAR-342 closed: new cards are hand-authored
-    FAMILY_TICKET_PREFIX + "Textänderung": "MEC-189",  # PAR-342 closed: chosen-word text changes
+    FAMILY_TICKET_PREFIX + "Textänderung": "PAR-353",  # MEC-189 closed: text-change residue is hand-authored
     TICKET_FILTERS: "PAR-343",
     FAMILY_TICKET_PREFIX + "Opfern/Zerstören": "PAR-343",
     FAMILY_TICKET_PREFIX + "Einschränkungen (can't/must/only)": "PAR-344",
@@ -284,13 +284,8 @@ CARD_OWNERS: dict[str, str] = {
     "Akroma, Vision of Ixidor": "PAR-353",               # +1/+1 per listed keyword
     "Mass Diminish": "PAR-353",                          # base P/T over a targeted player's group (BUG-111's shape)
     # Missing engine mechanisms, one MEC ticket each.
-    "New Blood": "MEC-189", "Sleight of Mind": "MEC-189", "Mind Bend": "MEC-189", "Trait Doctoring": "MEC-189",
-    "Glamerdye": "MEC-189", "Crystal Spray": "MEC-189", "Alter Reality": "MEC-189", "Magical Hack": "MEC-189",
-    "Spectral Shift": "MEC-189", "Whim of Volrath": "MEC-189",
-    "Shay Cormac": "MEC-190", "Minthara, Merciless Soul": "MEC-190",
     "Displaced Dinosaurs": "MEC-191", "Barbara Wright": "MEC-191",
     "Painter's Servant": "MEC-192",
-    "The Stasis Coffin": "MEC-193",
     # Second triage wave (milestones 8-9, hand-authoring batches A-B).
     "Angelic Aberration": "PAR-340",                     # "any number" sacrifice -> "that many"
     "Scythe Specter": "PAR-340",                         # discard record + "cards discarded this way"

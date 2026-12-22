@@ -51,7 +51,10 @@ HISTORY = BACKEND / "mtg_analyzer" / "parser" / "oracle" / "PARSER_VERSION_HISTO
 #: MEC-196 and MEC-194 raised it 807 live -> 810: `turn_face_down` (RULE 708.2a in place, 7 cards; the existing face-down
 #: path only runs before entry), `extra_vote` (RULE 701.38d, 4 cards) and `extra_villainous_choice` (RULE 701.55c, The
 #: Valeyard; a static on the opposing controller that no vote or choice type can express).
-EFFECT_TYPE_CEILING = 810
+#: MEC-193 and MEC-189 raised it 810 -> 812: `grant_player_protection_from_everything` (RULE 702.16e for a player, until
+#: your next turn; The Stasis Coffin, a sibling of `grant_player_hexproof_until_eot`) and `text_change_chosen` (RULE 612.2,
+#: one type for 12 cards whose words are chosen on resolution; `text_change` is a bind-time static).
+EFFECT_TYPE_CEILING = 812
 #: PAR-336 M2 raised the handler-row ceiling 1069 -> 1072: three rows with no existing shape to widen -- `you_and_group_hexproof`
 #: (a player half beside a group grant), `life_lock_and_group_keywords` (two effects in one printed clause) and
 #: `counter_spell_or_ability_targeting` (a stack union narrowed by what the item targets).

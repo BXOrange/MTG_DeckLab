@@ -2328,6 +2328,10 @@ Test: `test_revival_trance_deck.py` (Shadow's actual combat trigger).
 
 - **What:** Mass phasing (RULE 702.26b) phases host and attachment out together (unlike the single-permanent `PhaseOutEffect`, which unattaches); `PlayerShieldEffect` adds…
 - **Files:** `game/effects/core.py`
+- **Targeting and enchanting half (MEC-193, RULE 702.16e):** targeting already consulted
+  `continuous.player_protected_from_source`; Auras with enchant player now do too (cast and 704.5m SBA). New effect
+  `grant_player_protection_from_everything` (until your next turn, sibling of `grant_player_hexproof_until_eot`): The
+  Stasis Coffin. The One Ring's protection is an ETB trigger gated on `was_cast`. `tests/test_mec193_player_protection.py`.
 
 ### Pulling a spell off the stack (RULE 400.1)
 
@@ -3937,6 +3941,15 @@ The same predicate can gate sacrifice-dependent resolving sequences.
 
 - **What:** `combat._landwalk_slugs` now scans `obj.effective_oracle_text` (the layer-3 word-substitution output) instead of `obj.card.oracle_text` directly, so a text-chan…
 - **Files:** `game/combat.py`
+- **Words chosen on resolution (MEC-189, RULE 612.2):** effect `text_change_chosen` asks word class, old word and new word
+  as the spell resolves (choice kind `text_change_pick`) and installs a floating layer-3 text static (indefinite or
+  `duration`) that follows a spell onto its permanent; it rewrites oracle text and type-line subtypes, landwalk words and
+  `s` plurals, never the card's name; a changed basic land type changes its mana ability. Keys: `word_classes` (selector,
+  closed: colour / basic land type / creature type), `fixed_new_word` and `granted_statics` (riders),
+  `excluded_new_words` and `target_color` (filters). Cards: Sleight of Mind, Glamerdye, Alter Reality, Magical Hack,
+  Artificial Evolution, Mind Bend, Trait Doctoring, Whim of Volrath, Crystal Spray, Spectral Shift, New Blood, Balduvian
+  Shaman. Limits: multi-word creature types are not offered; irregular plurals are not rewritten.
+  `tests/test_mec189_text_change_chosen.py`.
 
 ### ENG-9: RULE 613.8 Dependency Ordering Re-Verified
 
@@ -5603,6 +5616,11 @@ sacrifice for exactly those tokens. The trigger remains after its source leaves.
 - **What:** Ward pushes a real `StackItem` (a genuine ability the target's controller controls, RULE 603.3a) above the spell/ability that triggered it, so both players get…
 - **Files:** `game/rules_engine.py`, `game/costs.py`, `parser/oracle/catalogue/keywords.py`
 - **Why:** Built directly rather than through the generic trigger pipeline because a bind-once `effects` list can't carry per-firing data (which stack item, which caster).
+- **Removable and dynamic ward (MEC-190):** `check_ward` ignores printed ward on a permanent that lost all abilities or
+  lost ward (removed / until-end-of-turn removed); `continuous` clears a granted ward cost on the same losses, later grants
+  survive. `is_protected_from` drops printed protection on ability loss and every protection on "loses protection".
+  `keyword_costs.ward_cost` reads "where X is the number of experience counters you have" at resolution (RULE 702.21b).
+  Cards: Minthara, Merciless Soul; Shay Cormac. No new types or keys. `tests/test_mec190_ward_removable_dynamic.py`.
 
 ### Regenerate (RULE 701.16)
 

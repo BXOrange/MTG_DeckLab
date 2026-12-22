@@ -86,6 +86,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         until_lose until_nonland until_opponent_monarch until_source_leaves
     """.split()),
     "filter": frozenset("""
+        target_color excluded_new_words
         active_player_only and_dealt_by any_color any_color_choices any_controller artifact_creature
         attached_only attacker_filter attacking by_sources_only card_criteria card_filter card_type card_types
         card_types_any cast_only chosen_type_creature_only color color_any color_from_source colors_from_source
@@ -145,6 +146,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         win_if_count_at_least_library
     """.split()),
     "selector": frozenset("""
+        word_classes
         amount_count_selector amount_from_count_selector amount_from_count_selector_axis
         amount_from_count_selector_negative amount_plus_count_selector amount_selector color_selector
         count_from_count_selector count_selector count_selector_multiplier grant_selector greatest
@@ -157,6 +159,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         categories description descriptions labels note prompt reason result_name template
     """.split()),
     "rider": frozenset("""
+        fixed_new_word granted_statics
         keyword_options_removed
         colored_only
         abilities ability ability_from_trigger_event ability_kind ability_line act_on_chosen action
