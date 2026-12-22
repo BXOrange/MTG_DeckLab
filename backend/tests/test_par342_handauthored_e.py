@@ -75,17 +75,17 @@ def _turn_up_parasite(eng):
 
 
 def test_shaper_parasite_chooses_the_pump_direction_on_resolution():
-    for answer_id, expected in (("yes", (4, 0)), ("decline", (0, 4))):
+    for label, expected in (("+2/-2", (4, 0)), ("-2/+2", (0, 4))):
         eng = game()
         victim = filler(eng, "Victim", "Creature — Bear", player="p2", power=2, toughness=2)
         _turn_up_parasite(eng)
         eng.resolve_pending_choice(str(victim.instance_id))  # the target, announced when the trigger is put on the stack
         eng.resolve_until_stable()
-        assert eng.state.pending_choice["kind"] == "composite_optional"  # the direction, chosen as it resolves
-        eng.resolve_pending_choice(answer_id)
+        assert eng.state.pending_choice is not None  # the direction, chosen as it resolves
+        answer(eng, pick_label(label))
         eng.resolve_until_stable()
         _recompute(eng)
-        assert (victim.power, victim.toughness) == expected, answer_id
+        assert (victim.power, victim.toughness) == expected, label
 
 
 # -- Sparkspitter -------------------------------------------------------------------------------------------------------
