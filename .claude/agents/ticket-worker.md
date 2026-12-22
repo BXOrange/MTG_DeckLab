@@ -10,7 +10,8 @@ You implement exactly one ticket handed to you by the orchestrator.
 1. Read `CLAUDE.md` and your ticket's block in
    `docs/implementation-state/workingOn.md`; continue from its *Next step*.
 2. Pick the matching project skill and follow it instead of improvising:
-   parser work → `extend-parser`; engine/mechanics → `game-engine`; a single
+   parser work (frozen except correctness bugs / verified ≥ 10–15 card shared gaps) →
+   `extend-parser`; engine/mechanics (`MEC-*`, `ENG-*`) → `game-engine`; a single
    card → `hand-author-card`; reading a card's rules → `understand-card`.
    Batches of PAR-353 cards go to the `card-author` agent, not to you.
 3. Size before building and add a regression test for every behavior change.

@@ -13,7 +13,8 @@ unclaimed) and the **parser-modeled** ones (every sentence of a covered card, pl
 cards; hand-authored cards are dropped, they prove nothing about the parser). From each sentence it extracts the
 slot fillers: noun phrases, conditions, amount phrases and verb frames, abstracted to categories (`<type>`,
 `<sub>`, `<n>` ...). A filler is *known* when the modeled corpus has the same abstracted filler. A card whose every
-filler in every open sentence is known is a **composition candidate** (owner PAR-354, `fragment_axes.owner_of`);
+filler in every open sentence is known is recorded as a diagnostic overlap candidate (PAR-354 retired 2026-12-23;
+`fragment_axes.owner_of` routes every non-MEC open card to PAR-353);
 for every other card the output lists its *novel* fillers per slot kind. A known filler is evidence of vocabulary,
 not proof that it is readable in that slot: treat the candidate count as a ceiling.
 
@@ -508,7 +509,7 @@ def main() -> None:
     p.add_argument("--jobs", type=int, default=None, help="parse workers (default: every CPU; 1 = serial)")
     p.set_defaults(func=cmd_build)
     p = sub.add_parser("queue", help="print the head of an owner's rank-ordered queue")
-    p.add_argument("owner", nargs="?", help="PAR-353, PAR-354, MEC-nnn; omit for every owner")
+    p.add_argument("owner", nargs="?", help="PAR-353, MEC-nnn; omit for every owner")
     p.add_argument("--head", type=int, default=30)
     p.set_defaults(func=cmd_queue)
     args = ap.parse_args()

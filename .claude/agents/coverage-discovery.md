@@ -69,6 +69,10 @@ Return up to three ranked candidates plus artifact paths. For each include:
   5,000 / rest / unranked. Rank candidates by popularity-weighted yield
   ([14_PARSER_GRAMMAR_DESIGN.md §9 rule 7](../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules)),
   not by raw count.
+- **Frozen parser (2026-12-23 re-plan; PAR-354 retired).** Prioritize verified
+  high-fan-out `MEC` clusters (≥ 5–10 open cards), correctness bugs, or narrow
+  shared parser gaps unlocking ≥ 10–15 open cards; everything smaller belongs to
+  `PAR-353` cluster authoring.
 - Metamodel impact: the effect types, param keys or target kinds the direction
   would add, the existing ones it would reuse instead (§9 rules 1–4), and
   whether the `BACKLOG.md` priority directive allows the work now. Label unproven counts

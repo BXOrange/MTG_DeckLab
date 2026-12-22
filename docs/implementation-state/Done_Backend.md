@@ -8598,6 +8598,32 @@ all cards.
 - `EVIDENCE_EPOCH` expires everything at once; raise it after a broad engine change, or to force the periodic full smoke run.
 - The change itself expires all rows once, so the ledger needs one full `smoke_modeled.py --write` run.
 
+### Single decoupled queue, frozen parser, declarative specs (re-plan of 2026-12-23)
+
+After wave 3 (`PARSER_VERSION 1220`, 27,994 / 32,595 Commander-legal covered = 85.9 %, 4,481 open, 168
+`NEVER_SUPPORTED`), the owner replaced the 2026-12-22 two-track spike with a single decoupled execution plan:
+
+- **PAR-354 closed/retired after spike day 2.** Day 1 (`v1219`, `catalogue/slot_frames.py` `top_card_sort`) claimed 7
+  cards (~2.8 cards/worker-hr); day 2 (`v1220`, `inspection.py` / milled-pool widenings) claimed 6 new cards (~2.2
+  cards/worker-hr), with 5 of 6 coming from widening existing regex rows rather than a new composition frame. Over the
+  same period PAR-353 authored 52 cards across 5 worker-waves (~10.4 cards/worker-hr), though 39/94 attempted (41.5 %)
+  hit `needs:`. The 1,800-card "composition candidate" bucket was a loose substring-overlap ceiling (vs. 205 / 4 % pure
+  carrier-test gaps); top EDHREC candidates (`Skrelv, Defector Mite`, `Alexios, Deimos of Kosmos`, `All Will Be One`,
+  `Norn's Annex`, `Daretti, Scrap Savant`, `Gonti, Lord of Luxury`, `Final Showdown`) were statics, Spree layouts,
+  emblems, dynamic triggers, or face-down exile + any-mana casts — not missing `slot_frames.py` verb frames. Existing
+  `slot_frames.py` (`top_card_sort`) and `v1220` widenings remain shipped; no new broad fallback work is planned.
+- **Parser frozen, single queue (`PAR-353`).** `fragment_axes.owner_of` routes `CARD_OWNERS` cards to their MEC ticket
+  and every other open card to `PAR-353`. Narrow parser edits remain allowed only for correctness bugs or verified
+  high-fan-out shared gaps (≥ 10–15 open cards).
+- **Cluster-first ordering & decoupled authoring.** Ranks 1–1,000 are at 100 %, 1,001–2,000 have 10 open, 2,001–5,000
+  have 359 open, and 91.8 % (4,112 / 4,481) sit below rank 5,000. Pure EDHREC ordering after rank 2,000 sent authors
+  straight at complex mythics. Order is now Phase A (ranks ≤ 5,000 + high-fan-out MEC clusters), Phase B (ranks > 5,000
+  by novel-filler count and shared filler/template cluster), Phase C (true 1-off rules nightmares).
+- **Sharded declarative spec store (`ENG-80`).** `card_catalogue/` reached 2,502 eager-imported `.py` modules (87k LOC,
+  median 33 lines), most of them pure declarative `AbilitySpec`/`EffectSpec` data. `ENG-80` moves declarative authoring
+  into validated data shards; pure spec-data batches verify with `accept_authored.py` + the batch test only, without
+  waiting on MEC/parser wave barriers, `frames.py` regen, or full 32k-test runs.
+
 ### Two tracks over one queue (re-plan of 2026-12-22)
 
 Tests and small changes kept getting more expensive, and the twelve family tickets still added a whole-sentence row

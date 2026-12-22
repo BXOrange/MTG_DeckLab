@@ -521,12 +521,10 @@ restating the rules. The tests and checks named in each rule enforce it.
    card types, zone, controller or owner scope, qualifiers. No new `TargetSpec.kind`
    strings are added. The same holds for a class of spells: it is one `spell_filter`
    read by `spell_phrase` and judged by `game/spell_class.py`, never a key per quality.
-5. **Rows.** Widen a shared axis before adding a handler row (the `extend-parser`
-   handler recipe, "Decompose into atomic grammar units"). A sentence whose slot fillers
-   are all known (slot inventory, `find-fragments`) is claimed by extending the
-   compositional slot-frame fallback (PAR-354), never by a new whole-sentence row; a
-   sentence shape shared by fewer than 3 open cards gets no new row at all and is
-   hand-authored. Every
+5. **Rows.** The regex parser is **frozen** for general coverage (2026-12-23 re-plan; PAR-354 retired). Do not add
+   whole-sentence handler rows or broad slot-frame fallback work; narrow parser changes are allowed only for
+   correctness bugs or verified shared gaps unlocking ≥ 10–15 open cards (prefer widening a shared axis before adding
+   a row). Everything else is authored under PAR-353. Every
    `PARSER_VERSION_HISTORY.md` entry records handler rows, static rows, line rows,
    registered effect types and distinct param keys. Growth of a measure by N needs a
    line `Growth: <measure> +N for M cards (<reason>).` with M at least 3 N, or
@@ -546,12 +544,14 @@ restating the rules. The tests and checks named in each rule enforce it.
    (`coverage_db.evidence_hash`), so a parser bump keeps the evidence of unchanged cards.
    Run `scripts/smoke_modeled.py` over the changed cards before closing a ticket and
    over the full pool at least once per ten parser versions.
-7. **Priority.** Parser and authoring work is ordered by popularity-weighted
-   whole-card unlocks (EDHREC rank from `RawCardStore`, offline). Popularity orders
-   the work; it does not end it: the goal is every Commander-legal card (banned and
-   non-legal cards are no goal). Every open card has exactly one closing ticket
-   (`owner_of` in `fragment_axes.py`: its MEC route, else PAR-354 for a composition
-   candidate, else PAR-353 for authoring; rules in the PAR section of `BACKLOG.md`).
+7. **Priority.** Work follows the priority directive at the top of `BACKLOG.md`
+   (2026-12-23: **Phase A** remaining EDHREC ranks ≤ 5,000 + high-fan-out MEC clusters;
+   **Phase B** ranks > 5,000 ordered by novel-filler count and shared filler/template
+   cluster; **Phase C** true 1-off rules nightmares last). Popularity orders Phase A;
+   it does not end the goal: every Commander-legal card (banned and non-legal cards
+   are no goal). Every open card has exactly one closing ticket (`owner_of` in
+   `fragment_axes.py`: its MEC route in `CARD_OWNERS`, else PAR-353 for authoring;
+   rules in the PAR section of `BACKLOG.md`).
 8. **Measure the model, not only coverage.** After every closed parser or engine
    ticket, re-run `scripts/isa_report.py --registry` and compare against the
    baseline below. A rising count needs the reasons from rules 1, 2 and 5.

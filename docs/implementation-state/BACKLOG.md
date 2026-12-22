@@ -7,7 +7,7 @@
 | **Open points** | this file | Only open scope. No history, no residue. |
 | **Worklogs** | [Done_Backend.md](Done_Backend.md), [Done_Frontend.md](Done_Frontend.md) | What shipped and *why it was built that way*. |
 | **Examples** | [PARSER_LONG_TAIL.md](PARSER_LONG_TAIL.md) | Calibration samples + strategy for the parser tail. |
-| **Singleton queue** | [singletons.md](singletons.md) | One-off cards (confirmed via `parser_probe.py blocked` to share no cluster), part of PAR-353's authoring queue; a filler shared by ≥ 3 open cards goes to PAR-354 instead. |
+| **Singleton queue** | [singletons.md](singletons.md) | Optional gap notes for one-off cards (confirmed via `parser_probe.py blocked` to share no cluster), part of PAR-353's authoring queue; verified high-fan-out missing mechanisms go to a MEC ticket instead. |
 | **Working memory** | [workingOn.md](workingOn.md) | Resumable state of the ticket in progress, incl. a partly done ticket's **residue**. Read first when resuming; delete the block on close. |
 
 **Closing a ticket = deleting it here** and filing its narrative in the matching `Done_*.md`
@@ -17,18 +17,16 @@ are stable; reuse a retired id only for the same subject. Sequencing: a priority
 exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked tickets and permanent non-goals live in
 [DEFERRED.md](DEFERRED.md) (promote by moving the block back here).
 
-> **Priority directive (owner, 2026-12-22): fastest route to every Commander-legal card.** Data-mined re-plan
-> (`Done_Backend.md`, "Two tracks over one queue"): the open tail is a sparse cross-product of finite parts, so
-> composable cards go to a slot-frame fallback and cards with a new filler are authored in parallel.
-> Work order:
-> 1. **ENG-79** (parallel test loop) and **PAR-355** (slot inventory, work queue, parallel pool parse): prerequisites,
->    disjoint files, may run in parallel. **BUG-114** whenever a worker is free.
-> 2. Then three tracks at once: **PAR-354** (parser track, one worker, spike first), **PAR-353** (authoring track, up
->    to 3 `card-author` workers on disjoint batches), and the **MEC** tickets the tracks route cards to (one worker
->    per engine area).
+> **Priority directive (owner, 2026-12-23): fastest route to every Commander-legal card (replaces 2026-12-22 two-track spike).**
+> Data at v1220 ended the PAR-354 spike: the fallback yielded ~2.2–2.8 cards/worker-hr (5/6 day-2 cards were existing-row widenings) vs. ~10.4 cards/worker-hr for authoring, and the 1,800-card "candidate" bucket was a loose substring-overlap ceiling (real carrier composition gaps: 205 / 4 %). The regex parser is **frozen** for general coverage; all non-MEC open cards return to one queue (**PAR-353**).
 >
-> Not paused: everything else keeps its normal eligibility. Exit: zero open Commander-legal cards except the
-> `NEVER_SUPPORTED` verdicts and `DEFERRED.md` items.
+> Work order:
+> 1. **Prerequisites (parallel, disjoint files):** finish **ENG-79** (fast `--full-cache` + collection), build **ENG-80** (sharded declarative card-spec store so pure data cards stop adding `.py` modules + `__init__.py` lines), and finish **PAR-355** (cluster-first queue mode over `novel_fillers.jsonl` + tool timings).
+> 2. **Two decoupled lanes (no synchronous wave barrier):**
+>    - **Lane 1 — High-fan-out `MEC` clusters** (worktrees + full suite / `--full-cache`): finish in-flight **MEC-201, MEC-202, MEC-204**, then **MEC-191, MEC-195, MEC-203**, plus verified shared mechanisms / recurring skeletons (≥ 5–10 cards for MEC; ≥ 10–15 cards for any narrow parser exception).
+>    - **Lane 2 — `PAR-353` authoring** (runs continuously, never waits on Lane 1): **Phase A** remaining ranks ≤ 5,000 (**369 cards**); **Phase B** ranks > 5,000 **ordered by cluster & complexity** (1-novel-filler cards grouped by shared filler/template first, then 2-filler, etc.); **Phase C** true 1-off rules nightmares last. Pure spec-data batches verify via `accept_authored.py` + the batch test only (no `frames.py` regen, no full 32k-test run).
+>
+> Not paused: everything else keeps its normal eligibility. Exit: zero open Commander-legal cards except the `NEVER_SUPPORTED` verdicts and `DEFERRED.md` items. (After Phase A finishes, ranks 1–5,000 hit 100 % and the owner may optionally switch long-tail work to `ANA-5` demand-driven gaps.)
 
 | Prefix | Category |
 | --- | --- |
@@ -52,6 +50,14 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
   pool parse runs once; fix (never skip) the order dependencies the parallel run exposes; replace the idle 5 s
   websocket waits in `tests/api/test_request_guard.py` with a test-only timeout. Done when pass/skip/xfail counts match
   the serial run and `-q` < 2 min, `--full-cache` < 4 min; update the ticket agents' and `OPERATIONS.md` test notes.
+- **ENG-80 · Sharded declarative card-spec store.** `game/card_catalogue/` already holds 2,502 eager-imported `.py`
+  modules (87k LOC, median 33 lines), most of them pure declarative `AbilitySpec` / `EffectSpec` data with zero custom
+  code. Add a strict data-shard loader (JSON/JSONL shards by letter or batch under `game/card_catalogue_data/` or
+  similar) registered through `game/card_registry/`, validated against `AbilitySpec.validate`, `frame_check`,
+  `vocabulary`, `satisfiability`, and `bind_from_catalogue`; update `author_card.py` and `accept_authored.py` to
+  accept sharded entries alongside `.py` modules (keep `.py` only for entries that genuinely need helper logic).
+  Done when a batch of declarative cards registers, binds, passes `accept_authored.py`, and does not touch any
+  `__init__.py` import list or add per-card `.py` files.
 
 ## PAR — Parser
 
@@ -59,51 +65,43 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
 `NEVER_SUPPORTED` verdicts and `DEFERRED.md` items. Banned and non-legal cards are no goal. No card is parked because
 it is unpopular; popularity only orders the work.
 
-Scan at PARSER_VERSION 1218 (2026-12-22): **4,559 open Commander-legal cards** (406 in the EDHREC top 5,000). Slot
-inventory (prototype, `backend/data/exports/slot-inventory-prototype-v1218/`): **1,815** open cards consist only of
-noun phrases, conditions, amounts and verb frames that parser-modeled cards already use (composition candidates); the
-other ≈ 2,700 need at least one new filler, ≥ 90 % of those fillers single-card.
+Scan at PARSER_VERSION 1220 (2026-12-22): **27,994 / 32,595 covered (85.9 %)**, 168 `NEVER_SUPPORTED`, **4,481 open
+Commander-legal cards** (0 in ranks 1–1,000, 10 in 1,001–2,000, 359 in 2,001–5,000; **4,112 / 91.8 %** below rank
+5,000). **PAR-354 was closed/retired after spike day 2** (`Done_Backend.md`): the regex parser is **frozen** for
+general coverage.
 
 1. **One owner per card.** `owner_of` in `.claude/skills/find-fragments/scripts/fragment_axes.py`: a card routed in
-   `CARD_OWNERS` (a confirmed missing mechanism) belongs to that MEC ticket; a composition candidate belongs to
-   PAR-354; every other open card belongs to PAR-353. `backend/tests/test_par_card_owners.py` fails when an owner is
-   not an open ticket. The scan's packages (`find_fragments.py --axes`) are diagnostics, not owners.
-2. **Order.** Within a track by popularity-weighted whole-card unlock (`backend/scripts/popularity.py`).
-3. **Parser changes** go through the PAR-354 fallback. A new shape row for one or two cards is not added; the card is
-   authored. The growth gate (`tests/test_eng73_growth_gate.py`) still applies.
-4. **Missing primitive.** Grep and `engine_bench.py primitives` first; then a MEC ticket and a `CARD_OWNERS` route for
-   its cards (drop the route once the card is covered).
-5. **Evidence.** Parser: full-pool spec diff without losses, newly claimed cards executed. Authoring: rulings checked,
-   one executed engine test per card. Both: whole suite once per merge wave, `--full-cache` at each run's end when
-   parser or engine code changed since the last pass.
+   `CARD_OWNERS` (a confirmed missing mechanism) belongs to that MEC ticket; every other open card belongs to
+   **PAR-353**. `backend/tests/test_par_card_owners.py` fails when an owner is not an open ticket. The scan's packages
+   (`find_fragments.py --axes`) and `slot_inventory.py`'s novel-filler list are diagnostics for clustering, not owners.
+2. **Order.** Phase A: remaining ranks ≤ 5,000 (EDHREC order, `backend/scripts/popularity.py`) alongside high-fan-out
+   MEC clusters. Phase B: ranks > 5,000 ordered by **shared cluster & complexity** (1-novel-filler cards grouped by
+   shared filler/template first, then 2-filler, etc.). Phase C: true 1-off rules nightmares last.
+3. **Parser is frozen.** No new whole-sentence handler rows and no broad slot-frame fallback track. Narrow parser
+   changes are allowed only for correctness bugs or verified shared gaps unlocking ≥ 10–15 open cards without new
+   one-off rows. The growth gate (`tests/test_eng73_growth_gate.py`) still applies.
+4. **Missing primitive.** Grep and `engine_bench.py primitives` first; then cluster `needs:` notes into a MEC ticket
+   (prefer ≥ 5–10 cards) and add a `CARD_OWNERS` route for its cards (drop the route once the card is covered).
+5. **Evidence & decoupled verification.** Pure spec-data authoring batches verify rulings, one executed check/test per
+   card (proportional depth), and `accept_authored.py` — **no `frames.py` regen, no full 32k-test run, no waiting on
+   MEC/parser work**. Changes to shared engine, parser, or registry code still run the full-pool spec diff (if parser),
+   `frames.py`/`EFFECT_TYPES.md` regen, the whole suite, and `--full-cache` at ticket close.
 
-- **PAR-353 · Authoring track.** Every open Commander-legal card `owner_of` gives to PAR-353 (non-candidates and the
-  rows of [singletons.md](singletons.md)), by EDHREC rank, in batches of 20–25 cards, up to 3 parallel `card-author`
-  workers (`.claude/agents/card-author.md`) on disjoint batches. First milestone: `backend/scripts/accept_authored.py`,
-  the per-card acceptance gate (frames valid via `parser/oracle/frame_check.py`, binds through `bind_from_catalogue`,
-  every ability executes once via the `scripts/smoke_modeled.py` executor, the card's test passes). A card that needs
-  more than a small engine hook (≲ 30 lines with test) is logged as `needs: <mechanism>` and routed per rule 4.
-  Composition candidates join the queue only if PAR-354's spike fails. Closes with the last card it owns.
-- **PAR-354 · Compositional slot-frame fallback.** A fallback stage that runs only on sentences that stay unclaimed
-  (the `pump_duration_rewrites` pattern; hook in `parser/oracle/segmenter/effect_body.py`, grammar in a new
-  `parser/oracle/catalogue/slot_frames.py`): one verb frame per verb with role slots (agent, patient NP, source and
-  destination zone, amount, condition, duration, rider), fillers from the existing sub-grammars (object filters and
-  `_GROUP` shapes, `count_phrase.py`, `characteristic_phrase.py`, the `static_condition` vocabulary, durations);
-  emits only existing nodes (`for_each`, `bind`/`effect_amounts.amount_of`, `if_else`, `optional`, `seq`) and
-  existing instruction types, cross-sentence referents through `previous_subject`/`previous_group`/this-way tallies.
-  Also the chapter/table prefix gap (53 sentences on 40 cards claim without their "i —"/"2 —" prefix). Fail-closed
-  where simultaneity (RULE 608.2), choice timing or the chooser is unclear. **Spike first:** 3 working days on the top
-  two verb families by candidate count; continue only if its cards/day is at least the authoring track's in the same
-  period, else hand its candidates to PAR-353. After the spike: slot fillers shared by ≥ 3 open cards. Scope: the
-  composition-candidate list of PAR-355 (prototype list until then). Closes at zero open cards it owns.
-- **PAR-355 · Slot inventory, work queue and parallel pool parse.** Port the prototype
-  (`backend/data/exports/slot-inventory-prototype-v1218/`, README there) into
-  `.claude/skills/find-fragments/scripts/slot_inventory.py` (read-only; corpus of open vs. parser-modeled sentences,
-  context-aware carrier test, slot-filler inventory, fix the lexicon noise named in the README); outputs the
-  composition-candidate list, per remaining card its novel fillers by slot kind, and the rank-ordered queues per owner
-  (`owner_of` reads the candidate list). Parallelize the full-pool parse (multiprocessing, deterministic merge) in
-  `parser_probe.py` (`snapshot`/`diff`), `scripts/coverage_report.py` and `find_fragments.py`: serial and parallel
-  results identical, < 40 s. Document in the find-fragments SKILL.md. Done when it reproduces the v1218 numbers.
+- **PAR-353 · Authoring track (single decoupled queue).** Every open Commander-legal card `owner_of` gives to PAR-353
+  (all non-MEC open cards, including the former PAR-354 candidates and the rows of [singletons.md](singletons.md)),
+  worked in **Phases A → B → C** above. Batches of 15–20 cards while authoring `.py` modules, scaling to 30–50
+  cluster-grouped cards once **ENG-80** lands; up to 3 parallel `card-author` workers (`.claude/agents/card-author.md`)
+  on disjoint batches, running **continuously** (no wave barrier waiting on MEC/tooling). Acceptance gate:
+  `backend/scripts/accept_authored.py` (entry present, frames valid via `parser/oracle/frame_check.py`, binds through
+  `bind_from_catalogue`, executes once via `smoke_modeled.py`, batch test passes). A card that needs more than a small
+  engine hook (≲ 30 lines with test) is logged as `needs: <mechanism>` and routed per rule 4. Closes with the last card
+  it owns.
+- **PAR-355 · Slot inventory, cluster work queue and parallel pool parse.** Ported prototype in
+  `.claude/skills/find-fragments/scripts/slot_inventory.py` (read-only) plus parallel pool parse
+  (`backend/scripts/parallel_pool.py`). Remaining: get `find_fragments`, `slot_inventory build` and `coverage_report
+  --commander-legal-only --no-db` under 40 s on an idle host; warn when inventory parser version is stale; add a
+  **cluster-first queue mode** (group PAR-353 cards by Phase A rank ≤ 5,000, Phase B novel-filler count + shared
+  novel filler/template, Phase C multi-filler/`GAP_NOTES`) so authoring stops grabbing unrelated mythics.
 
 ## MEC — Game mechanic
 
@@ -119,7 +117,7 @@ other ≈ 2,700 need at least one new filler, ≥ 90 % of those fillers single-c
 - **MEC-201 · Optional second choice for the rest of an inspected top card (RULE 608.2d).** `inspect_top_choose`
   has a forced `rest_destination`; "if you don't put it into your hand, you may put it into your graveyard" / "otherwise,
   you may put it on the bottom" needs an optional rest step (the `inspect_cards` conditional steps cannot say it: the
-  second choose overwrites `not_chosen`). Then claim through PAR-354's `top_card_sort` frame. Cards: Territory Culler,
+  second choose overwrites `not_chosen`). Then author or claim the 12 routed cards. Cards: Territory Culler,
   Sarinth Steelseeker, Traveling Botanist, Vivien's Grizzly, The Biblioplex, Lurking Predators, Nylea, Keen-Eyed,
   Lantern of Revealing, Bison Whistle, Aid from the Cowl, Archghoul of Thraben, Bucolic Ranch.
 - **MEC-202 · Kinship (ability word, RULE 207.2c).** "Look at the top card of your library. If it shares a creature type

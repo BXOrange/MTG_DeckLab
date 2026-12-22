@@ -17,7 +17,7 @@ if not, the row does not offer the slot at all ("slot").
 
 Deletion and substitution are diagnostics: an upper bound on what a package can
 unlock, never proof. Packages say what kind of gap a sentence has; who closes a
-card is `owner_of` (MEC route, PAR-354 composition candidate, else PAR-353).
+card is `owner_of` (MEC route in `CARD_OWNERS`, else PAR-353).
 READ-ONLY, like the rest of this skill.
 """
 
@@ -206,14 +206,11 @@ FAMILY_PATTERNS = [
 ]
 _FAMILY_RES = [(name, re.compile(pattern)) for name, pattern in FAMILY_PATTERNS]
 
-#: Track owners (re-plan of 2026-12-22, `BACKLOG.md` PAR rules). Packages are diagnostics now: they say what kind of
-#: gap a sentence has, not who closes the card. `owner_of` gives every open Commander-legal card exactly one open ticket;
-#: `tests/test_par_card_owners.py` fails when an owner is no longer open.
-#: The authoring track: every open card that is neither MEC-routed nor a composition candidate.
+#: Track owners (re-plan of 2026-12-23, `BACKLOG.md` PAR rules). Packages and slot-inventory lists are diagnostics
+#: now: they say what kind of gap a sentence has, not who closes the card. `owner_of` gives every open Commander-legal
+#: card exactly one open ticket; `tests/test_par_card_owners.py` fails when an owner is no longer open.
+#: The single decoupled authoring queue: every open card that is not MEC-routed (PAR-354 retired 2026-12-23).
 DEFAULT_OWNER = "PAR-353"
-#: The compositional slot-frame fallback: cards whose every slot filler parser-modeled cards already use
-#: (the candidate list of the slot inventory, PAR-355).
-COMPOSITION_OWNER = "PAR-354"
 #: Card -> the MEC ticket that must land before the card can be covered: a missing engine mechanism confirmed by grep and
 #: `engine_bench.py primitives`. Overrides both tracks. Every value must be an open ticket (`tests/test_par_card_owners.py`);
 #: drop the entry once the card is covered.
@@ -349,10 +346,13 @@ def load_candidates(path: Path = DEFAULT_CANDIDATES_PATH) -> frozenset[str]:
 
 
 def owner_of(card: str, candidates: frozenset[str] | set[str] = frozenset()) -> str:
-    """The one open ticket that closes `card`: its MEC route, else PAR-354 for a composition candidate, else PAR-353."""
+    """The one open ticket that closes `card`: its MEC route in `CARD_OWNERS`, else PAR-353.
+
+    `candidates` is accepted for caller compatibility (PAR-354 retired 2026-12-23; the slot inventory is diagnostic).
+    """
     if card in CARD_OWNERS:
         return CARD_OWNERS[card]
-    return COMPOSITION_OWNER if card in candidates else DEFAULT_OWNER
+    return DEFAULT_OWNER
 
 
 def owner_table(assignments: list[dict], remeasure: list[str], ranks: dict[str, int] | None,
@@ -365,10 +365,9 @@ def owner_table(assignments: list[dict], remeasure: list[str], ranks: dict[str, 
         owned[owner] += 1
         if (ranks or {}).get(card, TOP_RANK + 1) <= TOP_RANK:
             owned_top[owner] += 1
-    note = "" if candidates else " Ohne Kandidatenliste (PAR-355) zählt jede nicht geroutete Karte zu PAR-353."
     lines = ["## Tickets", "",
-             "Jede offene Karte hat genau ein Ticket (`owner_of`): ihre MEC-Route, sonst PAR-354 für einen "
-             "Kompositionskandidaten, sonst PAR-353." + note, "",
+             "Jede offene Karte hat genau ein Ticket (`owner_of`): ihre MEC-Route in `CARD_OWNERS`, sonst PAR-353 "
+             "(PAR-354 eingestellt 2026-12-23; Slot-Inventar ist diagnostisch).", "",
              f"| Ticket | Karten | davon Top {TOP_RANK:,} |", "| --- | ---: | ---: |"]
     lines += [f"| {t} | {owned[t]} | {owned_top[t]} |" for t in sorted(owned)]
     return lines + [f"| Summe | {sum(owned.values())} | {sum(owned_top.values())} |"]

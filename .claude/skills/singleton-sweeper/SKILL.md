@@ -52,19 +52,19 @@ one grammar shape.
    If an open PAR ticket already covers it, refine that ticket rather than
    duplicating it. A fuzzy suggestion is not enough to reopen shipped work;
    establish a current uncovered cluster first.
-4. **Route a confirmed cluster together.** When the target and at least two
-   other open cards (3 or more in all) share a generalizable unclaimed shape,
-   the cluster goes to PAR-354 (the compositional slot-frame fallback) as one
-   frame or filler item, not to a new per-family ticket. A shape that needs a
-   verified-absent engine primitive becomes one MEC ticket with its cards in
-   `CARD_OWNERS`. Two-card clusters stay with PAR-353 and are hand-authored.
+4. **Route a confirmed cluster together.** The regex parser is **frozen** for
+   general coverage (`PAR-354` retired 2026-12-23). A shape that needs a
+   verified-absent engine primitive (prefer ≥ 5–10 open cards) becomes one MEC
+   ticket with its cards in `CARD_OWNERS`. A narrow parser gap is promoted only
+   for a verified cluster of ≥ 10–15 open cards. Everything smaller stays in
+   **PAR-353** and is authored together in one cluster-grouped batch.
    Write actionable open scope only, with representative card names and the
    measured scope.
 5. **Refactor related singleton rows in the same pass.** Search
    `singletons.md` for every confirmed member of the shared group. Remove
-   those rows from the singleton queue and make PAR-354 or the MEC ticket
-   their tracked home. Leave unrelated cards in place. Do not move a card based on
-   a fuzzy-only match until its shared parser shape is verified.
+   those rows from the singleton queue when they move into a MEC ticket or are
+   closed. Leave unrelated cards in place. Do not move a card based on
+   a fuzzy-only match until its shared shape is verified.
 6. **If it remains a singleton**, keep its queue row unchanged and hand it to
    [`hand-author-card`](../hand-author-card/SKILL.md). If work produces a
    shared parser capability, use `ticket-management` to keep the ticket,

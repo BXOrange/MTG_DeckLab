@@ -91,12 +91,12 @@ object-grammar ticket.
 
 ## 3. Classify each top group
 
-- **PAR-354** (composition): every slot filler of the group already occurs in parser-modeled text
-  (slot inventory below); extend the slot-frame fallback, never add a whole-sentence shape row.
-- **MEC**: grep for an existing primitive first (`game-engine`, `engine_bench.py`);
-  only a verified absent primitive is MEC, and a MEC ticket includes its parser.
-  Route its cards in `CARD_OWNERS`.
-- **PAR-353** (authoring): everything else, hand-authored by popularity (`hand-author-card`).
+- **MEC / high-fan-out cluster**: grep for an existing primitive first (`game-engine`, `engine_bench.py`);
+  only a verified absent primitive is MEC (prefer ≥ 5–10 cards). Route its cards in `CARD_OWNERS`.
+- **Parser (frozen)**: PAR-354 was closed/retired on 2026-12-23 (`Done_Backend.md`). Do not open parser tickets
+  for shapes below ~10–15 open cards or broad slot-frame fallbacks.
+- **PAR-353 (authoring)**: every non-MEC open card, worked in Phases A → B → C (`BACKLOG.md`; cluster-grouped
+  batches in Phase B).
 
 ### Slot inventory and work queues (PAR-355)
 
@@ -109,18 +109,19 @@ venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py queue
 ```
 
 The inventory splits each open sentence into slot fillers (noun phrase, condition, amount, verb frame) and checks
-each against the fillers of parser-modeled sentences (hand-authored cards dropped). A card whose fillers are all
-known is a **composition candidate** (PAR-354); for every other card `novel_fillers.jsonl` lists its novel fillers
-by slot kind, which says which MEC primitive or authoring work it needs. `--carrier` adds the context-aware
-carrier test: every part (head, condition, unless, for-each, equal-to, where-X, duration, restriction, action) is
-judged inside known-good carrier sentences by the real segmenter.
+each against the fillers of parser-modeled sentences (hand-authored cards dropped). **Since 2026-12-23 this is a
+diagnostic for clustering and missing-primitive triage — not an owner split** (`PAR-354` is closed/retired; `owner_of`
+routes every non-MEC open card to `PAR-353`). For each card `novel_fillers.jsonl` lists its novel fillers by slot kind,
+which feeds Phase B cluster batching (1-filler cards grouped by shared filler/template first) and MEC discovery.
+`--carrier` adds the context-aware carrier test: every part (head, condition, unless, for-each, equal-to, where-X,
+duration, restriction, action) is judged inside known-good carrier sentences by the real segmenter.
 
-Outputs in `backend/data/exports/slot-inventory/` (Git-ignored): `composition_candidates.txt` (the list
-`fragment_axes.load_candidates` and `owner_of` read; `find_fragments.py --axes` uses it for its owner table),
-`novel_fillers.jsonl`, `inventory.json`, `report_slots.md` (+ `report_carrier.md`). `queue OWNER` prints the
-owner's open cards best EDHREC rank first with their GAP_NOTES and novel fillers; owners are recomputed from
-`owner_of`, so a `CARD_OWNERS` edit shows without a rebuild. **Rebuild after every parser batch**: the candidate
-list is only valid for the parser version in its first line.
+Outputs in `backend/data/exports/slot-inventory/` (Git-ignored): `composition_candidates.txt` (diagnostic overlap
+list; note it is a loose substring ceiling — 1,800 vs. 205 real carrier gaps at v1220), `novel_fillers.jsonl`,
+`inventory.json`, `report_slots.md` (+ `report_carrier.md`). `queue OWNER` prints the owner's open cards best EDHREC
+rank first with their GAP_NOTES and novel fillers; owners are recomputed from `owner_of`, so a `CARD_OWNERS` edit
+shows without a rebuild. **Rebuild after parser or large authoring batches**: the output is only valid for the parser
+version in its header.
 
 "Known" = the abstracted filler occurs somewhere in modeled text, not that it is readable in every slot: treat the
 candidate count as a ceiling. The v1218 prototype is in `backend/data/exports/slot-inventory-prototype-v1218/`;
@@ -156,9 +157,8 @@ The priority directive at the top of `BACKLOG.md` overrides any ranking while it
   unlocked cards was about 16,000.
 - Packages say what kind of gap a card has, not who closes it. Every open card has one closing
   ticket, `owner_of` in `fragment_axes.py` (checked by `backend/tests/test_par_card_owners.py`): its
-  `CARD_OWNERS` MEC route, else PAR-354 if it is a composition candidate (slot inventory), else PAR-353
-  (authoring). The "Tickets" table of `…-achsen.md` prints that split. `GAP_NOTES` keeps per-card hints
-  and routes nothing.
+  `CARD_OWNERS` MEC route, else **PAR-353** (authoring; PAR-354 retired 2026-12-23). The "Tickets" table
+  of `…-achsen.md` prints that split. `GAP_NOTES` keeps per-card hints and routes nothing.
 
 - A MODELED verdict is not runtime proof: execute newly unlocked cards
   (`engine_bench.py`); wrong-but-MODELED keeps turning up.

@@ -1,4 +1,4 @@
-"""Every open Commander-legal card has one open owning ticket (backlog PAR rules, re-plan of 2026-12-22)."""
+"""Every open Commander-legal card has one open owning ticket (backlog PAR rules, re-plan of 2026-12-23)."""
 
 import re
 import sys
@@ -18,7 +18,7 @@ def _open_tickets() -> set[str]:
 
 
 def test_every_owner_is_an_open_ticket():
-    owners = {axes.DEFAULT_OWNER, axes.COMPOSITION_OWNER} | set(axes.CARD_OWNERS.values())
+    owners = {axes.DEFAULT_OWNER} | set(axes.CARD_OWNERS.values())
     assert owners <= _open_tickets()
 
 
@@ -28,8 +28,8 @@ def test_a_card_routed_to_a_mechanism_belongs_to_that_ticket_even_as_a_candidate
     assert axes.owner_of(card, {card}) == ticket
 
 
-def test_a_composition_candidate_belongs_to_the_fallback_and_every_other_card_to_authoring():
-    assert axes.owner_of("Some Open Card", {"Some Open Card"}) == axes.COMPOSITION_OWNER
+def test_every_non_routed_card_belongs_to_the_single_authoring_queue():
+    assert axes.owner_of("Some Open Card", {"Some Open Card"}) == axes.DEFAULT_OWNER
     assert axes.owner_of("Some Open Card") == axes.DEFAULT_OWNER
 
 

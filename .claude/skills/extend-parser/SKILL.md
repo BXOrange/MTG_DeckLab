@@ -221,14 +221,12 @@ not the parser's — but only after `blocked` shows no nearby cluster. The
 opposite error is just as common: a "bespoke" card is often two clauses away
 from a family that already exists.
 
-Since 2026-12-22 parser work happens in one place: PAR-354, the compositional
-slot-frame fallback (rules in the PAR section of `BACKLOG.md`). It runs only on
-sentences that stay unclaimed, so it cannot shadow an existing claim, and it emits
-only existing instructions and composition nodes (`seq`, `if_else`, `optional`,
-`for_each`, `bind`). Before adding a whole-sentence handler row, check whether the
-sentence's fillers are all known (slot inventory in `find-fragments`): if they are,
-extend a slot frame instead. A shape shared by fewer than 3 open cards gets no new
-parser row; it goes to PAR-353 and is hand-authored.
+Since 2026-12-23 the **regex parser is frozen for general coverage** (`PAR-354`
+closed/retired after spike day 2; see `BACKLOG.md` and `Done_Backend.md`). Do not
+add new whole-sentence handler rows or broad slot-frame fallbacks to chase card
+coverage. Only correctness bugs and verified high-fan-out shared gaps (≥ 10–15 open
+cards, ideally by widening an existing axis) warrant a parser change; everything
+smaller belongs to **PAR-353** cluster-grouped authoring.
 
 ## Hard rules
 

@@ -163,8 +163,11 @@ DEFERRED/non-goals, and uncloseable methodology pointers such as PAR-12.
 
 **The priority directive at the top of `BACKLOG.md` comes first.** While it
 exists, its work order and paused list bound both existing-ticket selection
-and discovery: do not promote new coverage work that the directive defers,
-and do not adopt or resume a paused ticket beyond its current milestone.
+and discovery (2026-12-23: regex parser frozen, `PAR-354` retired; promote
+only high-fan-out `MEC` clusters ≥ 5–10 cards, correctness bugs, or rare
+≥ 10–15 card shared parser gaps): do not promote new coverage work that the
+directive defers, and do not adopt or resume a paused ticket beyond its current
+milestone.
 
 Prefer in order:
 

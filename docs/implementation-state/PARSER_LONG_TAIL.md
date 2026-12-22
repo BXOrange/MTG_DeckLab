@@ -1,8 +1,10 @@
 # Oracle parser: long-tail strategy
 
 Goal: every Commander-legal card executable, except the permanent exclusions; banned and non-Commander-legal
-cards are no goal. Open work: PAR-353, PAR-354, PAR-355 and the MEC tickets of [BACKLOG.md](BACKLOG.md), one closing
-ticket per open card (`owner_of`). Parser recognition alone is not proof of gameplay support.
+cards are no goal. Open work: **PAR-353**, **PAR-355**, **ENG-79**, **ENG-80**, and the **MEC** tickets of
+[BACKLOG.md](BACKLOG.md), one closing ticket per open card (`owner_of`). **PAR-354 was closed/retired on 2026-12-23**
+(`Done_Backend.md`); the regex parser is frozen for general coverage. Parser recognition alone is not proof of gameplay
+support.
 
 ## Sources of truth
 
@@ -15,16 +17,17 @@ ticket per open card (`owner_of`). Parser recognition alone is not proof of game
 
 ## Where coverage stands
 
-Measured on 2026-12-22 at PARSER_VERSION 1218 (`coverage_report.py --commander-legal-only --no-db`; counts include
-hand-authored cards and exclude sticker sheets from the denominator):
+Measured on 2026-12-22 at PARSER_VERSION 1220 (`coverage_report.py --commander-legal-only --no-db` and
+`backend/data/exports/slot-inventory/`; counts include hand-authored cards and exclude 48 sticker sheets from the
+denominator):
 
-- Commander-legal coverage **27,916 / 32,595 (85.6%)**, 168 permanently unsupported, **4,559 open**.
-- By EDHREC rank (covered / open, share covered): top 500 495 / 0 (100.0%), top 1,000 496 / 1 (99.8%), top 2,000
-  980 / 17 (98.3%), top 5,000 2,594 / 406 (86.5%), rest 23,333 / 4,134 (84.9%), unranked 18 / 1 (94.7%).
-  Popularity orders the work; weights live in `backend/scripts/popularity.py`.
-- Open text: 7,150 unclaimed sentences on 4,557 cards (the slot-inventory corpus below). Each card has one closing
-  ticket in [BACKLOG.md](BACKLOG.md). Un-sets, the Horde deck and other cards outside Commander are parked
-  ([DEFERRED.md](DEFERRED.md)).
+- Commander-legal coverage **27,994 / 32,595 (85.9%)**, 168 permanently unsupported, **4,481 open**.
+- By EDHREC rank (open cards from `novel_fillers.jsonl` at v1220): ranks 1–1,000 **0 open** (100.0%), ranks
+  1,001–2,000 **10 open**, ranks 2,001–5,000 **359 open**, ranks 5,001–10,000 **928 open**, ranks 10,001–20,000
+  **1,713 open**, ranks 20,001+ **1,470 open**, unranked **1 open**. **4,112 open cards (91.8%) rank below 5,000.**
+- Open text: 7,022 unclaimed sentences on 4,481 cards (`report_slots.md`). Each card has one closing ticket in
+  [BACKLOG.md](BACKLOG.md) (`CARD_OWNERS` MEC route, else `PAR-353`). Un-sets, the Horde deck and other cards outside
+  Commander are parked ([DEFERRED.md](DEFERRED.md)).
 
 How the number moved since the first measurement (2026-09-15, v393, 45.0%), the per-ticket coverage gains and the
 older scans: [Done_Backend.md](Done_Backend.md) ("Coverage history before PAR-335").
@@ -55,25 +58,40 @@ sentence shapes (about 1,090 handler rows) and the IR welds attributes onto acti
 by one effect type, e.g. `damage.amount_if_kicked`). "Known" means the phrase occurs in some modeled sentence, not
 that the parser reads it in every slot, so 40 % is a ceiling and 4 % today's floor.
 
-## Strategy: two tracks over one queue
+## Strategy: frozen parser, single decoupled authoring queue (2026-12-23)
 
-1. **Composition (PAR-354).** A fail-closed slot-frame fallback that runs only on sentences left unclaimed (so it
-   cannot shadow an existing claim): one frame per verb with role slots (agent, patient, zones, amount, condition,
-   duration, rider), fillers from the existing sub-grammars, output only existing instructions and the composition
-   nodes `seq`, `if_else`, `optional`, `for_each`, `bind`. It refuses where RULE 608.2 simultaneity, choice timing
-   or the choosing player is unclear. A three-day spike on the top two verb families decides whether it keeps its
-   candidates; the measure is cards/day against the authoring track.
-2. **Authoring (PAR-353).** Every card with a novel filler is hand-authored by EDHREC rank, up to three workers in
-   parallel, each with one executed test per card. Engine changes beyond a small hook become `needs:` notes.
-3. **Primitives (MEC).** `needs:` notes and fallback refusals are clustered into MEC tickets (grep and
-   `engine_bench.py primitives` first), one worker per engine area.
-4. **Fast loop first (ENG-79, PAR-355).** Parallel tests and pool parse keep each milestone's verification in
-   minutes, and the slot inventory regenerates the queue after every batch.
+Spike data at v1219–1220 ended the broad slot-frame fallback track (`PAR-354`):
 
-Each newly covered card is verified whole: parse → bind → execute, including nested effects and relevant faces,
-near misses, optional choices, changed or illegal targets, reference lifetimes and clone/undo. A ticket milestone
-runs the backend suite; a parser change also runs `parser_probe.py diff` (0 lost or changed modeled specs) and
-`--full-cache` at ticket close.
+- **PAR-354** yielded 7 cards on day 1 (~2.8/worker-hr) and 6 new cards on day 2 (~2.2/worker-hr), with 5 of day 2's 6
+  coming from widening existing regex rows rather than a new composition frame.
+- The **1,800 "composition candidates" (40 %)** number is a loose substring-overlap ceiling (real carrier-test pure
+  composition gaps: **205 / 4 %**). Spot-checks of top EDHREC candidates (`Skrelv, Defector Mite`, `Alexios, Deimos of
+  Kosmos`, `All Will Be One`, `Norn's Annex`, `Daretti, Scrap Savant`, `Gonti, Lord of Luxury`, `Final Showdown`) were
+  statics, Spree layouts, emblems, dynamic triggers, or face-down exile + any-mana casts — not verb-frame gaps.
+- Over the same period, **PAR-353** authored 52 cards across 5 worker-waves (**~10.4 cards/worker-hr**), though
+  39 / 94 attempted (**41.5 %**) hit `needs:`.
+
+The plan going forward:
+
+1. **Freeze the regex parser** (1,087 handler rows, 187 static rows, 81 line rows, 812 effect types, 783 param keys).
+   No new whole-sentence rows or broad fallback tracks. Narrow parser changes happen only for correctness bugs or
+   verified high-fan-out shared gaps (≥ 10–15 open cards).
+2. **Prerequisites in parallel (`ENG-79`, `ENG-80`, `PAR-355`).** Speed up `--full-cache` and collection (`ENG-79`),
+   move pure declarative specs out of eager-imported `.py` modules into validated data shards (`ENG-80`, stopping
+   `card_catalogue/` from growing from 2,502 files to ~7,000), and add cluster-first queue mode (`PAR-355`).
+3. **Lane 1 — High-fan-out `MEC` clusters** (worktrees + full suite / `--full-cache`). Cluster `needs:` notes and
+   recurring skeletons (prefer ≥ 5–10 cards) into MEC tickets before brute-forcing cards that touch them. Check existing
+   primitives via grep and `engine_bench.py primitives` first.
+4. **Lane 2 — Decoupled `PAR-353` authoring** (runs continuously; never waits on Lane 1):
+   - **Phase A:** remaining ranks ≤ 5,000 (**369 cards**, high player value) alongside Lane 1. (After Phase A, the
+     owner may optionally switch long-tail work to `ANA-5` demand-driven gaps.)
+   - **Phase B:** ranks > 5,000 **ordered by cluster & complexity** — 1-novel-filler cards (1,479 at v1220) grouped by
+     shared filler/template first, then 2-filler (738), etc. — in batches of 30–50 once `ENG-80` lands.
+   - **Phase C:** true 1-off rules nightmares last.
+   - **Fast verification:** pure spec-data batches verify rulings, proportional behavioral tests, and
+     `accept_authored.py` + the batch test only — no `frames.py` regen, no full 32k-test run, no synchronous wave
+     barrier. Changes to shared engine, parser, or registry code still run `parser_probe.py diff` (if parser), full
+     suite, and `--full-cache` at ticket close.
 
 ## Existing building blocks
 

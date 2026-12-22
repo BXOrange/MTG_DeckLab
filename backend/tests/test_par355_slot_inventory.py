@@ -49,5 +49,4 @@ def test_candidate_list_drives_owner_and_queue_order(tmp_path):
     assert axes.load_candidates(tmp_path / "composition_candidates.txt") == {"Card B"}
     assert axes.load_candidates(tmp_path / "missing.txt") == frozenset()
     queues = si.load_queues(tmp_path)
-    assert [r["card"] for r in queues[axes.DEFAULT_OWNER]] == ["Card C", "Card D", "Card A"]
-    assert [r["card"] for r in queues[axes.COMPOSITION_OWNER]] == ["Card B"]
+    assert [r["card"] for r in queues[axes.DEFAULT_OWNER]] == ["Card C", "Card D", "Card B", "Card A"]

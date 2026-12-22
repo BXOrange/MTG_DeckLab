@@ -38,13 +38,16 @@ long tail. Hand-authoring is a standing track (PAR-353), not a last resort after
 parser work: the goal is every Commander-legal card (banned and non-legal cards are no goal).
 
 **Who authors which card:** `owner_of` in
-`.claude/skills/find-fragments/scripts/fragment_axes.py`. A card it gives to PAR-353
-(not a composition candidate, no MEC route) is authored here by default; nobody first
-tries a parser row for it. A composition candidate waits for PAR-354 (the slot-frame
-fallback) while that ticket's spike runs, then follows the PAR section of `BACKLOG.md`.
-A card routed to a MEC ticket waits for its primitive. If authoring needs an engine
-change larger than a small hook (≲ 30 lines with its test), stop and record
-`needs: <mechanism>` for the orchestrator instead of building it in the card batch.
+`.claude/skills/find-fragments/scripts/fragment_axes.py`. Since 2026-12-23 (`PAR-354`
+retired, regex parser frozen), **PAR-353 owns every non-MEC open card** — worked in
+**Phase A** (remaining EDHREC ranks ≤ 5,000), **Phase B** (ranks > 5,000 grouped by
+novel-filler count and shared filler/template cluster), and **Phase C** (true 1-off
+rules nightmares). A card routed in `CARD_OWNERS` waits for its MEC ticket. If
+authoring needs an engine change larger than a small hook (≲ 30 lines with its test),
+stop and record `needs: <mechanism>` for the orchestrator instead of building it in
+the card batch. Pure declarative spec batches verify with `accept_authored.py` + the
+batch test only (no `frames.py` regen or full 32k-test run). Once `ENG-80` lands,
+write pure declarative specs into sharded data files instead of new `.py` modules.
 
 Per the guide's §1: only when `parse_oracle` can't fully claim the card, the
 ability is a **replacement effect** (no parser grammar yet at all), it needs

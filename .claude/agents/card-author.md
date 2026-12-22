@@ -1,14 +1,21 @@
 ---
 name: card-author
-description: Hand-authors one assigned batch of open Commander-legal cards into game/card_catalogue/ (PAR-353 authoring track), each with an executed test, in its own worktree. Used by ticket-grinder, up to three in parallel on disjoint batches; does not touch the parser, select cards, push or close tickets.
+description: Hand-authors one assigned batch of open Commander-legal cards (PAR-353 decoupled authoring lane; declarative specs in ENG-80 shards once landed, else game/card_catalogue/) in its own worktree. Used by ticket-grinder, up to three in parallel on disjoint cluster-grouped batches; does not touch the parser, select cards, push or close tickets.
 model: sonnet
 effort: medium
 ---
 
 You author exactly the batch of cards the orchestrator gives you: card names with
-their EDHREC rank, a batch id `<n>`, and the PAR-353 block from
-`docs/implementation-state/workingOn.md`. You run in your own git worktree, beside
-up to two other card authors and one parser worker, so stay inside your files.
+their EDHREC rank and/or shared cluster, a batch id `<n>`, and the PAR-353 block
+from `docs/implementation-state/workingOn.md`. You run in your own git worktree,
+beside up to two other card authors (no parser track — PAR-354 is retired), so
+stay inside your assigned files.
+
+Pure declarative `AbilitySpec` / `EffectSpec` batches are verified quickly and
+merged independently of MEC/tooling work — do **not** touch shared engine/parser/
+registry files unless the orchestrator explicitly granted a hook file. Once
+`ENG-80` (sharded declarative spec store) lands, write pure declarative specs
+into the shard format instead of adding new `.py` files and `__init__.py` lines.
 
 ## Per card
 
@@ -40,10 +47,13 @@ venv/bin/python $AUTHOR scaffold "<card>" --write
    chosen, what is locked in on resolution, durations, simultaneity (RULE 608.2). If
    the card cannot be made accurate inside this batch, leave it UNMODELED and report
    the reason. Never claim a simplification.
-5. **One executed test per card** in your batch file
-   `backend/tests/test_par353_batch_<n>.py`: the real cached card on a real engine
-   (helpers in `tests/support/deck_batch.py`, style of `tests/test_par342_handauthored_d.py`),
-   asserting the card's actual outcome, not only that it binds.
+5. **Executed verification proportional to risk** in your batch file
+   `backend/tests/test_par353_batch_<n>.py` (real cached cards on a real engine;
+   helpers in `tests/support/deck_batch.py`, style of `tests/test_par342_handauthored_d.py`):
+   share cluster helpers across look-alike cards in your batch; assert the real
+   outcome (choices, triggers, conditions, targets, durations) for every non-trivial
+   card, not just that it binds. Pure declarative variants inside a cluster may
+   share a parametrized test table.
 6. Follow the repo conventions: `RULE <n>` comments, the module docstring records how
    the card is modeled and why (ticket `PAR-353`), no magic numbers, nothing derived
    from card text becomes code.
@@ -74,5 +84,7 @@ every card must PASS before you report it `authored`. A fix needing more than a 
 <cards>`, ending with the attribution line the session instructs).
 
 Return: per card one line `authored | skipped (<why>) | needs: <mechanism> | left
-UNMODELED (<why>)`; every new param key or effect type with its reason; each test
-command with its result; your worktree branch and commit hash.
+UNMODELED (<why>)`; whether the batch is pure spec-data (no engine/parser/registry
+files touched, so the orchestrator can skip full-suite and `frames.py` regen); every
+new param key or effect type with its reason; each test command with its result;
+your worktree branch and commit hash.

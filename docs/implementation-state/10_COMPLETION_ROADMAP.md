@@ -5,15 +5,15 @@ The single, dependency-ordered plan for finishing the implementation. It
 here is a ticket id in [`BACKLOG.md`](BACKLOG.md) — read that file for what
 the work actually is.
 
-Last re-evaluated against the code: **2026-12-22** (PARSER_VERSION 1218, two tracks over one queue).
+Last re-evaluated against the code: **2026-12-23** (PARSER_VERSION 1220, single decoupled queue with frozen parser).
 
 > **Ordering.** The 2026-12-07 priority directive put correctness and the IR
 > metamodel (S0b) before coverage. It was removed when its tickets closed (ENG-73,
 > see `Done_Backend.md`); its rules stay as the
 > [standing metamodel rules](../concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules).
-> The 2026-12-22 priority directive at the top of `BACKLOG.md` orders the M1 work
-> (fast test loop first, then the two tracks below). Inside a track, coverage is
-> ordered by popularity (EDHREC rank buckets, weights in `backend/scripts/popularity.py`).
+> The 2026-12-23 priority directive at the top of `BACKLOG.md` replaces the
+> 2026-12-22 two-track spike: the parser is frozen, PAR-354 is closed, and M1 runs
+> two decoupled lanes (MEC clusters and Phase A → B → C authoring).
 
 ## Live sources this reconciles
 
@@ -54,13 +54,13 @@ seat-filling bots that act only through the client surface.
 yet fully become behaviour.** A spell or ability does something only if its
 card is hand-authored in `game/card_catalogue/` **or** the oracle-text
 parser recognizes every one of its clauses as `MODELED` (fail-closed —
-never half-resolved). That is **85.6% of the Commander-legal pool: 27,916 of 32,595
-cards, PARSER_VERSION 1218**, with 4,559 Commander-legal cards open and 168 permanently
-unsupported. By popularity band: **100%** of ranks 1–500, 99.8% of 501–1,000, 98.3%
-of 1,001–2,000 and 86.5% of 2,001–5,000; 4,134 of the open cards rank below 5,000
-(`scripts/coverage_report.py --commander-legal-only --no-db`; current state and
-open-card analysis in [`PARSER_LONG_TAIL.md`](PARSER_LONG_TAIL.md)). Banned and
-non-Commander-legal cards are no goal. Re-measure before trusting the figure.
+never half-resolved). That is **85.9% of the Commander-legal pool: 27,994 of 32,595
+cards, PARSER_VERSION 1220**, with **4,481** Commander-legal cards open and 168 permanently
+unsupported. By popularity band: **100%** of ranks 1–1,000, **10 open** in 1,001–2,000,
+**359 open** in 2,001–5,000, and **4,112 (91.8%)** below rank 5,000
+(`inventory.json` / `novel_fillers.jsonl` at v1220; current state and open-card analysis in
+[`PARSER_LONG_TAIL.md`](PARSER_LONG_TAIL.md)). Banned and non-Commander-legal cards are no
+goal. Re-measure before trusting the figure.
 
 Everything else open is narrow, additive, and independent of that: two card
 types, a set of named mechanics with no primitive yet, engine rough edges,
@@ -113,26 +113,28 @@ milestone and can proceed in parallel once the backend seam exists.
 `NEVER_SUPPORTED` verdicts. Design: [`09_ORACLE_EFFECT_PARSER.md`](../concepts/09_ORACLE_EFFECT_PARSER.md),
 [`14_PARSER_GRAMMAR_DESIGN.md`](../concepts/14_PARSER_GRAMMAR_DESIGN.md).
 
-The re-plan of 2026-12-22 (data-mined at v1218; evidence in `Done_Backend.md`, "Two tracks over one queue",
-and [`PARSER_LONG_TAIL.md`](PARSER_LONG_TAIL.md)) found that the open tail is a sparse cross-product of finite
-parts, not unique sentences: up to about 40 % of the open cards are made only of slot fillers the parser already
-reads elsewhere. Every open card has exactly one closing ticket (`owner_of`; rules in the PAR section of
-`BACKLOG.md`). The order of work:
+The re-plan of 2026-12-23 (following PAR-354's early spike exit at v1220; evidence in `Done_Backend.md`,
+"Single decoupled queue, frozen parser, declarative specs", and [`PARSER_LONG_TAIL.md`](PARSER_LONG_TAIL.md))
+freezes the 1,087-row regex parser for general coverage and moves all non-MEC open cards into one decoupled
+authoring queue (**PAR-353**). Every open card has exactly one closing ticket (`owner_of`: `CARD_OWNERS` MEC route,
+else `PAR-353`). The order of work:
 
-0. **Fast loop** (ENG-79, PAR-355) — parallel tests and pool parse, and the slot inventory that produces the work
-   queue. Both tracks depend on it.
-1. **Composition** (PAR-354, one worker, serial) — a fail-closed slot-frame fallback for sentences that stay
-   unclaimed, emitting only existing instructions and composition nodes. A three-day spike decides whether it
-   keeps its candidates or hands them to authoring.
-2. **Authoring** (PAR-353, up to three card-author workers in parallel) — every card with a novel slot filler, by
-   EDHREC rank. Shapes with fewer than 3 open cards are always authored, never parsed.
-3. **Missing primitives** (MEC, one worker per engine area) — clustered from authoring `needs:` notes and fallback
-   refusals, only after a grep and `engine_bench.py` confirm the gap.
+0. **Prerequisites** (ENG-79, ENG-80, PAR-355, in parallel) — fast `--full-cache`/collection, sharded declarative
+   card-spec store (stops adding `.py` modules for pure data cards), and cluster-first queue mode over the slot
+   inventory.
+1. **Lane 1 — Missing primitives & high-fan-out clusters** (MEC tickets, worktrees + full suite / `--full-cache`) —
+   clustered from `needs:` notes and recurring skeletons (prefer ≥ 5–10 cards for MEC; ≥ 10–15 cards for any narrow
+   parser exception), only after a grep and `engine_bench.py` confirm the gap.
+2. **Lane 2 — Decoupled authoring** (PAR-353, continuous, never waits on Lane 1) — **Phase A:** remaining ranks
+   ≤ 5,000 (369 cards); **Phase B:** ranks > 5,000 grouped by novel-filler count and shared filler/template cluster;
+   **Phase C:** true 1-off rules nightmares last. Pure spec-data batches verify with `accept_authored.py` + the batch
+   test only (no `frames.py` regen, no full 32k-test run).
 
-Measure with `coverage_report.py --commander-legal-only --no-db`, `find_fragments.py --axes` and the slot
-inventory; bump `PARSER_VERSION` in the same session you change the parser.
+Measure with `coverage_report.py --commander-legal-only --no-db` and the slot inventory; bump `PARSER_VERSION` only
+when changing the parser (frozen by default).
 
-**Unblocks:** everything meant by "most decks are playable".
+**Unblocks:** everything meant by "most decks are playable" (100 % of ranks 1–5,000 by the end of Phase A; 100 %
+Commander-legal after Phase C, unless the owner switches long-tail work to `ANA-5` demand-driven gaps after Phase A).
 
 ### M6 — Card-type structures (done)
 
@@ -170,8 +172,8 @@ inventory; bump `PARSER_VERSION` in the same session you change the parser.
 ## Suggested sequencing
 
 ```code
-M1 (fast loop → composition ∥ authoring ∥ primitives)      ── the path to 100 % Commander-legal
-Product tickets (VIS / ANA / REL)                         ── independent
+M1 (prerequisites → Lane 1 MEC clusters ∥ Lane 2 Phase A → B → C authoring)   ── path to 100 % Commander-legal
+Product tickets (VIS / ANA / REL)                                              ── independent
 M2 – M6 ── closed, no open residue
 ```
 

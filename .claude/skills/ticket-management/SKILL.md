@@ -68,11 +68,11 @@ touches another state document.
   the model counts against the baseline in
   [14_PARSER_GRAMMAR_DESIGN.md §9](../../../docs/concepts/14_PARSER_GRAMMAR_DESIGN.md#9-standing-metamodel-rules).
 - Every open Commander-legal card has exactly one closing ticket, `owner_of` in
-  `.claude/skills/find-fragments/scripts/fragment_axes.py`: a `CARD_OWNERS` MEC route, else PAR-354
-  (composition candidate), else PAR-353 (authoring). Rules: PAR section of `BACKLOG.md`. A MEC ticket that
+  `.claude/skills/find-fragments/scripts/fragment_axes.py`: a `CARD_OWNERS` MEC route, else **PAR-353**
+  (authoring; PAR-354 retired 2026-12-23). Rules: PAR section of `BACKLOG.md`. A MEC ticket that
   blocks cards adds them to `CARD_OWNERS` when filed and removes them when it closes; it never closes while
-  a routed card is still open. Do not file new per-family PAR tickets for parser gaps: they go to PAR-354 or
-  PAR-353.
+  a routed card is still open. Do not file new per-family PAR tickets for parser gaps (parser is frozen except
+  for correctness bugs or verified ≥ 10–15 card shared gaps): everything else goes to PAR-353.
 
 ## Guardrails
 
