@@ -934,7 +934,8 @@ EffectRegistry.register(
     # Stifle/Trickbind, ENG-26) — the ability-item sibling of ``"counter"``.
     "counter_ability",
     lambda p: CounterAbilityEffect(target=p.get("target"), target_kind=p.get("target_kind", "ability"),
-                                       source_filter=p.get("source_filter")),
+                                       source_filter=p.get("source_filter"), optional=bool(p.get("optional", False)),
+                                       expose_source_types=p.get("expose_source_types")),
 )
 EffectRegistry.register(
     "copy_spell",
@@ -952,6 +953,7 @@ EffectRegistry.register(
         count_selector=p.get("count_selector"), count_from_trigger_event=p.get("count_from_trigger_event"),
         max_mana_value=p.get("max_mana_value"),
         not_legendary=bool(p.get("not_legendary", False)),
+        permanent_grants=p.get("permanent_grants"),
     ),
 )
 EffectRegistry.register(
@@ -1248,6 +1250,7 @@ EffectRegistry.register(
         then_trigger=p.get("then_trigger"),
         then_trigger_condition=p.get("then_trigger_condition"),
         then_trigger_exiled_power=bool(p.get("then_trigger_exiled_power")),
+        exclude_created=bool(p.get("exclude_created", False)),
     ),
 )
 EffectRegistry.register(
@@ -1267,6 +1270,7 @@ EffectRegistry.register(
         track_exiled_with=bool(p.get("track_exiled_with", False)),
         target_kind=p.get("target_kind"),
         position=p.get("position", "top"),
+        exiler=p.get("exiler"),
     ),
 )
 EffectRegistry.register(
@@ -3715,7 +3719,7 @@ EffectRegistry.register(
         exile_instead=bool(p.get("exile_instead", False)), from_previous=bool(p.get("from_previous", False)),
         max_casts=p.get("max_casts"), rest_to_bottom=bool(p.get("rest_to_bottom", False)),
         face_down_pool=bool(p.get("face_down_pool", False)), life_payment=bool(p.get("life_payment", False)),
-        discarded_pool=bool(p.get("discarded_pool", False)),
+        discarded_pool=bool(p.get("discarded_pool", False)), holder=p.get("holder"),
     ),
 )
 EffectRegistry.register(

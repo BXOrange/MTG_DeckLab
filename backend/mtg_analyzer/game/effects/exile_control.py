@@ -105,9 +105,14 @@ class ExileEffect(GameEffect):
         then_trigger: Optional[list[dict[str, Any]]] = None,
         then_trigger_condition: Optional[dict[str, Any]] = None,
         then_trigger_exiled_power: bool = False,
+        exclude_created: bool = False,
     ) -> None:
         super().__init__(source)
         self.target = target
+        #: "Create a token ... Then exile all **other** Nightmare tokens you control." (Abyssal Harvester): the objects the
+        #: preceding clause of this resolution created (`GameContext.created_objects`) are not "other", so the mass
+        #: ``group`` skips them (as `DestroyEffect.exclude_created` does).
+        self.exclude_created = bool(exclude_created)
         self.copy_for_other_players = copy_for_other_players
         #: "…exile up to one target Assassin creature card from your graveyard **with a memory counter on it**"
         #: (Altaïr Ibn-La'Ahad, RULE 122.1): the card enters exile carrying these counters.
@@ -328,7 +333,10 @@ class ExileEffect(GameEffect):
         if self.group is not None:
             chosen = (targets or [self.target])[0] if (targets or self.target is not None) else None
             exiled_now = []
+            excluded = set(context.created_objects) if self.exclude_created else ()
             for obj in _mass_group_objects(context, self.group, self.group_player, self.source, chosen, self.filter) or []:
+                if obj in excluded:
+                    continue
                 self._exile_object(context, obj)
                 exiled_now.append(obj)
             # RULE 608.2: "those cards"/"the exiled cards" in a following clause (a delayed return,
@@ -580,10 +588,15 @@ class ExileTopOfLibraryEffect(GameEffect):
         target_kind: Optional[str] = None,
         position: str = "top",
         player: Optional[dict] = None,
+        exiler: Optional[dict] = None,
     ) -> None:
         super().__init__(source)
         self.face_down = face_down
         self.player = player
+        #: A player operand (`effect_operands`) for who does the exiling when that is not the ability's controller:
+        #: "**its controller** looks at the top card of that opponent's library and exiles it face down" (Gonti,
+        #: Night Minister) -- RULE 406.3: only that player may look at the face-down card.
+        self.exiler = exiler
         self.player_selector = player_selector
         #: "Exile the **bottom** card of each opponent's library face down." (Arvinox, the Mind Flail) — which end of
         #: the library the cards come from (`Player.library`: index 0 is the bottom, ``[-1]`` the top).
@@ -643,7 +656,11 @@ class ExileTopOfLibraryEffect(GameEffect):
                     # would silently undo this card *entering* exile face
                     # down if set beforehand.
                     top.face_down_in_exile = True
-                    exiler = _controller_of(self.source, context)
+                    if self.exiler is not None:
+                        from ..effect_operands import player_for
+                        exiler = player_for(self.exiler, context, self.source, targets)
+                    else:
+                        exiler = _controller_of(self.source, context)
                     if exiler is not None and exiler.id != player.id:
                         # RULE 406.3 / 701.20: another player's card exiled face down is known to the player who looked
                         # at and exiled it (Rev, Extract Power), not to its owner or anyone else.

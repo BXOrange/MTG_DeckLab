@@ -41,7 +41,9 @@ def play_grant(state, player, obj, *, land=False, card=None, feature=None):
             continue
         if params.get('active_if') and not condition_holds(params['active_if'], state, ability.source, player.id):
             continue
-        if not any(obj is linked for linked in linked_cards(state, ability.source)):
+        # "cards you don't own with stash counters on them" (Tinybones, Bauble Burglar): the permission names the
+        # cards by a property (``card_filter``), not by the source's exile link, so any such exiled card qualifies.
+        if not params.get('unlinked') and not any(obj is linked for linked in linked_cards(state, ability.source)):
             continue
         if params.get('own_only') and obj.owner_id != player.id:
             continue

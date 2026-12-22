@@ -131,3 +131,4 @@ from . import gift_of_the_deity  # noqa: F401
 from . import genasi_enforcers  # noqa: F401
 from . import glamerdye  # noqa: F401
 from . import gathering_stone  # noqa: F401
+from . import gonti_night_minister  # noqa: F401

@@ -1,6 +1,7 @@
 """Spells and abilities on the stack: counters, copies, wards, and casting restrictions."""
 from __future__ import annotations
 
+from ...models.game.game_object import Zone
 from .core import GameEffect, _apply_effects_partitioned
 from .. import continuations
 from ...parser.oracle import target_frames as tf
@@ -292,16 +293,24 @@ class CounterAbilityEffect(GameEffect):
     """
 
     def __init__(self, target: Any = None, source: Optional["GameObject"] = None,
-                 target_kind: str = "ability", source_filter: Optional[dict[str, Any]] = None) -> None:
+                 target_kind: str = "ability", source_filter: Optional[dict[str, Any]] = None,
+                 optional: bool = False, expose_source_types: Optional[list[str]] = None) -> None:
         super().__init__(source)
         self.target = target
-        self.target_spec = TargetSpec(kind=target_kind, stack_source_filter=dict(source_filter) if source_filter else None)
+        #: "counter **up to one** target activated or triggered ability" (Tishana's Tidebinder): RULE 601.2c zero targets.
+        self.target_spec = TargetSpec(kind=target_kind, optional=bool(optional),
+                                      stack_source_filter=dict(source_filter) if source_filter else None)
+        #: "If an ability of an artifact, creature, or planeswalker is countered this way, **that permanent** ...":
+        #: card types (any of) the countered ability's source permanent must have to become the "created" referent
+        #: (`GameContext.created_objects`) a following clause reads.
+        self.expose_source_types = list(expose_source_types or [])
 
     def target_polarity(self) -> Optional[str]:
         return "harmful"
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         target = (targets[0] if targets else None) or self.target
+        item_before = context.engine._stack_item_for(target) if target is not None and self.expose_source_types else None
         if self.target_spec.frame.names_activated_abilities():
             # RULE 608.2b / 602.1: narrow the resolving stack item as well as its offer.
             item = context.engine._stack_item_for(target)
@@ -314,6 +323,12 @@ class CounterAbilityEffect(GameEffect):
                 return
         if target is not None:
             context.counter_ability(target)
+            countered = getattr(item_before, "source", None)
+            if (countered is not None and countered.zone == Zone.BATTLEFIELD
+                    and any(t in countered.type_words for t in self.expose_source_types)
+                    and context.engine._stack_item_for(target) is None):
+                # RULE 701.5b: the ability really left the stack as countered, so its permanent is the referent.
+                context.created_objects.append(countered)
 
 
 class CopyTargetAbilityEffect(GameEffect):
@@ -391,8 +406,13 @@ class CopySpellEffect(GameEffect):
         choose_new_targets: bool = False,
         spell_filter: Optional[dict[str, Any]] = None,
         not_legendary: bool = False,
+        permanent_grants: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
+        #: "If it's a permanent spell, the copy gains haste and \"At the beginning of the end step, sacrifice this
+        #: permanent.\"" (Nalfeshnee): ``{"keywords": [...], "ability_lines": [...]}`` given to each copy of a permanent
+        #: spell. A "gains" is not an "except" (RULE 707.9), so it is not copiable: see `RulesEngine.copy_spell`.
+        self.permanent_grants = dict(permanent_grants) if permanent_grants else None
         self.choose_new_targets = bool(choose_new_targets)
         #: "…except the copy isn't legendary" (The Sixth Doctor, Double Major, RULE 707.9b): passed to `copy_spell`.
         self.not_legendary = bool(not_legendary)
@@ -463,10 +483,11 @@ class CopySpellEffect(GameEffect):
             if n > 0:
                 if recipe_id is not None:
                     context.engine.copy_spell(target, controller_id, n, choose_new_targets=self.choose_new_targets,
-                                              from_recipe=True, not_legendary=self.not_legendary)
+                                              from_recipe=True, not_legendary=self.not_legendary,
+                                              permanent_grants=self.permanent_grants)
                 else:
                     context.copy_spell(target, controller_id, n, choose_new_targets=self.choose_new_targets,
-                                       not_legendary=self.not_legendary)
+                                       not_legendary=self.not_legendary, permanent_grants=self.permanent_grants)
             return
         if not targets:
             return

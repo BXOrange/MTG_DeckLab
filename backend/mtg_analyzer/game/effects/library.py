@@ -664,8 +664,12 @@ class CastWindowFromExiledPoolEffect(GameEffect):
         duration: Optional[str] = None, condition: Optional[dict] = None, exile_instead: bool = False,
         from_previous: bool = False, max_casts: Optional[int] = None, rest_to_bottom: bool = False,
         face_down_pool: bool = False, life_payment: bool = False, discarded_pool: bool = False,
+        holder: Optional[dict] = None,
     ) -> None:
         super().__init__(source)
+        #: A player operand (`effect_operands`) for who may play the cards when that is not the ability's controller:
+        #: "**They** may play that card for as long as it remains exiled" (Gonti, Night Minister: the creature's controller).
+        self.holder = holder
         #: RULE 608.2c (Malcolm, Alluring Scoundrel): "you may cast the discarded card" -- the pool is the card(s) the
         #: preceding discard instruction of this resolution put into the graveyard (`effect_amounts.this_way_objects`,
         #: read from the `mark_event_log` window), so it is still the very card, not a later card with the same name.
@@ -735,6 +739,10 @@ class CastWindowFromExiledPoolEffect(GameEffect):
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         player = _controller_of(self.source, context)
+        if self.holder is not None:
+            from ..effect_operands import player_for  # function-scoped: effect_operands imports this package
+
+            player = player_for(self.holder, context, self.source, targets)
         if player is None:
             return
         from .. import combat  # function-scoped: combat imports the effects package

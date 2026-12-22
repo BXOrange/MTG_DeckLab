@@ -4129,7 +4129,10 @@ class CopyPermanentEffect(GameEffect):
             # RULE 601.2c: a measured X target count is not the static
             # "any number" UI sentinel; copy every surviving announced slot.
             target_count = len(targets or []) if self.target_spec.count_selector else self.target_spec.effective_count
-            jobs = [(one, 1) for one in _chosen_targets(targets, target_count)]
+            # "For each of X target permanents, create X tokens that are copies of that permanent" (Doppelgang): a
+            # measured ``count`` is the number of copies made of *each* target (RULE 608.2c); a plain 1 is one each.
+            copies_each = max(1, int(self._measured(self.count, context, targets) or 1))
+            jobs = [(one, copies_each) for one in _chosen_targets(targets, target_count)]
             self._create_copy_jobs(context, controller_id, jobs, context.created_objects)
             return
         if self.referent == "previous_each" and self.target_spec is None:

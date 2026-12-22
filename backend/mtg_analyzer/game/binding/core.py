@@ -2242,6 +2242,15 @@ def _trigger_condition(
 
         predicates.append(_defender_is_you_ok)
 
+    # RULE 506.3 / 508.1b: "whenever an opponent attacks you and/or one or more planeswalkers you control" (Cunning
+    # Rhetoric) -- one trigger per `ATTACKERS_DECLARED` declaration whose ``defended_player_ids`` (players attacked and
+    # controllers of attacked planeswalkers) name this ability's controller; attacking both is still one declaration.
+    if trigger.get("declaration_defends_you"):
+        def _declaration_defends_you_ok(event: Any, context: Any, src=source) -> bool:
+            return getattr(src, "controller_id", None) in (event.get("defended_player_ids") or ())
+
+        predicates.append(_declaration_defends_you_ok)
+
     # RULE 701.3b / 603.2: "whenever an Aura becomes attached to ~ / to a creature you control" (Bramble Elemental, Siona) --
     # the `ATTACHED_TO_CREATURE` event's ``target_id`` is the new host; it must be this source, or a creature its controller
     # controls. Read live; a host that already left the battlefield fails closed.

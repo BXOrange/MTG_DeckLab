@@ -17,7 +17,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         controller_target_active controller_target_kind counts_by_player creators damaged_player defender_scope
         defending_player defending_player_of_source digger divider each_opponent each_player from_player_id
         group_and_players group_controller group_player library_of mass_of_target_player measure_per_player
-        of_controller opponent opponent_id original_placer other_opponents owner_of_source owners payer
+        exiler holder of_controller opponent opponent_id original_placer other_opponents owner_of_source owners payer
         per_opponent per_player player player_from_target player_from_trigger_event player_id player_ids
         player_index player_relation player_role player_scope players previous_group_scope protected_scope
         protects_controller recipient_creatures_scope recipient_is_activator recipient_relation recipient_scope
@@ -98,7 +98,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         distinct_keys distinct_mana_values distinct_names enters_with_counter entry_counters_by_type escape_only
         even_mana_value event_type exact_group exact_mana_value exclude_card_types
         exclude_chosen exclude_created exclude_creature exclude_existing_dest exclude_land exclude_legendary
-        exclude_loyalty exclude_previous exclude_sacrificed exclude_subtype
+        exclude_loyalty exclude_previous expose_source_types exclude_sacrificed exclude_subtype
         excludes_source excluding_trigger_subject excluding_trigger_subject_key exempt_own_attachment
         fighter_exclude_source fighter_filter filter from_any_tokens from_artifact_tokens from_color
         from_creature_filter from_creature_tokens from_spell_filter from_token graveyard_filtered hand_criteria
@@ -160,6 +160,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         categories description descriptions labels note prompt reason result_name template
     """.split()),
     "rider": frozenset("""
+        unlinked permanent_grants
         as_turned_face_up bottom_if_not_cast
         fixed_new_word granted_statics
         keyword_options_removed

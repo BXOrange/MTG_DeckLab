@@ -386,7 +386,7 @@ class CopiesMixin:
         count: int = 1,
         new_targets: Optional[list[Any]] = None,
         *, choose_new_targets: bool = False, defer_choice: bool = False, from_recipe: bool = False,
-        not_legendary: bool = False,
+        not_legendary: bool = False, permanent_grants: Optional[dict] = None,
     ) -> list[StackItem]:
         """Put ``count`` copies of the spell ``target`` onto the stack (RULE
         707.10 — Dualcaster Mage/Reiterate/Flare of Duplication "copy target
@@ -413,8 +413,13 @@ class CopiesMixin:
         Sixth Doctor, Double Major): RULE 707.9b makes an exception part of the
         copy's own copiable values, so the copy spell, and the token it becomes
         on resolving (RULE 707.10 / 111.2), is not legendary.
+
+        ``permanent_grants`` is "if it's a permanent spell, the copy gains <keywords> and <ability lines>" (Nalfeshnee):
+        applied to each copy's object only when the copied spell is a permanent spell. A "gains" is not an "except"
+        (RULE 707.9), so it stays off the copiable card: a copy of the resulting token does not have it (RULE 707.2).
         """
-        from ..binding.core import bind_from_catalogue  # function-scoped: avoid cycle
+        from ..binding.core import bind_from_catalogue, attach_to_object  # function-scoped: avoid cycle
+        from ..card_registry.core import granted_line_specs
 
         item = target if from_recipe else self._stack_item_for(target)
         if item is None or item.obj is None:
@@ -444,6 +449,10 @@ class CopiesMixin:
             copy_obj.blitz_cost_paid = item.obj.blitz_cost_paid
             copy_obj.cast_via_warp = item.obj.cast_via_warp
             bind_from_catalogue(copy_obj)
+            if permanent_grants and not (copiable.is_instant or copiable.is_sorcery):
+                copy_obj.intrinsic_keywords.update(permanent_grants.get("keywords", ()))
+                for line in permanent_grants.get("ability_lines", ()):
+                    attach_to_object(copy_obj, granted_line_specs(copiable, line))
             if copy_obj.bestowed:
                 self._begin_bestow(copy_obj)
             copy_item = StackItem(

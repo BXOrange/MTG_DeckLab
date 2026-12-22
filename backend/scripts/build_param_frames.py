@@ -74,7 +74,7 @@ CONSUMER_READS: dict[str, frozenset[str]] = {
     "flip": frozenset({"source_only"}),
     # game/linked_exile.py `play_grant` (`feature=` "free" / "flash" / "mana_wildcard" / "life_payment" from continuous.py and lands_mixin).
     "linked_exile_permission": frozenset({"active_if", "card_filter", "flash", "free", "life_payment", "mana_wildcard",
-                                          "only_lands", "only_spells", "own_only"}),
+                                          "only_lands", "only_spells", "own_only", "unlinked"}),
     # game/blitz.py `costs_for` / `_statics_for` (RULE 702.152) and `reduction_for`.
     "grant_blitz": frozenset({"active_if", "cost", "from_hand", "min_mana_value"}),
     "blitz_cost_reduction": frozenset({"active_if", "amount"}),
