@@ -24,6 +24,11 @@ from mtg_analyzer.services.dynamic_analysis import (
 from mtg_analyzer.services.bots import GoldfishBot, GreedyBot, ManaMaximizerBot
 from mtg_analyzer.services.lazy_card_loader import LoadCardsResult
 
+#: Upper bound for the polling loops that wait for a background job to start or finish. The loops exit
+#: as soon as the state is reached; the ceiling only matters on a loaded host (ENG-79: ten xdist workers
+#: pushed a 5-match goldfish job past the old 10 s). Kept below the parallel per-test timeout (60 s).
+JOB_WAIT_CEILING_S = 45
+
 
 def _forest(name="Forest"):
     return Card(id=name, name=name, type_line="Basic Land — Forest", is_land=True)
@@ -417,7 +422,7 @@ class TestDynamicAnalysisJobs:
         jobs = DynamicAnalysisJobs()
         job_id = jobs.start(_library(), None, bot_kind="goldfish", num_matches=3, max_turns=3)
 
-        deadline = time.time() + 10
+        deadline = time.time() + JOB_WAIT_CEILING_S
         job = jobs.get(job_id)
         while job.status in ("queued", "running") and time.time() < deadline:
             time.sleep(0.02)
@@ -442,7 +447,7 @@ class TestDynamicAnalysisJobs:
         second_id = jobs.start(_library(), None, bot_kind="goldfish", num_matches=5, max_turns=5)
 
         # Give the pool's single worker a moment to pick up the first job.
-        deadline = time.time() + 5
+        deadline = time.time() + JOB_WAIT_CEILING_S
         while jobs.get(first_id).status == "queued" and time.time() < deadline:
             time.sleep(0.01)
         assert jobs.get(first_id).status == "running"
@@ -450,12 +455,12 @@ class TestDynamicAnalysisJobs:
         # and it's busy with the first job.
         assert jobs.get(second_id).status == "queued"
 
-        deadline = time.time() + 10
+        deadline = time.time() + JOB_WAIT_CEILING_S
         while jobs.get(first_id).status != "done" and time.time() < deadline:
             time.sleep(0.02)
         assert jobs.get(first_id).status == "done"
 
-        deadline = time.time() + 10
+        deadline = time.time() + JOB_WAIT_CEILING_S
         while jobs.get(second_id).status in ("queued", "running") and time.time() < deadline:
             time.sleep(0.02)
         assert jobs.get(second_id).status == "done"
@@ -526,7 +531,7 @@ class TestDynamicAnalysisApi:
         assert start.status_code == 200
         job_id = start.json()["jobId"]
 
-        deadline = time.time() + 10
+        deadline = time.time() + JOB_WAIT_CEILING_S
         body = {"status": "queued"}
         while body["status"] in ("queued", "running") and time.time() < deadline:
             time.sleep(0.02)
@@ -555,7 +560,7 @@ class TestDynamicAnalysisApi:
         assert start.status_code == 200
         job_id = start.json()["jobId"]
 
-        deadline = time.time() + 10
+        deadline = time.time() + JOB_WAIT_CEILING_S
         body = {"status": "queued"}
         while body["status"] in ("queued", "running") and time.time() < deadline:
             time.sleep(0.02)
@@ -581,7 +586,7 @@ class TestDynamicAnalysisApi:
         )
         job_id = start.json()["jobId"]
 
-        deadline = time.time() + 10
+        deadline = time.time() + JOB_WAIT_CEILING_S
         body = {"status": "queued"}
         while body["status"] in ("queued", "running") and time.time() < deadline:
             time.sleep(0.02)
@@ -604,7 +609,7 @@ class TestDynamicAnalysisApi:
         )
         job_id = start.json()["jobId"]
 
-        deadline = time.time() + 10
+        deadline = time.time() + JOB_WAIT_CEILING_S
         body = {"status": "queued"}
         while body["status"] in ("queued", "running") and time.time() < deadline:
             time.sleep(0.02)
@@ -688,7 +693,7 @@ class TestPassiveOpponentCount:
                 **LEGAL_DECK, "opponentCount": 3, "botKind": "goldfish", "numMatches": 1, "maxTurns": 2,
             })
             assert response.status_code == 200
-            deadline = time.time() + 10
+            deadline = time.time() + JOB_WAIT_CEILING_S
             while time.time() < deadline:
                 job = client.get(f'/api/analysis/dynamic/{response.json()["jobId"]}').json()
                 if job["status"] not in ("queued", "running"):
