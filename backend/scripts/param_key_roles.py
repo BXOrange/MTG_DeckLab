@@ -34,7 +34,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         from_previous from_self from_target_kind grantor_subject graveyard_incarnations group group_other
         group_relation group_word hand_ids host_target ids instance_ids kept_ids mover mover_kind object_ids
         other other_instance_id other_kind other_than pending_ids per_target permanent_target_kind
-        previous_group previous_pool previous_subject from_cost_exiled protected protected_target_kind recipient recipient_group
+        discarded_pool previous_group previous_pool previous_subject from_cost_exiled protected protected_target_kind recipient recipient_from_trigger recipient_group recipient_player_id
         recipient_subject recipient_target_kind recipient_union recipient_visits redirect_to redirect_to_source
         reference referent referent_ids sacrifice_what self_source self_subject self_target single_target source
         source_affects source_group source_id source_incarnation source_instance_id source_is_self
@@ -84,7 +84,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
     "duration": frozenset("""
         until_turned_face_down
         after_current_phase after_second_main duration during_next_turn keep_until return_step until_end_of_turn
-        until_lose until_nonland until_opponent_monarch until_source_leaves
+        until_lose until_nonland until_opponent_monarch until_source_leaves until_your_next_turn
     """.split()),
     "filter": frozenset("""
         target_color excluded_new_words
