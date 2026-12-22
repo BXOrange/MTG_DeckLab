@@ -284,3 +284,5 @@ from . import sparkspitter  # noqa: F401
 from . import shape_stealer  # noqa: F401
 from . import sita_varma_masked_racer  # noqa: F401
 from . import skittish_valesk  # noqa: F401
+from . import sleight_of_mind  # noqa: F401
+from . import spectral_shift  # noqa: F401

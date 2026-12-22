@@ -147,3 +147,5 @@ from . import m_baku_jabari_chieftain  # noqa: F401
 from . import moon_girl_and_devil_dinosaur  # noqa: F401
 from . import master_of_the_veil  # noqa: F401
 from . import mischievous_quanar  # noqa: F401
+from . import mind_bend  # noqa: F401
+from . import magical_hack  # noqa: F401

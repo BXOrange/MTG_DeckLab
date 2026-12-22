@@ -1358,6 +1358,9 @@ class GameObject:
         #: bind time, unaffected (a live full re-parse is out of scope).
         self._derived_name: Optional[str] = None
         self._derived_oracle_text: Optional[str] = None
+        #: RULE 612.3: a layer-3 effect rewrote a subtype word of the printed type line (Magical Hack's "Forest" to
+        #: "Island"); re-derived every recompute like the rest of the layer's output.
+        self._text_changed_types: bool = False
         #: Timestamp for within-a-layer ordering (RULE 613.7b), stamped when the
         #: object enters the battlefield. Later timestamp = applied later.
         self.timestamp: int = 0
@@ -1567,6 +1570,7 @@ class GameObject:
         self._derived_colors = None
         self._derived_name = None
         self._derived_oracle_text = None
+        self._text_changed_types = False
         self.static_trace = []
 
     def present_front_face(self) -> None:

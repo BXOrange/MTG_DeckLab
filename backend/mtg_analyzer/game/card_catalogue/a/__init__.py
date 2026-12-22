@@ -141,3 +141,5 @@ from . import armament_of_nyx  # noqa: F401
 from . import angelic_guardian  # noqa: F401
 from . import arm_the_cathars  # noqa: F401
 from . import assembly_worker  # noqa: F401
+from . import alter_reality  # noqa: F401
+from . import artificial_evolution  # noqa: F401

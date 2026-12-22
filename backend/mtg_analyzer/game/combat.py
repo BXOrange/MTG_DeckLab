@@ -319,7 +319,8 @@ def _creature_subtypes(obj: "GameObject") -> set[str]:
 
 
 #: Keywords whose bound parameter is a ``{"cost": ...}`` dict rather than a number (`has` reads the cost's presence).
-COST_BEARING_KEYWORDS: frozenset[str] = frozenset({"level_up", "morph", "disguise"})
+#: RULE 702.24: Cumulative upkeep is one too, so "that doesn't have cumulative upkeep" (Balduvian Shaman) reads it.
+COST_BEARING_KEYWORDS: frozenset[str] = frozenset({"level_up", "morph", "disguise", "cumulative_upkeep"})
 
 
 def has(obj: "GameObject", keyword: str) -> bool:
@@ -335,7 +336,15 @@ def has(obj: "GameObject", keyword: str) -> bool:
     # Disguise (RULE 702.168), which "target creature with a morph ability" (Backslide, Master of the Veil) asks for.
     if slug in COST_BEARING_KEYWORDS:
         params = (getattr(obj, "parametric_keywords", None) or {}).get(slug)
-        return isinstance(params, dict) and params.get("cost") is not None
+        if isinstance(params, dict) and params.get("cost") is not None:
+            return True
+        if slug == "cumulative_upkeep":
+            # RULE 702.24 / 613.1f: a layer-6 grant ("gains cumulative upkeep {1}") is only a granted upkeep trigger.
+            from .effects.library import CumulativeUpkeepEffect  # function-scoped: effects import combat
+
+            return any(isinstance(effect, CumulativeUpkeepEffect)
+                       for trigger in getattr(obj, "granted_triggered_abilities", ()) for effect in trigger.effects)
+        return False
     # RULE 702: number-bearing abilities (e.g. toxic) are still keywords,
     # even though they are stored separately from combat's flag keywords.
     getter = getattr(obj, "parametric_keyword_value", None)
@@ -2106,8 +2115,15 @@ def _landwalk_slugs(obj: "GameObject") -> set[str]:
             if slug.endswith("walk"):
                 slugs.add(slug)
         text = (getattr(obj, "effective_oracle_text", "") or "").lower()
-        for match in re.finditer(r"\b(?:(?:nonbasic|legendary|snow|basic)\s+)?[a-z]+walk\b", text):
-            slugs.add(_normalize(match.group(0)))
+        text_slugs = {_normalize(match.group(0)) for match in re.finditer(
+            r"\b(?:(?:nonbasic|legendary|snow|basic)\s+)?[a-z]+walk\b", text)}
+        if getattr(obj, "_derived_oracle_text", None) is not None:
+            # RULE 612.2: a layer-3 text change rewrote the printed text, so a printed landwalk keyword (the card's
+            # keyword list, the parser's flag) that the new text no longer says is gone; a layer-6 grant is not text
+            # and stays (Mind Bend's ruling: it only changes what is printed).
+            granted = {_normalize(str(kw)) for kw in getattr(obj, "granted_keywords", None) or ()}
+            slugs = {slug for slug in slugs if slug in granted or slug in text_slugs}
+        slugs |= text_slugs
     return {slug.replace("_", "") for slug in slugs}
 
 

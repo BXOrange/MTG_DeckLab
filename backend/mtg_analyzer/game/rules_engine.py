@@ -86,6 +86,7 @@ from .rules.rooms_mixin import RoomsRulesMixin
 from .rules.sba_mixin import StateBasedActionsMixin
 from .rules.search_mixin import SearchMixin
 from .rules.triggers_mixin import TriggerCollectionMixin
+from .rules.text_change_mixin import TextChangeRulesMixin
 from .rules.type_picks_mixin import TypePicksRulesMixin
 
 def _saga_final_chapter(card: Card) -> int:
@@ -184,6 +185,7 @@ class RulesEngine(
     OpponentTargetMixin,
     RoomsRulesMixin,
     TypePicksRulesMixin,
+    TextChangeRulesMixin,
     GraveyardEvidenceMixin,
     ExileGambleMixin,
 ):

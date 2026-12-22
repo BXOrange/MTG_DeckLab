@@ -947,6 +947,7 @@ _ALIAS_TYPES: dict[str, str] = {
     "tap_permanents_per_counter": "tap",
     "target_player_counter_each_creature": "put_counter",
     "text_change": "create_continuous_effect",
+    "text_change_chosen": "create_continuous_effect",
     "top_up_player_counter": "put_counter",
     "transform_named_tokens": "transform",
     "type_change": "create_continuous_effect",

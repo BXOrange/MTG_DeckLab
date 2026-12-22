@@ -71,3 +71,4 @@ from . import watchdog  # noqa: F401
 from . import wargling  # noqa: F401
 from . import workshop_elders  # noqa: F401
 from . import wall_of_deceit  # noqa: F401
+from . import whim_of_volrath  # noqa: F401

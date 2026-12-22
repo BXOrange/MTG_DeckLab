@@ -3142,14 +3142,41 @@ def _apply_layer_3_text(state: "GameState", abilities: list) -> None:
     # timestamp order if 2+ apply to the same object.
     for ability in _in_layer(abilities, "text"):
         replace = {str(k): str(v) for k, v in (ability.params.get("replace") or {}).items()}
+        # RULE 612.2 / 612.3: a chosen "replace all instances of one word" also rewrites the same word in the type line.
+        type_words = [(str(old), str(new)) for old, new in (ability.params.get("type_words") or [])]
+        # RULE 612.2: a card's name is a proper noun, so a chosen word inside it is never changed.
+        protect_name = bool(ability.params.get("protect_card_name"))
+        keep_case = bool(ability.params.get("preserve_case"))
         for obj in affected_objects(state, ability):
             if ability.params.get("name"):
                 obj._derived_name = ability.params["name"]  # RULE 612.8
             text = obj._derived_oracle_text if obj._derived_oracle_text is not None else obj.effective_oracle_text
-            for old, new in replace.items():
-                text = re.sub(rf"\b{re.escape(old)}\b", new, text, flags=re.IGNORECASE)
-            obj._derived_oracle_text = text
+            name = obj.card.name or ""
+            segments = re.split(f"({re.escape(name)})", text, flags=re.IGNORECASE) if protect_name and name else [text]
+            for index in range(0, len(segments), 2):  # odd entries are the card's own name, left alone
+                for old, new in replace.items():
+                    segments[index] = re.sub(
+                        rf"\b{re.escape(old)}\b",
+                        (lambda m, new=new: new[:1].upper() + new[1:] if m.group(0)[:1].isupper() else new)
+                        if keep_case else new.replace("\\", "\\\\"),
+                        segments[index], flags=re.IGNORECASE)
+            obj._derived_oracle_text = "".join(segments)
+            for old, new in type_words:
+                _rewrite_printed_subtype(obj, old, new)
             _trace(obj, 3, _source_name(ability), f"text: {replace}")
+
+
+def _rewrite_printed_subtype(obj: "GameObject", old: str, new: str) -> None:
+    """RULE 612.3: the type line's own subtype word ``old`` now reads ``new`` (layer 3, before layer 4's overwrites,
+    so a later "becomes a Dragon" still wins and a subtype another effect added is not text and is left alone)."""
+    current = _current_subtypes(obj)
+    if not any(word.lower() == old.lower() for word in current):
+        return
+    rewritten = {new if word.lower() == old.lower() else word for word in current}
+    if ALL_CREATURE_TYPES in obj.card.type_line.lower() or ALL_CREATURE_TYPES in obj.intrinsic_keywords:
+        rewritten.add(ALL_CREATURE_TYPES)  # a derived set replaces the printed line, so keep Changeling (RULE 702.73a)
+    obj._derived_subtypes = rewritten
+    obj._text_changed_types = True  # RULE 305.6: the land's intrinsic mana ability now follows the rewritten types
 
 
 #: The `type_change` / `pt_set` ``pt_selector`` value that reads each affected object's own mana value.

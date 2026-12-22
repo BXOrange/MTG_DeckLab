@@ -6264,6 +6264,7 @@ EffectRegistry.register("name_change", lambda p: StaticAbility(
 from . import duration_copy  # registers the shared clock-bound copy effect
 from . import room_tokens  # noqa: F401 - registers the random Room-half token effect (Blu, Mansion Prince)
 from . import type_picks  # noqa: F401 - registers the per-card-type reveal pick effect (Hurkyl, Master Wizard)
+from . import text_change_choice  # noqa: F401 - registers the one-shot chosen-word text change (Sleight of Mind family)
 from . import alternative_payment  # noqa: F401
 from . import treasure_transformation  # noqa: F401
 

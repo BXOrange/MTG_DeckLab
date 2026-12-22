@@ -188,3 +188,4 @@ from . import tundra_kavu  # noqa: F401
 from . import trazyn_the_infinite  # noqa: F401
 from . import the_last_ronin_s_technique  # noqa: F401
 from . import tsagan_raider_warlord  # noqa: F401
+from . import trait_doctoring  # noqa: F401

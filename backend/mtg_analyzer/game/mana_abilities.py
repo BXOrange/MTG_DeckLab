@@ -1451,7 +1451,8 @@ def _derived_basic_mana_options(obj: Any) -> list[dict[str, int]]:
     printed_type_line = (getattr(obj.card, "type_line", "") or "").lower()
     produced: list[dict[str, int]] = []
     for basic_name, color in BASIC_LAND_MANA.items():
-        if basic_name.lower() in printed_type_line:
+        # RULE 612.3: a text-changed type line no longer carries its printed basic types, so none is "already covered".
+        if basic_name.lower() in printed_type_line and not getattr(obj, "_text_changed_types", False):
             continue
         if continuous.has_subtype(obj, basic_name):
             produced.append({color: 1})
@@ -1502,6 +1503,9 @@ def mana_abilities_for(obj: Any, state: Optional[Any] = None, *, resolve_amounts
         for ability in parse_mana_abilities(obj.card)
         if not getattr(obj, "loses_all_abilities", False) and _leveler_tier_active(obj, ability)
     ]
+    if getattr(obj, "_text_changed_types", False) and printed and printed[0].options == _basic_options(obj.card):
+        # RULE 305.6 / 612.3: the printed basic type's intrinsic ability (parsed first) went with the rewritten type.
+        printed = printed[1:]
     # RULE 702.177a: a spent "Exhaust — …: Add …" offers nothing again. Its
     # options are blanked rather than the entry dropped, so every later
     # ability keeps the index `tap_for_mana` addresses it by.
