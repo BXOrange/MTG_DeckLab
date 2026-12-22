@@ -956,6 +956,15 @@ class ForEachEffect(_CompositeEffect):
             return list(context.previous_targets)
         if self.over.get("targets"):
             return list(targets or [])
+        if self.over.get("vote_group"):
+            # RULE 701.38 (MEC-194): the players of a finished vote who voted alike / apart from the controller, read
+            # off the firing `PLAYERS_FINISHED_VOTING` event's ballots ("each opponent who voted for a choice you
+            # didn't vote for" -- Grudge Keeper).
+            from ..voting import vote_group_members  # function-scoped: voting reads `continuous`
+
+            ballots = (getattr(context, "trigger_event", None) or {}).get("ballots") or []
+            return vote_group_members(context.state, ballots, effect_conditions._controller_id(self.source, context),
+                                      str(self.over["vote_group"]))
         if self.over.get("batch_members"):
             # RULE 603.2c (PAR-119): "for each of them" — the firing batch's members that
             # matched the head, as captured when it triggered (`matching_ids`).

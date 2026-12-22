@@ -54,6 +54,7 @@ from . import ensnared_by_the_mara  # noqa: F401
 from . import entrancing_melody  # noqa: F401
 from . import ephemerate  # noqa: F401
 from . import erayo_soratami_ascendant  # noqa: F401
+from . import erestor_of_the_council  # noqa: F401
 from . import eriette_of_the_charmed_apple  # noqa: F401
 from . import eriette_the_beguiler  # noqa: F401
 from . import eris_roar_of_the_storm  # noqa: F401

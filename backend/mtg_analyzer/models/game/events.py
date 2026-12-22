@@ -305,6 +305,11 @@ class EventType:
     #: exploits a creature" reads the first, "a non-Human creature" the second. Fired by `RulesEngine`'s
     #: ``exploit`` choose-action.
     EXPLOITS = "EXPLOITS"
+    #: RULE 701.38 (MEC-194): "whenever players finish voting" -- fired once a vote (named options or objects) has
+    #: resolved its outcome. ``ballots`` is every ``[voter_id, choice]`` cast (a player with extra votes appears once per
+    #: vote; ``choice`` is the option index, or the voted-for object's instance id), ``source_id`` the voting
+    #: spell/ability's source. Read by `voting.vote_group_members` through `for_each` ``over.vote_group``.
+    PLAYERS_FINISHED_VOTING = "PLAYERS_FINISHED_VOTING"
     #: A player scried (RULE 701.18): looked at the top N of their library and
     #: reordered / bottomed them.
     SCRY = "SCRY"

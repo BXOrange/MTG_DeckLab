@@ -2,6 +2,7 @@
 from . import back_from_the_brink  # noqa: F401
 from . import backdraft_hellkite  # noqa: F401
 from . import baldin_century_herdmaster  # noqa: F401
+from . import ballot_broker  # noqa: F401
 from . import ballroom_brawlers  # noqa: F401
 from . import balthier_and_fran  # noqa: F401
 from . import bane_of_progress  # noqa: F401
@@ -58,6 +59,7 @@ from . import boros_charm  # noqa: F401
 from . import boseiju_who_endures  # noqa: F401
 from . import boss_s_chauffeur  # noqa: F401
 from . import brad_boimler_eager_ensign  # noqa: F401
+from . import brago_s_representative  # noqa: F401
 from . import brainstorm  # noqa: F401
 from . import brass_squire  # noqa: F401
 from . import brawn  # noqa: F401

@@ -1172,7 +1172,7 @@ _STATIC_TYPES: frozenset[str] = frozenset({
     # `self_cost_reduction_for`. `EffectRegistry.register` builds a
     # `StaticAbility` for it.
     "exile_discount_cost",
-    "extra_land_drop", "extra_land_play", "flash_permission", "retain_mana", "unspent_mana_colorless",
+    "extra_land_drop", "extra_land_play", "extra_vote", "extra_villainous_choice", "flash_permission", "retain_mana", "unspent_mana_colorless",
     "counter_placement_prohibition", "sacrifice_prohibition", "land_play_prohibition",
     "enters_with_counters_count",
     "linked_exile_permission", "free_cast_permission", "goaded", "grant_any_color_for_activation",

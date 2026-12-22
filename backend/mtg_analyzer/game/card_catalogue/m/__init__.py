@@ -67,6 +67,7 @@ from . import misty_salon  # noqa: F401
 from . import mizzix_s_mastery  # noqa: F401
 from . import mnemonic_betrayal  # noqa: F401
 from . import mockingbird  # noqa: F401
+from . import model_of_unity  # noqa: F401
 from . import modify_memory  # noqa: F401
 from . import molten_disaster  # noqa: F401
 from . import monstrous_onslaught  # noqa: F401

@@ -50,6 +50,7 @@ from . import the_one_ring  # noqa: F401
 from . import the_reaper_king_no_more  # noqa: F401
 from . import the_ten_rings  # noqa: F401
 from . import the_ur_sphinx  # noqa: F401
+from . import the_valeyard  # noqa: F401
 from . import the_wandering_emperor  # noqa: F401
 from . import the_wise_mothman  # noqa: F401
 from . import they_came_from_the_pipes  # noqa: F401
@@ -73,6 +74,7 @@ from . import tireless_provisioner  # noqa: F401
 from . import titan_of_industry  # noqa: F401
 from . import titanic_brawl  # noqa: F401
 from . import tithe_taker  # noqa: F401
+from . import tivit_seller_of_secrets  # noqa: F401
 from . import tocasia_s_welcome  # noqa: F401
 from . import together_forever  # noqa: F401
 from . import tomik_wielder_of_law  # noqa: F401

@@ -2782,6 +2782,21 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
+    # RULE 701.38d (MEC-194): "While voting, you get an additional vote." (Brago's Representative) / "While voting,
+    # you may vote an additional time." (Ballot Broker, Tivit, The Valeyard). A standing static read by
+    # `voting.extra_vote_slots` when each of its controller's ballots is asked; cumulative, one slot per static.
+    "extra_vote",
+    lambda p: StaticAbility("extra_vote", affects="you", params={
+        "count": int(p.get("count", 1)), "optional": bool(p.get("optional", False)),
+    }),
+)
+EffectRegistry.register(
+    # RULE 701.55c (MEC-194): "If an opponent would face a villainous choice, they face that choice an additional
+    # time." (The Valeyard) -- read by `voting.extra_villainous_faces` when `_request_villainous_choice` queues rounds.
+    "extra_villainous_choice",
+    lambda p: StaticAbility("extra_villainous_choice", affects="opponents", params={}),
+)
+EffectRegistry.register(
     # RULE 701.38f (MEC-46): "You choose how each player votes this turn."
     # (Illusion of Choice). See `SetForcedVoterEffect`.
     "set_forced_voter",

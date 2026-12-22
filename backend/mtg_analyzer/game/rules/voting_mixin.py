@@ -5,6 +5,11 @@ from typing import Any, Optional
 from ...models.game.game_object import GameObject
 from ...models.game.player import Player
 from .. import continuations
+from .. import voting
+from ...models.game.events import EventType, GameEvent
+
+#: The `vote` choice answer that declines an optional extra vote (RULE 701.38d, "you may vote an additional time").
+VOTE_DECLINE = "decline"
 
 
 class VotingMixin:
@@ -67,6 +72,9 @@ class VotingMixin:
             # than per total (Expropriate's per-money-vote gain-control).
             "ballots": [],
             "current_voter_id": None,
+            # RULE 701.38d: the current voter's remaining *additional* votes (`voting.extra_vote_slots`), asked
+            # right after their first vote, before the next player votes.
+            "extra_slots": [],
             "options": list(options),
             "source": source,
             "controller_id": controller_id,
@@ -90,14 +98,27 @@ class VotingMixin:
             return
         remaining: list[str] = pending["remaining_ids"]
         options: list[str] = pending["options"]
-        while remaining:
-            player_id = remaining.pop(0)
+        # RULE 701.38d: a player's additional votes happen at the same time as their first, i.e. before anyone else
+        # votes; each is a ballot of its own (a forced one, or one the player may decline).
+        slots: list[str] = pending["extra_slots"]
+        while slots or remaining:
+            optional = False
+            first_ballot = not slots
+            if slots:
+                optional = slots.pop(0) == voting.SLOT_OPTIONAL
+                player_id = pending["current_voter_id"]
+            else:
+                player_id = remaining.pop(0)
             try:
                 player = self.state.player_by_id(player_id)
             except (KeyError, ValueError):
+                slots.clear()
                 continue
             if player.has_lost:
+                slots.clear()
                 continue
+            if first_ballot:
+                slots[:] = voting.extra_vote_slots(self.state, player.id)
             pending["current_voter_id"] = player.id
             # RULE 701.38f (MEC-46): "You choose how each player votes this
             # turn." (Illusion of Choice) — while `forced_vote_controller_id`
@@ -106,13 +127,15 @@ class VotingMixin:
             # knows whose ballot they are filling in. A missing answer
             # defaults to option 0.
             decider_id, prompt_prefix = self._vote_decider(player)
+            vote_options = [{"id": str(i), "label": opt} for i, opt in enumerate(options)]
+            if optional:
+                vote_options.append({"id": VOTE_DECLINE, "label": "Keine zusätzliche Stimme"})
             self.open_choice({
                 "kind": "vote",
                 "player_id": decider_id,
                 "prompt": prompt_prefix + "Abstimmung: " + " / ".join(options),
-                "options": [
-                    {"id": str(i), "label": opt} for i, opt in enumerate(options)
-                ],
+                "options": vote_options,
+                "optional_vote": optional,
             })
             return  # a real choice opened — resumed via _resume_vote
         self._tally_and_apply_vote()
@@ -140,6 +163,11 @@ class VotingMixin:
         if pending is None:
             return
         tally: dict[int, int] = pending["tally"]
+        if choice.get("optional_vote") and answer in (VOTE_DECLINE, None):
+            # RULE 701.38d: "you may vote an additional time" -- declining one offer declines the (identical) rest.
+            pending["extra_slots"].clear()
+            self._advance_vote()
+            return
         try:
             idx = int(answer) if answer is not None else 0
         except (TypeError, ValueError):
@@ -151,13 +179,27 @@ class VotingMixin:
         if voter_id is not None:
             pending["ballots"].append((voter_id, idx))
         self._advance_vote()
+    def _fire_players_finished_voting(self, source: Optional[GameObject], ballots: list[tuple[str, Any]]) -> None:
+        """RULE 701.38: "whenever players finish voting" -- fired after the vote's own outcome has been applied, so the
+        spell or ability finishes resolving before the trigger is put on the stack."""
+        self.state.fire_event(GameEvent(
+            EventType.PLAYERS_FINISHED_VOTING,
+            ballots=[[voter, choice] for voter, choice in ballots],
+            source_id=getattr(source, "instance_id", None),
+        ))
+
     def _tally_and_apply_vote(self) -> None:
-        """Resolve a finished `_request_vote` sweep's outcome (majority
-        branch, per-vote scaling, or per-winning-option) and clear it."""
+        """Resolve a finished `_request_vote` sweep: apply its outcome, then announce that the players finished voting."""
         pending = self._pending_vote
-        self._pending_vote = None
         if pending is None:
             return
+        self._pending_vote = None
+        self._apply_vote_outcome(pending)
+        self._fire_players_finished_voting(pending["source"], list(pending.get("ballots") or []))
+
+    def _apply_vote_outcome(self, pending: dict[str, Any]) -> None:
+        """Resolve a finished `_request_vote` sweep's outcome (majority
+        branch, per-vote scaling, or per-winning-option)."""
         tally: dict[int, int] = pending["tally"]
         source = pending["source"]
         ballots: list[tuple[str, int]] = list(pending.get("ballots") or [])
@@ -289,6 +331,8 @@ class VotingMixin:
             "remaining_ids": order,
             "current_voter_id": None,
             "tally": {obj.instance_id: 0 for obj in pool},
+            "ballots": [],
+            "extra_slots": [],
             "candidate_ids": [obj.instance_id for obj in pool],
             "source": source,
             "controller_id": controller_id,
@@ -303,14 +347,25 @@ class VotingMixin:
         if pending is None:
             return
         remaining: list[str] = pending["remaining_ids"]
-        while remaining:
-            player_id = remaining.pop(0)
+        slots: list[str] = pending["extra_slots"]  # RULE 701.38d, as in `_advance_vote`
+        while slots or remaining:
+            optional = False
+            first_ballot = not slots
+            if slots:
+                optional = slots.pop(0) == voting.SLOT_OPTIONAL
+                player_id = pending["current_voter_id"]
+            else:
+                player_id = remaining.pop(0)
             try:
                 player = self.state.player_by_id(player_id)
             except (KeyError, ValueError):
+                slots.clear()
                 continue
             if player.has_lost:
+                slots.clear()
                 continue
+            if first_ballot:
+                slots[:] = voting.extra_vote_slots(self.state, player.id)
             options: list[dict[str, Any]] = []
             for iid in pending["candidate_ids"]:
                 obj = self._object_by_instance_id(iid)
@@ -326,11 +381,14 @@ class VotingMixin:
                 return
             pending["current_voter_id"] = player.id
             decider_id, prompt_prefix = self._vote_decider(player)
+            if optional:
+                options.append({"id": VOTE_DECLINE, "label": "Keine zusätzliche Stimme"})
             self.open_choice({
                 "kind": "vote_object",
                 "player_id": decider_id,
                 "prompt": prompt_prefix + pending["prompt_text"],
                 "options": options,
+                "optional_vote": optional,
             })
             return  # resumed via _resume_vote_object
         self._tally_and_apply_object_vote()
@@ -343,6 +401,10 @@ class VotingMixin:
         if pending is None:
             return
         tally: dict[int, int] = pending["tally"]
+        if choice.get("optional_vote") and answer in (VOTE_DECLINE, None):
+            pending["extra_slots"].clear()  # RULE 701.38d: declining one offer declines the (identical) rest
+            self._advance_object_vote()
+            return
         try:
             iid: Optional[int] = int(answer) if answer is not None else None
         except (TypeError, ValueError):
@@ -351,6 +413,8 @@ class VotingMixin:
             iid = pending["candidate_ids"][0] if pending["candidate_ids"] else None
         if iid in tally:
             tally[iid] += 1
+            if pending.get("current_voter_id") is not None:
+                pending["ballots"].append((pending["current_voter_id"], iid))
         self._advance_object_vote()
     def _tally_and_apply_object_vote(self) -> None:
         """Resolve a finished `_request_object_vote` sweep: apply ``outcome``
@@ -359,6 +423,11 @@ class VotingMixin:
         self._pending_object_vote = None
         if pending is None:
             return
+        self._apply_object_vote_outcome(pending)
+        self._fire_players_finished_voting(pending["source"], list(pending.get("ballots") or []))
+
+    def _apply_object_vote_outcome(self, pending: dict[str, Any]) -> None:
+        """Apply ``outcome`` to every candidate tied for most votes."""
         tally: dict[int, int] = pending["tally"]
         top = max(tally.values()) if tally else 0
         if top <= 0:

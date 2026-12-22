@@ -154,6 +154,14 @@ class ResolutionChoicesMixin:
                 }
                 for rnd in rounds
             ]
+        # RULE 701.55c: a replacement effect (The Valeyard) makes a player face the choice additional times, the whole
+        # process performed one at a time -- so each extra face is a copy of the round queued right behind it.
+        from ..voting import extra_villainous_faces  # function-scoped: voting reads `continuous`
+
+        rounds = [
+            copy for rnd in rounds
+            for copy in [rnd] + [dict(rnd) for _ in range(extra_villainous_faces(self.state, rnd["facing_id"]))]
+        ]
         self._pending_villainous = {
             #: FIFO queue of still-unasked choices; each is popped into
             #: ``current`` when its prompt opens (`_advance_villainous_choice`).

@@ -146,6 +146,9 @@ AMOUNT_KINDS: frozenset[str] = frozenset(
         # the revealed card" (Counterbalance) reads ``mana_value`` off the
         # `SPELL_CAST` event. Non-numeric / absent field → 0.
         "trigger_event",  # + ``field`` (the event key to read)
+        # RULE 701.38 (MEC-194): how many players are in a finished vote's ``group`` (`voting.VOTE_GROUPS`) -- Erestor of
+        # the Council's "scry X, where X is the number of opponents who voted for a choice you didn't vote for".
+        "vote_group_count",  # + ``group``
         # RULE 601.2c / 115.1: how many of the cast spell's chosen targets (the firing `SPELL_CAST` event's
         # ``target_instance_ids``) are objects matching ``filter`` — "put that many +1/+1 counters" (Arcee).
         # ``you_control`` restricts to the ability controller's permanents; a distinct target counts once.
@@ -395,6 +398,13 @@ def _base(
             if matches_object_filter(target, wanted_filter, state=context.state):
                 count += 1
         return count
+
+    if kind == "vote_group_count":
+        from .voting import vote_group_members  # function-scoped: voting reads `continuous`
+
+        controller_id = getattr(source, "controller_id", None)
+        ballots = (getattr(context, "trigger_event", None) or {}).get("ballots") or []
+        return len(vote_group_members(context.state, ballots, controller_id, str(amount.get("group", ""))))
 
     if kind == "trigger_event":
         field = str(amount.get("field", ""))
