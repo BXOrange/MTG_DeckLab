@@ -69,3 +69,4 @@ from . import infernal_denizen  # noqa: F401
 from . import imp_s_mischief  # noqa: F401
 from . import intrude_on_the_mind  # noqa: F401
 from . import inkfathom_witch  # noqa: F401
+from . import ixidron  # noqa: F401

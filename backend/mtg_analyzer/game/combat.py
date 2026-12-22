@@ -318,6 +318,10 @@ def _creature_subtypes(obj: "GameObject") -> set[str]:
     return {word.lower() for word in subtypes.split()}
 
 
+#: Keywords whose bound parameter is a ``{"cost": ...}`` dict rather than a number (`has` reads the cost's presence).
+COST_BEARING_KEYWORDS: frozenset[str] = frozenset({"level_up", "morph", "disguise"})
+
+
 def has(obj: "GameObject", keyword: str) -> bool:
     # BUG-70: filters name a keyword by its printed spelling ("first strike"), the engine compares slugs.
     slug = _normalize(keyword)
@@ -327,8 +331,9 @@ def has(obj: "GameObject", keyword: str) -> bool:
             or any(_normalize(str(k)) == slug for k in getattr(obj, "removed_keywords", ()))
             or any(_normalize(str(k)) == slug for k in getattr(obj, "temp_removed_keywords", ()))):
         return False
-    # RULE 702.87: Level Up is a cost-bearing keyword rather than a numeric one.
-    if slug == "level_up":
+    # RULE 702.87: Level Up is a cost-bearing keyword rather than a numeric one -- and so are Morph (RULE 702.37) and
+    # Disguise (RULE 702.168), which "target creature with a morph ability" (Backslide, Master of the Veil) asks for.
+    if slug in COST_BEARING_KEYWORDS:
         params = (getattr(obj, "parametric_keywords", None) or {}).get(slug)
         return isinstance(params, dict) and params.get("cost") is not None
     # RULE 702: number-bearing abilities (e.g. toxic) are still keywords,

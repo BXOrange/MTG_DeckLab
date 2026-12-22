@@ -195,3 +195,4 @@ from . import curse_of_death_s_hold  # noqa: F401
 from . import cylian_sunsinger  # noqa: F401
 from . import crag_saurian  # noqa: F401
 from . import case_of_the_trampled_garden  # noqa: F401
+from . import cyber_conversion  # noqa: F401

@@ -280,3 +280,4 @@ from . import shaper_parasite  # noqa: F401
 from . import sparkspitter  # noqa: F401
 from . import shape_stealer  # noqa: F401
 from . import sita_varma_masked_racer  # noqa: F401
+from . import skittish_valesk  # noqa: F401

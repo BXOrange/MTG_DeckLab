@@ -271,6 +271,9 @@ INSTRUCTIONS: dict[str, Instruction] = {
              note="the keyword's own ETB \"you may sacrifice a creature\"; the sacrifice fires EXPLOITS"),
         _ins("turn_face_up", "708.8", ROLE_AGENT, ROLE_PATIENT,
              note="by an effect, not the RULE 116.2b special action — no cost"),
+        _ins("turn_face_down", "708.2", ROLE_AGENT, ROLE_PATIENT,
+             note="a permanent on the battlefield turned face down in place by an effect (MEC-196); RULE 708.2b: "
+                  "no-op on one already face down"),
         _ins("chaos_ensues", "901.15", ROLE_AGENT,
              note="Planechase (RULE 901) — the chaos ability of the face-up "
                   "plane. Sibling of planeswalk/set_in_motion/abandon, which "
@@ -457,6 +460,7 @@ _INSTRUCTION_TYPES: dict[str, str] = {
     "manifest_dread": "manifest_dread",
     "exploit": "exploit",
     "turn_face_up_chosen": "turn_face_up",
+    "turn_face_down": "turn_face_down",
     "reduce_spell_costs_this_turn": "reduce_costs",
     "mill": "mill",
     "monstrosity": "monstrosity",

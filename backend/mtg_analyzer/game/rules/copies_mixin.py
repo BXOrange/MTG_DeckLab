@@ -825,6 +825,30 @@ class CopiesMixin:
         if kind in face_down.WARD_KINDS:
             obj.intrinsic_keywords = {"ward"}
             obj.parametric_keywords = {"ward": {"cost": "{2}"}}
+    def turn_permanent_face_down(
+        self, obj: GameObject, kind: str = "morph", card_types: tuple[str, ...] = (), subtypes: tuple[str, ...] = (),
+    ) -> bool:
+        """Turn a face-up permanent **on the battlefield** face down by a spell or ability (RULE 708.2a). Returns
+        whether it changed.
+
+        `turn_face_down` above is the before-entry shape (manifest, morph, returns); this is the in-place one. It
+        becomes the 2/2 face-down creature RULE 708.2a describes (plus any ``card_types``/``subtypes`` the effect
+        lists, e.g. Cyber Conversion's artifact Cyberman) and keeps everything that is not a characteristic: its
+        counters, attachments, damage, tapped state and controller (it is the same object, RULE 708.2).
+        Turning face down fires no event and triggers nothing -- nothing "enters".
+
+        Nothing happens (RULE 708.2b) to a permanent that is already face down. A double-faced permanent can't be
+        turned face down (official ruling on Cyber Conversion, 2023-10-13), and neither can a card that is no longer
+        on the battlefield.
+        """
+        if obj.zone != Zone.BATTLEFIELD or obj.face_down or obj.card.has_back_face:
+            return False
+        self.turn_face_down(obj, kind)
+        if card_types or subtypes:
+            obj.card = face_down.face_down_card(kind, tuple(card_types), tuple(subtypes))
+        self.check_state_based_actions()
+        return True
+
     def turn_face_up(self, obj: GameObject, megamorph: bool = False) -> bool:
         """Turn a face-down permanent face up (RULE 708.8). Returns whether
         it was face down at all.

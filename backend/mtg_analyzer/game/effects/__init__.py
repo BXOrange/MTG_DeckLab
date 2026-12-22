@@ -4,6 +4,7 @@ from .core import EffectRegistry
 from . import compound_permanents as _compound_permanents  # noqa: F401
 from . import player_windows as _player_windows  # noqa: F401
 from . import face_down_piles as _face_down_piles  # noqa: F401
+from . import turn_face_down as _turn_face_down  # noqa: F401
 from . import piles as _piles  # noqa: F401
 from . import mill_recover_card as _mill_recover_card  # noqa: F401
 from . import copy_sacrificed as _copy_sacrificed  # noqa: F401

@@ -113,3 +113,4 @@ from . import black_dragon  # noqa: F401
 from . import blades_of_velis_vel  # noqa: F401
 from . import brink_of_madness  # noqa: F401
 from . import bloodline_culling  # noqa: F401
+from . import backslide  # noqa: F401

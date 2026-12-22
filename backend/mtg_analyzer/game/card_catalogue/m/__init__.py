@@ -143,3 +143,5 @@ from . import marina_vendrell_s_grimoire  # noqa: F401
 from . import mirran_safehouse  # noqa: F401
 from . import m_baku_jabari_chieftain  # noqa: F401
 from . import moon_girl_and_devil_dinosaur  # noqa: F401
+from . import master_of_the_veil  # noqa: F401
+from . import mischievous_quanar  # noqa: F401

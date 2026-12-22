@@ -70,3 +70,4 @@ from . import walking_sponge  # noqa: F401
 from . import watchdog  # noqa: F401
 from . import wargling  # noqa: F401
 from . import workshop_elders  # noqa: F401
+from . import wall_of_deceit  # noqa: F401

@@ -78,7 +78,7 @@ FACE_DOWN_CAST_COST = "{3}"
 _MEGAMORPH_RE = re.compile(r"\bmegamorph\b", re.I)
 
 
-def face_down_card(kind: str = "morph") -> Card:
+def face_down_card(kind: str = "morph", card_types: tuple[str, ...] = (), subtypes: tuple[str, ...] = ()) -> Card:
     """The synthetic `Card` a face-down object presents (RULE 708.2a).
 
     A 2/2 colourless creature with no text, no subtypes and no mana cost.
@@ -87,6 +87,11 @@ def face_down_card(kind: str = "morph") -> Card:
     a face-down cast with no special case, while ``converted_mana_cost``
     stays 0 — RULE 708.2a's "no mana cost" means mana value 0, which is
     what every "mana value N or less" check must see.
+
+    ``card_types``/``subtypes`` are the characteristics a turning-face-down effect itself *lists* (RULE 708.2:
+    "no characteristics other than those listed by the ability or rules that allowed the permanent to be face down").
+    Cyber Conversion's "It's a 2/2 Cyberman artifact creature" lists Artifact and Cyberman; they are part of the
+    synthetic face, so turning the permanent face up drops them with the rest of it (the ruling that the effect ends).
     """
     land_subtype = LAND_KINDS.get(kind)
     if land_subtype is not None:
@@ -100,10 +105,13 @@ def face_down_card(kind: str = "morph") -> Card:
             is_land=True,
             oracle_text="",
         )
+    type_line = " ".join([*card_types, "Creature"])
+    if subtypes:
+        type_line += " — " + " ".join(subtypes)
     return Card(
         id=FACE_DOWN_CARD_ID,
         name=FACE_DOWN_NAME,
-        type_line="Creature",
+        type_line=type_line,
         mana_cost_string=FACE_DOWN_CAST_COST,
         converted_mana_cost=0,
         is_creature=True,
