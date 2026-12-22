@@ -1188,7 +1188,6 @@ _STATIC_TYPES: frozenset[str] = frozenset({
     "self_graveyard_or_exile_cast_permission", "set_max_life_total",
     "sorcery_speed_only", "top_library_permission", "trigger_prohibition", "proliferate_twice", "pip_life_option", "lands_enter_untapped",
     "untap_cap", "player_hexproof", "hexproof_ignored_permission", "spend_mana_as_any_color",
-    "spend_mana_as_colorless_except",
     # Aminatou, Veil Piercer's granted Miracle / Fear of Sleep Paralysis's stun-counter lock.
     "grant_miracle", "stun_counters_cant_be_removed",
 })

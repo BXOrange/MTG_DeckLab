@@ -4903,17 +4903,19 @@ EffectRegistry.register(
 EffectRegistry.register(
     # "You may spend mana as though it were mana of any color." (Chromatic Orrery) — read by
     # `continuous.standing_mana_wildcard` where a spell's cost is checked and paid.
+    # RULE 609.4b Celestial Dawn's "You may spend white mana as though it were mana of any color. You may spend other
+    # mana only as though it were colorless mana." is one effect: ``colors`` names the colors spendable as any color
+    # and ``others_only_as_colorless`` restricts every other mana type to generic/{C} payment. That form is the
+    # `mana_spend_restriction` layer (read by `mana_spend_restriction.refresh_mana_spend_restrictions`, which stamps
+    # `ManaPool.colorless_except`) and never the unrestricted `mana_wildcard` layer, so the restriction still beats
+    # any wildcard permission.
     "spend_mana_as_any_color",
-    lambda p: StaticAbility("mana_wildcard", affects="each_player" if p.get("all_players") else "self",
-                            params={"wildcard": "color"}),
-)
-EffectRegistry.register(
-    # RULE 609.4b "You may spend white mana as though it were mana of any color. You may spend other mana only as
-    # though it were colorless mana." (Celestial Dawn): ``colors`` names the colors exempt from the restriction (and
-    # spendable as any color); `mana_spend_restriction.refresh_mana_spend_restrictions` stamps it on the controller's pool.
-    "spend_mana_as_colorless_except",
-    lambda p: StaticAbility("mana_spend_restriction", affects="self",
-                            params={"colors": [str(c) for c in p.get("colors") or ()]}),
+    lambda p: (
+        StaticAbility("mana_spend_restriction", affects="self",
+                      params={"colors": [str(c) for c in p.get("colors") or ()]})
+        if p.get("others_only_as_colorless") else
+        StaticAbility("mana_wildcard", affects="each_player" if p.get("all_players") else "self",
+                      params={"wildcard": "color"})),
 )
 EffectRegistry.register(
     # "You gain hexproof until end of turn" (Dawn's Truce) / "You gain shroud until end of turn" (Gilded Light) / "You gain

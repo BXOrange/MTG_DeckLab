@@ -164,7 +164,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         as_turned_face_up bottom_if_not_cast
         fixed_new_word granted_statics
         keyword_options_removed
-        colored_only
+        colored_only others_only_as_colorless
         abilities ability ability_from_trigger_event ability_kind ability_line act_on_chosen action
         add_ability_lines add_colors add_counters add_keywords add_subtypes add_subtypes_from_source add_types
         additional_cost after all_cards all_counters all_or_nothing allow_colorless allow_partial_division
