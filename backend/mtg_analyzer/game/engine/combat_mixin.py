@@ -1857,7 +1857,8 @@ class CombatMixin:
         in `declare_blockers`, not here.
         """
         if combat.unblockable_by_landwalk(
-            attacker, self._lands_controlled_by(player.id), combat.ignored_landwalk_slugs(self.state.battlefield)
+            attacker, self._lands_controlled_by(player.id), combat.ignored_landwalk_slugs(self.state.battlefield),
+            self._lands_controlled_by(attacker.controller_id),
         ):
             return False
         if getattr(attacker, "temp_unblockable", False):

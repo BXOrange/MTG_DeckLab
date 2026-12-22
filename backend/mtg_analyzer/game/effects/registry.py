@@ -3348,6 +3348,7 @@ EffectRegistry.register(
         group_player=p.get("group_player"),
         keywords=list(p.get("keywords", [])),
         removed_keywords=list(p.get("removed_keywords", [])),
+        landwalk_of_cost_referent=p.get("landwalk_of_cost_referent"),
         trigger_subject=bool(p.get("trigger_subject", False)),
         trigger_event_key=p.get("trigger_event_key"),
         target_kind=p.get("target_kind"),

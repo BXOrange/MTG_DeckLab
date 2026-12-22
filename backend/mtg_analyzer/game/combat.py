@@ -29,7 +29,7 @@ it without a dependency cycle.
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional
 
 from .counter_kinds import COUNTER_DESIGNATIONS
 from ..models.cards.card_query import name_matches
@@ -92,9 +92,15 @@ _COLOUR_WORDS: dict[str, str] = {
 #: The basic land types a ``<type>walk`` keyword can name (RULE 702.14 / 305.6).
 #: A slug like ``"islandwalk"`` (from Scryfall's keyword list, the card's
 #: oracle text, or a bound landwalk keyword spec) maps to its subtype prefix.
-_LAND_SUBTYPES: frozenset[str] = frozenset(
+LAND_SUBTYPES: frozenset[str] = frozenset(
     {"plains", "island", "swamp", "mountain", "forest"}
 )
+
+#: RULE 702.14: the bare ``landwalk`` slug names the whole family. As a *removal* ("loses all landwalk abilities",
+#: Hammerheim) it covers every ``<quality>walk`` ability; as a grant it carries no quality and does nothing.
+LANDWALK_FAMILY = "landwalk"
+#: RULE 702.14c: the suffix every landwalk keyword slug ends with (``island`` + ``walk``).
+LANDWALK_SUFFIX = "walk"
 
 
 def _normalize(keyword: str) -> str:
@@ -663,6 +669,9 @@ COMBAT_RESTRICTIONS: frozenset[str] = frozenset(
         # Great Wall, Staff of the Ages) -- a global permission; ``landwalk`` names the keyword slug, absent for every
         # landwalk ability. Stamped on the permanent that carries the text, read by `landwalk_ignored`.
         "landwalk_ignored",
+        # RULE 702.14 + 305.6: "for each basic land type among lands you control, ~ has landwalk of that type"
+        # (Magnigoth Treefolk). Stamped on the permanent; `_landwalk_slugs` reads the controller's lands at block time.
+        "landwalk_of_controlled_types",
         # RULE 509.1a's resolve-time pairwise requirement — "target creature
         # blocks ~ this turn if able" (`GrantCombatRestrictionEffect`'s
         # ``restrict_to_source``, `filter={"instance_id": <the attacker>}`) —
@@ -2096,7 +2105,7 @@ def protection_qualities_cover(quals: "frozenset[str] | set[str]", source: "Game
     return False
 
 
-def _landwalk_slugs(obj: "GameObject") -> set[str]:
+def _landwalk_slugs(obj: "GameObject", own_lands: "Iterable[GameObject]" = ()) -> set[str]:
     """Every ``<type>walk`` keyword slug on ``obj``, from all its sources.
 
     Unions the card's Scryfall ``keywords`` list, a ``<type>walk`` clause in
@@ -2129,21 +2138,42 @@ def _landwalk_slugs(obj: "GameObject") -> set[str]:
             granted = {_normalize(str(kw)) for kw in getattr(obj, "granted_keywords", None) or ()}
             slugs = {slug for slug in slugs if slug in granted or slug in text_slugs}
         slugs |= text_slugs
-    return {slug.replace("_", "") for slug in slugs}
+        # RULE 702.14 / 305.6: "for each basic land type among lands you control, ~ has landwalk of that type"
+        # (Magnigoth Treefolk) -- a standing grant whose qualities are read off the controller's lands right now.
+        if combat_restrictions(obj, "landwalk_of_controlled_types"):
+            for land in own_lands:
+                slugs |= {subtype + LANDWALK_SUFFIX for subtype in LAND_SUBTYPES if land.has_subtype(subtype)}
+    # RULE 613.7 / 702.14: "loses all landwalk abilities" (Hammerheim) or the loss of one named landwalk. A keyword
+    # removal names slugs, so it is read here for the parametric family too (the printed text and keyword list are
+    # re-read above and would otherwise resurrect what layer 6 removed). Layer 6 already dropped the grants that
+    # preceded a permanent removal, so `granted_keywords` is exactly the grants that survive it (RULE 613.7).
+    def folded(items) -> set[str]:
+        return {_normalize(str(kw)).replace("_", "") for kw in items or ()}
+
+    removed = folded(getattr(obj, "removed_keywords", None))
+    temp_removed = folded(getattr(obj, "temp_removed_keywords", None))
+    slugs = {slug.replace("_", "") for slug in slugs}
+    if LANDWALK_FAMILY in temp_removed:
+        return set()  # an until-end-of-turn loss takes every landwalk ability, whatever its source
+    survivors = {slug for slug in folded(getattr(obj, "granted_keywords", None)) if slug.endswith(LANDWALK_SUFFIX)}
+    if LANDWALK_FAMILY in removed:
+        removed = removed | slugs
+    return ((slugs - removed) | survivors) - temp_removed
 
 
-def landwalk_subtypes(obj: "GameObject") -> frozenset[str]:
+def landwalk_subtypes(obj: "GameObject", own_lands: "Iterable[GameObject]" = ()) -> frozenset[str]:
     """The basic land types ``obj`` has landwalk of (RULE 702.14), e.g. ``{"island"}``."""
     subs = {
         slug[:-4]
-        for slug in _landwalk_slugs(obj)
-        if len(slug) > 4 and slug[:-4] in _LAND_SUBTYPES
+        for slug in _landwalk_slugs(obj, own_lands)
+        if len(slug) > 4 and slug[:-4] in LAND_SUBTYPES
     }
     return frozenset(subs)
 
 
 def unblockable_by_landwalk(
-    attacker: "GameObject", defending_lands: "list[GameObject]", ignored: Optional[frozenset[str]] = frozenset()
+    attacker: "GameObject", defending_lands: "list[GameObject]", ignored: Optional[frozenset[str]] = frozenset(),
+    attacker_lands: "Iterable[GameObject]" = (),
 ) -> bool:
     """Whether ``attacker``'s landwalk makes it unblockable this combat (RULE 702.14b).
 
@@ -2153,8 +2183,8 @@ def unblockable_by_landwalk(
     """
     if ignored is None:
         return False  # every landwalk ability is ignored (Staff of the Ages)
-    slugs = _landwalk_slugs(attacker)
-    for slug in slugs - {"landwalk"} - ignored:
+    slugs = _landwalk_slugs(attacker, attacker_lands)
+    for slug in slugs - {LANDWALK_FAMILY} - ignored:
         quality = slug[:-len("walk")]
         for land in defending_lands:
             remaining = quality

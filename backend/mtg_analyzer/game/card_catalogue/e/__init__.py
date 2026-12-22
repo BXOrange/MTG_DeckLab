@@ -103,3 +103,4 @@ from . import eddymurk_crab  # noqa: F401
 from . import elder_land_wurm  # noqa: F401
 from . import exponential_growth  # noqa: F401
 from . import exuberant_wolfbear  # noqa: F401
+from . import excavator  # noqa: F401

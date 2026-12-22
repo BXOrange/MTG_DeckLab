@@ -2497,6 +2497,7 @@ class PumpEffect(GameEffect):
         toughness: int = 0,
         keywords: Optional[list[str]] = None,
         removed_keywords: Optional[list[str]] = None,
+        landwalk_of_cost_referent: Optional[str] = None,
         target_kind: Optional[str] = None,
         selector: Optional[str] = None,
         unblockable: bool = False,
@@ -2550,6 +2551,10 @@ class PumpEffect(GameEffect):
         self.toughness = toughness
         self.keywords = list(keywords or [])
         self.removed_keywords = list(removed_keywords or [])
+        #: RULE 702.14 + 608.2h: "gains landwalk of each of the land types of the sacrificed land" (Excavator) -- the
+        #: cost-referent kind (`cost_referents.COST_REFERENT_KINDS`) whose basic land types name the landwalk
+        #: qualities granted; read from the source's recorded last-known subtypes when the effect resolves.
+        self.landwalk_of_cost_referent = landwalk_of_cost_referent
         #: ENG-31: "gains firebending N until end of turn" — a keyword with a
         #: number, which the flat `keywords` slug list can't carry. Written
         #: to the recipient's `temp_parametric_keywords`, the parametric
@@ -2703,8 +2708,18 @@ class PumpEffect(GameEffect):
             stop_at_first=True,
         )
 
+    def _referent_landwalks(self) -> list[str]:
+        """RULE 702.14c: the ``<type>walk`` keywords for each basic land type the cost moved (RULE 608.2h)."""
+        if not self.landwalk_of_cost_referent or self.source is None:
+            return []
+        from .. import combat
+        records = (getattr(self.source, "cost_referents", None) or {}).get(self.landwalk_of_cost_referent, [])
+        types = {word for record in records for word in record.get("subtypes", ()) if word in combat.LAND_SUBTYPES}
+        return sorted(word + combat.LANDWALK_SUFFIX for word in types)
+
     def _pump_one(self, obj: "GameObject", keywords: Optional[list[str]] = None) -> None:
         keywords = self.keywords if keywords is None else keywords
+        keywords = [*keywords, *self._referent_landwalks()]
         if self.self_multiplier:
             # RULE 701.10/11: each recipient's own *current* power/toughness
             # (post-layer-engine, so an earlier anthem in the same resolution

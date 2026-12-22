@@ -223,7 +223,6 @@ CARD_OWNERS: dict[str, str] = {
     "Ersatz Gnomes": "MEC-192",  # recolour a spell on the stack
     "Glittering Frost": "MEC-195", "Thermal Flux": "MEC-195", "Arcum's Weathervane": "MEC-195",
     "Rootpath Purifier": "MEC-195",
-    "Hammerheim": "MEC-198", "Magnigoth Treefolk": "MEC-198", "Excavator": "MEC-198",
     "Melting": "MEC-195",
     "Tesak, Judith's Hellhound": "MEC-191",
 }

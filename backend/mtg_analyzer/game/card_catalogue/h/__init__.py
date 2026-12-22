@@ -88,3 +88,4 @@ from . import honest_work  # noqa: F401
 from . import hisoka_s_guard  # noqa: F401
 from . import homarid_warrior  # noqa: F401
 from . import hope_and_glory  # noqa: F401
+from . import hammerheim  # noqa: F401

@@ -188,7 +188,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         grant_extra_turn_after grant_free_cast_window grant_kind grant_mana_option grant_owner_play_permission
         grant_self_anthem grant_suspend grant_suspend_cast granted granted_mana_cost grants_flash has_x_cost
         haste heal hit_effect_specs hit_grant_keywords hit_rider incarnation increase keep_creature
-        keep_own_abilities keep_state keep_up_to key kind_if_flag land_plays landwalk library_choice
+        keep_own_abilities keep_state keep_up_to key kind_if_flag land_plays landwalk landwalk_of_cost_referent library_choice
         life_payment linked linked_source lock_casting lock_group lock_or_unlock locked_group_tag
         locks_group_tag look look_at_opponent_hand lose_all_abilities lose_effects lose_trigger main_phase_too
         majority_specs mana mana_any_combination mana_cost mana_cost_is_mv mana_restriction mana_source_kind
