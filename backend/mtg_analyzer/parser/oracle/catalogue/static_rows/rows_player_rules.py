@@ -174,7 +174,13 @@ def static_skip_your_step(ctx: StaticContext) -> StaticResult:
     text = ctx.text
     m = SKIP_YOUR_STEP_RE.fullmatch(text)
     if m is not None:
-        return [EffectSpec("skip_step", {"step": m.group("step").lower()})]
+        params: dict[str, object] = {"step": m.group("step").lower()}
+        if m.group("cond"):
+            condition = static_condition(m.group("cond"))
+            if condition is None:
+                return DECLINE
+            params["active_if"] = condition
+        return [EffectSpec("skip_step", params)]
     return None
 
 

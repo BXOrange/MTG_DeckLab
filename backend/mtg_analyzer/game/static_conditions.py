@@ -86,6 +86,9 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "crewed_by_filter",
         "is_chosen_type",
         "you_have_most",
+        # RULE 107.1: "if a player has / controls more <X> than each other player" (Sokenzan Renegade, Wild Mammoth) -- some
+        # one living player holds a strictly larger ``selector`` count than every other living player.
+        "any_player_has_most",
         # PAR-252: "if an opponent has more cards in hand than you" (Joined Researchers) -- some other living player
         # holds strictly more cards in hand than the controller (RULE 402).
         "opponent_has_more_cards_in_hand",
@@ -869,6 +872,8 @@ def condition_holds(
         return mine is not None and any(
             len(p.hand) > len(mine.hand) for p in state.living_players() if p.id != controller_id
         )
+    if kind == "any_player_has_most":
+        return player_with_most(state, condition.get("selector"), source) is not None
     if kind in ('you_have_most', 'you_have_fewest'):
         from .continuous import count_selector
         selector = condition.get('selector')
@@ -2160,3 +2165,19 @@ def describe(condition: Optional[dict[str, Any]]) -> str:
     if kind.startswith("cards_in_hand_"):
         return f"solange Handkarten {'≥' if kind.endswith('least') else '≤'}{condition.get('amount', 0)}"
     return "bedingt"
+
+
+def player_with_most(state: "GameState", selector: Any, source: Any = None) -> Any:
+    """RULE 107.1: the one living player whose ``selector`` count is strictly larger than every other living player's
+    ("the player who has the most cards in hand"), or ``None`` on a tie for the most. ``selector`` is read for each player
+    as its own "you" (`continuous.count_selector`)."""
+    from .continuous import count_selector  # function-scoped: continuous imports this module
+
+    if not selector:
+        return None
+    players = list(state.living_players())
+    counts = {p.id: count_selector(state, p.id, selector, source=source) for p in players}
+    for player in players:
+        if all(counts[player.id] > counts[other.id] for other in players if other.id != player.id):
+            return player
+    return None

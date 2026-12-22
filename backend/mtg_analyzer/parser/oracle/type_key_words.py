@@ -155,4 +155,5 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     # RULE 702.11b / 702.18b: a player has hexproof or shroud and nothing else (`registry._player_keywords_static` rejects any
     # other word at bind).
     ('player_hexproof', 'keywords'): frozenset({'hexproof', 'shroud'}),
+    ('grant_player_hexproof_until_eot', 'keywords'): frozenset({'hexproof', 'shroud'}),
 }

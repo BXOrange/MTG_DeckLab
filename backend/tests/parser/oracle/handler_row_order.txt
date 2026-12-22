@@ -432,6 +432,7 @@ search_exile_rest
 shuffle_self_into_library
 shuffle_enchanted_into_library
 gain_control_by_opponent
+gain_control_by_most
 gain_control_by_previous_controller
 give_control
 each_player_lose_discard_foreign

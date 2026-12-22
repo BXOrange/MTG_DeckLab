@@ -194,7 +194,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         owner_play_permission_cost owner_play_permission_tax_all paid_effects parametric_keywords params parity
         partner_name payment per_vote_specs pick pick_mode pick_slots placed_effects play_lands play_permission
         plays_lands policy pool positional_top_creature printing_override protection_from_chosen_name
-        protection_from_colors_not_in_commanders_identity protection_from_mana_values_among_artifacts
+        protection_from_colors_among protection_from_colors_not_in_commanders_identity protection_from_mana_values_among_artifacts
         protections quality random random_missing_kind random_order random_pick record_excess record_referent
         records reflexive_spell release remember remember_attached_controller remember_counters
         remember_trigger_stack_id remember_trigger_subject removal remove_allocated_at remove_from_combat

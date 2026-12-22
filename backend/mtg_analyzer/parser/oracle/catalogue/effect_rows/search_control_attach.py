@@ -11,7 +11,7 @@ from ..clause_hooks import match_clause, parse_effect_body
 from typing import Any, Optional
 from ..characteristic_phrase import PERMANENT_CARD_TYPES
 from ..clause_primitives import split_keywords_with_parametric
-from ..count_phrase import parse_amount_phrase
+from ..count_phrase import parse_amount_phrase, parse_most_phrase
 from ..subgrammars import (
     SPELL_TARGET,
     resolve_spell_filter,
@@ -1533,6 +1533,20 @@ def _gain_control_by_opponent(m: re.Match[str], reading: ClauseReading) -> Optio
     return [EffectSpec("gain_control_by_source", {"recipient": recipient})]
 
 
+#: RULE 107.1 / 608.2c: "the player who has / controls the most <X> gains control of ~" (Sokenzan Renegade, Wild Mammoth,
+#: Thoughtbound Primoc) -- the recipient is the one player with a strictly larger count when it resolves.
+_GAIN_CONTROL_BY_MOST_RE = compile_clause(
+    rf"the player who (?:has|controls) the most (?P<phrase>.+?) gains control of (?P<subject>{SELF_SUBJECT})"
+)
+
+
+def _gain_control_by_most(m: re.Match[str], reading: ClauseReading) -> Optional[list[EffectSpec]]:
+    selector = parse_most_phrase(m.group("phrase"))
+    if selector is None or (m.group("subject") == "it" and not reading.self_subject):
+        return None
+    return [EffectSpec("gain_control_by_source", {"recipient": "player_with_most", "count_selector": selector})]
+
+
 #: PAR-287 (RULE 608.2c + 608.2h): "You may exile target artifact or enchantment. If you do, **its controller** gains
 #: control of ~." (Act of Authority) -- the controller the exiled permanent had when it left, read as the previous
 #: clause's pick. Only a reading that names the antecedent's object (``previous_subject``) can mean that.
@@ -1740,17 +1754,43 @@ def _gain_control_permanent(m: re.Match[str]) -> Optional[list[EffectSpec]]:
 #: PAR-150: RULE 611.2b -- "gain control of up to one target creature with lesser power for as long as you control ~"
 #: (Rangers of Ithilien) / "...for as long as this saga remains on the battlefield" (The Horus Heresy, per opponent).
 #: The no-duration steal plus a source-bound end (`GainControlUntilEndOfTurnEffect.while_source`).
-_GAIN_CONTROL_WHILE_SOURCE_RE = compile_clause(
-    rf"(?P<per_opp>for each opponent, )?gain control of {TARGET}(?P<lesser> with lesser power)?"
+_WHILE_SOURCE_TAIL = (
     r" for as long as (?:(?P<ctl>you control (?:~|this (?:creature|saga|artifact|permanent|enchantment|vehicle)))"
     r"(?P<and_tapped> and (?:~|this (?:creature|artifact|permanent)) remains tapped)?"
     r"|(?:~|this (?:creature|saga|artifact|permanent|enchantment|aura|vehicle)) remains (?P<remains>on the battlefield|tapped)"
     r"(?P<power_window> and that creature's power remains less than or equal to ~'s power)?"
     r"|(?P<enchanted>that creature is enchanted))"
 )
+#: RULE 601.2c: the plural form, "gain control of up to two target creatures with total mana value 6 or less for as long as this
+#: Saga remains on the battlefield" (The Super Hero Civil War): the announced targets' mana values are summed against the cap
+#: (`TargetSpec.total_mana_value_max`). Its own regex so the multi-target groups keep the names `multi_target_params` reads.
+_GAIN_CONTROL_MULTI_WHILE_SOURCE_RE = compile_clause(
+    rf"gain control of {MULTI_TARGET_QUANTIFIER}(?P<target>{MULTI_TARGET_ALT})"
+    r"(?: with total mana value (?P<budget>\d+) or less)?" + _WHILE_SOURCE_TAIL
+)
+_GAIN_CONTROL_WHILE_SOURCE_RE = compile_clause(
+    rf"(?P<per_opp>for each opponent, )?gain control of (?:{TARGET}(?P<lesser> with lesser power)?"
+    rf"|{MULTI_TARGET_QUANTIFIER}(?P<plural>{MULTI_TARGET_ALT})(?: with total mana value \d+ or less)?){_WHILE_SOURCE_TAIL}"
+)
+
+
+def _gain_control_multi_while_source(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    params = multi_target_params(m)
+    if params is None or not target_kind_allowed(params["target_kind"], _GAIN_CONTROL_PERMANENT_KINDS):
+        return None
+    params = renamed_target_count(params)
+    params.update({"duration": "permanent", "haste": False, "untap": False, "while_source": "on_battlefield"})
+    if m.group("budget") is not None:
+        params["total_mana_value_max"] = int(m.group("budget"))
+    return [EffectSpec("gain_control_until_eot", params)]
 
 
 def _gain_control_while_source(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    plural = _GAIN_CONTROL_MULTI_WHILE_SOURCE_RE.fullmatch(m.string)
+    if plural is not None:
+        return _gain_control_multi_while_source(plural)
+    if m.group("target") is None:
+        return None
     kind = resolve_target_kind(m.group("target"))
     if not target_kind_allowed(kind, _GAIN_CONTROL_PERMANENT_KINDS):
         return None
@@ -2772,6 +2812,8 @@ ROWS: list[EffectHandler] = [
         _gain_control_by_opponent,
         reading_aware=True,
     ),
+    EffectHandler(
+        "gain_control_by_most", _GAIN_CONTROL_BY_MOST_RE, _gain_control_by_most, reading_aware=True),
     EffectHandler(
         "gain_control_by_previous_controller",
         _GAIN_CONTROL_BY_PREVIOUS_CONTROLLER_RE,

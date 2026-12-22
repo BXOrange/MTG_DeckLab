@@ -1407,6 +1407,7 @@ EffectRegistry.register(
         optional=bool(p.get("optional", False)), while_source=p.get("while_source"),
         while_target_filter=p.get("while_target_filter"),
         group=p.get('group'), group_player=p.get('group_player'),
+        total_mana_value_max=p.get("total_mana_value_max"),
     ),
 )
 EffectRegistry.register(
@@ -1752,7 +1753,7 @@ EffectRegistry.register(
     # "An opponent gains control of ~." (Wishclaw Talisman) / "Gain control
     # of ~." on an opponent-only ability (Oft-Nabbed Goat — recipient="activator")
     "gain_control_by_source",
-    lambda p: GainControlBySourceEffect(recipient=p.get("recipient", "opponent")),
+    lambda p: GainControlBySourceEffect(recipient=p.get("recipient", "opponent"), count_selector=p.get("count_selector")),
 )
 EffectRegistry.register(
     # "Target player gains control of target permanent you control." (Donate, PAR-277); ``recipient`` is the
@@ -4270,6 +4271,9 @@ EffectRegistry.register(
             "protection_from_mana_values_among_artifacts": bool(
                 p.get("protection_from_mana_values_among_artifacts", False)
             ),
+            # "protection from each color among permanents you control" (Pledge of Loyalty) / "from each of its colors"
+            # (Earnest Fellowship): whose colours are read live (`continuous.PROTECTION_COLORS_AMONG_*`).
+            "protection_from_colors_among": p.get("protection_from_colors_among"),
             # RULE 702.16n/p: "This effect doesn't remove this Aura." —
             # exempts the *granting* object's own attachment from RULE
             # 704.5m/n's illegal-attachment fall-off (`continuous.py`'s
@@ -4854,7 +4858,14 @@ EffectRegistry.register(
     "spend_mana_as_any_color",
     lambda p: StaticAbility("mana_wildcard", affects="self", params={"wildcard": "color"}),
 )
-EffectRegistry.register("grant_player_hexproof_until_eot", lambda p: GrantPlayerHexproofEffect())
+EffectRegistry.register(
+    # "You gain hexproof until end of turn" (Dawn's Truce) / "You gain shroud until end of turn" (Gilded Light) / "You gain
+    # hexproof until your next turn" (Blossoming Calm): ``keywords`` names what the player gains, ``duration: your_next_turn`` the span (absent: this turn).
+    "grant_player_hexproof_until_eot",
+    lambda p: GrantPlayerHexproofEffect(
+        keywords=list(p["keywords"]) if p.get("keywords") else None,
+        until_your_next_turn=p.get("duration") == "your_next_turn"),
+)
 EffectRegistry.register("lock_player_life_until_eot", lambda p: LockPlayerLifeEffect())  # PAR-336: Flare of Fortitude
 EffectRegistry.register(
     # "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells
@@ -4901,7 +4912,9 @@ EffectRegistry.register(
     lambda p: StaticAbility(
         "skip_step",
         affects="self",
-        params={"step": p.get("step", "draw")},
+        # RULE 604.1: "Skip your upkeep step if you have no cards in hand" (Gibbering Descent) -- the gate `skipped_steps_for` reads.
+        params={"step": p.get("step", "draw"),
+                **({"active_if": dict(p["active_if"])} if isinstance(p.get("active_if"), dict) else {})},
     ),
 )
 EffectRegistry.register(

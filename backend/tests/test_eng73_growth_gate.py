@@ -60,7 +60,8 @@ EFFECT_TYPE_CEILING = 808
 #: PAR-342 M5 raised it 1082 -> 1085: `draw_hand_shortfall` ("draw cards equal to the difference" below a hand size), `grant_help_pay_next_spell`
 #: (the next spell has convoke / improvise / delve) and `creature_types_target` (a target creature gains or loses all creature types).
 #: PAR-342 M11 raised it 1085 -> 1086: `becomes_base_pt_equal` ("its base power and toughness become equal to <that creature>'s power and toughness" with the donor measured once at resolution; the measured-P/T row has no donor-creature reading).
-HANDLER_ROW_CEILING = 1086
+#: PAR-342 M12 raised it 1086 -> 1087: `gain_control_by_most` ("the player who has / controls the most <X> gains control of ~", Sokenzan Renegade, Wild Mammoth, Thoughtbound Primoc).
+HANDLER_ROW_CEILING = 1087
 #: ENG-77: the two grammar tables the gate did not see (193 static rows at v1177 had become 200 at v1192).
 STATIC_ROW_CEILING = 188
 LINE_ROW_CEILING = 81
@@ -71,7 +72,8 @@ LINE_ROW_CEILING = 81
 #: foretell special action no existing key carries); `per_target_value` replaced `per_target_plus_one_counter`.
 #: PAR-339 batch 6 raised it 781 -> 782: `colored_only` ("This effect reduces only the amount of colored mana you pay": the exception to the
 #: RULE 118.7b/c spill every coloured reduction has by default); it replaced a spill flag that never shipped.
-PARAM_KEY_CEILING = 782
+#: PAR-342 M12 raised it 782 -> 783: `protection_from_colors_among` (whose colours a standing protection grant reads: "each color among permanents you control", "each of its colors"; three cards).
+PARAM_KEY_CEILING = 783
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
 #: History entries up to and including this version predate the count suffix and are not rewritten.

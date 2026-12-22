@@ -486,6 +486,8 @@ _CARD_IN_YOUR_GRAVEYARD = re.compile(r"^(?P<head>an? .+? cards?) (?:is|are) in y
 #: "an instant card and a sorcery card are in your graveyard" (Bloodfire Enforcers): each half must hold.
 _TWO_CARDS_IN_YOUR_GRAVEYARD = re.compile(r"^(?P<left>an? [a-z]+ card) and (?P<right>an? [a-z]+ card) are in your graveyard$")
 _OPPONENT_MORE = re.compile(r"^(?P<who>an opponent|that player) controls more (?P<phrase>.+?) than you$")
+#: "a player has / controls more <X> than each other player" (Sokenzan Renegade, Wild Mammoth, Thoughtbound Primoc).
+_ANY_PLAYER_MOST = re.compile(r"a player (?:has|controls) more (?P<phrase>.+?) than each other player")
 _YOU_MOST = re.compile(r"you control (?P<direction>more|fewer) (?P<phrase>.+?) than each other player")
 
 
@@ -502,6 +504,22 @@ _KINDS_OF_COUNTERS = re.compile(
     rf"^there are (?P<n>{NUMBER_WORD_PATTERN}|\d+) or more different kinds of counters among (?P<phrase>.+)$")
 #: "2 or more creatures are blocking it" (Rampaging Cyclops): the "there are N creatures blocking it" count.
 _ARE_BLOCKING_IT = re.compile(r"^(?P<q>.+? creatures?) (?:is|are) blocking (?P<it>it|~)$")
+
+
+#: The hand-size count a "most cards in hand" comparison reads, per player (RULE 402).
+_HAND_SIZE_SELECTOR = "cards_in_your_hand"
+
+
+def parse_most_phrase(phrase: str) -> Optional[Any]:
+    """The per-player count selector behind "<more|the most> <phrase>" -- "cards in hand" or a battlefield group the
+    player controls -- as the selector `static_conditions.player_with_most` reads for each player, else ``None``."""
+    phrase = phrase.strip()
+    if phrase == "cards in hand":
+        return _HAND_SIZE_SELECTOR
+    selector = parse_count_phrase(phrase)
+    if selector is None or selector.get("of") != "any" or selector.get("zone") != "battlefield":
+        return None
+    return {**selector, "of": "you"}
 
 
 def parse_count_condition(text: str) -> Optional[dict[str, Any]]:
@@ -545,6 +563,10 @@ def parse_count_condition(text: str) -> Optional[dict[str, Any]]:
     in_graveyard = _CARD_IN_YOUR_GRAVEYARD.fullmatch(text)
     if in_graveyard is not None:
         text = f"there is {in_graveyard['head']} in your graveyard"
+    any_most = _ANY_PLAYER_MOST.fullmatch(text)
+    if any_most is not None:
+        selector = parse_most_phrase(any_most["phrase"])
+        return None if selector is None else {"kind": "any_player_has_most", "selector": selector}
     m = _YOU_MOST.fullmatch(text)
     if m is not None:
         selector = parse_count_phrase(m['phrase'])

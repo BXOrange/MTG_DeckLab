@@ -2651,6 +2651,12 @@ def commander_color_identity(state: "GameState", controller_id: str) -> frozense
     return frozenset(identity)
 
 
+#: ``protection_from_colors_among`` values: whose colours a standing protection grant reads. The first is one set for the whole
+#: grant (the controller's permanents); the second is each affected object's own colours ("each of its colors", RULE 105.2).
+PROTECTION_COLORS_AMONG_YOUR_PERMANENTS = "your_permanents"
+PROTECTION_COLORS_AMONG_ITS_OWN = "its_own"
+
+
 def _protection_qualities(ability: StaticAbility, state: "GameState") -> set[str]:
     """A layer-6 `grant_protection` ability's RULE 702.16 qualities, as
     `combat.protections_of_text` tokens.
@@ -2711,6 +2717,13 @@ def _protection_qualities(ability: StaticAbility, state: "GameState") -> set[str
             f"mv:{int(getattr(o, "mana_value", 0) or 0)}"
             for o in state.battlefield if o.controller_id == controller_id and o.is_artifact
         }
+    if ability.params.get("protection_from_colors_among") == PROTECTION_COLORS_AMONG_YOUR_PERMANENTS:
+        # RULE 702.16a: "protection from each color among permanents you control" (Pledge of Loyalty, Empty-Shrine Kannushi)
+        # is one protection per colour any of the controller's permanents has now, re-read every pass.
+        controller_id = getattr(ability.source, "controller_id", None)
+        for o in state.battlefield:
+            if o.controller_id == controller_id:
+                quals |= set(o.colors)
     if ability.params.get("protection_from_colors_not_in_commanders_identity"):
         controller_id = getattr(ability.source, "controller_id", None)
         if controller_id is not None:
@@ -3676,6 +3689,12 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                 ]
                 obj._removed_keywords.update(remove_keywords)
                 _trace(obj, 6, _source_name(ability), "loses " + ", ".join(remove_keywords))
+            if ability.params.get("protection_from_colors_among") == PROTECTION_COLORS_AMONG_ITS_OWN:
+                own_colors = set(obj.colors)
+                if own_colors:
+                    obj._granted_protections.update(own_colors)
+                    _trace(obj, 6, _source_name(ability),
+                           "gains protection from " + ", ".join(sorted(own_colors)))
             if protections:
                 obj._granted_protections.update(protections)
                 _trace(obj, 6, _source_name(ability),
@@ -5016,6 +5035,18 @@ def _player_static_grants(state: "GameState", player_id: str, keyword: str) -> b
     )
 
 
+def _player_marker_grants(state: "GameState", player_id: str, keyword: str) -> bool:
+    """Whether a one-shot `GrantPlayerHexproofEffect` marker on ``player_id`` gives ``keyword``: stamped for this turn, or
+    held until the player's next turn (RULE 611.2b), which the turn sweep ends."""
+    player = state.player_by_id(player_id)
+    return player is not None and any(
+        getattr(effect, "player_hexproof", False) and keyword in getattr(effect, "keywords", ("hexproof",))
+        and (getattr(effect, "until_next_turn_of", None) == player_id
+             or getattr(effect, "expires_turn", None) == state.internal_turn.number)
+        for effect in player.player_effects
+    )
+
+
 def player_has_hexproof(state: "GameState", player_id: str) -> bool:
     """RULE 702.11b for a *player*: "You … have hexproof." (Shalai, Voice of Plenty; Leyline of
     Sanctity-shaped) — true while a `player_hexproof` static carrying `hexproof`, controlled by ``player_id`` is on the
@@ -5024,14 +5055,7 @@ def player_has_hexproof(state: "GameState", player_id: str) -> bool:
     removes such a player from an *opponent's* target pool (the hexproof player can still target
     themself, like any hexproof object). Turn-scoped player markers also grant it
     independently of the resolving spell, and expire during cleanup."""
-    player = state.player_by_id(player_id)
-    if player is not None and any(
-        getattr(effect, "player_hexproof", False)
-        and getattr(effect, "expires_turn", None) == state.internal_turn.number
-        for effect in player.player_effects
-    ):
-        return True
-    return _player_static_grants(state, player_id, "hexproof")
+    return _player_marker_grants(state, player_id, "hexproof") or _player_static_grants(state, player_id, "hexproof")
 
 
 def player_has_shroud(state: "GameState", player_id: str) -> bool:
@@ -5039,7 +5063,7 @@ def player_has_shroud(state: "GameState", player_id: str) -> bool:
     a `player_hexproof` static carrying the `shroud` keyword, controlled by ``player_id``, is on the battlefield. Unlike hexproof (RULE 702.11b) it also
     stops the player's own spells and abilities, and no "as though it didn't have hexproof" permission lifts it. Read
     live by `targeting.legal_targets`, not a RULE 613 layer."""
-    return _player_static_grants(state, player_id, "shroud")
+    return _player_marker_grants(state, player_id, "shroud") or _player_static_grants(state, player_id, "shroud")
 
 
 def hexproof_ignored_for(state: "GameState", controller_id: Optional[str], target: Any) -> bool:
@@ -5114,6 +5138,10 @@ def skipped_steps_for(state: "GameState", player: "Player") -> set[str]:
         if ability.layer != "skip_step":
             continue
         if getattr(ability.source, "controller_id", None) != player.id:
+            continue
+        from .static_conditions import condition_holds  # function-scoped: static_conditions imports this module
+
+        if not condition_holds(ability.params.get("active_if"), state, ability.source, player.id):
             continue
         step = ability.params.get("step")
         if step:

@@ -435,7 +435,9 @@ PLAYERS_CANT_GAIN_LIFE_RE = re.compile(
 # every step's own name, so "untap"/"upkeep" work the same way — but "draw"
 # is the only form real cards print, and untap/upkeep are left out until one
 # does (fail-closed).
-SKIP_YOUR_STEP_RE = re.compile(r"skip your (?P<step>draw) step", re.IGNORECASE)
+# "Skip your upkeep step if you have no cards in hand." (Gibbering Descent's hellbent line) is the same skip behind a
+# RULE 604.1 state gate, the `active_if` the static's own condition table reads; `untap` stays out until a card prints it.
+SKIP_YOUR_STEP_RE = re.compile(r"skip your (?P<step>draw|upkeep) step(?: if (?P<cond>[^.]+))?", re.IGNORECASE)
 
 # "Players can't cast spells from graveyards or libraries." (RULE
 # 601.3a-adjacent, Grafdigger's Cage/Weathered Runestone) — the last open
@@ -708,6 +710,12 @@ LOOK_AT_TOP_ANY_TIME_RE = re.compile(
 # hardcoded to any one card name.
 _COMMANDER_ELIGIBLE_RE = re.compile(r"~ can be your commander", re.IGNORECASE)
 _ANY_NUMBER_IN_DECK_RE = re.compile(r"a deck can have any number of cards named ~", re.IGNORECASE)
+#: RULE 100.2a / 903.5: a commander's "a deck with this commander can have <items>" deck-construction exception, each item
+#: "any [basic] land cards" or "<kind> cards of any color identity" joined by "and" (Grizzlegom, Seluma, Valko Indorian).
+#: Deck building happens before the game, so the sentence has no in-game effect.
+_DECK_ITEM = r"(?:any (?:basic )?land cards|[a-z' -]+ cards of any color identity)"
+_COMMANDER_DECK_EXCEPTION_RE = re.compile(
+    rf"a deck with this commander can have {_DECK_ITEM}(?: and {_DECK_ITEM})*", re.IGNORECASE)
 
 
 def commander_eligibility_line(line: str) -> bool:
@@ -720,4 +728,5 @@ def commander_eligibility_line(line: str) -> bool:
 
 def deck_any_number_line(line: str) -> bool:
     """Whether ``line`` is RULE 100.2a's inert deck-construction exception."""
-    return bool(_ANY_NUMBER_IN_DECK_RE.fullmatch(line.strip().rstrip(".").strip()))
+    stripped = line.strip().rstrip(".").strip()
+    return bool(_ANY_NUMBER_IN_DECK_RE.fullmatch(stripped) or _COMMANDER_DECK_EXCEPTION_RE.fullmatch(stripped))

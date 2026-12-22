@@ -500,7 +500,7 @@ _PROTECTION_SELF_EXEMPT_TAIL = r"(?P<exempt>\. this effect doesn'?t remove [^.]*
 GROUP_PROTECTION_RE = re.compile(
     r"(?:(?P<scope>other) )?(?P<body>[a-z][a-z ,/]*?)(?P<yours> you control)?"
     rf"{CHOSEN_TAIL} "
-    rf"have protection from {_PROTECTION_QUALITY}",
+    rf"(?:have|has) protection from {_PROTECTION_QUALITY}",
     re.IGNORECASE,
 )
 ATTACHED_PROTECTION_RE = re.compile(
@@ -556,6 +556,10 @@ def protection_params(quality: str) -> Optional[dict]:
         return {"protection_from_chosen_color": True}
     if quality in ("each color", "each colour"):
         return {"protections": ["all colors"]}
+    if quality == "each color among permanents you control":
+        return {"protection_from_colors_among": "your_permanents"}
+    if quality == "each of its colors":
+        return {"protection_from_colors_among": "its_own"}
     if quality == "creatures of the chosen type":
         return {"protection_from_chosen_type": True}
     parts = [q.strip() for q in re.split(r"\s+and\s+from\s+", quality)]

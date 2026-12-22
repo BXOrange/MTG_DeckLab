@@ -1583,7 +1583,10 @@ def _base_pt_previous(m: re.Match[str]) -> list[EffectSpec]:
 
 #: PAR-336 (Dawn's Truce): "you and permanents you control gain hexproof until end of turn" -- the group pump plus the
 #: controller's own one-turn hexproof (RULE 702.11b: a player can have hexproof; `grant_player_hexproof_until_eot`).
-_YOU_AND_GROUP_HEXPROOF_RE = compile_clause(rf"you and {SUBJECT} gain (?P<kw>hexproof) until end of turn")
+#: The controller alone is the same grant without the group (RULE 702.11b / 702.18b / 611.2b): "you gain shroud until end of turn"
+#: (Gilded Light), "you gain hexproof until your next turn" (Blossoming Calm), one `grant_player_hexproof_until_eot` naming the keyword.
+_YOU_AND_GROUP_HEXPROOF_RE = compile_clause(
+    rf"you(?: and {SUBJECT})? gain (?P<kw>hexproof|shroud) until (?P<span>end of turn|your next turn)")
 
 #: PAR-336 (Flare of Fortitude): "your life total can't change, and permanents you control gain hexproof and
 #: indestructible until end of turn" -- RULE 119.6 life lock for the turn (`lock_player_life_until_eot`) plus the group pump.
@@ -1593,10 +1596,21 @@ _LIFE_LOCK_AND_GROUP_RE = compile_clause(
 
 
 def _you_and_group_hexproof(m: re.Match[str]) -> Optional[list[EffectSpec]]:
+    until_next = m.group("span") == "your next turn"
+    params: dict[str, Any] = {}
+    if m.group("kw") != "hexproof":
+        params["keywords"] = [m.group("kw")]
+    if until_next:
+        params["duration"] = "your_next_turn"  # `duration_phrase.FIXED_DURATIONS`: "until your next turn"
+    player = EffectSpec("grant_player_hexproof_until_eot", params)
+    if not m.group(0).lower().startswith("you and "):
+        return [player]
+    if until_next or m.group("kw") != "hexproof":
+        return None  # the group half is a pump "until end of turn" of hexproof only (Dawn's Truce)
     pump = _pump_keywords(m)
     if pump is None:
         return None
-    return [*pump, EffectSpec("grant_player_hexproof_until_eot", {})]
+    return [*pump, player]
 
 
 def _life_lock_and_group(m: re.Match[str]) -> Optional[list[EffectSpec]]:

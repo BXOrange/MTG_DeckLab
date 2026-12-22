@@ -1569,6 +1569,7 @@ class GainControlUntilEndOfTurnEffect(GameEffect):
         group: Optional[dict] = None,
         group_player: Optional[str] = None,
         condition: Optional[dict] = None,
+        total_mana_value_max: Optional[int] = None,
     ) -> None:
         super().__init__(source)
         self.duration_condition = condition
@@ -1644,6 +1645,8 @@ class GainControlUntilEndOfTurnEffect(GameEffect):
                 exact_mana_value=exact_mana_value,
                 creature_filter=creature_filter, count_selector=count_selector,
                 count=count, count_max=count_max, optional=optional or count_selector is not None,
+                # RULE 601.2c: "up to two target creatures with total mana value 6 or less" (The Super Hero Civil War).
+                total_mana_value_max=total_mana_value_max,
                 # "that player" (RULE 115): one pick per opponent, never two from the same one (as `GoadEffect`).
                 distinct_controllers=count_selector == "opponents",
             )
@@ -1838,9 +1841,11 @@ class GainControlBySourceEffect(GameEffect):
         self,
         source: Optional["GameObject"] = None,
         recipient: str = "opponent",
+        count_selector: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
         self.recipient = recipient
+        self.count_selector = count_selector
         self.target_spec = TargetSpec(kind="opponent") if recipient == "target_opponent" else None
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
@@ -1871,6 +1876,17 @@ class GainControlBySourceEffect(GameEffect):
                 if previous_controller != target_id:
                     # RULE 506.4: changing control removes a permanent from combat.
                     TapEffect._remove_from_combat(context, self.source)
+                context.recompute()
+            return
+        if self.recipient == "player_with_most":
+            # RULE 107.1 / 608.2c: "the player who has the most cards in hand gains control of ~" (Sokenzan Renegade) --
+            # the one player with a strictly larger count at resolution; a tie for the most changes nothing.
+            from ..static_conditions import player_with_most
+
+            winner = player_with_most(context.state, self.count_selector, self.source)
+            if winner is not None and winner.id != self.source.controller_id and gain_control(
+                    context.state, self.source, winner.id):
+                TapEffect._remove_from_combat(context, self.source)  # RULE 506.4
                 context.recompute()
             return
         if self.recipient == "event_player":

@@ -1669,19 +1669,30 @@ class PhaseOutAllYouControlEffect(GameEffect):
 
 
 class GrantPlayerHexproofEffect(GameEffect):
-    """One-turn player hexproof, retained independently of the resolving spell."""
+    """One-turn player hexproof or shroud, retained independently of the resolving spell.
+
+    ``keywords`` is what the player gains (RULE 702.11b hexproof, 702.18b shroud). ``until_your_next_turn`` (the grant's ``duration: your_next_turn``, RULE 611.2b,
+    "you gain hexproof until your next turn", Blossoming Calm) keeps the marker until the controller's next turn begins
+    (`GameEngine.begin_turn` sweeps ``until_next_turn_of``) instead of the end of the turn it was made."""
 
     player_hexproof = True
 
-    def __init__(self, source: Optional["GameObject"] = None) -> None:
+    def __init__(self, source: Optional["GameObject"] = None, keywords: Optional[list[str]] = None,
+                 until_your_next_turn: bool = False) -> None:
         super().__init__(source)
         self.expires_turn: Optional[int] = None
+        self.keywords = list(keywords) if keywords else ["hexproof"]
+        self.until_your_next_turn = until_your_next_turn
+        self.until_next_turn_of: Optional[str] = None
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         player = _controller_of(self.source, context)
         if player is not None:
-            marker = GrantPlayerHexproofEffect(self.source)
-            marker.expires_turn = context.state.internal_turn.number
+            marker = GrantPlayerHexproofEffect(self.source, self.keywords, self.until_your_next_turn)
+            if self.until_your_next_turn:
+                marker.until_next_turn_of = player.id
+            else:
+                marker.expires_turn = context.state.internal_turn.number
             player.player_effects.append(marker)
 
 
