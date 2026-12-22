@@ -98,16 +98,41 @@ object-grammar ticket.
   Route its cards in `CARD_OWNERS`.
 - **PAR-353** (authoring): everything else, hand-authored by popularity (`hand-author-card`).
 
-### Slot inventory (PAR-355)
+### Slot inventory and work queues (PAR-355)
 
-The slot inventory splits each open sentence into slot fillers (noun phrase, verb frame, condition,
-amount, zone, duration) and checks each against the fillers of parser-modeled sentences. A card whose
-fillers are all known is a **composition candidate** (PAR-354); for every other card it lists the novel
-fillers by slot kind, which says which MEC primitive or authoring work it needs. The v1218 prototype and
-its numbers are in `backend/data/exports/slot-inventory-prototype-v1218/README.md` (Git-ignored);
-PAR-355 ports it to `scripts/slot_inventory.py` here. Until then, read candidates from the prototype's
-`composition_candidates.txt` and treat its counts as ceilings (regex extraction, "known" = occurs
-somewhere, not readable in every slot).
+```bash
+cd backend
+venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py build            # about a minute
+venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py build --carrier  # + carrier test
+venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py queue PAR-353 --head 30
+venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py queue            # every owner
+```
+
+The inventory splits each open sentence into slot fillers (noun phrase, condition, amount, verb frame) and checks
+each against the fillers of parser-modeled sentences (hand-authored cards dropped). A card whose fillers are all
+known is a **composition candidate** (PAR-354); for every other card `novel_fillers.jsonl` lists its novel fillers
+by slot kind, which says which MEC primitive or authoring work it needs. `--carrier` adds the context-aware
+carrier test: every part (head, condition, unless, for-each, equal-to, where-X, duration, restriction, action) is
+judged inside known-good carrier sentences by the real segmenter.
+
+Outputs in `backend/data/exports/slot-inventory/` (Git-ignored): `composition_candidates.txt` (the list
+`fragment_axes.load_candidates` and `owner_of` read; `find_fragments.py --axes` uses it for its owner table),
+`novel_fillers.jsonl`, `inventory.json`, `report_slots.md` (+ `report_carrier.md`). `queue OWNER` prints the
+owner's open cards best EDHREC rank first with their GAP_NOTES and novel fillers; owners are recomputed from
+`owner_of`, so a `CARD_OWNERS` edit shows without a rebuild. **Rebuild after every parser batch**: the candidate
+list is only valid for the parser version in its first line.
+
+"Known" = the abstracted filler occurs somewhere in modeled text, not that it is readable in every slot: treat the
+candidate count as a ceiling. The v1218 prototype is in `backend/data/exports/slot-inventory-prototype-v1218/`;
+the port reproduces its 4,559 open cards and 1,815 candidates (lexicon fix moved three cards in and three out:
+`of`/`will` are no longer subtypes).
+
+### Parallel pool parse
+
+`find_fragments.py`, `parser_probe.py` (`snapshot`, `diff`, `rank`, ...), `coverage_report.py` and
+`slot_inventory.py` parse the pool with forked workers (`backend/scripts/parallel_pool.py`): the cards are cut into
+contiguous chunks and merged in input order, so the result is identical to a serial run. `--jobs N` or
+`MTG_PARSE_JOBS=N` sets the worker count (default: every CPU; `1` = serial, also the fallback without `fork`).
 
 ## 4. Plan
 

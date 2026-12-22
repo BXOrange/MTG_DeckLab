@@ -81,6 +81,7 @@ from mtg_analyzer.parser.oracle.segmenter import segment_line  # noqa: E402
 from mtg_analyzer.parser.oracle.spec import ParserProvenance  # noqa: E402
 from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH  # noqa: E402
 from scripts import popularity  # noqa: E402  (backend/scripts; offline EDHREC ranks and weights)
+from scripts.parallel_pool import JOBS_ENV, ordered_map  # noqa: E402  (PAR-355: forked, order-preserving pool parse)
 
 
 # --- shared -----------------------------------------------------------------
@@ -91,29 +92,39 @@ def load_cards(db_path: Path, limit: int | None = None):
     return cards[:limit] if limit else cards
 
 
-def scan(cards):
+def _scan_card(card):
+    """One card's row: (name, covered, unclaimed clauses, never_supported)."""
+    name = getattr(card, "name", "") or ""
+    result = card_coverage(card)  # BUG-86: every half the engine binds
+    if result.coverage == NEVER_SUPPORTED:
+        # RULE 123 Stickers &c: a permanent non-goal. Neither covered nor
+        # backlog: no unclaimed clauses, so it contributes to no ranking
+        # and never appears in a snapshot's covered set.
+        return name, False, [], True
+    covered = result.modeled or is_registered(name)
+    return name, covered, [] if covered else list(result.unclaimed), False
+
+
+def scan(cards, jobs=None):
     """Parse every card once. Returns (rows, counts).
 
     A row is (name, covered, unclaimed_clauses). "Covered" matches
     `scripts/coverage_report.py`: parser-MODELED **or** hand-AUTHORED in
     `game/card_catalogue/`, so a probe never credits a handler for a card
     that was already behaving via the hand-authored escape valve.
+
+    The cards are parsed by `jobs` forked workers (PAR-355; default: every CPU,
+    `MTG_PARSE_JOBS=1` forces serial); the merge keeps input order, so the rows
+    are identical to a serial scan.
     """
     rows = []
     counts = Counter()
-    for card in cards:
-        name = getattr(card, "name", "") or ""
-        result = card_coverage(card)  # BUG-86: every half the engine binds
-        if result.coverage == NEVER_SUPPORTED:
-            # RULE 123 Stickers &c: a permanent non-goal. Neither covered nor
-            # backlog — no unclaimed clauses, so it contributes to no ranking
-            # and never appears in a snapshot's covered set.
+    for name, covered, unclaimed, never in ordered_map(_scan_card, cards, jobs):
+        if never:
             counts["never_supported"] += 1
-            rows.append((name, False, []))
-            continue
-        covered = result.modeled or is_registered(name)
-        counts["covered" if covered else "uncovered"] += 1
-        rows.append((name, covered, [] if covered else list(result.unclaimed)))
+        else:
+            counts["covered" if covered else "uncovered"] += 1
+        rows.append((name, covered, unclaimed))
     counts["total"] = len(cards)
     return rows, counts
 
@@ -546,6 +557,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--card-db", type=Path, default=DEFAULT_DB_PATH)
     ap.add_argument("--limit", type=int, default=None, help="only the first N cached cards (quick test)")
+    ap.add_argument("--jobs", type=int, default=None,
+                    help="parse workers for the full-pool scans (default: every CPU; 1 = serial; PAR-355)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("rank", help="live processing list")
@@ -591,6 +604,8 @@ def main() -> None:
     p.set_defaults(func=cmd_diff)
 
     args = ap.parse_args()
+    if args.jobs is not None:
+        os.environ[JOBS_ENV] = str(args.jobs)
     args.func(args)
 
 

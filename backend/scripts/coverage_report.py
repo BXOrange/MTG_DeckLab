@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -39,40 +40,52 @@ from mtg_analyzer.parser.oracle import NEVER_SUPPORTED, abstract_clause, parse_o
 from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH  # noqa: E402
 from mtg_analyzer.services import coverage_db as cov  # noqa: E402
 from mtg_analyzer.services.raw_card_store import RawCardStore  # noqa: E402
+from scripts.parallel_pool import JOBS_ENV, ordered_map  # noqa: E402  (PAR-355: forked, order-preserving parse)
 
 
-def measure(cards, cov_db, use_ledger=True, status=None):
+def _parse_card(card):
+    """The ledger fields of one card the ledger has no fresh row for: (coverage, is_covered, unclaimed, source)."""
+    authored = is_authored_card(card)
+    result = card_coverage(card)  # BUG-86: every half the engine binds
+    source = "authored" if authored else "parser"
+    if result.coverage == NEVER_SUPPORTED:
+        coverage = cov.NEVER_SUPPORTED
+    else:
+        coverage = cov.MODELED if result.modeled else cov.UNMODELED
+    is_covered = authored or result.modeled
+    return coverage, is_covered, ([] if is_covered else list(result.unclaimed)), source
+
+
+def measure(cards, cov_db, use_ledger=True, status=None, jobs=None):
     """Return (total, covered, never_supported, template_counter). Reuses ledger rows when fresh.
 
     `status`, when a dict, is filled with card name -> "covered" / "open" /
-    "never_supported" for the popularity bucket report (PAR-335)."""
+    "never_supported" for the popularity bucket report (PAR-335).
+
+    The cards without a fresh ledger row are parsed by `jobs` forked workers (PAR-355); the ledger is read and
+    written by this process only, in card order, so the result and the ledger are the same as a serial run."""
     total = covered = never_supported = 0
     template_cards: Counter[str] = Counter()
     reused = parsed = 0
 
-    for card in cards:
+    hashes = [cov.content_hash(card) for card in cards]
+    rows = [cov_db.get(chash) if (cov_db and use_ledger) else None for chash in hashes]
+    misses = [card for card, row in zip(cards, rows) if row is None]
+    fresh = iter(ordered_map(_parse_card, misses, jobs))
+
+    for card, chash, row in zip(cards, hashes, rows):
         # RULE 123.2: Sticker Sheets are inserts, not cards. Keep their
         # NEVER_SUPPORTED ledger rows/count, but exclude them from coverage's
         # card denominator (ordinary cards mentioning stickers still count).
         if (getattr(card, "type_line", "") or "").strip().casefold() != "stickers":
             total += 1
-        chash = cov.content_hash(card)
-        row = cov_db.get(chash) if (cov_db and use_ledger) else None
 
         if row is not None:
             reused += 1
             is_covered, unclaimed, coverage = row.covered, row.unclaimed, row.coverage
         else:
             parsed += 1
-            authored = is_authored_card(card)
-            result = card_coverage(card)  # BUG-86: every half the engine binds
-            source = "authored" if authored else "parser"
-            if result.coverage == NEVER_SUPPORTED:
-                coverage = cov.NEVER_SUPPORTED
-            else:
-                coverage = cov.MODELED if result.modeled else cov.UNMODELED
-            is_covered = authored or result.modeled
-            unclaimed = [] if is_covered else list(result.unclaimed)
+            coverage, is_covered, unclaimed, source = next(fresh)
             if cov_db:
                 cov_db.upsert(chash, getattr(card, "name", "") or "",
                               coverage, source, unclaimed)
@@ -102,6 +115,8 @@ def main() -> None:
     parser.add_argument("--card-db", type=Path, default=DEFAULT_DB_PATH)
     parser.add_argument("--coverage-db", type=Path, default=cov.DEFAULT_COVERAGE_DB_PATH)
     parser.add_argument("--json", type=Path, default=None, help="also write the full report as JSON here")
+    parser.add_argument("--jobs", type=int, default=None,
+                        help="parse workers (default: every CPU; 1 = serial; PAR-355)")
     parser.add_argument("--no-db", action="store_true", help="don't read/write the engineering ledger")
     parser.add_argument(
         "--commander-legal-only", action="store_true",
@@ -116,6 +131,8 @@ def main() -> None:
              "the levels already recorded",
     )
     args = parser.parse_args()
+    if args.jobs is not None:
+        os.environ[JOBS_ENV] = str(args.jobs)
 
     cards = CardDatabase(args.card_db).list_cards()
     if args.limit is not None:

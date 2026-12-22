@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import os
 import re
 import sys
 from collections import Counter, defaultdict
@@ -87,6 +88,7 @@ from mtg_analyzer.services.raw_card_store import RawCardStore  # noqa: E402
 
 import fragment_axes  # noqa: E402  (sibling module of this script)
 from scripts import popularity  # noqa: E402  (backend/scripts; PAR-335 EDHREC weights)
+from scripts.parallel_pool import JOBS_ENV, ordered_map  # noqa: E402  (PAR-355)
 
 #: A template must occur on at least this many cards to enter the greedy walk.
 MIN_SHARED_CARDS = 2
@@ -482,50 +484,66 @@ def write_ngrams(kept: list[dict], out_dir: Path, top: int, day: str) -> Path:
 DEFAULT_OUT_DIR = BACKEND / "data" / "exports"
 
 
-def collect_fragments(cards) -> tuple[list[dict], list[str], dict[str, int]]:
-    """Return (fragment rows, re-measure card names, totals) for open cards."""
-    probe = CompositionProbe(_PROV)
+_WORKER_PROBE: CompositionProbe | None = None
+
+
+def _card_fragments(card) -> tuple[str, list[dict], bool]:
+    """One card's scan result: (status, its fragment rows, re-measure flag).
+
+    status is "never_supported", "covered" or "open"; module-level so the pool workers can run it."""
+    global _WORKER_PROBE
+    if _WORKER_PROBE is None:
+        _WORKER_PROBE = CompositionProbe(_PROV)
+    probe = _WORKER_PROBE
+    name = getattr(card, "name", "") or ""
+    type_line = getattr(card, "type_line", "") or ""
+    result = card_coverage(card)  # BUG-86: every half the engine binds
+    # RULE 123.2: Sticker inserts are never playable cards.
+    sticker = type_line.strip().casefold() == "stickers"
+    if sticker or result.coverage == NEVER_SUPPORTED:
+        return "never_supported", [], False
+    if result.modeled or is_registered(name):
+        return "covered", [], False
+    rows: list[dict] = []
+    found = False
+    for clause in (c.strip() for c in result.unclaimed if c.strip()):
+        body = _strip_mode_prefix(clause)
+        template = abstract_clause(body)
+        if _is_wrapper_template(template):
+            continue
+        if body != clause and _claims_alone(body, card):
+            continue
+        found = True
+        for frag in sentence_fragments(body):
+            text = frag["sentence"]
+            row = {"card": name, "type_line": type_line, "clause": text,
+                   "parent_clause": body, "template": abstract_clause(text),
+                   "kind": None, "head": None, "head_template": None, "body_template": None,
+                   **{k: v for k, v in frag.items() if k != "sentence"}}
+            diagnosis = probe.split(text.lower())
+            if diagnosis is not None:
+                kind, head, rest, head_ok, body_ok = diagnosis
+                row.update(kind=kind, head=head, head_ok=head_ok, body_ok=body_ok,
+                           head_template=abstract_clause(head) if head else None,
+                           body_template=abstract_clause(rest) if rest else None)
+            rows.append(row)
+    return "open", rows, not found
+
+
+def collect_fragments(cards, jobs: int | None = None) -> tuple[list[dict], list[str], dict[str, int]]:
+    """Return (fragment rows, re-measure card names, totals) for open cards.
+
+    PAR-355: the cards are parsed by `jobs` forked workers (default every CPU, 1 = serial) and merged in card
+    order, so the rows are identical to a serial scan."""
     rows: list[dict] = []
     remeasure: list[str] = []
     totals = {"pool": 0, "covered": 0, "never_supported": 0, "open": 0}
-    for card in cards:
+    for card, (status, card_rows, no_fragment) in zip(cards, ordered_map(_card_fragments, cards, jobs)):
         totals["pool"] += 1
-        name = getattr(card, "name", "") or ""
-        type_line = getattr(card, "type_line", "") or ""
-        result = card_coverage(card)  # BUG-86: every half the engine binds
-        # RULE 123.2: Sticker inserts are never playable cards.
-        sticker = type_line.strip().casefold() == "stickers"
-        if sticker or result.coverage == NEVER_SUPPORTED:
-            totals["never_supported"] += 1
-            continue
-        if result.modeled or is_registered(name):
-            totals["covered"] += 1
-            continue
-        totals["open"] += 1
-        found = False
-        for clause in (c.strip() for c in result.unclaimed if c.strip()):
-            body = _strip_mode_prefix(clause)
-            template = abstract_clause(body)
-            if _is_wrapper_template(template):
-                continue
-            if body != clause and _claims_alone(body, card):
-                continue
-            found = True
-            for frag in sentence_fragments(body):
-                text = frag["sentence"]
-                row = {"card": name, "type_line": type_line, "clause": text,
-                       "parent_clause": body, "template": abstract_clause(text),
-                       "kind": None, "head": None, "head_template": None, "body_template": None,
-                       **{k: v for k, v in frag.items() if k != "sentence"}}
-                diagnosis = probe.split(text.lower())
-                if diagnosis is not None:
-                    kind, head, rest, head_ok, body_ok = diagnosis
-                    row.update(kind=kind, head=head, head_ok=head_ok, body_ok=body_ok,
-                               head_template=abstract_clause(head) if head else None,
-                               body_template=abstract_clause(rest) if rest else None)
-                rows.append(row)
-        if not found:
-            remeasure.append(name)
+        totals[status] += 1
+        rows.extend(card_rows)
+        if no_fragment:
+            remeasure.append(getattr(card, "name", "") or "")
     return rows, remeasure, totals
 
 
@@ -663,6 +681,8 @@ def main() -> None:
                     help="decompose open sentences into atoms and rank slot combinations by open share")
     ap.add_argument("--ablate", action="store_true",
                     help="with --ngrams: delete each top phrase from its sentences and re-check the remainder")
+    ap.add_argument("--jobs", type=int, default=None,
+                    help="parse workers (default: every CPU; 1 = serial; PAR-355)")
     ap.add_argument("--from-jsonl", type=Path, default=None,
                     help="skip the scan; regroup an existing fragments JSONL")
     ap.add_argument("--all-cards", action="store_true",
@@ -671,6 +691,8 @@ def main() -> None:
                     help="classify every open sentence by blocking axis, assign it to a work package and "
                          "fail if any open card is left unassigned (several extra minutes)")
     args = ap.parse_args()
+    if args.jobs is not None:
+        os.environ[JOBS_ENV] = str(args.jobs)
     global _scope_suffix
     _scope_suffix = ALL_CARDS_SUFFIX if args.all_cards else ""
     if args.from_jsonl:
@@ -707,7 +729,7 @@ def main() -> None:
         scope = "gesamter Cache" if args.all_cards else "Commander-legal"
         ranks = popularity.load_ranks()  # PAR-335: offline EDHREC ranks from the raw store
         table, report = fragment_axes.write_axes(assignments, remeasure, totals, args.out_dir, output_stem(day), scope,
-                                                 ranks)
+                                                 ranks, fragment_axes.load_candidates())
         names = {a["card"] for a in assignments} | set(remeasure)
         print(f"Rang-Buckets (offene Karten): {popularity.format_histogram(names, ranks)}")
         print(f"assignment -> {table}\naxes -> {report}")

@@ -281,6 +281,19 @@ def all_packages() -> set[str]:
             | {FAMILY_TICKET_PREFIX + name for name, _ in FAMILY_PATTERNS})
 
 
+#: Where `slot_inventory.py build` writes the composition-candidate list (one card name per line, `#` comment lines).
+DEFAULT_CANDIDATES_PATH = (Path(__file__).resolve().parents[4] / "backend" / "data" / "exports" / "slot-inventory"
+                           / "composition_candidates.txt")
+
+
+def load_candidates(path: Path = DEFAULT_CANDIDATES_PATH) -> frozenset[str]:
+    """The composition candidates of the last slot-inventory run (PAR-355); empty when it has not run yet."""
+    if not path.is_file():
+        return frozenset()
+    lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
+    return frozenset(line for line in lines if line and not line.startswith("#"))
+
+
 def owner_of(card: str, candidates: frozenset[str] | set[str] = frozenset()) -> str:
     """The one open ticket that closes `card`: its MEC route, else PAR-354 for a composition candidate, else PAR-353."""
     if card in CARD_OWNERS:
@@ -432,7 +445,8 @@ def package_table(assignments: list[dict], remeasure: list[str], ranks: dict[str
 
 
 def write_axes(assignments: list[dict], remeasure: list[str], totals: dict, out_dir: Path, stem: str,
-               scope: str, ranks: dict[str, int] | None = None) -> tuple[Path, Path]:
+               scope: str, ranks: dict[str, int] | None = None,
+               candidates: frozenset[str] | set[str] = frozenset()) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     jsonl = out_dir / f"{stem}-zuordnung.jsonl"
     with jsonl.open("w", encoding="utf-8") as fh:
@@ -456,7 +470,7 @@ def write_axes(assignments: list[dict], remeasure: list[str], totals: dict, out_
     only = Counter(next(iter(t)) for t in card_tickets.values() if len(t) == 1)
     pairs = Counter(tuple(sorted(t)) for t in card_tickets.values() if len(t) == 2)
 
-    owners = owner_table(assignments, remeasure, ranks)
+    owners = owner_table(assignments, remeasure, ranks, candidates)
     lines = [f"# Achsen und Ticket-Zuordnung — {stem} ({scope})", "",
              f"Pool {totals.get('pool')} | abgedeckt {totals.get('covered')} | permanent ausgeschlossen "
              f"{totals.get('never_supported')} | offen {totals.get('open')}. Zugeordnet: "
