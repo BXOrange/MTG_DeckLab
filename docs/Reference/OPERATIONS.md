@@ -120,6 +120,15 @@ or the test setup.
   [pytest args]` (finds the venv itself; adds `--hard-timeout SECONDS`, default
   1800s, killing the process group for hangs the per-test timer cannot reach).
 - `pytest-timeout` aborts any test over 20s (`backend/pytest.ini`).
+- **Parallel by default (ENG-79).** `run_tests.py` adds `-n auto --dist loadgroup`
+  (pytest-xdist, in `requirements-dev.txt`; without it the run falls back to serial
+  with a notice). `--serial`, or your own `-n`/`-p no:xdist`, opts out; use `--serial`
+  to tell an order dependency from a genuine failure. Every test that requests
+  `full_cache_parse` is put in the `full_cache_parse` `xdist_group` by
+  `tests/conftest.py`, so the pool parse runs on one worker only. Each worker
+  collects the suite (~30s), so tiny targeted runs are faster with `--serial`.
+  Under heavy host load (several agents running suites) CPU-bound tests can hit
+  the 20s per-test timeout; rerun those alone before calling them regressions.
 - Tests marked `real_socket` are excluded from the standard run: they bind OS
   loopback sockets, which restricted sandboxes refuse. Run that integration tier
   explicitly with `pytest --socket-tests -m real_socket` on a host that permits

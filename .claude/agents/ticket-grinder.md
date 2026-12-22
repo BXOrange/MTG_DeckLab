@@ -82,7 +82,7 @@ need the same file, the MEC milestone waits. Workers in a wave do not edit
      wave. Remove each merged worktree and its branch (`git worktree remove`,
      `git branch -D`); leave no worktree behind.
    - **Exactly one whole-suite run per wave, by you**, on the merged tree:
-     `python backend/scripts/run_tests.py -q` must be green (baseline red tests
+     `python backend/scripts/run_tests.py -q` (parallel by default; `--serial` opts out) must be green (baseline red tests
      recorded in a block are the only exception). Workers run only targeted tests and
      the parser guards.
    - `--full-cache` replaces that `-q` run, never runs on top of it, and runs only

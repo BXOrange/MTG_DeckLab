@@ -55,13 +55,17 @@ TEST_NODE_RE = re.compile(r"^(?:\[gw\d+\]\s+\S+\s+)?(tests/\S+::\S+)")
 
 #: Worker count and distribution for the default parallel run. `loadgroup`
 #: keeps every `xdist_group` on one worker and load-balances the rest.
-PARALLEL_ARGS = ["-n", "auto", "--dist", "loadgroup"]
+#: Per-test ceiling under xdist: ten workers share the cores (and often the host with
+#: other runs), so CPU-bound tests that take a few seconds alone can cross the serial 20s
+#: ceiling (`pytest.ini`) without being hung. Still catches a real hang.
+PARALLEL_TEST_TIMEOUT_S = 60
+PARALLEL_ARGS = ["-n", "auto", "--dist", "loadgroup", "--timeout", str(PARALLEL_TEST_TIMEOUT_S)]
 
 
 def parallel_args(python: Path, pytest_args: list[str], serial: bool) -> list[str]:
     """xdist arguments to prepend, or [] when serial was asked for or is impossible."""
     if serial or any(
-        a == "-n" or a.startswith(("-n", "--numprocesses", "--dist")) or a == "no:xdist"
+        a == "no:xdist" or a.startswith(("-n", "--numprocesses", "--dist"))
         for a in pytest_args
     ):
         return []

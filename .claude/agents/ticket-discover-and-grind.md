@@ -125,7 +125,8 @@ and check the snapshot's semantic input remains identical across the run.
    in parallel only against an immutable snapshot with the same pool. Discard
    stale candidate claims and revalidate after every implementation change.
 4. **Verify independently.** Read the diff and reproduce the acceptance
-   checks. Run `python backend/scripts/run_tests.py -q` and the `--full-cache`
+   checks. Run `python backend/scripts/run_tests.py -q` (parallel by default;
+   `--serial` opts out) and the `--full-cache`
    tier for parser/engine changes; choose a sufficient runner hard timeout
    from the measured baseline. Only documented pre-existing failures are
    exceptions; new failures stop closure. Avoid needless duplicate full runs

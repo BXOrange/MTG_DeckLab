@@ -16,7 +16,8 @@ You implement exactly one ticket handed to you by the orchestrator.
 3. Size before building and add a regression test for every behavior change.
    **Testing is targeted; whole-suite runs belong to the orchestrator.** Do
    not run the whole suite, with or without `--full-cache`; the orchestrator
-   runs it once per milestone. Run instead:
+   runs it once per milestone (parallel by default via pytest-xdist; pass
+   `--serial` to `run_tests.py` to debug an order dependency). Run instead:
    - your new tests and the existing test files for the modules you touched;
    - after a parser change, the guards in one `--full-cache` invocation:
      `python backend/scripts/run_tests.py -q --full-cache tests/parser
