@@ -39,6 +39,10 @@ import pytest
 _FULL_CACHE_MODULE_PREFIXES = ("test_cube_batch",)
 
 
+#: xdist group of every test that requests the `full_cache_parse` session fixture.
+FULL_CACHE_PARSE_GROUP = "full_cache_parse"
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--socket-tests", action="store_true", default=False,
@@ -77,6 +81,9 @@ def pytest_configure(config):
         "full_cache: test depends on a fully-populated local card cache; "
         "opt in with --full-cache or MTG_FULL_CACHE_TESTS=1.",
     )
+    config.addinivalue_line(
+        "markers", "xdist_group(name): pytest-xdist `--dist loadgroup` group; same name, same worker.",
+    )
 
 
 def _is_full_cache(item) -> bool:
@@ -99,6 +106,10 @@ def pytest_collection_modifyitems(config, items):
         reason="full-cache test; opt in with --full-cache or MTG_FULL_CACHE_TESTS=1"
     )
     for item in items:
+        # ENG-79: every full_cache_parse user shares one xdist worker (`--dist loadgroup`), so
+        # the ~minutes-long session pool parse runs once instead of once per worker.
+        if "full_cache_parse" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.xdist_group(FULL_CACHE_PARSE_GROUP))
         if not full_cache and _is_full_cache(item):
             item.add_marker(skip)
         if "full_cache_parse" in getattr(item, "fixturenames", ()) and item.get_closest_marker("timeout") is None:

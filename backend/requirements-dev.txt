@@ -1,3 +1,5 @@
 # Development-only tooling.  The production installer deliberately does not
 # read this file.
 nodeenv>=1.9,<2
+# Parallel test runs: scripts/run_tests.py defaults to `-n auto --dist loadgroup`.
+pytest-xdist>=3.5

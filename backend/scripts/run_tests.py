@@ -24,8 +24,16 @@ venv isn't relocatable across that split) rather than trusting whatever
 interpreter launched this script, so it works the same run from any
 shell — no "activate the venv first" step to get wrong or forget.
 
+Runs in parallel by default (ENG-79): `-n auto --dist loadgroup` via
+pytest-xdist, so tests tagged `xdist_group` (every `full_cache_parse` user,
+see `tests/conftest.py`) share one worker and the pool parse runs once.
+`--serial` opts out for debugging an order-dependent failure; an explicit
+`-n`/`-p no:xdist` in the pytest args also wins. Without pytest-xdist
+installed (it lives in `requirements-dev.txt`) the run falls back to serial
+with a notice instead of failing.
+
 Usage (from backend/):
-  python scripts/run_tests.py [--hard-timeout SECONDS] [pytest args...]
+  python scripts/run_tests.py [--serial] [--hard-timeout SECONDS] [pytest args...]
 """
 from __future__ import annotations
 
@@ -42,7 +50,30 @@ BACKEND_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_ROOT.parent / "setup"))
 from install import ensure_backend_venv  # noqa: E402 (path must be set first)
 
-TEST_NODE_RE = re.compile(r"^(tests/\S+::\S+)")
+# Serial lines start with the node id; xdist lines are "[gw3] PASSED tests/..::..".
+TEST_NODE_RE = re.compile(r"^(?:\[gw\d+\]\s+\S+\s+)?(tests/\S+::\S+)")
+
+#: Worker count and distribution for the default parallel run. `loadgroup`
+#: keeps every `xdist_group` on one worker and load-balances the rest.
+PARALLEL_ARGS = ["-n", "auto", "--dist", "loadgroup"]
+
+
+def parallel_args(python: Path, pytest_args: list[str], serial: bool) -> list[str]:
+    """xdist arguments to prepend, or [] when serial was asked for or is impossible."""
+    if serial or any(
+        a == "-n" or a.startswith(("-n", "--numprocesses", "--dist")) or a == "no:xdist"
+        for a in pytest_args
+    ):
+        return []
+    if subprocess.run([str(python), "-c", "import xdist"], capture_output=True).returncode != 0:
+        print(
+            "pytest-xdist is not installed (pip install -r backend/requirements-dev.txt); "
+            "running serially.",
+            file=sys.stderr,
+        )
+        return []
+    return PARALLEL_ARGS
+
 
 #: Whole-run wall-clock ceiling. Full-cache runtime depends on machine and pool;
 #: this generous ceiling catches hangs, rather than enforcing a performance budget.
@@ -65,13 +96,18 @@ def main() -> int:
         "fires if a hang isn't already caught by pytest-timeout's own "
         "per-test timer.",
     )
+    parser.add_argument(
+        "--serial", action="store_true",
+        help="run in one process (no pytest-xdist); use to debug order dependencies",
+    )
     args, pytest_args = parser.parse_known_args()
 
     python = ensure_backend_venv()
     timing_args = []
     if args.timings is not None:
         timing_args = ["--durations=25", f"--junitxml={args.timings.resolve()}"]
-    cmd = [str(python), "-m", "pytest", "-v", *timing_args, *pytest_args]
+    xdist_args = parallel_args(python, pytest_args, args.serial)
+    cmd = [str(python), "-m", "pytest", "-v", *xdist_args, *timing_args, *pytest_args]
     proc = subprocess.Popen(
         cmd,
         cwd=BACKEND_ROOT,
