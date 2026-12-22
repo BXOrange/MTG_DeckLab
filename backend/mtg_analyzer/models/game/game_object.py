@@ -2138,7 +2138,9 @@ class GameObject:
         added = set(outside.get("add_types", []))
         for kind in added:
             flag = f"is_{kind}"
-            if hasattr(card, flag):
+            # A flag that is a property derived from the type line (`Card.is_artifact`) follows the
+            # `type_line` rewrite below; only stored flags are set here.
+            if hasattr(card, flag) and not isinstance(getattr(type(card), flag, None), property):
                 setattr(card, flag, True)
         main, _, subtypes = card.type_line.partition("—")
         extra_types = [kind.title() for kind in sorted(added) if kind not in main.lower().split()]

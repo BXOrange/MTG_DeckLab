@@ -979,7 +979,6 @@ def test_a_mandatory_self_shuffle_replacement_is_still_modeled():
 
 UNMODELED_FOR_BUG109 = {
     "Songbirds' Blessing": "its 'you may put that card onto the battlefield' option was dropped (the Aura always went to hand)",
-    "Chain of Vapor": "its 'may copy this spell' was dropped",
     "Chain Lightning": "its 'may pay {R}{R}, then may copy' chain was dropped",
     "Zimone's Hypothesis": "its leading 'you may put a +1/+1 counter on a creature' was dropped",
     "Noble Heritage": "every player was assumed to accept and the creature was auto-picked",
