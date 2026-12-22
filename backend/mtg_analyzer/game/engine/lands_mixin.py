@@ -302,11 +302,14 @@ class LandsMixin:
             return None  # This cast uses the resolving effect's permission, not a graveyard keyword's cost.
         params = getattr(obj, "parametric_keywords", None) or {}
         from ..mayhem import available as mayhem_available
+        # RULE 613.1f / 113.6: a card that lost all abilities in the graveyard (Yixlid Jailer) has no flashback, escape,
+        # retrace, jump-start, harmonize or beam me up of its own; only a grant another effect makes still lets it be cast.
+        printed_lost = obj.loses_all_abilities
         if mayhem_available(self.state, obj):
             return "mayhem"
-        if "flashback" in params:
+        if "flashback" in params and not printed_lost:
             return "flashback"
-        if "escape" in params:
+        if "escape" in params and not printed_lost:
             return "escape"
         if obj.instance_id in self.state.temp_flashback_grants:
             return "flashback"
@@ -321,9 +324,10 @@ class LandsMixin:
         # fixed "discard a land card" additional cost, and is not exiled on
         # resolution (MEC-53).
         if obj.is_instant or obj.is_sorcery:
-            if ("jump_start" in obj.intrinsic_keywords or continuous.zone_keyword_cost(self.state, obj, "jump_start") is not None):
+            if (("jump_start" in obj.intrinsic_keywords and not printed_lost)
+                    or continuous.zone_keyword_cost(self.state, obj, "jump_start") is not None):
                 return "jump_start"
-        if "Retrace" in (getattr(obj.card, "keywords", None) or []):
+        if "Retrace" in (getattr(obj.card, "keywords", None) or []) and not printed_lost:
             return "retrace"
         if continuous.granted_retrace_for(self.state, obj) is not None:
             return "retrace"
@@ -331,7 +335,7 @@ class LandsMixin:
         # sorcery card may be cast this way ("if the resulting spell is an instant or sorcery spell"). It has the lowest
         # precedence: a card that also has Flashback/Escape/Retrace keeps that cost (one alternative cost per cast,
         # RULE 118.9a, and no UI to choose between two graveyard keywords yet).
-        if (obj.parametric_keywords.get("harmonize") or {}).get("cost"):
+        if (obj.parametric_keywords.get("harmonize") or {}).get("cost") and not printed_lost:
             return "harmonize"
         if self._beam_me_up_source(obj) is not None:
             return "beam_me_up"
@@ -348,7 +352,8 @@ class LandsMixin:
         leaves no creature to return, when the printed one is the only payable way."""
         if not self._BEAM_ME_UP_TYPES & {t.lower() for t in continuous.card_types_of(obj)}:
             return None
-        printed = obj if "beam_me_up" in (getattr(obj, "parametric_keywords", None) or {}) else None
+        printed = (obj if "beam_me_up" in (getattr(obj, "parametric_keywords", None) or {})
+                   and not obj.loses_all_abilities else None)
         granted = continuous.granted_beam_me_up_for(self.state, obj)
         if granted is not None and (printed is None or self._beam_me_up_pool(obj.owner_id, granted)):
             return granted
@@ -431,6 +436,8 @@ class LandsMixin:
         """
         from ..effects.core import SelfGraveyardOrExileCastPermissionEffect
 
+        if obj.loses_all_abilities:
+            return None  # RULE 613.1f: its own "you may cast this card from your graveyard" is an ability it lost
         zone = "graveyard" if obj.zone == Zone.GRAVEYARD else ("exile" if obj.zone == Zone.EXILE else None)
         caster = player.id if player is not None else (obj.controller_id or obj.owner_id)
         for effect in getattr(obj, "static_effects", None) or []:

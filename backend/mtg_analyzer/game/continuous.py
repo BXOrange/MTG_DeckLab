@@ -785,7 +785,7 @@ DEPENDENCY_POOL_LIMIT: int = 16
 #: probe saves and restores exactly these around a tentative application.
 _DEPENDENCY_SCRATCH_FIELDS: tuple[str, ...] = (
     "_added_types", "_removed_types", "_added_subtypes", "_derived_subtypes",
-    "_derived_printing", "_derived_colors", "_derived_name", "_loses_all_abilities", "_granted_legendary", "static_trace",
+    "_derived_printing", "_derived_colors", "_derived_name", "_loses_all_abilities", "_keeps_mana_abilities", "_intrinsic_mana_lost", "_granted_legendary", "static_trace",
     "_derived_power", "_derived_toughness",
 )
 
@@ -3602,6 +3602,7 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
         parametric_grants = ability.params.get("parametric_keywords", [])
         remove_keywords = ability.params.get("remove_keywords", [])
         lose_all = bool(ability.params.get("lose_all_abilities", False))
+        except_mana = bool(ability.params.get("except_mana_abilities", False))
         mana = ability.params.get("mana", [])
         mana_restriction = ability.params.get("mana_restriction")
         mana_any_combination = bool(ability.params.get("mana_any_combination", False))
@@ -3637,13 +3638,21 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                 # RULE 613.7f (Humility, Dress Down): strip *every* ability —
                 # keywords go via `_obj_keywords`, triggered/activated abilities
                 # are gated at fire/activate time on this flag.
+                if except_mana:
+                    # RULE 613.1f / 605.1a: "...except mana abilities" spares the mana abilities, printed and earlier
+                    # granted. An earlier full loss (or Blood Moon's RULE 305.7 strip) already took them: it stays lost.
+                    obj._keeps_mana_abilities = obj._keeps_mana_abilities or not obj._loses_all_abilities
+                else:
+                    obj._keeps_mana_abilities = False
+                    obj._intrinsic_mana_lost = True  # RULE 305.6: the basic types' own mana abilities are abilities too
                 obj._loses_all_abilities = True
-                # RULE 613.7: remove earlier mana grants; a later grant keeps
-                # its real activation cost, including a Treasure sacrifice.
-                obj._granted_mana.clear()
-                obj._granted_mana_abilities.clear()
-                obj._granted_mana_upgrades.clear()
-                obj._borrowed_mana_abilities.clear()
+                if not except_mana:
+                    # RULE 613.7: remove earlier mana grants; a later grant keeps
+                    # its real activation cost, including a Treasure sacrifice.
+                    obj._granted_mana.clear()
+                    obj._granted_mana_abilities.clear()
+                    obj._granted_mana_upgrades.clear()
+                    obj._borrowed_mana_abilities.clear()
                 # RULE 613.7: layer-6 effects apply in timestamp order, so this
                 # removal only takes away what an *earlier* effect granted
                 # (`abilities` is timestamp-sorted). Drop the keywords/removals
@@ -4716,6 +4725,7 @@ def recompute(state: "GameState") -> None:
     # RULE 613.6: statics whose source lost its abilities in layer 6 never
     # begin applying in layers 7+.
     abilities = _drop_statics_removed_in_layer_6(state, abilities)
+    _apply_graveyard_ability_loss(state, abilities)
     _apply_owned_card_types(state, abilities)
     _apply_sacrifice_prohibitions(state, abilities)
     _apply_spell_keyword_grants(state, abilities)
@@ -4729,6 +4739,34 @@ def recompute(state: "GameState") -> None:
             if (source is not None and source in state.permanents()
                     and card.instance_id in source.hideaway_exile_ids):
                 card.face_down_exile_viewers.add(source.controller_id)
+
+
+def _apply_graveyard_ability_loss(state: "GameState", abilities: list[StaticAbility]) -> None:
+    """RULE 613.1f / 113.6: "Cards in graveyards lose all abilities" (Yixlid Jailer). A graveyard card is not run
+    through the battlefield layers, so the loss is stamped on it directly as `GameObject.loses_all_abilities`, the one
+    predicate every graveyard-functioning ability (flashback, escape, dredge, unearth, a graveyard trigger) already
+    consults. Re-derived every pass, so the card gets its abilities back the moment the effect stops applying."""
+    from . import combat  # function-scoped: combat imports this module
+
+    for player in state.players:
+        for card in player.graveyard:
+            card._loses_all_abilities = False
+            card._keeps_mana_abilities = False
+    for ability in abilities:
+        scope = ability.affects
+        if not ability.params.get("lose_all_abilities") or not isinstance(scope, dict) or scope.get("zone") != "graveyard":
+            continue
+        controller = getattr(ability.source, "controller_id", None)
+        for player in state.players:
+            of = scope.get("of", "any")
+            if (of == "you" and player.id != controller) or (of == "opponents" and player.id == controller):
+                continue
+            for card in player.graveyard:
+                if combat.matches_object_filter(card, scope.get("filter"), reference=ability.source, state=state,
+                                                controller_id=controller):
+                    if not card._loses_all_abilities:
+                        card._keeps_mana_abilities = bool(ability.params.get("except_mana_abilities"))
+                    card._loses_all_abilities = True
 
 
 def _apply_sacrifice_prohibitions(state: "GameState", abilities: list[StaticAbility]) -> None:
@@ -8131,6 +8169,22 @@ def enters_untapped_from_static(state: "GameState", obj: "GameObject") -> bool:
                                       obj, ability.source):
                 return True
         elif getattr(ability.source, "controller_id", None) == obj.controller_id:
+            return True
+    return False
+
+
+def loses_abilities_on_entering(state: "GameState", obj: "GameObject") -> bool:
+    """RULE 614.12 / 613.1f: whether a standing "lose all abilities" effect already on the battlefield (Blood Sun, Humility)
+    covers ``obj`` as it enters, so the entering permanent has none of its "enters tapped", "as ~ enters" or "enters with"
+    abilities to apply (Blood Sun's rulings: the land "will lose that ability before it applies"). ``obj`` is not on the
+    battlefield yet, so the structured selector is judged against it directly."""
+    for ability in _battlefield_static_abilities(state):
+        if not ability.params.get("lose_all_abilities") or not isinstance(ability.affects, dict):
+            continue
+        if getattr(ability.source, "loses_all_abilities", False):
+            continue
+        if selector_admits_object(state, getattr(ability.source, "controller_id", None), ability.affects, obj,
+                                  ability.source):
             return True
     return False
 

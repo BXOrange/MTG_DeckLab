@@ -720,6 +720,11 @@ class CastingResolutionMixin:
         if continuous.enters_untapped_from_static(self.state, obj):
             obj.tapped = False  # "Lands you control enter untapped." (Horizon Explorer) — no tapped-entry applies
             return
+        if continuous.loses_abilities_on_entering(self.state, obj):
+            # RULE 614.12 / 613.1f: its own "enters tapped" clause is an ability it already lost (Blood Sun); only
+            # another permanent's standing effect can still make it enter tapped.
+            obj.tapped = continuous.enters_tapped_from_static(self.state, obj)
+            return
         if obj.enters_tapped_from_cast_grant:
             # RULE 614.12: "enter tapped as a copy of any land" (Vesuva) -- the copy replacement itself makes it enter
             # tapped, whatever the copied land's own printed entry (a copied basic would otherwise enter untapped).
@@ -875,6 +880,8 @@ class CastingResolutionMixin:
         """
         if continuous.enters_untapped_from_static(self.state, obj):
             return False  # Horizon Explorer: the land enters untapped whatever its own clause says
+        if continuous.loses_abilities_on_entering(self.state, obj):
+            return continuous.enters_tapped_from_static(self.state, obj)
         card = card or obj.card
         condition = card_registry.land_tap_condition(card)
         kind = condition["kind"]
@@ -3623,6 +3630,11 @@ class CastingResolutionMixin:
         """
         # RULE 614.12 / 702.82a: use the prospective entrant's own keyword
         # after copying or turning face down has settled its characteristics.
+        if continuous.loses_abilities_on_entering(self.state, obj):
+            # RULE 613.1f: its "as ~ enters" choices (devour, amplify, riot, a chosen type) are abilities already lost.
+            obj.enter_choice_effects = []
+            continuation()
+            return
         devour_params = obj.parametric_keywords.get("devour", {})
         devour = devour_params.get("n")
         if not obj.enter_choice_effects and devour is not None and not obj.devour_entry_prepared:

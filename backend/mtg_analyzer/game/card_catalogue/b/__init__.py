@@ -42,6 +42,7 @@ from . import blasphemous_act  # noqa: F401
 from . import blast_furnace_hellkite  # noqa: F401
 from . import blitzball_stadium  # noqa: F401
 from . import bloatfly_swarm  # noqa: F401
+from . import blood_sun  # noqa: F401
 from . import bloodchief_ascension  # noqa: F401
 from . import bloodforged_battle_axe  # noqa: F401
 from . import bloodghast  # noqa: F401

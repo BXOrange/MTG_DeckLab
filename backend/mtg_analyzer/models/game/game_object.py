@@ -1189,6 +1189,13 @@ class GameObject:
         #: (checked at fire/activate time). Reset every recompute like the
         #: `_granted_*`/`_removed_*` fields.
         self._loses_all_abilities: bool = False
+        #: RULE 613.1f / 605.1a: the ability loss stripping this object spared its mana abilities ("lose all abilities
+        #: except mana abilities", Blood Sun). Only meaningful while `_loses_all_abilities` is set; reset every recompute.
+        self._keeps_mana_abilities: bool = False
+        #: RULE 305.6 / 613.1f: a layer-6 loss that did not spare mana abilities also took the intrinsic mana ability of
+        #: the land's basic types ("lose all other abilities", Toxicrene). A RULE 305.7 strip in layer 4 does not: the
+        #: land's final types give it back. Reset every recompute.
+        self._intrinsic_mana_lost: bool = False
         #: RULE 702.112b: whether Renown's own "it becomes renowned" has
         #: already happened — never reset by an ordinary recompute (a
         #: one-time-ever flag per object, unlike every ``_derived_*``/
@@ -1553,6 +1560,8 @@ class GameObject:
         self._granted_legendary = False
         self._is_ring_bearer = False
         self._loses_all_abilities = False
+        self._keeps_mana_abilities = False
+        self._intrinsic_mana_lost = False
         self._granted_mana = []
         self._granted_mana_abilities = []
         self._borrowed_mana_abilities = []
@@ -1982,6 +1991,11 @@ class GameObject:
             # RULE 400.7: derived text/color is recomputed for the new zone visit.
             self._derived_colors = None
             self._derived_name = None
+            if self._zone == Zone.GRAVEYARD:
+                # RULE 400.7 / 613.1f: a graveyard ability loss (Yixlid Jailer) ends with the visit; the card enters its
+                # next zone with its abilities (its "enters with" and "as enters" abilities apply, 614.12).
+                self._loses_all_abilities = False
+                self._keeps_mana_abilities = False
             self.zone_incarnation += 1
             self.times_mutated = 0  # RULE 400.7: a new visit starts unmutated.
             # RULE 400.7 / 702.82b: keep the record through entry only.
@@ -2415,6 +2429,11 @@ class GameObject:
         """Whether a layer-6 "loses all abilities" static ability (Humility,
         Dress Down) is stripping every ability off this object (RULE 613.7f)."""
         return self._loses_all_abilities
+
+    @property
+    def keeps_mana_abilities(self) -> bool:
+        """Whether the ability loss on this object spared its mana abilities (RULE 605.1a; Blood Sun)."""
+        return self._keeps_mana_abilities
 
     @property
     def granted_mana_options(self) -> list[dict[str, int]]:

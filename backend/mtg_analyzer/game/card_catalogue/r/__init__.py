@@ -52,6 +52,7 @@ from . import rionya_fire_dancer  # noqa: F401
 from . import riot_control  # noqa: F401
 from . import ripples_of_potential  # noqa: F401
 from . import rise_from_the_grave  # noqa: F401
+from . import rise_from_the_wreck  # noqa: F401
 from . import risen_reef  # noqa: F401
 from . import rishkar_peema_renegade  # noqa: F401
 from . import rite_of_flame  # noqa: F401
@@ -119,3 +120,4 @@ from . import relic_axe  # noqa: F401
 from . import rapid_fire  # noqa: F401
 from . import riptide_mangler  # noqa: F401
 from . import rampaging_growth  # noqa: F401
+from . import ruxa_patient_professor  # noqa: F401

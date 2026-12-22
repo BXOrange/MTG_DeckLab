@@ -4235,7 +4235,12 @@ EffectRegistry.register(
     lambda p: StaticAbility(
         "ability",
         affects=p.get("affects", _group("any")),
-        params={"lose_all_abilities": True, **_selectors(p)},
+        params={
+            "lose_all_abilities": True,
+            # RULE 613.1f / 605.1a: "...except mana abilities" (Blood Sun) spares the object's mana abilities.
+            **({"except_mana_abilities": True} if p.get("except_mana_abilities") else {}),
+            **_selectors(p),
+        },
     ),
 )
 EffectRegistry.register(

@@ -1291,6 +1291,11 @@ def matches_object_filter(
         return False
     if filt.get("face_down") and not getattr(obj, "face_down", False):
         return False
+    if "no_abilities" in filt:
+        from .ability_presence import has_no_abilities  # function-scoped: ability_presence reads this module's flags
+
+        if has_no_abilities(obj) != bool(filt["no_abilities"]):
+            return False
     if filt.get("face_up") and getattr(obj, "face_down", False):
         return False
     # "exchange control of two target **nonlegendary** creatures" (RULE

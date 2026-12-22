@@ -952,6 +952,8 @@ class TriggerCollectionMixin:
         """
         for player in self.state.players:
             for obj in player.graveyard:
+                if obj.loses_all_abilities:
+                    continue  # RULE 613.1f: Yixlid Jailer stops these from triggering at all
                 for ability in obj.triggered_abilities:
                     if not getattr(ability, "functions_from_graveyard", False):
                         continue

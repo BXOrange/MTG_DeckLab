@@ -30,6 +30,7 @@ from . import lim_d_l_s_vault  # noqa: F401
 from . import linvala_the_preserver  # noqa: F401
 from . import lion_sash  # noqa: F401
 from . import liquimetal_torque  # noqa: F401
+from . import lithoform_blight  # noqa: F401
 from . import lithomantic_barrage  # noqa: F401
 from . import lizard_connors_s_curse  # noqa: F401
 from . import llawan_cephalid_empress  # noqa: F401

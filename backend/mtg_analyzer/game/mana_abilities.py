@@ -1446,7 +1446,7 @@ def _derived_basic_mana_options(obj: Any) -> list[dict[str, int]]:
     hand. Skips any basic type already on the card's own printed type line —
     `parse_mana_abilities`/`_basic_options` already cover that.
     """
-    if not getattr(obj, "is_land", False):
+    if not getattr(obj, "is_land", False) or getattr(obj, "_intrinsic_mana_lost", False):
         return []
     printed_type_line = (getattr(obj.card, "type_line", "") or "").lower()
     produced: list[dict[str, int]] = []
@@ -1501,7 +1501,9 @@ def mana_abilities_for(obj: Any, state: Optional[Any] = None, *, resolve_amounts
             sacrifice_when_no_counters=ability.sacrifice_when_no_counters,
         )
         for ability in parse_mana_abilities(obj.card)
-        if not getattr(obj, "loses_all_abilities", False) and _leveler_tier_active(obj, ability)
+        # RULE 613.1f / 605.1a: "lose all abilities except mana abilities" leaves every printed mana ability.
+        if (not getattr(obj, "loses_all_abilities", False) or getattr(obj, "keeps_mana_abilities", False))
+        and _leveler_tier_active(obj, ability)
     ]
     if getattr(obj, "_text_changed_types", False) and printed and printed[0].options == _basic_options(obj.card):
         # RULE 305.6 / 612.3: the printed basic type's intrinsic ability (parsed first) went with the rewritten type.
