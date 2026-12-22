@@ -1370,6 +1370,10 @@ def parse_activation_cost(
         # PAR-339: "exile any number of <quality> cards from your hand" -- the count is the caster's announcement.
         parsed.exile_hand_cards = SACRIFICE_COUNT_ANY
         parsed.exile_hand_filter = cost["exile_from_hand"].get("filter")
+    if cost.get("exile_hand_filter"):
+        # RULE 601.2b/602.2b (MEC-188): "Exile a **nonland** card from your hand" -- the fixed-count text
+        # ("exile a card from your hand") narrowed to a quality `continuous.matches_permanent_word` reads.
+        parsed.exile_hand_filter = str(cost["exile_hand_filter"])
     if 'tap_shared_creature_type' in cost:
         parsed.tap_shared_creature_type = bool(cost['tap_shared_creature_type'])
     if cost.get("sacrifice_fraction"):

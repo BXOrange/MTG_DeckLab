@@ -67,6 +67,7 @@ from . import shiko_and_narset_unified  # noqa: F401
 from . import shimmer_myr  # noqa: F401
 from . import shire_shirriff  # noqa: F401
 from . import shriekwood_devourer  # noqa: F401
+from . import sibylline_soothsayer  # noqa: F401
 from . import sidar_kondo_of_jamuraa  # noqa: F401
 from . import sigarda_font_of_blessings  # noqa: F401
 from . import sigarda_s_aid  # noqa: F401
@@ -150,6 +151,7 @@ from . import sunbird_s_invocation  # noqa: F401
 from . import sunforger  # noqa: F401
 from . import suppression_field  # noqa: F401
 from . import surge_to_victory  # noqa: F401
+from . import suspend  # noqa: F401
 from . import swallow_whole  # noqa: F401
 from . import swan_song  # noqa: F401
 from . import swans_of_bryn_argoll  # noqa: F401

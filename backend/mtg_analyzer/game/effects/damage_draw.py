@@ -1963,25 +1963,43 @@ class PickedCardsReferentEffect(GameEffect):
 class TimeCountersOnExiledEffect(GameEffect):
     """RULE 702.62 / 122.1: the cards the previous clause just exiled ("it" —
     `GameContext.previous_targets`, set by the chooser's "if you do" tail)
-    each get a number of time counters equal to their mana value, and, with
-    ``grant_suspend``, "if it doesn't have suspend, it gains suspend"
-    (`GameObject.granted_suspend`, collected from exile by
-    `_collect_suspend_triggers`). The mana value is the card's own — a card
-    in exile has X = 0 (RULE 202.3e), so a hand card needs no special case."""
+    each get time counters, and, with ``grant_suspend``, "if it doesn't have
+    suspend, it gains suspend" (`GameObject.granted_suspend`, collected from
+    exile by `_collect_suspend_triggers`).
+
+    * default: a number equal to the card's mana value (a card in exile has
+      X = 0, RULE 202.3e, so a hand card needs no special case);
+    * ``count`` (MEC-188): a fixed number ("put four time counters on the
+      exiled card" -- Jhoira of the Ghitu);
+    * ``from_cost_exiled`` (MEC-188): "the exiled card" is the card the
+      activation's own cost exiled ("{2}, Exile a nonland card from your
+      hand: ..."), read off the activation event's exact exile visits (RULE
+      400.7) instead of an earlier effect clause."""
 
     def __init__(self, grant_suspend: bool = False, grant_suspend_cast: bool = False,
-                 source: Optional["GameObject"] = None) -> None:
+                 source: Optional["GameObject"] = None, count: Optional[int] = None,
+                 from_cost_exiled: bool = False) -> None:
         super().__init__(source)
         self.grant_suspend = bool(grant_suspend)
         self.grant_suspend_cast = bool(grant_suspend_cast)
+        self.count = count if isinstance(count, int) and not isinstance(count, bool) and count > 0 else None
+        self.from_cost_exiled = bool(from_cost_exiled)
+
+    def _cost_exiled_cards(self, context: GameContext) -> list[Any]:
+        """RULE 400.7: the cards this ability's cost exiled, only while still in that exact exile visit."""
+        event = context.trigger_event or {}
+        visits = event.get("cost_exiled_incarnations") or {}
+        found = [context.state.find_object(iid) for iid in event.get("cost_exiled_ids") or []]
+        return [obj for obj in found if obj is not None and obj.zone_incarnation == visits.get(obj.instance_id)]
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         from ..rules.triggers_mixin import _has_suspend  # function-scoped: effects must not import rules at load
 
-        for obj in list(context.previous_targets):
+        exiled = self._cost_exiled_cards(context) if self.from_cost_exiled else list(context.previous_targets)
+        for obj in exiled:
             if getattr(obj, "zone", None) != Zone.EXILE:
                 continue
-            obj.add_counters("time", int(obj.mana_value or 0))
+            obj.add_counters("time", self.count if self.count is not None else int(obj.mana_value or 0))
             if self.grant_suspend and not _has_suspend(obj):
                 obj.granted_suspend = True
             if self.grant_suspend_cast:

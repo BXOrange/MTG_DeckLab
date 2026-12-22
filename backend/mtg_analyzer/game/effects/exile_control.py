@@ -101,6 +101,7 @@ class ExileEffect(GameEffect):
         group: Optional[dict[str, Any]] = None,
         group_player: Optional[str] = None,
         exile_counters: Optional[dict[str, int]] = None,
+        grant_suspend: bool = False,
         then_trigger: Optional[list[dict[str, Any]]] = None,
         then_trigger_condition: Optional[dict[str, Any]] = None,
         then_trigger_exiled_power: bool = False,
@@ -114,6 +115,9 @@ class ExileEffect(GameEffect):
             str(kind): n for kind, n in (exile_counters or {}).items()
             if isinstance(n, int) and not isinstance(n, bool) and n > 0
         }
+        #: "…**If it doesn't have suspend, it gains suspend.**" (MEC-188, RULE 702.62a): the exiled card gains suspend
+        #: (`GameObject.granted_suspend`, ended by its zone change) once ``exile_counters`` put the time counters on it.
+        self.grant_suspend = bool(grant_suspend)
         self._captured_target_incarnation = None
         self._captured_target_zone = None
         #: PAR-128: "exile all artifacts and enchantments your opponents control" — a structured
@@ -252,13 +256,23 @@ class ExileEffect(GameEffect):
                             if incarnation is None else incarnation)
             context.state.linked_exile_visits.setdefault(source_visit, [])
         expected = obj.zone_incarnation + 1
-        context.exile(obj)
+        item = context.engine._stack_item_for(obj) if self.spell_or_permanent else None
+        if item is not None and item.obj is obj:
+            # RULE 400.1 / 701.5: "exile the spell you cast" (Taigam) takes the spell off the stack unresolved.
+            context.engine.move_spell_off_stack(item, "exile")
+        else:
+            context.exile(obj)
         if (source_visit is not None and obj.zone == Zone.EXILE
                 and obj.zone_incarnation == expected):
             context.state.track_exiled_with(self.source, obj, source_visit[1])
         if obj.zone == Zone.EXILE:
             for kind, n in self.exile_counters.items():
                 obj.add_counters(kind, n)
+            if self.grant_suspend:
+                from ..rules.triggers_mixin import _has_suspend  # function-scoped: effects must not import rules at load
+
+                if not _has_suspend(obj):
+                    obj.granted_suspend = True
         if self.until_source_leaves and obj.zone == Zone.EXILE:
             context.state.until_source_leaves_exiles.append({
                 "source_id": self.source.instance_id,

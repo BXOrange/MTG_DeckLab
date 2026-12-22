@@ -9,6 +9,7 @@ from . import jean_luc_mon_capitaine  # noqa: F401
 from . import jeska_s_will  # noqa: F401
 from . import jeska_thrice_reborn  # noqa: F401
 from . import jeweled_amulet  # noqa: F401
+from . import jhoira_of_the_ghitu  # noqa: F401
 from . import jhoira_weatherlight_corsair  # noqa: F401
 from . import jin_gitaxias_core_augur  # noqa: F401
 from . import jodah_s_avenger  # noqa: F401

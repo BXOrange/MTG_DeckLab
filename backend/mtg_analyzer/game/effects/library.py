@@ -2460,7 +2460,7 @@ class DigUntilEffect(GameEffect):
             _controller_of(self.source, context)
             if self.caster == "controller" else None
         )
-        context.engine.dig_until(
+        matched = context.engine.dig_until(
             player,
             self.criteria,
             hit_destination=self.hit_destination,
@@ -2471,6 +2471,9 @@ class DigUntilEffect(GameEffect):
             uncast_hit=self.uncast_hit,
             reveal=self.reveal,
         )
+        if self.hit_destination == "exile" and matched is not None and matched.zone == Zone.EXILE:
+            # RULE 608.2c (MEC-188): "that card" of the next clause ("Put three time counters on it") is the exiled hit.
+            context.previous_targets = [matched]
 
 
 class MillUntilCreatureEffect(GameEffect):

@@ -63,6 +63,7 @@ from . import dodecapod  # noqa: F401
 from . import dominating_licid  # noqa: F401
 from . import domri_anarch_of_bolas  # noqa: F401
 from . import don_leo_problem_solvers  # noqa: F401
+from . import doom_s_time_platform  # noqa: F401
 from . import doomsday  # noqa: F401
 from . import doomsday_excruciator  # noqa: F401
 from . import doubling_season  # noqa: F401

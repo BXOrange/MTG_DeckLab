@@ -845,7 +845,7 @@ class ActivationMixin:
         if cost.exile_graveyard_top and self._graveyard_top_candidate(player, cost) is None:
             return False
         if cost.exile_hand_cards and self._resolve_pool_cost(
-            [c for c in player.hand if c is not source], cost.exile_hand_cards, hand_card_choices,
+            self._exile_hand_cost_pool(player, source, cost), cost.exile_hand_cards, hand_card_choices,
         ) is None:
             return False
         if cost.put_opponent_exile_to_graveyard and self._resolve_pool_cost(
@@ -1240,6 +1240,13 @@ class ActivationMixin:
             "count": count,
             "options": [{"instance_id": o.instance_id, "name": o.name} for o in pool],
         }
+    @staticmethod
+    def _exile_hand_cost_pool(player: Player, source: GameObject, cost: "ActivationCost") -> list[GameObject]:
+        """RULE 602.2b: the hand cards that may pay an "exile a [nonland] card from your hand" cost -- any card but the
+        source itself that has the cost's quality (RULE 205.2 types; `ActivationCost.exile_hand_filter`)."""
+        return [c for c in player.hand if c is not source
+                and (not cost.exile_hand_filter or continuous.matches_permanent_word(c, cost.exile_hand_filter, source))]
+
     @staticmethod
     def _resolve_pool_cost(
         pool: list[GameObject], count: int, chosen_ids: Optional[list[Any]]
@@ -2420,10 +2427,17 @@ class ActivationMixin:
             if top is not None:
                 self.rules.exile(top)
         if cost.exile_hand_cards:
+            # RULE 400.7 / 608.2c (MEC-188): the cards this cost exiled are "the exiled card" of the ability's text
+            # ("Put four time counters on the exiled card"); remember each new exile visit for the resolving effect.
+            source.last_cost_exiled_ids = []
+            source.last_cost_exiled_incarnations = {}
             for card in self._resolve_pool_cost(
-                [c for c in player.hand if c is not source], cost.exile_hand_cards, hand_card_choices,
+                self._exile_hand_cost_pool(player, source, cost), cost.exile_hand_cards, hand_card_choices,
             ) or []:
                 self.rules.exile(card)
+                if card.zone == Zone.EXILE:
+                    source.last_cost_exiled_ids.append(card.instance_id)
+                    source.last_cost_exiled_incarnations[card.instance_id] = card.zone_incarnation
         if cost.put_opponent_exile_to_graveyard:
             # RULE 406 / 400.3: the card goes to its owner's graveyard (the opponent who owns it).
             for card in self._resolve_pool_cost(self._opponent_exile_pool(player), 1, hand_card_choices) or []:
@@ -2758,7 +2772,7 @@ class ActivationMixin:
             # RULE 400.7j: the resolving ability can find the new object its own cost exiled.
             hideaway_event = hideaway_event or GameEvent(EventType.ACTIVATED_ABILITY, controller_id=player.id)
             hideaway_event["cost_exiled_source_incarnation"] = source.zone_incarnation
-        if ability.cost.exile_others or ability.cost.exile_from_graveyard:
+        if ability.cost.exile_others or ability.cost.exile_from_graveyard or ability.cost.exile_hand_cards:
             hideaway_event = hideaway_event or GameEvent(EventType.ACTIVATED_ABILITY, controller_id=player.id)
             hideaway_event["cost_exiled_ids"] = list(source.last_cost_exiled_ids)
             hideaway_event["cost_exiled_incarnations"] = dict(source.last_cost_exiled_incarnations)

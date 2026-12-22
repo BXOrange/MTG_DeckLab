@@ -422,7 +422,8 @@ EffectRegistry.register(
     # mana value. If it doesn't have suspend, it gains suspend." — see `TimeCountersOnExiledEffect`.
     "time_counters_on_exiled",
     lambda p: TimeCountersOnExiledEffect(grant_suspend=bool(p.get("grant_suspend", False)),
-                                        grant_suspend_cast=bool(p.get("grant_suspend_cast", False))),
+                                        grant_suspend_cast=bool(p.get("grant_suspend_cast", False)),
+                                        count=p.get("count"), from_cost_exiled=bool(p.get("from_cost_exiled", False))),
 )
 EffectRegistry.register(
     # ENG-58: the card an interactive pick just moved is the next sentence's "it" -- see `PickedCardsReferentEffect`.
@@ -1235,6 +1236,7 @@ EffectRegistry.register(
         kind_if_flag=p.get("kind_if_flag"),
         group=p.get("group"), group_player=p.get("group_player"),
         exile_counters=p.get("exile_counters"),
+        grant_suspend=bool(p.get("grant_suspend", False)),
         then_trigger=p.get("then_trigger"),
         then_trigger_condition=p.get("then_trigger_condition"),
         then_trigger_exiled_power=bool(p.get("then_trigger_exiled_power")),
