@@ -172,7 +172,8 @@ PREFIXED_DELAYED_TAIL_RE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
-FROM_AMONG_THEM_RE = re.compile(r"\bfrom among them\b", re.IGNORECASE)
+#: "from among them" and its plural spelling "from among those cards" name the same pool (PAR-354).
+FROM_AMONG_THEM_RE = re.compile(r"\bfrom among (?:them|those cards)\b", re.IGNORECASE)
 
 MILL_LAND_THIS_WAY_RE = re.compile(
     r"^(?P<before>mill (?:a|\d+) cards?)\.\s*if a land card was milled this way,\s*(?P<after>.+)$",
@@ -187,7 +188,7 @@ MILL_LAND_THIS_WAY_RE = re.compile(
 #: "from among the milled cards" row, so the filter vocabulary is the shared `parse_object_phrase`.
 MILL_CHOOSE_FROM_MILLED_RE = re.compile(
     r"^(?P<before>(?:each player )?mills? (?:a|\d+) cards?)\.\s*"
-    r"(?P<choice>you may (?:put|exile) [^.]+? from among the cards milled this way(?: into your hand)?)\.\s*"
+    r"(?P<choice>you may (?:put|exile) [^.]+? from among (?:the cards milled this way|them|those cards)(?: into your hand)?)\.\s*"
     r"if you (?P<branch>don'?t|do),\s*(?P<after>[^.]+?)\.?$",
     re.IGNORECASE | re.DOTALL,
 )

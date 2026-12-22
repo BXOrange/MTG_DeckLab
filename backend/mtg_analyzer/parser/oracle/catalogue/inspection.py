@@ -31,6 +31,11 @@ _DEST = {
     # RULE 400.3: a card put into a library or graveyard goes to its *owner's*, whoever owns the library it was
     # looked at in ("on the bottom of that player's library" after "look at the top card of target player's library").
     "on the bottom of that player's library": 'bottom', 'on the bottom of their library': 'bottom',
+    # PAR-354: the same two piles spelled with "that library" / "the library" (Ransack), and the bare "back" that
+    # returns a looked-at card to where it was (Dimir Machinations, Sealed Fate): RULE 401.4, the controller orders.
+    'on the bottom of that library in any order': 'bottom', 'on top of the library in any order': 'top',
+    'back in any order': 'top', "back on top of that player's library in any order": 'top',
+    'back on top of that library in any order': 'top',
 }
 _REF = r"(?:it|them|that card|those cards|the chosen cards|the revealed cards)"
 _FROM = r"(?:from among (?:them|the revealed cards)|from it|of (?:them|those cards)|revealed this way)"
@@ -97,6 +102,10 @@ def parse_inspection(text: str, parse_tail: Callable) -> list[EffectSpec] | None
         part = re.sub(r', (?:and )?(\d+) (into your (?:hand|graveyard)|on the bottom of your library)',
                       r'. put \1 of them \2', part)
         part = re.sub(r' and the rest ', '. put the rest ', part)
+        # PAR-354: "exile 1 of them and put the other into your hand": the other card is the one pick's rest.
+        part = re.sub(r' and (?=put the other )', '. ', part)
+        # PAR-354: "any number of them / of those cards" names the same pool as "any number of cards from among them".
+        part = re.sub(r'\bany number of (?:them|those cards)\b', 'any number of cards from among them', part)
         # PAR-292 M29: "reveal ... from among them, then put those cards on top of your library": the put is its own step.
         part = re.sub(r', then (?=put (?:that card|those cards|them) on top of your library)', '. ', part)
         sentences.extend(re.split(r'\. |,? (?:and |then )?(?=(?:put|exile) the rest\b)', part))
@@ -132,13 +141,16 @@ def parse_inspection(text: str, parse_tail: Callable) -> list[EffectSpec] | None
             continue
         pick = _PICK.fullmatch(sentence)
         if pick:
-            criteria = parse_criteria(pick['criteria'] or 'card')
+            # PAR-354: "put a random creature card from among them": the engine draws the card, the player does not
+            # choose (RULE 701.19 style random selection, `choose.random`).
+            at_random_pick = bool(pick['criteria']) and pick['criteria'].startswith('random ')
+            criteria = parse_criteria((pick['criteria'][len('random '):] if at_random_pick else pick['criteria']) or 'card')
             if criteria is None:
                 return None
             quant = pick['quant']
             count = 'all' if quant in ('all', 'any number of') else int(quant.split()[-1]) if quant.split()[-1].isdigit() else 1
             optional = bool(pick['may']) or quant.startswith('up to') or quant == 'any number of'
-            random_pick = pick['dest'] == 'at random'
+            random_pick = pick['dest'] == 'at random' or at_random_pick
             dest = 'exile' if pick['verb'] == 'exile' else _DEST.get(pick['dest'] or '')
             if pick['dest'] and (dest is None or pick['verb'] == 'exile' and not random_pick):
                 return None

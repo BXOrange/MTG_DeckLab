@@ -1630,7 +1630,8 @@ def _parse_effect_body_inner(
     mill_choose = MILL_CHOOSE_FROM_MILLED_RE.match(body)
     if mill_choose is not None:
         before_specs = parse_effect_body(mill_choose.group("before"))
-        choice_specs = parse_effect_body(mill_choose.group("choice"))
+        # PAR-354: "from among them / those cards" is the plural spelling of the same milled pool (RULE 701.17).
+        choice_specs = parse_effect_body(FROM_AMONG_THEM_RE.sub("from among the cards milled this way", mill_choose.group("choice")))
         # "if you do" may name the picked card ("that card"); "if you don't" has no pick to name.
         after_specs = parse_effect_body(mill_choose.group("after"), reading=ClauseReading(
             self_subject=reading.self_subject, previous_subject=mill_choose.group("branch").lower() == "do",

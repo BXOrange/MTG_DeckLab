@@ -443,7 +443,7 @@ _MILLED_POOL = r"(?:the milled cards|the cards milled this way)"
 _RECOVER_MILLED_RE = compile_clause(
     r"(?P<may>you may )?put (?P<quant>an?|up to \d+|all|any number of) "
     r"(?P<what>.+?) from among " + _MILLED_POOL + " "
-    r"(?P<dest>into your hand|onto the battlefield|on top of your library)"
+    r"(?P<dest>into your hand|onto the battlefield(?P<tapped> tapped)?|on top of your library)"
     r"(?P<control> under your control)?"
 )
 
@@ -473,9 +473,12 @@ def _recover_milled(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         parsed = parse_object_phrase(m.group("what"), plural=True)
     if parsed is None or parsed[1] is not None:
         return None
-    destination = {"into your hand": "hand", "onto the battlefield": "battlefield",
+    # RULE 110.5b: "onto the battlefield tapped" enters tapped (`return_from_graveyard`'s ``tapped``), never "under your control".
+    destination = {"into your hand": "hand", "onto the battlefield": "battlefield", "onto the battlefield tapped": "battlefield",
                    "on top of your library": "library_top"}[m.group("dest")]
     if m.group("control") and destination != "battlefield":
+        return None
+    if m.group("tapped") and m.group("control"):
         return None
     quant = m.group("quant")
     count = int(quant.split()[-1]) if quant.startswith("up to ") else "all" if quant in {"all", "any number of"} else 1
@@ -486,6 +489,7 @@ def _recover_milled(m: re.Match[str]) -> Optional[list[EffectSpec]]:
         "then": [{"type": "return_from_graveyard", "params": {
             "previous_subject": True, "destination": destination,
             "under_your_control": destination == "battlefield",
+            **({"tapped": True} if m.group("tapped") else {}),
         }}],
     }
     if slot_filters is not None:
