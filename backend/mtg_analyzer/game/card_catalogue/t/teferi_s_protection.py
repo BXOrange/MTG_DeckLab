@@ -24,10 +24,10 @@ def _teferis_protection() -> list[AbilitySpec]:
       `lose_life` check it at their choke points rather than routing it
       through `apply_replacements`.
     * **protection from everything** for a *player* (RULE 702.16e), which
-      reduces to "is dealt no damage" — the only half a player can be
-      subject to. Checked in `deal_damage` alongside the permanent-side
-      `is_protected_from`, which can't answer it (players carry no printed
-      protection).
+      reduces to "is dealt no damage, can't be targeted, can't be enchanted"
+      (MEC-193). Checked in `deal_damage`, `targeting.legal_targets` and
+      `_attachment_legal` through `continuous.player_protected_from_source`
+      (players carry no printed protection for `is_protected_from`).
 
     The latter two live on `Player.player_effects` (`PlayerShieldEffect`)
     for the same reason Hope of Ghirapur's lock does: the spell is already

@@ -48,6 +48,7 @@ from . import the_jolly_balloon_man  # noqa: F401
 from . import the_master_gallifrey_s_end  # noqa: F401
 from . import the_mycosynth_gardens  # noqa: F401
 from . import the_one_ring  # noqa: F401
+from . import the_stasis_coffin  # noqa: F401
 from . import the_reaper_king_no_more  # noqa: F401
 from . import the_ten_rings  # noqa: F401
 from . import the_ur_sphinx  # noqa: F401

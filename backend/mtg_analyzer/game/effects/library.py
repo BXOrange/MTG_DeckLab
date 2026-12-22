@@ -1709,6 +1709,20 @@ class LockPlayerLifeEffect(GameEffect):
             player.player_effects.append(marker)
 
 
+class GrantPlayerProtectionEffect(GameEffect):
+    """RULE 702.16e + 611.2b: "You gain protection from everything until your next turn" (The Stasis Coffin, The One Ring)
+    -- Teferi's Protection's protection half without the life lock or the phasing. A `PlayerShieldEffect` marker on the
+    controller's `Player.player_effects` (the spell or ability that made it is gone), swept when that player's next turn
+    begins. It stops damage (`RulesEngine.deal_damage`) and targeting (`targeting.legal_targets` via
+    `continuous.player_protected_from_source`), and is what `Aura` attachment to the player consults."""
+
+    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        player = _controller_of(self.source, context)
+        if player is not None:
+            player.player_effects.append(PlayerShieldEffect(
+                life_locked=False, protection_from_everything=True, until_next_turn_of=player.id, source=self.source))
+
+
 class GrantHexproofIgnoredEffect(GameEffect):
     """RULE 702.11b + 609.4 (Detection Tower): until end of turn the controller's spells and abilities may target
     opponents and their permanents "as though they didn't have hexproof". A marker on the controller's
@@ -1750,12 +1764,9 @@ class PlayerShieldEffect(GameEffect):
     from a source *that specific player controls* is prevented
     (`RulesEngine._player_protected_from_source_controller`), rather than
     every source. Like ``protection_from_everything`` already does, this
-    only ever covers the damage component (RULE 702.16e's "can't be dealt
-    damage" — the only DEBT letter a player, as opposed to a permanent,
-    is actually subject to in this model); "can't be targeted"/"can't be
-    enchanted by that player's stuff" are the same pre-existing scope gap
-    `protection_from_everything` already has (no consultation site exists
-    for either anywhere in this engine), not something new here.
+    covers damage (`RulesEngine.deal_damage`), targeting (`targeting.legal_targets`) and enchanting
+    (`RulesEngine._attachment_legal`) -- RULE 702.16e's three parts a player is subject to (MEC-193) -- all through
+    `continuous.player_protected_from_source`.
     """
 
     #: Duck-typed markers the engine scans for, so neither `RulesEngine` nor

@@ -14,13 +14,16 @@ def _the_one_ring() -> list[AbilitySpec]:
     {T}: Put a burden counter on The One Ring, then draw a card for each
     burden counter on The One Ring.
 
-    Simplified: the ETB "if you cast it" protection-from-everything grant
-    isn't modeled (no "if this was cast, not put onto the battlefield
-    another way" condition exists, and no generic "protection from
-    everything" grant primitive) — the burden-counter draw engine/life-
-    loss loop (this card's real ongoing engine) is fully modeled.
+    MEC-193: the ETB is the intervening-if "if you cast it" trigger (`was_cast`, as Lutri) granting
+    `grant_player_protection_from_everything` (RULE 702.16e) until the controller's next turn.
     """
     return [
+        AbilitySpec(
+            "triggered",
+            [EffectSpec("grant_player_protection_from_everything", {})],
+            trigger={"event": EventType.ENTERS_BATTLEFIELD, "condition": {"subject": "self"},
+                     "active_if": {"kind": "flag", "flag": "was_cast"}},
+        ),
         AbilitySpec(
             "triggered",
             [EffectSpec("lose_life", {"amount_from_count_selector": "burden_counters_on_self"})],

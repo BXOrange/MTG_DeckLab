@@ -4883,6 +4883,7 @@ EffectRegistry.register(
         keywords=list(p["keywords"]) if p.get("keywords") else None,
         until_your_next_turn=p.get("duration") == "your_next_turn"),
 )
+EffectRegistry.register("grant_player_protection_from_everything", lambda p: GrantPlayerProtectionEffect())  # MEC-193
 EffectRegistry.register("lock_player_life_until_eot", lambda p: LockPlayerLifeEffect())  # PAR-336: Flare of Fortitude
 EffectRegistry.register(
     # "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells

@@ -1660,7 +1660,11 @@ class CastingResolutionMixin:
             # "Enchant opponent" (Tenuous Truce) narrows the same player host to someone other than the Aura's
             # controller.
             player_ok = quality == "player" or (quality == "opponent" and target.id != obj.controller_id)
-            return kind == "enchant" and player_ok and not target.has_lost
+            # RULE 702.16d/e (MEC-193): a player with protection from the Aura's quality (everything, one player, "each
+            # of your opponents") can't be enchanted by it; re-checked as an SBA (704.5m), so an Aura already attached
+            # to a player who then gains protection is put into the graveyard.
+            return (kind == "enchant" and player_ok and not target.has_lost
+                    and not continuous.player_protected_from_source(self.state, target, obj))
         if target not in self.state.permanents():
             return False  # RULE 702.26c: can't attach to a phased-out permanent
         if target.is_battle:
