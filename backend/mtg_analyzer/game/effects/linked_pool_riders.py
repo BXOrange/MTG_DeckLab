@@ -66,8 +66,15 @@ EFFECT_FACTORIES = {
 class LinkedExileMoveEffect(GameEffect):
     """An untargeted linked-card operand, with serializable exact-visit choices."""
     def __init__(self, destination='hand', card_filter=None, all_cards=False,
-                 under_your_control=False, tapped=False, visits=None, haste=False, position=None, keywords=None, source=None):
+                 under_your_control=False, tapped=False, visits=None, haste=False, position=None, keywords=None, source=None,
+                 target_kind=None, entry_counters=None):
         super().__init__(source)
+        #: "put target creature card exiled with ~ onto the battlefield ..." (The Darkness Crystal): a RULE 115 target
+        #: of the ability (chosen on activation), not a resolution-time pick; ``entry_counters`` are the "additional"
+        #: counters it enters with (RULE 122.6a).
+        from ..targeting import TargetSpec  # function-scoped: targeting imports the effect layer
+        self.target_spec = TargetSpec(kind=target_kind) if target_kind else None
+        self.entry_counters = dict(entry_counters or {})
         #: ``'random'``: the card is the top of a face-down pile that was shuffled (Mangara's Tome, Parallel Thoughts), i.e. a
         #: uniformly random card of the linked pile (RULE 701.20: the shuffle is unobservable beyond which card comes first).
         self.position = position
@@ -92,7 +99,13 @@ class LinkedExileMoveEffect(GameEffect):
             if card is not None and self.destination == 'hand':
                 context.engine.return_to_hand(card)  # the card's owner's hand (RULE 400.3)
             return
-        if self.visits is None:
+        if self.target_spec is not None:
+            from ..targeting import legal_targets
+            # RULE 608.2b: a target that left exile (or was never linked) is no longer legal and is not moved.
+            legal = {o['instance_id'] for o in legal_targets(context.state, player.id, self.target_spec, source=self.source)}
+            visits = [(obj.instance_id, obj.zone_incarnation) for obj in targets or []
+                      if obj is not None and obj.instance_id in legal]
+        elif self.visits is None:
             pool = [obj for obj in linked_cards(context.state, self.source, context.resolving_source_incarnation)
                     if matches_object_filter(obj, self.card_filter, state=context.state, reference=self.source)]
             visits = [(obj.instance_id, obj.zone_incarnation) for obj in pool]
@@ -117,7 +130,7 @@ class LinkedExileMoveEffect(GameEffect):
             after = after or None
             start_exile_return_batch(context.engine, visits,
                 controller_id=player.id if self.under_your_control else None,
-                entry_options={'tapped': self.tapped}, after_effects=after, source=self.source,
+                entry_options={'tapped': self.tapped, 'entry_counters': self.entry_counters}, after_effects=after, source=self.source,
                 source_incarnation=context.resolving_source_incarnation)
             return
         for iid, visit in visits:
@@ -134,4 +147,4 @@ EFFECT_FACTORIES['linked_exile_move'] = lambda p: LinkedExileMoveEffect(
     destination=p.get('destination', 'hand'), card_filter=p.get('card_filter'),
     all_cards=bool(p.get('all_cards')), under_your_control=bool(p.get('under_your_control')),
     tapped=bool(p.get('tapped')), visits=p.get('visits'), haste=bool(p.get('haste')), position=p.get('position'),
-    keywords=p.get('keywords'))
+    keywords=p.get('keywords'), target_kind=p.get('target_kind'), entry_counters=p.get('entry_counters'))

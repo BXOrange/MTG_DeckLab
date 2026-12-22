@@ -1594,9 +1594,16 @@ def _card_options(
         else:
             owners = everyone
     found = []
+    linked: Optional[set[int]] = None
+    if pool.relation == tf.RELATION_EXILED_WITH_SOURCE:
+        # RULE 607.2a: only the exact exile visits linked to this source (a source that left has no linked cards).
+        from .linked_exile import linked_cards
+        linked = {obj.instance_id for obj in linked_cards(state, source)}
     for owner in owners:
         for obj in getattr(owner, pool.zone):
             if pool.zone == "exile" and obj.zone != Zone.EXILE:
+                continue
+            if linked is not None and obj.instance_id not in linked:
                 continue
             if not _pool_terms_match(pool, obj, state, spec):
                 continue

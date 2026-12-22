@@ -1298,6 +1298,8 @@ EffectRegistry.register(
         exclude_card_types=p.get("exclude_card_types"),
         include_card_type=p.get("include_card_type"),
         max_mana_value=p.get("max_mana_value"),
+        min_mana_value=p.get("min_mana_value"),
+        colorless_only=bool(p.get("colorless_only", False)),
         pool=p.get("pool", "hand"),
     ),
 )

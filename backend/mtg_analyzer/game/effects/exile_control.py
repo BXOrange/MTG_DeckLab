@@ -875,8 +875,14 @@ class ImprintEffect(GameEffect):
         max_mana_value: Optional[int] = None,
         source: Optional["GameObject"] = None,
         pool: str = "hand",
+        min_mana_value: Optional[int] = None,
+        colorless_only: bool = False,
     ) -> None:
         super().__init__(source)
+        #: "a colorless card with mana value 7 or greater" (Ugin's Labyrinth): RULE 202.3 lower bound and RULE 105.2c
+        #: colorlessness of the card in hand.
+        self.min_mana_value = min_mana_value
+        self.colorless_only = bool(colorless_only)
         #: ``"graveyards"`` — "exile a creature card from **a graveyard**" (Dermotaxi): the candidates are matching cards in
         #: every player's graveyard rather than the controller's hand.
         self.pool = pool if pool in ("hand", "graveyards") else "hand"
@@ -900,6 +906,8 @@ class ImprintEffect(GameEffect):
             if not any(getattr(obj.card, f"is_{t}", False) for t in self.exclude_card_types)
             and (self.include_card_type is None or getattr(obj.card, f"is_{self.include_card_type}", False))
             and (self.max_mana_value is None or obj.mana_value <= self.max_mana_value)
+            and (self.min_mana_value is None or obj.mana_value >= self.min_mana_value)
+            and not (self.colorless_only and obj.colors)
         ]
         context.engine._request_choose_objects(
             player, candidates, "exile", count=1, optional=self.optional,

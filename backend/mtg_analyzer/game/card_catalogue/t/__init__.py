@@ -196,3 +196,5 @@ from . import the_last_agni_kai  # noqa: F401
 from . import tinybones_the_pickpocket  # noqa: F401
 from . import the_earth_king  # noqa: F401
 from . import the_eternal_wanderer  # noqa: F401
+from . import the_darkness_crystal  # noqa: F401
+from . import twilight_diviner  # noqa: F401

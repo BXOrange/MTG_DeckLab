@@ -1873,6 +1873,11 @@ class ChooseObjectsEffect(GameEffect):
                     else context.state.permanents_controlled_by(pool_player.id) if pool_player else [])
         elif self.pool_zone in {"graveyard", "hand"}:
             pool = getattr(pool_player, self.pool_zone) if pool_player else []
+        elif self.pool_zone == "batch_members":
+            # RULE 603.2c: "a token that's a copy of one of them" (Twilight Diviner) -- only the objects of the firing
+            # batch that matched its head, still on the battlefield, whoever controls them.
+            found = (context.state.find_object(i) for i in (context.trigger_event or {}).get("matching_ids") or [])
+            pool = [obj for obj in found if obj is not None and obj.zone == Zone.BATTLEFIELD]
         elif self.pool_zone == "milled":
             # RULE 701.17: only this mill instruction's cards, not a fresh scan of the player's graveyard.
             # RULE 701.17c: a card a graveyard replacement exiled is still a milled card in that exile visit.

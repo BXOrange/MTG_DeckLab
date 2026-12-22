@@ -91,8 +91,11 @@ COLOR_CLASSES: frozenset[str] = frozenset({"monocolored"})
 RELATION_BLOCKED_BY_SOURCE = "blocked_by_source"  # "target creature it's blocking" (RULE 509.1a)
 RELATION_BLOCKING_SOURCE = "blocking_source"  # "target creature that's blocking it"
 RELATION_DEALT_COMBAT_DAMAGE_BY_SOURCE = "dealt_combat_damage_by_source"  # RULE 120.3, a per-turn record
+#: "target creature card exiled with ~" (RULE 607.2a): an exiled card linked to the requirement's own source.
+RELATION_EXILED_WITH_SOURCE = "exiled_with_source"
 RELATIONS: frozenset[str] = frozenset({
     "", RELATION_BLOCKED_BY_SOURCE, RELATION_BLOCKING_SOURCE, RELATION_DEALT_COMBAT_DAMAGE_BY_SOURCE,
+    RELATION_EXILED_WITH_SOURCE,
 })
 #: Attachment narrowing (RULE 701.3): attached to anything / to the source / to a creature the controller controls.
 ATTACHED: frozenset[str] = frozenset({"", "any", "to_source", "host_you_control"})
@@ -726,6 +729,10 @@ _HAND_NAMED: dict[str, Frame] = {
         _spell(), _bf("nonland_permanent"), _graveyard_pool((), SCOPE_ANY, living=False, honours=_NONE))),
     # A face-up creature card in an exile zone (Espers to Magicite's reflexive target): never a RULE 115 hexproof question.
     "exiled_creature_card": Frame((Pool("card", "exile", (_t(types=("creature",), face_down=False),), targetable=False),)),
+    # "target creature card exiled with ~" (The Darkness Crystal): only a card linked to the source by RULE 607.2a.
+    "creature_card_exiled_with_source": Frame((Pool(
+        "card", "exile", (_t(types=("creature",), face_down=False),), targetable=False,
+        relation=RELATION_EXILED_WITH_SOURCE),)),
 }
 
 KIND_FRAMES: dict[str, Frame] = _HAND_NAMED

@@ -55,7 +55,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
     """.split()),
     "amount": frozenset("""
         activations piles amount amount_from_context amount_from_defending_player_hand_size
-        amount_from_noncreature_spells_cast_this_turn amount_from_spells_cast_this_turn amount_from_subject
+        amount_from_noncreature_spells_cast_this_turn amount_from_source_counters amount_from_spells_cast_this_turn amount_from_subject
         amount_from_target_mana_value amount_from_trigger_event amount_if_bargained amount_if_cast_from_exile
         amount_if_full_party amount_if_kicked amount_if_mana_color_spent amount_if_raid amount_if_source_subtype
         amount_if_target_color amount_if_teamwork amount_multiplier amount_multiplier_if_kicked
@@ -87,7 +87,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         until_lose until_nonland until_opponent_monarch until_source_leaves until_your_next_turn
     """.split()),
     "filter": frozenset("""
-        target_color excluded_new_words
+        target_color excluded_new_words colorless_only
         active_player_only and_dealt_by any_color any_color_choices any_controller any_land_type artifact_creature
         attached_only attacker_filter attacking by_sources_only card_criteria card_filter card_type card_types
         card_types_any cast_only chosen_type_creature_only color color_any color_from_source colors_from_source

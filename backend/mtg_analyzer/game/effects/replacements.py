@@ -700,6 +700,9 @@ def _additional_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
     when either ``colors`` or ``types`` is given, ``color`` is ignored.
     """
     bonus = int(params.get("amount", 0))
+    #: "...plus an amount of damage equal to the number of fire counters on ~" (Fated Firepower): the bonus is the
+    #: replacement source's counters of this kind, counted when the damage is replaced (RULE 614.1a / 122.1).
+    bonus_counter_kind = params.get("amount_from_source_counters")
     your_sources_only = bool(params.get("your_sources_only", False))
     to_opponent_only = bool(params.get("to_opponent_only", False))
     #: "…noncombat damage to an opponent" (Torture Pit): combat damage is untouched and the recipient must be
@@ -766,7 +769,10 @@ def _additional_damage_replacement(params: dict[str, Any]) -> ReplacementEffect:
         dealt = int(event.get("amount", 0) or 0)
         if dealt <= 0:
             return event
-        return event.copy_with(amount=dealt + bonus)
+        extra = bonus
+        if bonus_counter_kind and effect.source is not None:
+            extra += int(effect.source.counters.get(str(bonus_counter_kind), 0) or 0)
+        return event.copy_with(amount=dealt + extra)
 
     effect.replacement_fn = replace
     effect.condition = _applies  # RULE 616.1e — see _prevent_damage_replacement
@@ -1192,6 +1198,9 @@ def _die_to_exile_replacement(params: dict[str, Any]) -> ReplacementEffect:
     #: "...exile it instead. **When you do**, <body>" (Head of the Hunt, Nemata): RULE 603.12 reflexive trigger of the
     #: replacement's source, queued once the exile has happened (spec dicts, built when it fires).
     then_trigger = [dict(spec) for spec in params.get("then_trigger") or []]
+    #: "...instead exile it **and you gain 2 life**" (The Darkness Crystal): part of the same replacement (RULE 614.1a),
+    #: so it happens with the exile, not as a later trigger; the source's controller gains it.
+    gain_life = max(0, int(params.get("life", 0) or 0))
     effect = ReplacementEffect(
         event_type=EventType.WOULD_DIE,
         replacement_fn=lambda e, c: e,
@@ -1234,6 +1243,8 @@ def _die_to_exile_replacement(params: dict[str, Any]) -> ReplacementEffect:
         context.engine.exile(obj)
         if link_exiled and effect.source is not None:
             context.state.track_exiled_with(effect.source, obj)
+        if gain_life and effect.source is not None:
+            context.engine.gain_life(context.state.player_by_id(effect.source.controller_id), gain_life)
         if then_trigger and effect.source is not None:
             context.enqueue_reflexive_trigger(then_trigger, effect.source)
         if token is not None and effect.source is not None:
