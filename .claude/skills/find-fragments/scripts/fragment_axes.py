@@ -316,8 +316,7 @@ CARD_OWNERS: dict[str, str] = {
     "Wort, the Raidmother": "PAR-345", "Ashad, the Lone Cyberman": "PAR-345", "Sloppity Bilepiper": "PAR-345",
     "Smoldering Stagecoach": "PAR-345", "Rassilon, the War President": "PAR-345",
     "Don & Raph, Hard Science": "PAR-345", "Threefold Signal": "PAR-345", "The Cloning of Shredder": "PAR-345",
-    "Muraganda Petroglyphs": "MEC-197", "Toxicrene": "MEC-197", "Blood Sun": "MEC-197", "Lithoform Blight": "MEC-197",
-    "Yixlid Jailer": "MEC-197",
+    "Jasmine Boreal of the Seven": "PAR-346",            # spend restriction: creature spells with no abilities
     "Hammerheim": "MEC-198", "Magnigoth Treefolk": "MEC-198", "Excavator": "MEC-198",
     "Sinister Concierge": "PAR-353",                     # MEC-188's grant_suspend + time counter count, hand-author
     "Melting": "MEC-195",

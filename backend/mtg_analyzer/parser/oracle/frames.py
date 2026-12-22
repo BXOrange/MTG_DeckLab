@@ -2360,10 +2360,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'remember_card_name': ('card_type', 'name'),
     'remove_all_abilities': (
         'active_if', 'active_player_only', 'affects', 'card_name_from_source', 'card_type', 'color',
-        'color_from_source', 'from_graveyard', 'has_counter_kind', 'level_counter', 'locked_group_tag', 'max_level',
-        'max_power', 'max_toughness', 'min_count', 'min_count_selector', 'min_level', 'min_power', 'min_toughness',
-        'nonbasic', 'object_filter', 'power_gt_selector', 'power_lt_selector', 'subtype', 'subtype_from_source',
-        'tokens',
+        'color_from_source', 'except_mana_abilities', 'from_graveyard', 'has_counter_kind', 'level_counter',
+        'locked_group_tag', 'max_level', 'max_power', 'max_toughness', 'min_count', 'min_count_selector',
+        'min_level', 'min_power', 'min_toughness', 'nonbasic', 'object_filter', 'power_gt_selector',
+        'power_lt_selector', 'subtype', 'subtype_from_source', 'tokens',
     ),
     'remove_counter_or_sacrifice': ('kind',),
     'remove_counters': (

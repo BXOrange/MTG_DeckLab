@@ -7848,6 +7848,15 @@ Not ticketed (PLAY-ALL Step 1). The plan called it "cycles through `register_fam
 - **Finding.** "Any player may activate this ability" already existed (`ActivationCost.any_player_may_activate`, MEC-30, parsed by `segmenter`); the real gap was the effect "until end of turn, ~ loses `<its own ability>`".
 - **Engine.** `ReplacementEffect` now records the registered `spec_type` it was bound from and a `suppressed` flag that `can_replace` honours; `LoseOwnReplacementEffect` (`lose_own_replacement`) switches off the source's matching replacements and the cleanup step (RULE 514.2) switches them back on. The flag lives on the effect object, so a re-entered permanent rebinds fresh (RULE 400.7).
 - **Parser.** `loses_own_replacement` row with a fail-closed table of quoted abilities a registered replacement can stand for; today only "prevent all damage that would be dealt to ~". Other quoted-ability losses stay unclaimed. Glittering Lion and Lynx are MODELED and execute-tested with an opponent activating.
+- **Ability loss with exceptions, in graveyards, and "no abilities" (MEC-197, RULE 613.1f, 613.7f, 605.1a):**
+  `remove_all_abilities` takes the existing key `except_mana_abilities` (printed, intrinsic and earlier-granted mana
+  abilities stay; a later grant survives); `continuous.loses_abilities_on_entering` removes enters-tapped and as-enters
+  abilities before they apply; `affects` zone `graveyard` stamps graveyard cards, and every graveyard-active path
+  (flashback-family casts, self-cast permissions, dredge, graveyard triggers, unearth) consults the stamp; object filter
+  `no_abilities` (`game/ability_presence.has_no_abilities`). Cards: Blood Sun, Toxicrene, Lithoform Blight, Yixlid
+  Jailer, Muraganda Petroglyphs, Ruxa, Patient Professor, Rise from the Wreck. Jasmine Boreal of the Seven needs the
+  "creature spells with no abilities" spend restriction parsed (routed to PAR-346). No new types or param keys.
+  `tests/test_mec197_ability_loss_exceptions.py`.
 
 ### PAR-120: count vocabulary, departing copy, token CDA, and "instead" overrides (PARSER_VERSION 486–498)
 
