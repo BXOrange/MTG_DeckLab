@@ -69,3 +69,51 @@ Block template (do not change this, copy below the line, fill in there):
 - **Baselines / artefacts:** idle host, wave 1: `parser_probe snapshot` 36 s (serial 207 s). Outputs in `backend/data/exports/slot-inventory/` (Git-ignored), PARSER_VERSION 1218.
 - **Known failures:** —
 - **Residue:** the three tool timings above.
+
+## PAR-353 · Authoring track
+
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2)
+- **Goal of this run:** first milestone `backend/scripts/accept_authored.py` (acceptance gate); batches 1–2 from the head of `slot_inventory.py queue PAR-353`.
+- **Done:** —
+- **In progress:** wave 2: gate (ticket-worker); batch 1 (card-author): Chain of Vapor, The Black Gate, Comet Storm, Malcolm, Alluring Scoundrel, Twinning Staff, Call Forth the Tempest, The Last Agni Kai, Rise of the Witch-king, Overpowering Attack, Everybody Lives!, Semblance Anvil, Bruvac the Grandiloquent, The Mindskinner, Scourge of Fleets, Pact of the Serpent, Lightning, Army of One, Oblivion Sower, Whelming Wave, Mimic Vat, Agitator Ant, Firebender Ascension, Oath of Teferi, Tinybones, the Pickpocket, Kogla and Yidaro, Deadpool, Trading Card. Batch 2 (card-author): The Darkness Crystal, Forge Anew, Odric, Lunarch Marshal, Goblin Welder, Seize the Spotlight, The Eternal Wanderer, Wild Magic Surge, Quartzwood Crasher, Ruthless Technomancer, Dragonfire Blade, Klauth, Unrivaled Ancient, Descendants' Path, Brainstealer Dragon, Invert Polarity, Nine-Lives Familiar, Gonti, Night Minister, Ringsight, Kozilek, the Broken Reality, The Earth King, The Chain Veil, Tinybones, Bauble Burglar, Court of Ambition, Mari, the Killing Quill, Cunning Rhetoric.
+- **Next step:** merge wave-2 gate and batches 1–2; next batches from queue rank > 2691 (Mycosynth Lattice held for MEC-192).
+- **Decisions:** batches interleave the queue head so both get a similar rank mix.
+- **Baselines / artefacts:** queue at PARSER_VERSION 1218: PAR-353 2,739 open cards.
+- **Known failures:** —
+- **Residue:** —
+
+## PAR-354 · Compositional slot-frame fallback
+
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2, spike day 1)
+- **Goal of this run:** spike: the top verb family by composition-candidate count (`slot_inventory.py queue PAR-354`).
+- **Done:** —
+- **In progress:** wave 2 ticket-worker.
+- **Next step:** merge the wave-2 milestone; record cards claimed.
+- **Decisions:** spike = 3 working days on the top two verb families; verdict compares cards/day with PAR-353 over the same period.
+- **Baselines / artefacts:** PAR-354 owns 1,807 cards at v1218. Spike log (date: cards claimed): —
+- **Known failures:** —
+- **Residue:** —
+
+## MEC-192 · Colour and type changes off the battlefield and for every player's objects
+
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2)
+- **Goal of this run:** whole ticket (routed: Painter's Servant, Ersatz Gnomes; check Celestial Dawn, Mycosynth Lattice, Encroaching Mycosynth, Biotransference).
+- **Done:** —
+- **In progress:** wave 2 ticket-worker.
+- **Next step:** merge the wave-2 result.
+- **Decisions:** —
+- **Baselines / artefacts:** —
+- **Known failures:** —
+- **Residue:** —
+
+## MEC-198 · Variable landwalk grants and landwalk removal
+
+- **Started / last update:** 2026-12-22 / 2026-12-22 (wave 2)
+- **Goal of this run:** whole ticket (routed: Hammerheim, Magnigoth Treefolk, Excavator).
+- **Done:** —
+- **In progress:** wave 2 ticket-worker.
+- **Next step:** merge the wave-2 result.
+- **Decisions:** —
+- **Baselines / artefacts:** —
+- **Known failures:** —
+- **Residue:** —
