@@ -74,9 +74,12 @@ def kept_mana_expiring_at(step_name: str) -> tuple[str, ...]:
     return _KEPT_MANA_EXPIRY_STEPS.get(step_name, ())
 
 #: The five real colors (RULE 105.1) — the substitution set for
-#: ``wildcard="color"`` below; excludes colorless (``"C"``), since RULE
-#: 605.1a's "any color" never means colorless.
+#: ``wildcard="color"`` below. A *pip* of "any color" is never a bare colorless {C} requirement (RULE 605.1a), but
+#: the *mana* that pays it may be colorless (RULE 609.4b; Mycosynth Lattice's ruling: "spend even colorless mana as
+#: though it had a color"), see `_WILDCARD_COLOR_SOURCES`.
 _FIVE_COLORS: tuple[str, ...] = ("W", "U", "B", "R", "G")
+#: The mana types that can pay a colored pip under ``wildcard="color"``: any of the five colors, or colorless mana.
+_WILDCARD_COLOR_SOURCES: tuple[str, ...] = (*_FIVE_COLORS, "C")
 
 
 def _source_kind_matches(actual: Optional[str], required: str) -> bool:
@@ -641,7 +644,7 @@ class ManaPool:
                 if wildcard == "type":
                     candidates = list(MANA_TYPES)
                 elif wildcard == "color" and color != "C":
-                    candidates = list(_FIVE_COLORS)
+                    candidates = list(_WILDCARD_COLOR_SOURCES)
                 elif wildcard in _FIVE_COLORS and color != "C":
                     # MEC-23: a single source color counts as a wildcard
                     # (Quicksilver Elemental's "spend blue mana as though it

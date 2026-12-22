@@ -88,6 +88,7 @@ from . import muraganda_petroglyphs  # noqa: F401
 from . import murmuration  # noqa: F401
 from . import mutiny  # noqa: F401
 from . import mycoloth  # noqa: F401
+from . import mycosynth_lattice  # noqa: F401
 from . import myr_battlesphere  # noqa: F401
 from . import mystic_remora  # noqa: F401
 from . import mystic_sanctuary  # noqa: F401

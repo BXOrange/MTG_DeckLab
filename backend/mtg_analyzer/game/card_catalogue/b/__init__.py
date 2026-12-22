@@ -32,6 +32,7 @@ from . import bident_of_thassa  # noqa: F401
 from . import big_apple_3_a_m  # noqa: F401
 from . import big_mother_mouser  # noqa: F401
 from . import bilbo_birthday_celebrant  # noqa: F401
+from . import biotransference  # noqa: F401
 from . import birgi_god_of_storytelling  # noqa: F401
 from . import birthing_pod  # noqa: F401
 from . import black_market_connections  # noqa: F401

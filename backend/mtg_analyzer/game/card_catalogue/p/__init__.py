@@ -2,6 +2,7 @@
 from . import pact_of_negation  # noqa: F401
 from . import padeem_consul_of_innovation  # noqa: F401
 from . import painful_truths  # noqa: F401
+from . import painter_s_servant  # noqa: F401
 from . import paradigm_shift  # noqa: F401
 from . import parallax_wave  # noqa: F401
 from . import parallel_lives  # noqa: F401

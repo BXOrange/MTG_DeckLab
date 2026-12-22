@@ -40,6 +40,7 @@ from . import empty_the_laboratory  # noqa: F401
 from . import emrakul_the_promised_end  # noqa: F401
 from . import emry_lurker_of_the_loch  # noqa: F401
 from . import enchanter_s_bane  # noqa: F401
+from . import encroaching_mycosynth  # noqa: F401
 from . import encroaching_wastes  # noqa: F401
 from . import endless_atlas  # noqa: F401
 from . import endless_detour  # noqa: F401
@@ -58,6 +59,7 @@ from . import erestor_of_the_council  # noqa: F401
 from . import eriette_of_the_charmed_apple  # noqa: F401
 from . import eriette_the_beguiler  # noqa: F401
 from . import eris_roar_of_the_storm  # noqa: F401
+from . import ersatz_gnomes  # noqa: F401
 from . import eshki_temur_s_roar
 from . import esika_god_of_the_tree  # noqa: F401
 from . import esper_sentinel  # noqa: F401

@@ -2975,6 +2975,10 @@ def _order_control_effects(abilities: list[StaticAbility]) -> list[StaticAbility
 _OFF_BATTLEFIELD_ZONE_ATTRS: tuple[str, ...] = ("hand", "graveyard", "library", "exile")
 
 
+#: `off_battlefield` scope: every card in every non-battlefield zone and every spell, whoever owns or controls it.
+OFF_BATTLEFIELD_ALL_CARDS = "all_cards"
+
+
 def _off_battlefield_objects(state: "GameState", scope: str, controller_id: Optional[str]):
     """The off-battlefield `GameObject`s a type-extending static reaches.
 
@@ -2984,6 +2988,17 @@ def _off_battlefield_objects(state: "GameState", scope: str, controller_id: Opti
     ``"your_graveyard"`` — Ashes of the Fallen's narrower "each creature
     card in your graveyard".
     """
+    if scope == OFF_BATTLEFIELD_ALL_CARDS:
+        from ..models.game.game_object import Zone
+
+        # RULE 611.3c: "all cards that aren't on the battlefield, spells, ..." reaches every player's objects
+        # in every zone (Painter's Servant, Mycosynth Lattice), not just the source controller's own.
+        everything: list[Any] = []
+        for owner in state.players:
+            for zone_objects in owner.zones.values():
+                everything.extend(obj for obj in zone_objects if obj.zone != Zone.BATTLEFIELD)
+        everything.extend(item.obj for item in getattr(state, "stack", None) or [] if getattr(item, "obj", None) is not None)
+        return everything
     if controller_id is None:
         return []
     player = next((p for p in state.players if p.id == controller_id), None)
@@ -3037,6 +3052,7 @@ def _apply_off_battlefield_types(state: "GameState", abilities: list[StaticAbili
     previous = getattr(state, "_off_battlefield_typed", None) or []
     for obj in previous:
         obj._added_subtypes = set()
+        obj._owned_card_added_types = set()
     stamped: list[Any] = []
 
     for ability in _in_layer(abilities, "type"):
@@ -3048,18 +3064,31 @@ def _apply_off_battlefield_types(state: "GameState", abilities: list[StaticAbili
             chosen = getattr(ability.source, "chosen_type", None)
             if chosen:
                 add_subtypes.append(chosen)
-        if not add_subtypes:
+        # RULE 613.1d: a card-type addition on a spell or card outside the battlefield ("The same is true for
+        # creature spells you control and creature cards you own that aren't on the battlefield", Biotransference).
+        add_types = [str(t).lower() for t in ability.params.get("add_types", [])]
+        if not add_subtypes and not add_types:
             continue
         controller_id = getattr(ability.source, "controller_id", None)
-        card_flag = _OFF_BATTLEFIELD_CARD_FLAGS.get(_off_battlefield_card_type(ability))
-        if card_flag is None:
-            continue  # fail closed: a card type with no flag here names no off-battlefield card
+        off_filter = ability.params.get("off_battlefield_filter")
+        card_flag = None
+        if off_filter is None:
+            card_flag = _OFF_BATTLEFIELD_CARD_FLAGS.get(_off_battlefield_card_type(ability))
+            if card_flag is None:
+                continue  # fail closed: a card type with no flag here names no off-battlefield card
+        from .combat import matches_object_filter
+
         for obj in _off_battlefield_objects(state, str(scope), controller_id):
             # RULE 205.3: the clause names only cards of the type its battlefield half names (creature cards for
-            # Arcane Adaptation/Maskwood Nexus, land cards for Dune Chanter).
-            if not getattr(obj.card, card_flag, False):
+            # Arcane Adaptation/Maskwood Nexus, land cards for Dune Chanter); a clause with a richer off-battlefield
+            # selector ("nonland permanent cards", Encroaching Mycosynth) names it as a filter instead.
+            if off_filter is not None:
+                if not matches_object_filter(obj, off_filter, reference=ability.source, state=state):
+                    continue
+            elif not getattr(obj.card, card_flag, False):
                 continue
             obj._added_subtypes.update(add_subtypes)
+            obj._owned_card_added_types.update(add_types)
             stamped.append(obj)
 
     state._off_battlefield_typed = stamped
@@ -3431,6 +3460,57 @@ def _apply_layer_5_color(state: "GameState", abilities: list) -> None:
             _trace(obj, 5, _source_name(ability), "becomes " + ", ".join(colors))
 
     _apply_in_dependency_order(state, abilities, "color", _apply_color_ability)
+    _apply_off_battlefield_colors(state, abilities)
+
+
+def _apply_off_battlefield_colors(state: "GameState", abilities: list) -> None:
+    """RULE 613.1e / 611.3c: layer-5 colour changes that reach spells and cards outside the battlefield.
+
+    Painter's Servant and Mycosynth Lattice name "all cards that aren't on the battlefield, spells, and permanents"
+    of every owner; Celestial Dawn names "spells you control and nonland cards you own" (a ``off_battlefield`` scope
+    with an optional ``off_battlefield_filter``). The battlefield walk never visits those objects, so every object
+    stamped by the previous pass is reset first (nothing un-stamps itself: RULE 613.6, the effect ends with its
+    source) and every colour ability then re-applies in timestamp order (RULE 613.7) to the non-battlefield part
+    of its group -- including a spell a floating effect already coloured, so a newer effect still overwrites an
+    older one on the same spell."""
+    from .combat import matches_object_filter
+    from ..models.game.game_object import Zone
+
+    for obj in getattr(state, "_off_battlefield_colored", None) or []:
+        obj._derived_colors = None
+    stack_spells = [item.obj for item in state.stack if item.kind == "spell" and item.obj is not None]
+    stamped: list[Any] = []
+    pending = _in_layer(abilities, "color")
+    floating_on_stack = any(getattr(a, "object_ids", None) for a in pending)
+    if not floating_on_stack and not any(a.params.get("off_battlefield") for a in pending):
+        state._off_battlefield_colored = []
+        return
+    for spell in stack_spells:
+        spell._derived_colors = None
+    for ability in pending:
+        if _static_ability_ceased(ability):
+            continue
+        colors = [str(c).upper() for c in ability.params.get("colors", [])]
+        if ability.params.get("colors_from_source"):
+            chosen_color = getattr(ability.source, "chosen_color", None)
+            if chosen_color is None:
+                continue
+            colors = [str(chosen_color).upper()]
+        replace = bool(ability.params.get("set", True))
+        targets = [obj for obj in affected_objects(state, ability) if obj.zone != Zone.BATTLEFIELD]
+        scope = ability.params.get("off_battlefield")
+        if scope:
+            off_filter = ability.params.get("off_battlefield_filter")
+            controller_id = getattr(ability.source, "controller_id", None)
+            for obj in _off_battlefield_objects(state, str(scope), controller_id):
+                if off_filter is None or matches_object_filter(obj, off_filter, reference=ability.source, state=state):
+                    targets.append(obj)
+        for obj in {id(t): t for t in targets}.values():
+            if obj._derived_colors is None or replace:
+                obj._derived_colors = set() if replace else obj.colors
+            obj._derived_colors.update(colors)
+            stamped.append(obj)
+    state._off_battlefield_colored = stamped
 
 
 #: A ``grant_effects`` param value naming the *granting* permanent ("…you may have it fight Grothama") —
@@ -5082,7 +5162,9 @@ def standing_mana_wildcard(state: "GameState", player: "Player") -> Optional[str
     is on the battlefield, else ``None``. The standing sibling of the per-card
     `GameState.mana_wildcard_permission` grant; callers use whichever is set."""
     for ability in _battlefield_static_abilities(state):
-        if ability.layer == "mana_wildcard" and getattr(ability.source, "controller_id", None) == player.id:
+        # RULE 609.4b: "Players may spend mana as though ..." (Mycosynth Lattice) covers every player.
+        if ability.layer == "mana_wildcard" and (
+                ability.affects == "each_player" or getattr(ability.source, "controller_id", None) == player.id):
             return str(ability.params.get("wildcard") or "color")
     return None
 

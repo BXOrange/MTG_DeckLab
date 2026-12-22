@@ -219,8 +219,6 @@ COMPOSITION_OWNER = "PAR-354"
 #: drop the entry once the card is covered.
 CARD_OWNERS: dict[str, str] = {
     "Displaced Dinosaurs": "MEC-191", "Barbara Wright": "MEC-191",
-    "Painter's Servant": "MEC-192",
-    "Ersatz Gnomes": "MEC-192",  # recolour a spell on the stack
     "Glittering Frost": "MEC-195", "Thermal Flux": "MEC-195", "Arcum's Weathervane": "MEC-195",
     "Rootpath Purifier": "MEC-195",
     "Melting": "MEC-195",

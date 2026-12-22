@@ -4835,6 +4835,7 @@ EffectRegistry.register(
             # (its battlefield half *and* this), Ashes of the Fallen only
             # this. See `continuous._apply_off_battlefield_types`.
             **({"off_battlefield": str(p["off_battlefield"])} if p.get("off_battlefield") else {}),
+            **({"off_battlefield_filter": dict(p["off_battlefield_filter"])} if p.get("off_battlefield_filter") else {}),
             # ENG-68 / RULE 613.6: tags this type change so the layer-6 grants of the same clause reach the same objects.
             **({"locks_group_tag": str(p["locks_group_tag"])} if p.get("locks_group_tag") else {}),
             **_selectors(p),
@@ -4881,7 +4882,8 @@ EffectRegistry.register(
     # "You may spend mana as though it were mana of any color." (Chromatic Orrery) — read by
     # `continuous.standing_mana_wildcard` where a spell's cost is checked and paid.
     "spend_mana_as_any_color",
-    lambda p: StaticAbility("mana_wildcard", affects="self", params={"wildcard": "color"}),
+    lambda p: StaticAbility("mana_wildcard", affects="each_player" if p.get("all_players") else "self",
+                            params={"wildcard": "color"}),
 )
 EffectRegistry.register(
     # "You gain hexproof until end of turn" (Dawn's Truce) / "You gain shroud until end of turn" (Gilded Light) / "You gain
@@ -5998,6 +6000,10 @@ EffectRegistry.register(
             "set": bool(p.get("set", True)),
             # RULE 105.4 / 614.12: "...are the chosen color" -- the color the source stamped as it entered.
             **({"colors_from_source": True} if p.get("colors_from_source") else {}),
+            # RULE 611.3c / 613.1e: the non-battlefield half ("... spells, and permanents", Painter's Servant) --
+            # see `continuous._apply_off_battlefield_colors`.
+            **({"off_battlefield": str(p["off_battlefield"])} if p.get("off_battlefield") else {}),
+            **({"off_battlefield_filter": dict(p["off_battlefield_filter"])} if p.get("off_battlefield_filter") else {}),
             **_selectors(p),
         },
     ),
