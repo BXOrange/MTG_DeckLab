@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from ..catalogue.combat_phrase import combat_tail
 from ..catalogue.pump_duration_rewrites import duration_rewrites
+from ..catalogue.slot_frames import slot_frame_specs
 from ..catalogue.clause_reading import (
     COUNTERED,
     CREATED,
@@ -604,13 +605,17 @@ def _bind_local_object_quantities(body: str, specs: list[EffectSpec]) -> list[Ef
 def _parse_effect_body_unstamped(
     body: str, *, reading: ClauseReading = STANDALONE,
 ) -> Optional[list[EffectSpec]]:
-    """`_parse_effect_body_plain`, then (when it declines) the pump's two alternative spellings of its duration (PAR-342)."""
+    """`_parse_effect_body_plain`, then (when it declines) the pump's two alternative spellings of its duration (PAR-342),
+    then the slot-frame fallback (PAR-354)."""
     specs = _parse_effect_body_plain(body, reading=reading)
     if specs is None:
         for rewritten in duration_rewrites(body):
             specs = _parse_effect_body_plain(rewritten, reading=reading)
             if specs is not None:
                 break
+    if specs is None:
+        # PAR-354: the compositional slot-frame fallback, last, only for a body nothing above claimed.
+        specs = slot_frame_specs(body)
     return specs
 
 
