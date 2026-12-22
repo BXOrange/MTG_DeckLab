@@ -223,7 +223,6 @@ CARD_OWNERS: dict[str, str] = {
     "Rootpath Purifier": "MEC-195",
     "Melting": "MEC-195",
     "Tesak, Judith's Hellhound": "MEC-191",
-    "Celestial Dawn": "MEC-200",
 }
 #: Card -> a one-line hint at what its open sentence needs, kept from the retired family routing (2026-12-21 triage).
 #: Routes nothing; the work queue prints it beside the card. Drop the entry once the card is covered.

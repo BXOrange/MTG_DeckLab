@@ -76,7 +76,7 @@ import copy
 import re
 from typing import TYPE_CHECKING, Any, Optional, Union
 
-from . import durations, spell_class, static_conditions, variants
+from . import durations, mana_spend_restriction, spell_class, static_conditions, variants
 from .costs import parse_activation_cost
 from .granted_equip import grant_crew_abilities, grant_equip_abilities, locked_group_objects, record_locked_group
 from ..parser.oracle.catalogue.sacrifice_clause import (
@@ -4811,6 +4811,7 @@ def recompute(state: "GameState") -> None:
     _apply_spell_keyword_grants(state, abilities)
     _apply_layer_7_pt(state, abilities, animation_pt)
     _apply_post_layer_combat_restrictions_and_goad(state, abilities)
+    mana_spend_restriction.refresh_mana_spend_restrictions(state)  # RULE 609.4b
     # RULE 702.75a / 406.3: controlling the Hideaway source permits looking;
     # that permission persists after a later control change or source removal.
     for player in state.players:
@@ -8338,7 +8339,7 @@ _NON_RULE_613_LAYERS: frozenset[str] = frozenset(
      "mana_multiplier", "mana_type_override", "skip_step", "search_redirect",
      "cost_restriction", "life_gain_prohibition",
      "damage_prevention_prohibition", "global_wither", "attack_tax", "block_tax", "cant_lose_game", "opponents_cant_win", "player_keywords", "hexproof_ignored",
-     "mana_wildcard", "retain_mana", "unspent_mana_colorless", "entry_counters_self", "counter_placement_prohibition", "sacrifice_prohibition"}
+     "mana_wildcard", "mana_spend_restriction", "retain_mana", "unspent_mana_colorless", "entry_counters_self", "counter_placement_prohibition", "sacrifice_prohibition"}
 )
 
 

@@ -16,6 +16,7 @@ from . import cathartic_pyre  # noqa: F401
 from . import cathartic_reunion  # noqa: F401
 from . import cavalier_of_thorns  # noqa: F401
 from . import ceaseless_conflict  # noqa: F401
+from . import celestial_dawn  # noqa: F401
 from . import celestial_reunion  # noqa: F401
 from . import cemetery_desecrator  # noqa: F401
 from . import cemetery_gatekeeper  # noqa: F401

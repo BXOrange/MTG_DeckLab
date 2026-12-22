@@ -157,6 +157,12 @@ class ManaPool:
         #: `snow_pool` it is a subset tally that never exceeds `pool`: a payment drains the mana that would
         #: have been lost first, so `_trim_kept` only ever cuts the kept amount down to what is left.
         self.kept: dict[str, dict[str, int]] = {}
+        #: RULE 609.4b player-wide spend restriction (Celestial Dawn: "You may spend other mana only as though it were
+        #: colorless mana"): ``None`` (ordinary), or the colors still spendable as any color; every other mana type
+        #: (including colorless) pays only generic costs and colorless {C} pips. Stamped on the pool by
+        #: `continuous.refresh_mana_spend_restrictions` so every `can_pay`/`pay` path honours it without threading a
+        #: parameter through each caller; it overrides the per-call ``wildcard`` (a restriction beats a permission).
+        self.colorless_except: Optional[frozenset[str]] = None
         if amounts:
             for mana_type, amount in amounts.items():
                 self.add(mana_type, amount)
@@ -385,6 +391,7 @@ class ManaPool:
         available = self._merged_available(usable, require_source_kind)
         return self._find_payment(
             available, cost, life_available, wildcard, extra_life_color, self._generic_banned(usable),
+            self.colorless_except,
         ) is not None
 
     def pay(
@@ -411,6 +418,7 @@ class ManaPool:
         available = self._merged_available(usable, require_source_kind)
         solution = self._find_payment(
             available, cost, life_available, wildcard, extra_life_color, self._generic_banned(usable),
+            self.colorless_except,
         )
         if solution is None:
             raise ValueError(f"cannot pay {cost!r} from {self.pool!r}")
@@ -577,6 +585,7 @@ class ManaPool:
         wildcard: Optional[str] = None,
         extra_life_color: Optional[str] = None,
         generic_banned: Optional[dict[str, int]] = None,
+        colorless_except: Optional[frozenset[str]] = None,
     ) -> Optional[tuple[list[str], int, int]]:
         """Solve payment. Returns (colored spends, generic needed, life) or None.
 
@@ -596,7 +605,7 @@ class ManaPool:
         spends: list[str] = []
         result = ManaPool._solve(
             pool, constrained, 0, generic_needed, life_available, spends, wildcard, extra_life_color,
-            generic_banned,
+            generic_banned, colorless_except,
         )
         return result
 
@@ -611,6 +620,7 @@ class ManaPool:
         wildcard: Optional[str] = None,
         extra_life_color: Optional[str] = None,
         generic_banned: Optional[dict[str, int]] = None,
+        colorless_except: Optional[frozenset[str]] = None,
     ) -> Optional[tuple[list[str], int, int]]:
         if index == len(constrained):
             # What is left of pips-only mana (after the pips above used it first) can't pay generic.
@@ -641,7 +651,12 @@ class ManaPool:
                 # type" also relaxes that. ``tried`` dedupes across a
                 # symbol's own payment_options (e.g. hybrid's two color
                 # choices both expanding to the same wildcard set).
-                if wildcard == "type":
+                if colorless_except is not None:
+                    # RULE 609.4b: only the exempt colors pay a colored pip (as any color); every other mana,
+                    # colored or colorless, is spent as colorless, so it pays only a {C} pip (or generic).
+                    candidates = ([c for c in MANA_TYPES if c not in colorless_except] + [color]
+                                  if color == "C" else sorted(colorless_except))
+                elif wildcard == "type":
                     candidates = list(MANA_TYPES)
                 elif wildcard == "color" and color != "C":
                     candidates = list(_WILDCARD_COLOR_SOURCES)
@@ -666,7 +681,7 @@ class ManaPool:
                     found = ManaPool._solve(
                         pool, constrained, index + 1,
                         generic_needed + extra_generic, life_available, spends, wildcard, extra_life_color,
-                        generic_banned,
+                        generic_banned, colorless_except,
                     )
                     spends.pop()
                     pool[cand] += 1
@@ -680,6 +695,7 @@ class ManaPool:
                     pool, constrained, index + 1,
                     generic_needed + extra_generic,
                     life_available - life_cost, spends, wildcard, extra_life_color, generic_banned,
+                    colorless_except,
                 )
                 if found is not None:
                     colored, generic, life = found
@@ -703,6 +719,7 @@ class ManaPool:
         copy.rider_lots = [dict(lot, amounts=dict(lot["amounts"])) for lot in self.rider_lots]
         copy.snow_pool = dict(self.snow_pool)
         copy.kept = {until: dict(bucket) for until, bucket in self.kept.items()}
+        copy.colorless_except = self.colorless_except
         return copy
 
     def can_pay_distinct_colors(self, n: int) -> bool:

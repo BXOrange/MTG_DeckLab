@@ -4891,6 +4891,14 @@ EffectRegistry.register(
                             params={"wildcard": "color"}),
 )
 EffectRegistry.register(
+    # RULE 609.4b "You may spend white mana as though it were mana of any color. You may spend other mana only as
+    # though it were colorless mana." (Celestial Dawn): ``colors`` names the colors exempt from the restriction (and
+    # spendable as any color); `mana_spend_restriction.refresh_mana_spend_restrictions` stamps it on the controller's pool.
+    "spend_mana_as_colorless_except",
+    lambda p: StaticAbility("mana_spend_restriction", affects="self",
+                            params={"colors": [str(c) for c in p.get("colors") or ()]}),
+)
+EffectRegistry.register(
     # "You gain hexproof until end of turn" (Dawn's Truce) / "You gain shroud until end of turn" (Gilded Light) / "You gain
     # hexproof until your next turn" (Blossoming Calm): ``keywords`` names what the player gains, ``duration: your_next_turn`` the span (absent: this turn).
     "grant_player_hexproof_until_eot",

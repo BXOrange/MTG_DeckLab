@@ -599,6 +599,7 @@ def _maximize_color(engine: Any, player: Player, color: str) -> int:
 
 def _maximize_color_from(engine, player, color, candidates):
     pool = ManaPool()
+    pool.colorless_except = player.mana_pool.colorless_except  # RULE 609.4b
     commitment = _Commitment.fresh(engine, player)
     preferred = {color}
 
@@ -642,6 +643,7 @@ def _maximize_total(
 ) -> dict[str, int]:
     """Run the source-priority tree once for a coherent total outcome."""
     pool = ManaPool()
+    pool.colorless_except = player.mana_pool.colorless_except  # RULE 609.4b
     commitment = _Commitment.fresh(engine, player)
     candidates = _sorted_candidates(_all_candidates(engine, player), set(_ALL_TYPES))
     preferred = preferred or set(_ALL_TYPES)
@@ -776,6 +778,7 @@ class TapPlan:
 
 def _copy_pool(pool: ManaPool) -> ManaPool:
     copy = ManaPool()
+    copy.colorless_except = pool.colorless_except
     copy.pool = dict(pool.pool)
     copy.restricted = [
         {"restriction": lot["restriction"], "amounts": dict(lot["amounts"])} for lot in pool.restricted
