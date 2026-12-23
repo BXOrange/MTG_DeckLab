@@ -380,6 +380,24 @@ GAP_NOTES: dict[str, str] = {
     "Knollspine Dragon": "target announced only to feed an amount (damage dealt to that opponent this turn)",
     "Ob Nixilis, Captive Kingpin": "batched LIFE_LOST per opponent equal to exactly 1 (RULE 603.2c)",
     "Guff Rewrites History": "each player shuffles a permanent they control, then reveals until nonland and casts it free",
+    # Wave 10 (2026-12-23/24) needs.
+    "Chaos Dragon": "each player rolls a d20, compared to the highest, then a per-opponent attack ban",
+    "Gilgamesh, Master-at-Arms": "non-targeted 'you may attach one of the just-placed cards to a Samurai you control'",
+    "Ancient Adamantoise": "static 'damage isn't removed from ~ during cleanup' (cleanup resets damage_marked)",
+    "Yorion, Sky Nomad": "choose any number of your other nonland permanents, exile them, return those cards at the next end step",
+    "Sunken Palace": "mana rider 'when you spend this mana, copy that spell or ability' (no copy rider)",
+    "Moonlit Meditation": "once-per-turn replacement: create copies of the enchanted permanent instead of tokens",
+    "Khârn the Betrayer": "'when you lose control of ~' trigger (no control-change event)",
+    "Olórin's Searing Light": "per-opponent exile of a greatest-power creature, then damage equal to its last-known power",
+    "Zenos yae Galvus // Shinryu, Transcendent Rival": "chosen-creature memory with a leaves-the-battlefield transform; back face chooses an opponent as it transforms",
+    "Grist, Voracious Larva // Grist, the Plague Swarm": "'entered from or cast from your graveyard' check with pay-then-transform; back planeswalker untouched",
+    "Faramir, Prince of Ithilien": "delayed trigger on a chosen opponent's next end step; 'did they attack you this turn' (attack records lack the defender)",
+    "Ulalek, Fused Atrocity": "copy every spell and other ability you control, each with new targets",
+    "Triple Triad": "per-player exile, then a free-play pool narrowed to lesser mana value than your card",
+    "Dream Devourer": "grant foretell to hand cards at mana cost minus {2}; 'you foretell a card' event",
+    "Sothera, the Supervoid": "each opponent exiles a creature linked to ~; end-step sacrifice that still reads 'exiled with it' (last-known linkage)",
+    "Platinum Emperion": "'your life total can't change' (distinct from can't gain / can't lose)",
+    "Norman Osborn // Green Goblin": "front face MODELED, card still open: check the back face before authoring",
 }
 #: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
 PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})
