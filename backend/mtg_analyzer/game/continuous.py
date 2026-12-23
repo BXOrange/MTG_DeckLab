@@ -1389,6 +1389,11 @@ def count_selector(
         return int(getattr(source, "power", 0) or 0) if source is not None else 0
     if selector == "source_toughness":
         return int(getattr(source, "toughness", 0) or 0) if source is not None else 0
+    if selector == "ring_bearer_power":
+        # "…each player mills cards equal to your Ring-bearer's power." (One Ring to Rule Them All) -- RULE 701.54: the
+        # derived power (RULE 613) of the controller's current Ring-bearer; none (or it left) is 0, so nothing is milled.
+        bearer = ring_bearer_of(state, state.player_by_id(controller_id)) if controller_id is not None else None
+        return max(0, int(getattr(bearer, "power", 0) or 0)) if bearer is not None else 0
     if selector == "equipped_creature_power":
         # "... cost {X} less to cast, where X is equipped creature's power." (Glamdring): the derived power (RULE 613) of
         # the permanent the source is attached to; unattached it is 0, so nothing is discounted (RULE 301.5c).

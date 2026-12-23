@@ -303,6 +303,9 @@ class GameContext:
         #: draw a card."). ``instance_id`` -> controller id; the first reading wins, so a later clause cannot overwrite it
         #: with what the first one did. Same save/reset/restore idiom as `former_controller_ids`.
         self.target_controllers_before: dict[int, str] = {}
+        #: RULE 608.2h: the colors of each targeted object as the clause began ("…gain protection from each of that
+        #: creature's colors", Eowyn, Fearless Knight), read before it is exiled or changed. Same idiom as above.
+        self.target_colors_before: dict[int, frozenset[str]] = {}
         #: RULE 706.3a: the total of this resolution's most recent
         #: `RollDieEffect` roll (the sum of the kept dice — "the result" a
         #: results table is read against), or ``None`` if nothing has rolled
@@ -1548,6 +1551,8 @@ def _note_target_controllers(context: GameContext, chosen: list[Any]) -> None:
         controller = getattr(obj, "controller_id", None)
         if instance_id is not None and controller is not None:
             context.target_controllers_before.setdefault(instance_id, controller)
+        if instance_id is not None:
+            context.target_colors_before.setdefault(instance_id, frozenset(getattr(obj, "colors", None) or ()))
 
 
 #: PAR-293: the filter keys of a counter group that no counter put on its members can change, so the group may be
@@ -1681,6 +1686,7 @@ def _apply_effects_partitioned(
     outer_coin_outcome = getattr(context, "coin_outcome", None)
     outer_former_controllers = list(getattr(context, "former_controller_ids", []) or [])
     outer_target_controllers = dict(getattr(context, "target_controllers_before", {}) or {})
+    outer_target_colors = dict(getattr(context, "target_colors_before", {}) or {})
     outer_die_result = getattr(context, "die_result", None)
     outer_die_results = getattr(context, "die_results", [])
     outer_rolled_doubles = getattr(context, "rolled_doubles", False)
@@ -1730,6 +1736,7 @@ def _apply_effects_partitioned(
     context.coin_outcome = coin_outcome
     context.former_controller_ids = []
     context.target_controllers_before = {}
+    context.target_colors_before = {}
     # RULE 706: a resumed remainder keeps the roll its paused predecessor made (see the deferred entry's ``die_state``).
     die_state = die_state or {}
     context.die_result = die_state.get("die_result")
@@ -1919,6 +1926,7 @@ def _apply_effects_partitioned(
         context.coin_outcome = outer_coin_outcome
         context.former_controller_ids = outer_former_controllers
         context.target_controllers_before = outer_target_controllers
+        context.target_colors_before = outer_target_colors
         context.die_result = outer_die_result
         context.die_results = outer_die_results
         context.rolled_doubles = outer_rolled_doubles

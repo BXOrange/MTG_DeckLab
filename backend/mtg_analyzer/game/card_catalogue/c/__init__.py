@@ -59,6 +59,7 @@ from . import cleaver_skaab  # noqa: F401
 from . import clever_concealment  # noqa: F401
 from . import clever_impersonator  # noqa: F401
 from . import clifftop_lookout  # noqa: F401
+from . import clive_ifrit_s_dominant_ifrit_warden_of_inferno  # noqa: F401
 from . import cloud_ex_soldier  # noqa: F401
 from . import cloud_key  # noqa: F401
 from . import cloud_s_limit_break  # noqa: F401

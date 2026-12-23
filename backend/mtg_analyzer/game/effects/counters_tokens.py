@@ -737,6 +737,10 @@ class PayLifeEqualToOpponentsCombatDamagedDrawThatManyEffect(GameEffect):
         )
 
 
+#: ``player_id`` sentinel of a `grant_until` static: bind the grant to the controller of the previous clause's target.
+PLAYER_FROM_PREVIOUS_TARGET_CONTROLLER = "previous_target_controller"
+
+
 class GrantUntilEffect(GameEffect):
     """RULE 611: create a continuous effect that lasts for a stated duration.
 
@@ -779,9 +783,13 @@ class GrantUntilEffect(GameEffect):
         group_controller: Optional[str] = None,
         creature_filter: Optional[dict[str, Any]] = None,
         attached_subject: bool = False,
+        protection_from_previous_target_colors: bool = False,
         source: Optional["GameObject"] = None,
     ) -> None:
         super().__init__(source)
+        #: "…gain protection from each of that creature's colors" (Eowyn, Fearless Knight): a `grant_protection_static`
+        #: payload also carries the colors the previous clause's target had as that clause began (RULE 608.2h).
+        self.protection_from_previous_target_colors = protection_from_previous_target_colors
         self.static = dict(static or {})
         #: RULE 303.4 / 301.5: "enchanted creature becomes ..." -- the permanent this Aura or Equipment is attached to
         #: as the effect resolves; no RULE 115 target (Dream Coat, Mistform Mask).
@@ -992,6 +1000,14 @@ class GrantUntilEffect(GameEffect):
                 params[k] = x_paid
             elif params.get(k) == "-x":
                 params[k] = -x_paid
+        if params.get("player_id") == {"kind": PLAYER_FROM_PREVIOUS_TARGET_CONTROLLER}:
+            # RULE 608.2h: "Counter target spell. Its controller can't cast spells this turn." (Render Silent) -- the
+            # prohibition names the previous target's controller (last known, it is already gone), not this spell's.
+            previous = list(getattr(context, "previous_targets", []) or [])
+            named_id = getattr(previous[0], "controller_id", None) if previous else None
+            if named_id is None:
+                return  # nobody to bind the prohibition to
+            params["player_id"] = named_id
         if params.get("pt_selector") == "mana_value" and chosen_ids:
             # RULE 611.2d / 608.2h: a resolving animation measures this value once for each affected object.
             obj = context.state.find_object(chosen_ids[0])
@@ -1004,6 +1020,13 @@ class GrantUntilEffect(GameEffect):
             spell = next((item.obj for item in context.state.stack if item.stack_id == stack_id), None)
             colors = (spell.colors if spell is not None
                       else context.state.departed_spell_colors.get(stack_id, event.get("colors") or ()))
+            params["protections"] = [*params.get("protections", []), *sorted(colors)]
+        if spec_type == "grant_protection_static" and self.protection_from_previous_target_colors:
+            # RULE 608.2h: "protection from each of that creature's colors" (Eowyn, Fearless Knight) -- the colors the
+            # previous clause's target had as that clause began (it may already be exiled), measured once.
+            before = getattr(context, "target_colors_before", {}) or {}
+            previous = list(getattr(context, "previous_targets", []) or [])
+            colors = before.get(getattr(previous[0], "instance_id", None), frozenset()) if previous else frozenset()
             params["protections"] = [*params.get("protections", []), *sorted(colors)]
         ability = EffectRegistry.create(str(spec_type), params)
         if not isinstance(ability, StaticAbility):

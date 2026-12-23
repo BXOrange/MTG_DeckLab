@@ -4251,9 +4251,12 @@ class GrantProtectionEffect(GameEffect):
         source: Optional["GameObject"] = None,
         extra_qualities: tuple[str, ...] = (),
         target_controller_chooses: bool = False,
+        card_type_choice: bool = False,
     ) -> None:
         super().__init__(source)
         self.allow_colorless = allow_colorless
+        #: "protection from the card type of your choice" (Pippin, Guard of the Citadel): the pick is a card type.
+        self.card_type_choice = card_type_choice
         #: "protection from artifacts or from the color of your choice" (Apostle's Blessing): further fixed alternatives
         #: offered beside the colours (RULE 702.16a).
         self.extra_qualities = tuple(extra_qualities)
@@ -4288,6 +4291,7 @@ class GrantProtectionEffect(GameEffect):
             if members:
                 context.engine.grant_protection_choice(
                     members[0], controller, self.allow_colorless, also=members[1:], extra_qualities=self.extra_qualities,
+                    card_types=self.card_type_choice,
                 )
             return
         if self.previous_subject:
@@ -4305,6 +4309,7 @@ class GrantProtectionEffect(GameEffect):
             if members:
                 context.engine.grant_protection_choice(
                     members[0], controller, self.allow_colorless, also=members[1:], extra_qualities=self.extra_qualities,
+                    card_types=self.card_type_choice,
                 )
             return
         for target in recipients:
@@ -4314,6 +4319,7 @@ class GrantProtectionEffect(GameEffect):
                     chooser = context.state.player_by_id(target.controller_id)
                 context.engine.grant_protection_choice(
                     target, chooser, self.allow_colorless, extra_qualities=self.extra_qualities,
+                    card_types=self.card_type_choice,
                 )
 
 

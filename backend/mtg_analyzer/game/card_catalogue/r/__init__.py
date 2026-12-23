@@ -67,6 +67,7 @@ from . import rootha_mastering_the_moment  # noqa: F401
 from . import rootha_mercurial_artist  # noqa: F401
 from . import rosie_cotton_of_south_lane  # noqa: F401
 from . import rousing_refrain  # noqa: F401
+from . import roxanne_starfall_savant  # noqa: F401
 from . import ruination  # noqa: F401
 from . import runadi_behemoth_caller  # noqa: F401
 from . import runaway_steam_kin  # noqa: F401
@@ -88,6 +89,7 @@ from . import razorlash_transmogrant
 from . import rampaging_aetherhood  # noqa: F401
 from . import reaper_s_scythe  # noqa: F401
 from . import rendmaw_creaking_nest  # noqa: F401
+from . import render_silent  # noqa: F401
 from . import reckoner_bankbuster  # noqa: F401
 from . import rebbec_architect_of_ascension  # noqa: F401
 from . import rakdos_lord_of_riots  # noqa: F401

@@ -182,6 +182,8 @@ class ManaCountersMixin:
     _MANA_TYPE_LABELS: dict[str, str] = {**_ANY_COLOR_LABELS, "C": "Farblos"}
     #: Labels for the fixed non-colour alternatives a "protection from X or from the color of your choice" pick offers.
     _PROTECTION_QUALITY_LABELS: dict[str, str] = {"artifacts": "Artefakte", "creatures": "Kreaturen"}
+    #: The card-type protection qualities offered by a "card type of your choice" pick.
+    _CARD_TYPE_QUALITIES: tuple[str, ...] = ("creatures", *combat._CARD_TYPE_PROTECTIONS)
     @continuations.choice('copied_mana_option', answer=continuations.ANSWER_STR, rule='707.10')
     def _resume_copied_mana_option(self, choice, answer):
         from ..effects.copied_mana_ability import choose_option
@@ -254,7 +256,7 @@ class ManaCountersMixin:
         )
     def grant_protection_choice(
         self, target: GameObject, player: Player, allow_colorless: bool = False,
-        also: Optional[list[GameObject]] = None, extra_qualities: Sequence[str] = (),
+        also: Optional[list[GameObject]] = None, extra_qualities: Sequence[str] = (), card_types: bool = False,
     ) -> None:
         """Open the interactive "protection from the colour of your choice"
         pick (RULE 702.16, Mother/Giver of Runes) for ``target``.
@@ -269,6 +271,11 @@ class ManaCountersMixin:
         options = [{"id": color, "label": label} for color, label in self._ANY_COLOR_LABELS.items()]
         if allow_colorless:
             options.append({"id": "colorless", "label": "Farblos"})
+        if card_types:
+            # RULE 702.16a / 205.2a: "protection from the card type of your choice" (Pippin) -- the pick is a card type,
+            # not a colour, from the types a protection quality can name (`combat._CARD_TYPE_PROTECTIONS` plus creatures).
+            options = [{"id": quality, "label": self._PROTECTION_QUALITY_LABELS.get(quality, quality)}
+                       for quality in self._CARD_TYPE_QUALITIES]
         for quality in extra_qualities:
             options.append({"id": quality, "label": self._PROTECTION_QUALITY_LABELS.get(quality, quality)})
         self.open_choice({
