@@ -202,3 +202,5 @@ from . import tinybones_bauble_burglar  # noqa: F401
 from . import tishana_s_tidebinder  # noqa: F401
 from . import teferi_temporal_pilgrim  # noqa: F401
 from . import thermal_flux  # noqa: F401
+from . import thieving_skydiver  # noqa: F401
+from . import there_and_back_again  # noqa: F401

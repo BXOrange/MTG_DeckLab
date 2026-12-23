@@ -53,7 +53,7 @@ def test_unclaimed_fragments_only_mark_unambiguous_original_lines():
     }
 
 
-def test_card_cache_marks_only_the_unmodeled_sentence_of_starfall_invocation():
+def test_card_cache_marks_only_the_unmodeled_sentence_of_a_starfall_invocation_lookalike():
     wipe = "Destroy all creatures. "
     rider = (
         "If the gift was promised, return a creature card put into your graveyard "
@@ -61,7 +61,7 @@ def test_card_cache_marks_only_the_unmodeled_sentence_of_starfall_invocation():
     )
     card = Card(
         id="vis23-starfall",
-        name="Starfall Invocation",
+        name="Starfall Invocation Lookalike",  # PAR-353 batch 8 hand-authored the real card; this fixture must stay unmodeled
         type_line="Sorcery",
         is_sorcery=True,
         oracle_text=f"Gift a card\n{wipe}{rider}",

@@ -1561,6 +1561,10 @@ class ShuffleTargetIntoLibraryRevealTopEffect(GameEffect):
             ))
 
 
+#: `GainControlUntilEndOfTurnEffect.new_controller` value: the player whose turn it is gains control.
+NEW_CONTROLLER_ACTIVE_PLAYER = "active_player"
+
+
 class GainControlUntilEndOfTurnEffect(GameEffect):
     """"Gain control of target permanent until end of turn. Untap that
     permanent. It gains haste until end of turn." (RULE 108.4-adjacent —
@@ -1609,8 +1613,14 @@ class GainControlUntilEndOfTurnEffect(GameEffect):
         group_player: Optional[str] = None,
         condition: Optional[dict] = None,
         total_mana_value_max: Optional[int] = None,
+        self_subject: bool = False,
+        new_controller: Optional[str] = None,
     ) -> None:
         super().__init__(source)
+        #: PAR-353 (Alexios, Deimos of Kosmos): "**that player** gains control of **~**" -- the source itself changes control
+        #: (no RULE 115 target), and to the active player of the upkeep it triggers in, not to the ability's controller.
+        self.self_subject = bool(self_subject)
+        self.new_controller = new_controller if new_controller == NEW_CONTROLLER_ACTIVE_PLAYER else None
         self.duration_condition = condition
         self.target = target
         self._captured_target_zone_incarnation = None
@@ -1761,7 +1771,14 @@ class GainControlUntilEndOfTurnEffect(GameEffect):
         ):
             return
         controller = _controller_of(self.source, context)
+        if self.new_controller == NEW_CONTROLLER_ACTIVE_PLAYER:
+            controller = context.state.active_player  # RULE 500.1: "that player" is the one whose upkeep it is
         if controller is None:
+            return
+        if self.self_subject:
+            if self.source is not None:
+                self._take(context, self.source, controller)
+            context.recompute()
             return
         if self.group is not None:
             chosen = (targets or [None])[0]

@@ -94,3 +94,4 @@ from . import floating_shield  # noqa: F401
 from . import fated_firepower  # noqa: F401
 from . import forge_anew  # noqa: F401
 from . import fatal_push  # noqa: F401
+from . import final_showdown  # noqa: F401

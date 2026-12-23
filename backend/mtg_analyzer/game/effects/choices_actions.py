@@ -4426,10 +4426,13 @@ class LoseGameEffect(GameEffect):
 
     def __init__(
         self, reason: str = "effect", source: Optional["GameObject"] = None, players: Optional[str] = None,
-        life: Optional[int] = None,
+        life: Optional[int] = None, damaged_player: bool = False,
     ) -> None:
         super().__init__(source)
         self.reason = reason
+        #: "**that player** loses the game" off a damage trigger (Summon: Primal Odin): the player the firing DAMAGE
+        #: event hit, not the controller.
+        self.damaged_player = bool(damaged_player)
         #: "each player with exactly N life loses the game" (Triskaidekaphobia): the life total that loses.
         self.life = life
         #: ``"attacked_by_source_this_turn"`` — "each player ~ attacked this turn loses the game" (Angel of Destiny):
@@ -4438,6 +4441,14 @@ class LoseGameEffect(GameEffect):
         self.players = players
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        if self.damaged_player:
+            # RULE 104.3a: "that player loses the game" -- the player the firing DAMAGE event hit (``target_id``),
+            # not the effect's controller (Summon: Primal Odin).
+            hit = (context.trigger_event or {}).get("target_id")
+            victim = next((p for p in context.state.living_players() if p.id == hit), None)
+            if victim is not None:
+                context.lose_games([victim], self.reason)
+            return
         if self.players == "attacked_by_source_this_turn":
             source_id = getattr(self.source, "instance_id", None)
             attacked_ids = {

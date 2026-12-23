@@ -386,6 +386,7 @@ EffectRegistry.register(
         placed_effects=p.get("placed_effects"),
         reveal=bool(p.get("reveal", False)),
         entry_counters=p.get("entry_counters"), entry_specs=p.get("entry_specs"),
+        library_of=p.get("library_of"),
     ),
 )
 EffectRegistry.register(
@@ -1428,6 +1429,7 @@ EffectRegistry.register(
         while_target_filter=p.get("while_target_filter"),
         group=p.get('group'), group_player=p.get('group_player'),
         total_mana_value_max=p.get("total_mana_value_max"),
+        self_subject=bool(p.get("self_subject", False)), new_controller=p.get("new_controller"),
     ),
 )
 EffectRegistry.register(
@@ -1763,6 +1765,7 @@ EffectRegistry.register(
         with_source=bool(p.get("with_source", False)),
         same_graveyard=bool(p.get("same_graveyard", False)),
         group_player=p.get("group_player"),
+        any_order=bool(p.get("any_order", False)),
     ),
 )
 EffectRegistry.register("put_hand_on_bottom", lambda p: PutHandOnBottomEffect())
@@ -2932,7 +2935,8 @@ EffectRegistry.register(
     ),
 )
 EffectRegistry.register(
-    "lose_game", lambda p: LoseGameEffect(reason=p.get("reason", "effect"), players=p.get("players"), life=p.get("life"))
+    "lose_game", lambda p: LoseGameEffect(reason=p.get("reason", "effect"), players=p.get("players"), life=p.get("life"),
+                                      damaged_player=bool(p.get("damaged_player", False)))
 )
 EffectRegistry.register(
     "lose_game_trigger_damaged_player",

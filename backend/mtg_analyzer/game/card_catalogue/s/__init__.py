@@ -296,3 +296,5 @@ from . import squeaking_pie_grubfellows  # noqa: F401
 from . import soul_s_majesty  # noqa: F401
 from . import stinging_study  # noqa: F401
 from . import satoru_the_infiltrator  # noqa: F401
+from . import starfall_invocation  # noqa: F401
+from . import summon_primal_odin  # noqa: F401

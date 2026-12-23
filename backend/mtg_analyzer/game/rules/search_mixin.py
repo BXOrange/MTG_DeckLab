@@ -4101,6 +4101,7 @@ class SearchMixin:
         reveal: bool = False,
         entry_counters: Optional[dict[str, int]] = None,
         entry_specs: Optional[list[dict]] = None,
+        library_owner: Optional[Player] = None,
     ) -> None:
         """Inspect a bounded top-N group from ``player``'s library, offer a
         filtered choice among them, and route the rest to ``rest_destination``
@@ -4137,10 +4138,13 @@ class SearchMixin:
             n = max(0, int(getattr(entering, "power", 0) or 0))
         else:
             n = int(count)
-        if n <= 0 or not player.library:
+        # PAR-353 (Gonti, Lord of Luxury): the cards looked at may be another player's ("target opponent's library"); ``player``
+        # still makes the choices. The rest go to *their owner's* library (`_handle_rest_inspected`), so nothing else changes.
+        library = (library_owner or player).library
+        if n <= 0 or not library:
             return
 
-        inspected = list(reversed(player.library[-n:]))
+        inspected = list(reversed(library[-n:]))
         if reveal:
             # RULE 701.20a/b: reveal every inspected card without moving it.
             for obj in inspected:
