@@ -3128,6 +3128,34 @@ counter count when its cost is paid.
 
 ## Triggered Abilities & Trigger Ordering
 
+### Kinship (MEC-202, RULE 207.2c)
+
+- **What:** a shared helper `card_catalogue/_shared/kinship.py` builds the upkeep trigger: `reveal_top` with `look`
+  (private look, no REVEAL event), `if_else` on the new condition kind `revealed_shares_creature_type_with_source`
+  (`creature_types_of` of the looked-at card against the source's, read at resolution; changeling on either side,
+  RULE 702.73a; Kindred cards count), then an optional public reveal and the card's payoff. The card stays on top
+  (rulings 2008-04-01). `cast_revealed_free` gains `include_lands` for "play that card" (Leaf-Crowned Elder).
+- **Cards:** Ink Dissolver, Kithkin Zephyrnaut, Leaf-Crowned Elder, Mudbutton Clanger, Nightshade Schemers, Pyroclast
+  Consul, Sensation Gorger, Squeaking Pie Grubfellows, Wandering Graybeard, Waterspout Weavers, Winnower Patrol,
+  Wolf-Skull Shaman (hand-authored, no parser change).
+- **Metamodel:** no new effect type; condition kind `revealed_shares_creature_type_with_source`; key `include_lands`
+  (rider).
+- **Tests:** `tests/test_mec202_kinship.py`.
+
+### Optional rest step for an inspected top card (MEC-201, RULE 608.2d)
+
+- **What:** `inspect_top_choose` takes `rest_optional`: after the pick, `search_mixin._route_rest_inspected` asks a
+  yes/no `rest_optional` choice before moving the unpicked card (graveyard or bottom); declining leaves it on top, and
+  nothing is asked when the pick took the only card. `slot_frames.top_card_sort` reads "you may put it into your
+  graveyard / on the bottom", "otherwise, you may ..." after an optional put (Aid from the Cowl ruling), and "if you
+  don't put the card onto the battlefield".
+- **Cards:** Territory Culler, Sarinth Steelseeker, Traveling Botanist, Archghoul of Thraben, Bucolic Ranch, Lantern
+  of Revealing, Aid from the Cowl, Lurking Predators, Nylea, Keen-Eyed, Vivien's Grizzly, plus Cabaretti Ascendancy
+  (same shape). Left to PAR-353: The Biblioplex (exactly 0 or 7 cards in hand), Bison Whistle (three-way branch).
+- **Metamodel:** key `rest_optional` (rider), `PARAM_KEY_CEILING` 783 -> 784 with its Growth line (11 cards, parser
+  1222). A narrow parser change under the 2026-12-23 freeze: it was in flight and unlocks 11 cards.
+- **Tests:** `tests/test_par354_slot_frames.py` (modeled cards, params, both answers of the may-choice).
+
 ### Coin-flip results and independent win triggers (RULE 705 / 603)
 
 `coin_flip` emits a player-owned `COIN_FLIP` event with its win/loss result.
@@ -4406,6 +4434,22 @@ valid offers. Regressions: `test_play_all_correctness.py`.
 `active_player` scope so only the player whose turn it is gets the pay-or prompt.
 
 ## Casting & Costs
+
+### Cleave (MEC-204, RULE 702.148)
+
+- **What:** cleave was recognition only. `parser/oracle/catalogue/cleave.py` gives each cleave card two texts:
+  `base_view` (cast normally, RULE 702.148a: brackets dropped, words kept; a bracketed "X is ..." becomes ", where X is
+  ...") and `variant` (cast with cleave, RULE 702.148b: bracketed words and the cleave line removed, `cleave_payment`
+  set), mirroring overload. `gate.parse_oracle` parses the base view; the card is MODELED only if the cleaved variant
+  is MODELED too. The cast face `cleave` runs through `casting_mixin` and `legal_actions_mixin` (own cost incl. {X},
+  own targets, not combinable with other alternative costs, RULE 118.9a); `GameObject.cleaved` marks the stack
+  object and copies keep the cleaved text (RULE 707.10). `card_registry.specs_for` skips an authored factory for a
+  cleaved card, as for overload.
+- **Cards:** Dig Up, Dread Fugue, Fierce Retribution, Lantern Flare, Lunar Rejection, Parasitic Grasp, Path of Peril,
+  Winged Portent; Alchemist's Retrieval's cleave cast. Left to PAR-353 (own mechanisms): Alchemist's Gambit, Inspired
+  Idea, Wash Away.
+- **Metamodel:** no new effect type, key or target kind (parser 1221).
+- **Tests:** `tests/test_mec204_cleave.py` (both casts per card).
 
 ### Object-clause activation costs and player-chosen sacrifice/discard picks (PAR-232, RULE 602.2b / 701.17, PARSER_VERSION 838)
 

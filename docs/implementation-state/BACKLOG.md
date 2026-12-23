@@ -114,26 +114,10 @@ general coverage.
   (its first ability is buildable with `dig_until` plus MEC-188's `time_counters_on_exiled.count`); re-check every
   claimed time-travel card against the choice.
 
-- **MEC-201 · Optional second choice for the rest of an inspected top card (RULE 608.2d).** `inspect_top_choose`
-  has a forced `rest_destination`; "if you don't put it into your hand, you may put it into your graveyard" / "otherwise,
-  you may put it on the bottom" needs an optional rest step (the `inspect_cards` conditional steps cannot say it: the
-  second choose overwrites `not_chosen`). Then author or claim the 12 routed cards. Cards: Territory Culler,
-  Sarinth Steelseeker, Traveling Botanist, Vivien's Grizzly, The Biblioplex, Lurking Predators, Nylea, Keen-Eyed,
-  Lantern of Revealing, Bison Whistle, Aid from the Cowl, Archghoul of Thraben, Bucolic Ranch.
-- **MEC-202 · Kinship (ability word, RULE 207.2c).** "Look at the top card of your library. If it shares a creature type
-  with this creature, you may reveal it. If you do, <effect>": needs a condition on the looked-at card sharing a
-  creature type with the source (`revealed_shares_creature_type_with_yours` compares with your creatures, not the
-  source; changeling counts). Cards: Ink Dissolver, Kithkin Zephyrnaut, Leaf-Crowned Elder, Mudbutton Clanger,
-  Nightshade Schemers, Pyroclast Consul, Sensation Gorger, Squeaking Pie Grubfellows, Wandering Graybeard, Waterspout
-  Weavers, Winnower Patrol, Wolf-Skull Shaman.
 - **MEC-203 · Extra loyalty activations per turn (RULE 606.3).** `GameObject.activated_loyalty_this_turn` is a bool
   checked in `activation_mixin`; a static that raises the per-turn limit (also for planeswalkers that arrive later,
   The Chain Veil ruling 2014-07-18) and the "didn't activate a loyalty ability this turn" player condition are
   missing. Cards: The Chain Veil, Oath of Teferi.
-- **MEC-204 · Cleave (RULE 702.148).** Recognition only (`parser/oracle/catalogue/keywords.py`): the alternative cost
-  that casts the spell without its bracketed text. Cards: Alchemist's Gambit, Dig Up, Dread Fugue, Fierce Retribution,
-  Inspired Idea, Lantern Flare, Lunar Rejection, Parasitic Grasp, Path of Peril, Wash Away, Winged Portent; re-check
-  the authored Alchemist's Retrieval (its module records the cleave drop).
 
 ## PLR — Player management
 
