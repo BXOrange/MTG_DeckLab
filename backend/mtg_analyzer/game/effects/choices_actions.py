@@ -2078,6 +2078,10 @@ class SlaughterTheStrongEffect(GameEffect):
                 context.engine.put_into_graveyard(obj)
 
 
+#: `ChoosePlayerObjectsEffect.action` values whose pool is the source controller's opponents' permanents, whoever chooses.
+NOT_YOURS_ACTIONS = ("destroy_not_yours", "exile_not_yours")
+
+
 class ChoosePlayerObjectsEffect(GameEffect):
     """Players choose a hand card or sacrificable permanent, then act together.
 
@@ -2158,13 +2162,15 @@ class ChoosePlayerObjectsEffect(GameEffect):
             remaining = list(self.player_ids)
         if remaining:
             player = context.state.player_by_id(remaining[0])
-            if self.action == "destroy_not_yours":
+            if self.action in NOT_YOURS_ACTIONS:
                 # "…each player may choose an artifact or enchantment **you don't control**." (Druid of
                 # Purification) — the pool is the source controller's opponents' permanents for every chooser.
+                # ``permanent_filter`` narrows it ("with mana value 3 or greater", The Legend of Yangchen).
                 candidates = [
                     o for o in context.state.battlefield
                     if o.controller_id != controller.id
                     and (self.card_types_any is None or set(self.card_types_any) & o.type_words)
+                    and combat.matches_object_filter(o, self.permanent_filter, reference=self.source, state=context.state)
                 ]
             else:
                 candidates = (list(player.hand) if self.action == "discard_or_sacrifice" else []) + [
@@ -2205,18 +2211,19 @@ class ChoosePlayerObjectsEffect(GameEffect):
                                    source=self.source, then_specs=[continuation], optional=self.optional,
                                    else_specs=[declined],
                                    prompt="Handkarte abwerfen oder Permanent opfern" if self.action == "discard_or_sacrifice"
+                                   else "Permanent zum Exilieren wählen" if self.action == "exile_not_yours"
                                    else "Artefakt oder Verzauberung zum Zerstören wählen"
                                    if self.action == "destroy_not_yours" else "Permanent zum Opfern wählen")
             return
         moved = []
-        if self.action == "destroy_not_yours":
-            # RULE 608.2e: every chooser has chosen — "destroy each permanent chosen this way" at once (a permanent
-            # two players picked is destroyed once).
+        if self.action in NOT_YOURS_ACTIONS:
+            # RULE 608.2e: every chooser has chosen — "destroy / exile each permanent chosen this way" at once (a
+            # permanent two players picked is destroyed or exiled once).
             with context.state.simultaneous():
                 for iid in dict.fromkeys(self.chosen_ids):
                     obj = context.state.find_object(iid)
                     if obj is not None and obj.zone == Zone.BATTLEFIELD:
-                        context.destroy(obj)
+                        (context.exile if self.action == "exile_not_yours" else context.destroy)(obj)
             return
         with context.state.simultaneous():
             for iid in self.chosen_ids:

@@ -902,7 +902,14 @@ def this_way_matching(context: "GameContext", source: Any, spec: dict[str, Any])
     by_you = getattr(source, "controller_id", None) if spec.get("of") == "you" and pool in THIS_WAY_EVENTS else None
     if pool in THIS_WAY_EVENTS and not (spec.get("subtype") or spec.get("color")):
         return discarded_this_way(context, source, spec.get("card_type"), bool(spec.get("negate")), pool, by_you)
-    return [o for o in this_way_objects(context, source, pool) if this_way_matches(o, spec)]
+    found = [o for o in this_way_objects(context, source, pool) if this_way_matches(o, spec)]
+    if spec.get("of") == "you" and pool in _CONTEXT_POOL_FIELDS:
+        # RULE 608.2h: "if a creature you controlled was destroyed this way" (Demonic Junker) -- who controlled the object is
+        # judged as it was before the instruction moved it (`GameContext.target_controllers_before`), not in its new zone.
+        you = getattr(source, "controller_id", None)
+        before = getattr(context, "target_controllers_before", None) or {}
+        found = [o for o in found if before.get(getattr(o, "instance_id", None)) == you]
+    return found
 
 
 def this_way_sum(context: "GameContext", source: Any, spec: dict[str, Any], characteristic: str) -> int:

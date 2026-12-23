@@ -1804,7 +1804,8 @@ class TriggerCollectionMixin:
         # an empty group without abandoning later requirements.
         _, span_len = self._span_bounds(spans, idx)
         if spec.optional:
-            choice["options"].append({"id": "stop", "label": "Keine weiteren" if span_len > 1 else "Kein Ziel"})
+            choice["options"].append({"id": "stop", "label": "Keine weiteren" if span_len > 1 and spec.scoped_player_id is None
+                                      else "Kein Ziel"})
         self.open_choice(choice)
         return False
     @staticmethod
@@ -2174,7 +2175,12 @@ class TriggerCollectionMixin:
             # requirement — the remaining rounds of *this* span are filled
             # with empty picks and the next requirement (if any) continues.
             start, span_len = self._span_bounds(spans, len(groups))
-            groups = groups + [[]] * (start + span_len - len(groups))
+            if specs[len(groups)].scoped_player_id is not None:
+                # PAR-130 / RULE 115.1a: each `per_player` round is that player's own "up to one" ("for each player, destroy
+                # up to one target creature that player controls"), so skipping one player's round leaves the others.
+                groups = groups + [[]]
+            else:
+                groups = groups + [[]] * (start + span_len - len(groups))
             if self._continue_trigger_multi_target(
                 ability, effects_override, queue, specs, groups, event, spans
             ):

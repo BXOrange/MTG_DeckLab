@@ -1,0 +1,19 @@
+{
+  "names": ["The Legend of Yangchen // Avatar Yangchen", "The Legend of Yangchen"],
+  "doc": "PAR-353 batch 17. Chapter III (exile this Saga, return it transformed under your control) is the parser's claim, as is the back face (Avatar Yangchen: flying; airbend on your second spell each turn). Chapter I is `choose_player_objects` with the new `exile_not_yours` action (Druid of Purification's `destroy_not_yours` generalised): every player in turn order from the controller (the saga's controller is always the active player, since lore counters are added after their own draw step, RULE 714.2b) chooses up to one permanent with mana value 3 or greater from among the permanents the controller's opponents control (`optional`, `permanent_filter` min_mana_value 3), a player may choose their own permanent, and every chosen permanent is exiled simultaneously once all have chosen (ruling 2025-10-02; one picked twice is exiled once). Chapter II announces the target opponent when the ability goes on the stack (ruling 4, RULE 603.3d) and asks 'you may' as it resolves (an `optional` node around both draws, RULE 601.2b): if accepted the target opponent draws three, then you draw three.",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "choose_player_objects", "params": {
+       "action": "exile_not_yours", "player_scope": "each_player", "optional": true,
+       "permanent_filter": {"min_mana_value": 3}}}],
+     "trigger": {"event": "SAGA_CHAPTER", "chapter": [1]}},
+    {"ability_kind": "triggered",
+     "effects": [{"type": "optional", "params": {"effects": [
+       {"type": "draw", "params": {"count": 3, "target_kind": "opponent"}},
+       {"type": "draw", "params": {"count": 3}}]}}],
+     "trigger": {"event": "SAGA_CHAPTER", "chapter": [2]}},
+    {"ability_kind": "triggered",
+     "effects": [{"type": "blink", "params": {"subject": "source", "under_your_control": true, "transformed": true}}],
+     "trigger": {"event": "SAGA_CHAPTER", "chapter": [3]}}
+  ]
+}

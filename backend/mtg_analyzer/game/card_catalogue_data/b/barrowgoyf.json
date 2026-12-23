@@ -1,0 +1,16 @@
+{
+  "names": ["Barrowgoyf"],
+  "doc": "PAR-353 batch 17. Deathtouch and lifelink are the keyword catalogue's; the power/toughness CDA is the parser's claim (RULE 604.3, 613.4a: distinct card types among cards in all graveyards; toughness one more). The combat-damage trigger is an optional ability (RULE 603.5: the controller may decline the whole thing, so 'if you do' is the accepted ability): it mills that many cards (the firing DAMAGE event's amount, RULE 701.17) then offers one creature card from exactly the cards that mill moved (`choose_objects` pool_zone milled, optional: 'you may put', RULE 608.2d), into the hand.",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [{"type": "pt_cda", "params": {"affects": "self",
+       "power_count": {"zone": "graveyard", "of": "any", "distinct": "card_type"},
+       "toughness_count": {"terms": [{"zone": "graveyard", "of": "any", "distinct": "card_type"}], "plus": 1}}}]},
+    {"ability_kind": "triggered", "optional": true,
+     "effects": [
+       {"type": "mill", "params": {"count_from_trigger_event": "amount"}},
+       {"type": "choose_objects", "params": {"pool_zone": "milled", "card_types_any": ["creature"], "what": "card",
+         "count": 1, "optional": true, "action": "return_from_graveyard_to_hand"}}],
+     "trigger": {"event": "DAMAGE", "condition": {"subject": "self"}, "filter": {"combat": true, "is_player": true}}}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "names": ["Norn's Decree"],
+  "doc": "PAR-353 batch 17. First ability: a batched RULE 510.2 trigger (CREATURES_DEALT_COMBAT_DAMAGE_TO_PLAYER, group of opponents' creatures, recipient you; once per opponent per combat damage step) whose 'that opponent' is the event's own player_id (the creatures' controller, `event_player`), not the damaged player: it gets one poison counter (RULE 122.1f). Second ability: one trigger per attack declaration by any player (ATTACKERS_DECLARED, RULE 508.1; one draw however many poisoned players are attacked) with the printed intervening-if 'one or more players being attacked are poisoned' as the new trigger key `declaration_attacks_poisoned_player` (RULE 603.4: the declaration's defending_player_ids, players only, with at least one poison counter, checked when it would trigger by the trigger key and again as it resolves by the effect condition `attacked_players_poisoned`; ruling 2023-02-04: poisoned means one or more poison counters). The attacking player (`event_player`) draws.",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "add_player_counters", "params": {"amount": 1, "kind": "poison", "player": {"of": "event_player"}}}],
+     "trigger": {"event": "CREATURES_DEALT_COMBAT_DAMAGE_TO_PLAYER",
+                 "condition": {"subject": "group", "controller": "not_you", "other": false, "filter": {"card_type": "creature"}, "recipient_is_you": true},
+                 "contributors": {"min": 1}}},
+    {"ability_kind": "triggered",
+     "effects": [{"type": "draw", "params": {"count": 1, "player": {"of": "event_player"}},
+                  "condition": {"kind": "attacked_players_poisoned"}}],
+     "trigger": {"event": "ATTACKERS_DECLARED", "condition": {"subject": "group", "controller": "any"},
+                 "declaration_attacks_poisoned_player": true}}
+  ]
+}

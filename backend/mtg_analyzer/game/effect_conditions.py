@@ -241,6 +241,9 @@ CONTEXT_CONDITION_KINDS: frozenset[str] = frozenset(
         # ``min``/``max`` bound it ("the first or second time"). Unanswerable
         # outside an ability's resolution.
         "ability_resolution_count",
+        # RULE 603.4 / 122.1f: "if one or more players being attacked are poisoned" (Norn's Decree), asked again as the
+        # trigger resolves -- the `ATTACKERS_DECLARED` event's ``defending_player_ids``, read live.
+        "attacked_players_poisoned",
         # RULE 400.7: the dying object's counters survive in the firing
         # event's last-known snapshot, even after it reaches the graveyard.
         "trigger_event_counters",
@@ -789,6 +792,13 @@ def _context_holds(
             for card in getattr(player, "graveyard", []) or []
         )
         return not shares
+
+    if kind == "attacked_players_poisoned":
+        event = getattr(context, "trigger_event", None)
+        if event is None or event.get("defending_player_ids") is None:
+            return None
+        attacked = set(event.get("defending_player_ids") or ())
+        return any(int(getattr(p, "poison", 0) or 0) > 0 for p in context.state.players if p.id in attacked)
 
     if kind == "ability_resolution_count":
         count = getattr(context, "ability_resolution_count", None)

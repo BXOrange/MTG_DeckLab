@@ -1664,7 +1664,7 @@ class CastingMixin:
             wildcard = (
                 self.state.mana_wildcard_permission.get(obj.instance_id)
                 or linked_exile.mana_wildcard(self.state, player, obj)
-                or continuous.standing_mana_wildcard(self.state, player)
+                or continuous.standing_mana_wildcard(self.state, player, obj)
             )
             require_source_kind = getattr(obj, "mana_source_kind_restriction", None)
             # MEC-43: K'rrik, Son of Yawgmoth's standing "pay 2 life instead
@@ -3057,7 +3057,7 @@ class CastingMixin:
         # The remaining mana uses the same permissions as ordinary casting.
         wildcard = (self.state.mana_wildcard_permission.get(obj.instance_id)
                     or linked_exile.mana_wildcard(self.state, player, obj)
-                    or continuous.standing_mana_wildcard(self.state, player))
+                    or continuous.standing_mana_wildcard(self.state, player, obj))
         def can_pay(remaining):
             return player.mana_pool.can_pay(
                 remaining, life_available=player.life - getattr(obj, "_cast_pip_life_cost", 0),

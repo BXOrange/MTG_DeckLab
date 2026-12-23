@@ -1,0 +1,10 @@
+{
+  "names": ["Subtlety"],
+  "doc": "PAR-353 batch 17. Flash, flying and evoke are the keyword catalogue's. The enters trigger announces up to one target creature spell or planeswalker spell on the stack (`spell` kind narrowed by `spell_filter` card_types, an OR over the two types, RULE 115.1 / 601.2c; it can never name a permanent, ruling 1). The spell's owner (not Subtlety's controller) answers the RULE 401.4 top-or-bottom choice (`owner_puts_on_top_or_bottom`, the Plan for All Outcomes / Endless Detour shape); the spell leaves the stack without resolving and without being countered (ruling 2: it works on can't-be-countered spells), a copy simply ceases to exist. `spell_filter` is the key `TargetSpec` already carries; this effect now forwards it.",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "owner_puts_on_top_or_bottom", "params": {
+       "target_kind": "spell", "optional": true, "spell_filter": {"card_types": ["creature", "planeswalker"]}}}],
+     "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}}}
+  ]
+}

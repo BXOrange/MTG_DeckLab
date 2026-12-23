@@ -1,0 +1,12 @@
+{
+  "names": ["Vizier of the Menagerie"],
+  "doc": "PAR-353 batch 17. The two top-of-library statics are the parser's claim (look at the top card any time; cast creature spells from the top, RULE 601.3 / 400.1). The third line is a standing RULE 609.4 permission for the controller: mana of any type (`mana_wildcard: type`, colorless included for a {C} pip) may pay for creature spells (`spell_filter`), any creature spell they cast from anywhere (ruling 2017-04-18), read by `continuous.standing_mana_wildcard` with the spell being cast. A noncreature spell is paid normally.",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [{"type": "top_library_permission", "params": {"look": true}}]},
+    {"ability_kind": "static",
+     "effects": [{"type": "top_library_permission", "params": {"look": true, "cast_spells": true, "spell_criteria": {"type": "creature"}}}]},
+    {"ability_kind": "static",
+     "effects": [{"type": "spend_mana_as_any_color", "params": {"mana_wildcard": "type", "spell_filter": {"card_type": "creature"}}}]}
+  ]
+}

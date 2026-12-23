@@ -1672,7 +1672,11 @@ class GainControlUntilEndOfTurnEffect(GameEffect):
         #: but the param is named/shaped like every other mass effect's for
         #: consistency.
         self.selector = selector
-        if target_kind is not None and self.selector is None and self.group is None and self.player_from_trigger_event is None:
+        #: PAR-353 (Assault Suit): "you may have that player gain control of **equipped creature**" -- the permanent this
+        #: Equipment is attached to (RULE 301.5), read live as the ability resolves; it is not a RULE 115 target.
+        self.attached = target_kind == "attached_permanent"
+        if (target_kind is not None and not self.attached and self.selector is None and self.group is None
+                and self.player_from_trigger_event is None):
             #: "Gain control of target creature **with mana value 3 or
             #: less**" (Claim the Firstborn) — a target-offer-time cap, the
             #: same `TargetSpec.max_mana_value` `DestroyEffect`/`destroy_mv`
@@ -1778,6 +1782,12 @@ class GainControlUntilEndOfTurnEffect(GameEffect):
         if self.self_subject:
             if self.source is not None:
                 self._take(context, self.source, controller)
+            context.recompute()
+            return
+        if self.attached:
+            host = context.state.find_object(getattr(self.source, "attached_to", None))
+            if host is not None:
+                self._take(context, host, controller)
             context.recompute()
             return
         if self.group is not None:

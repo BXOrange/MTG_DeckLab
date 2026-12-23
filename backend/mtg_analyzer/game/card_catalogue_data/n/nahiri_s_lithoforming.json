@@ -1,0 +1,15 @@
+{
+  "names": ["Nahiri's Lithoforming"],
+  "doc": "PAR-353 batch 17. One sequence in printed order (RULE 608.2c). The sacrifice is a `choose_objects` pick of exactly X lands (`count_amount` x_paid, RULE 107.3c; a controller with fewer lands sacrifices what they have) inside a `mark_event_log` window, so 'for each land sacrificed this way' draws the number actually sacrificed (`sacrificed_this_way` operand, RULE 701.17, not X). 'You may play X additional lands this turn' is `extra_land_play` with count X (RULE 305.2; a permission, nothing is forced). 'Lands you control enter tapped this turn' is a floating `enters_tapped_static` over your lands until end of turn (RULE 614.1c / 611.2b, the Due Respect shape): lands that entered earlier are untouched, later entries (the extra land drops included) enter tapped.",
+  "specs": [
+    {"ability_kind": "spell_effect",
+     "effects": [
+       {"type": "mark_event_log", "params": {}},
+       {"type": "choose_objects", "params": {"action": "sacrifice", "what": "land", "count_amount": {"kind": "x_paid", "of": "source"},
+         "permanent_filter": {"card_type": "land"}}},
+       {"type": "draw", "params": {"count": {"kind": "sacrificed_this_way"}}},
+       {"type": "extra_land_play", "params": {"count": "x"}},
+       {"type": "grant_until", "params": {"duration": "end_of_turn", "target_kind": null,
+         "static": {"type": "enters_tapped_static", "params": {"affects": {"zone": "battlefield", "of": "you", "filter": {"card_type": "land"}}}}}}]}
+  ]
+}

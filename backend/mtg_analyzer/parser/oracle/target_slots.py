@@ -56,7 +56,8 @@ REFERENTS: dict[str, Referent] = {
     "attached_permanent": Referent("the permanent the source is attached to", _readers(
         *_FIGHT_SIDES, "tap:target_kind", "pump:target_kind", "add_counters:target_kind", "regenerate:target_kind",
         "exile:target_kind", "copy_permanent:target_kind", "destroy:target_kind", "unblockable:target_kind",
-        "remove_counters:target_kind", "return_to_library:target_kind", "remove_from_combat:target_kind")),
+        "remove_counters:target_kind", "return_to_library:target_kind", "remove_from_combat:target_kind",
+        "gain_control_until_eot:target_kind")),  # PAR-353 (Assault Suit): "gain control of equipped creature"
     # the effect's own source ("tap it", "attach it to ..."), spelt out where the default would be a RULE 115 target.
     "source": Referent("the effect's own source", _readers("tap:target_kind", "attach:target_kind")),
     # RULE 608.2c: "it" / "that creature": the first target the preceding clause of this resolution chose.

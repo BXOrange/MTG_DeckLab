@@ -522,6 +522,7 @@ class TargetSpec:
             "noncreature_artifact_you_control": "Nichtkreatur-Artefakt unter deiner Kontrolle",
             "nontoken_artifact_you_control": "Artefakt (kein Spielstein) unter deiner Kontrolle",
             "enchantment_you_control": "Verzauberung unter deiner Kontrolle",
+            "non_aura_enchantment_you_control": "Nicht-Aura-Verzauberung unter deiner Kontrolle",
             "artifact_or_enchantment_you_control": "Artefakt oder Verzauberung unter deiner Kontrolle",
             "enchantment_you_dont_control": "Verzauberung, die du nicht kontrollierst",
             "artifact_or_enchantment_you_dont_control":

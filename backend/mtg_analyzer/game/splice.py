@@ -101,7 +101,7 @@ def payment_options(state, player, obj, cost):
         "allows_restriction": restriction_predicate_for_cast(obj, has_x=cost.has_variable),
         "wildcard": (state.mana_wildcard_permission.get(obj.instance_id)
                      or linked_exile.mana_wildcard(state, player, obj)
-                     or continuous.standing_mana_wildcard(state, player)),
+                     or continuous.standing_mana_wildcard(state, player, obj)),
         "require_source_kind": getattr(obj, "mana_source_kind_restriction", None),
         "extra_life_color": continuous.life_for_mana_pip_color(state, player),
     }

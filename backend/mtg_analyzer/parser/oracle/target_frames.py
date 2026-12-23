@@ -352,6 +352,8 @@ BATTLEFIELD_CLASSES: dict[str, tuple[Term, ...]] = {
     "land": _any_of("land"),
     "artifact": _any_of("artifact"),
     "enchantment": _any_of("enchantment"),
+    # RULE 303.4 / 205.3h: an enchantment that is not an Aura (Zur, Eternal Schemer's "target non-Aura enchantment").
+    "non_aura_enchantment": (_t(types=("enchantment",), not_subtypes=("aura",)),),
     "planeswalker": _any_of("planeswalker"),
     "battle": _any_of("battle"),
     "noncreature_artifact": (_t(types=("artifact",), not_types=("creature",)),),
@@ -589,6 +591,7 @@ _HAND_NAMED: dict[str, Frame] = {
     "noncreature_artifact_you_control": _row("noncreature_artifact", _Y),
     "nontoken_artifact_you_control": _row("nontoken_artifact", _Y, honours=_MV),
     "enchantment_you_control": _row("enchantment", _Y),
+    "non_aura_enchantment_you_control": _row("non_aura_enchantment", _Y),
     "artifact_or_enchantment_you_control": _row("artifact_or_enchantment", _Y),
     # --- nonland permanents ---------------------------------------------------------------------------------------------
     "nonland_permanent": _row("nonland_permanent", honours=_ALL_BOUNDS),
