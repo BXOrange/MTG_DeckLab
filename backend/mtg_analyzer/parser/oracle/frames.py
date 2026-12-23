@@ -105,6 +105,7 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'at_least': ('amount', ('int',), None),
     'at_random': ('rider', ('bool', 'int'), None),
     'attach_host': ('patient', ('str',), None),
+    'attach_host_kind': ('filter', ('str',), None),
     'attach_kind': ('patient', ('str',), None),
     'attach_target_kind': ('patient', ('dict', 'str'), 'target_slot'),
     'attach_target_optional': ('rider', ('bool',), None),
@@ -2461,8 +2462,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'return_exiled_batch_to_hand': ('ids',),
     'return_exiled_named': ('name',),
     'return_from_graveyard': (
-        'any_number', 'at_random', 'attach_host', 'attach_to_previous', 'attacking', 'chooser', 'colors',
-        'controller_target_active', 'controller_target_kind', 'count', 'count_max', 'count_selector',
+        'any_number', 'at_random', 'attach_host', 'attach_host_kind', 'attach_to_previous', 'attacking', 'chooser',
+        'colors', 'controller_target_active', 'controller_target_kind', 'count', 'count_max', 'count_selector',
         'counter_choices_on_return', 'creature_filter', 'destination', 'destination_if', 'distinct_mana_values',
         'distinct_names', 'each_player_pick', 'else_destination', 'exact_mana_value', 'exclude_legendary',
         'exclude_sacrificed', 'extra_counters', 'face_down_as', 'haste', 'include_source', 'lose_life_equal_mv',
