@@ -16,6 +16,9 @@ that don't fit `register_family`'s single-`EffectSpec`-shape template (e.g.
 It is not itself a letter folder and is not swept by the imports below —
 each card module that needs one imports it directly.
 
+Pure-data cards (no helper logic) are not modules at all: they are JSON shards under `game/card_catalogue_data/`,
+loaded by `card_registry/shards.py` after this package (ENG-80; authoring guide §2a). A name may live in only one.
+
 Importing this package (transitively, via `card_registry`, which is the
 established side-effect-triggering entry point every other module already
 uses) registers every card here. The import list below is deliberately

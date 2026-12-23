@@ -123,6 +123,40 @@ creates it (bind-on-load) — see `services/game_session.build_goldfish_engine`
 and `build_replay_engine`. You never call the catalogue or binder yourself in
 game code; you only **register** a factory and the rest happens.
 
+### 2a. Declarative shards: when to write JSON, when a `.py` (ENG-80)
+
+A card whose abilities are *pure data* (`AbilitySpec`/`EffectSpec` built from literals, no helper function, no
+`*_runtime` module, no `_shared` import, no `register_family`) is written as **one JSON shard**, not a module:
+`game/card_catalogue_data/<letter>/<slug>.json`. Nothing else changes: no `__init__.py` line, no per-card `.py`.
+Write a `.py` module only when the card needs code (a runtime effect/replacement type, a computed or shared factory, a
+token/ability-line registration, a keyword-suppression computed at import).
+
+```json
+{
+  "names": ["Fire // Ice", "Fire", "Ice"],
+  "doc": "optional human commentary (the module docstring's job)",
+  "suppress_keywords": ["flying"],
+  "entry_counters": {"is_x": false, "count": 2, "counter_type": "ice"},
+  "specs": [{"ability_kind": "triggered", "effects": [{"type": "damage", "params": {"amount": 2}}],
+             "trigger": {"event": "ENTERS"}, "optional": true}]
+}
+```
+
+- `names` (required) lists every name the card registers under, like several `register(...)` calls: a split card's
+  halves, a DFC/MDFC front, a combined `Front // Back` (`specs_for`/`is_registered` still fall back from the combined name
+  to the front face). `specs` holds `AbilitySpec` fields by their field name (defaults omitted); an `EffectSpec` nested
+  inside params/modes is `{"$effect": {"type": ..., "params": ...}}`. `.jsonl` (one entry per line) is the per-batch form.
+- One file per card on purpose: parallel authors add different files, so merges never conflict (a per-letter or
+  per-batch file would be edited by everyone).
+- The loader (`game/card_registry/shards.py`) is strict and fail-closed at import: unknown keys, an effect type outside
+  the `EffectRegistry`/`ReplacementRegistry` whitelist (or the parser's declared markers), an `AbilitySpec.validate`
+  failure (clamps, frames, vocabulary), or a name already registered by a `.py` module or another shard raises
+  `ShardError`. A card lives in exactly one place.
+- Tooling: `author_card.py scaffold "Card" --shard [--write]` emits a new shard from the parser-claimed specs;
+  `author_card.py shard "Card" [--write --delete-module]` converts an existing pure-declarative `.py` card (it proves the
+  JSON round-trips to equal specs, and refuses a module that needs helper logic). `accept_authored.py` and `check` accept
+  shards unchanged. A tuple in a param is stored as a JSON list.
+
 ---
 
 ## 3. Anatomy of a catalogue entry

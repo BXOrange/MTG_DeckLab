@@ -13,9 +13,11 @@ stay inside your assigned files.
 
 Pure declarative `AbilitySpec` / `EffectSpec` batches are verified quickly and
 merged independently of MEC/tooling work — do **not** touch shared engine/parser/
-registry files unless the orchestrator explicitly granted a hook file. Once
-`ENG-80` (sharded declarative spec store) lands, write pure declarative specs
-into the shard format instead of adding new `.py` files and `__init__.py` lines.
+registry files unless the orchestrator explicitly granted a hook file. Write pure
+declarative specs as one JSON shard per card (`author_card.py scaffold "Card" --shard
+--write`, format in authoring guide §2a): no new `.py` file, no `__init__.py` line. Use a
+`.py` module only when the card needs code (a `*_runtime` type, helper logic, a shared
+factory); the loader rejects a name registered both ways.
 
 ## Per card
 

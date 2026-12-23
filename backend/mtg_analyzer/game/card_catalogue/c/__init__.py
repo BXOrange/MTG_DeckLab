@@ -157,7 +157,6 @@ from . import cinder_crawler  # noqa: F401
 from . import cyclonus_cybertronian_fighter  # noqa: F401
 from . import captain_kirk_boldly_going  # noqa: F401
 from . import captain_benjamin_sisko  # noqa: F401
-from . import crooked_scales  # noqa: F401
 from . import central_elevator_promising_stairs  # noqa: F401
 from . import charred_foyer_warped_space  # noqa: F401
 from . import cultist_of_the_absolute  # noqa: F401
@@ -190,7 +189,6 @@ from . import codsworth_handy_helper  # noqa: F401
 from . import caduceus_staff_of_hermes  # noqa: F401
 from . import camouflage  # noqa: F401
 from . import chthonian_nightmare  # noqa: F401
-from . import collective_inferno  # noqa: F401
 from . import cursed_rack  # noqa: F401
 from . import charisma  # noqa: F401
 from . import curse_of_death_s_hold  # noqa: F401

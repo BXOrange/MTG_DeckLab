@@ -1,0 +1,20 @@
+{
+  "names": [
+    "Banshee"
+  ],
+  "doc": "{X}, {T}: This creature deals half X damage, rounded down, to any target, and half X damage, rounded up, to you.",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "half_x_recoil"
+        }
+      ],
+      "cost": {
+        "mana": "{X}",
+        "taps_self": true
+      }
+    }
+  ]
+}

@@ -122,6 +122,12 @@ python $AUTHOR scaffold "Card Name" --write   # also saves the file + appends th
 `test_end_to_end` fails on purpose until you fill it in), so you only edit the TODOs.
 `scaffold` also lists the 2 closest catalogue entries under each unclaimed clause.
 
+**Shard or `.py`?** A card whose abilities are pure `AbilitySpec`/`EffectSpec` literals (no helper function,
+`*_runtime` module, `_shared` import or `register_family`) is a declarative JSON shard (ENG-80): run
+`python $AUTHOR scaffold "Card Name" --shard --write` (or hand-write `game/card_catalogue_data/<letter>/<slug>.json`;
+no `__init__.py` edit) and `python $AUTHOR shard "Old Card" --write --delete-module` converts an existing pure `.py`
+card. Keep a `.py` module only when the card needs code. Shard format and rules: authoring guide §2a.
+
 One paste-ready, standalone module: the `save as: .../card_catalogue/<letter>/
 <slug>.py` path to create, its imports (`AbilitySpec`/`EffectSpec`, `register`
 from `card_registry.core`, `EventType` only if a rendered clause needs
