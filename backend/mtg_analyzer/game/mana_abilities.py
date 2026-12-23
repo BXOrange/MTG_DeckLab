@@ -891,7 +891,7 @@ def mana_source_kind_for(source: Any) -> Optional[str]:
     card = getattr(source, "card", source)
     if continuous.has_subtype(source, "treasure"):
         return "treasure"
-    if getattr(card, "is_land", False) and "basic" in (getattr(card, "type_line", "") or "").lower():
+    if getattr(card, "is_land", False) and _has_supertype(source, "basic"):
         return "basic_land"
     types = getattr(source, "type_words", None)
     if ("artifact" in types if types is not None else getattr(card, "is_artifact", False)):
@@ -918,8 +918,15 @@ def is_snow_source_for(source: Any) -> bool:
     (MEC-43 round 3, "{S} spent" tracking). A plain type-line word check,
     same fidelity as `mana_source_kind_for`'s own ``"basic"`` check just
     above — this engine has no dedicated ``Card.is_snow`` field."""
+    return _has_supertype(source, "snow")
+
+
+def _has_supertype(source: Any, supertype: str) -> bool:
+    """RULE 613.1d: the derived supertype of a permanent (`GameObject.has_supertype`), else the bare card's type line."""
+    if hasattr(source, "has_supertype"):
+        return source.has_supertype(supertype)
     card = getattr(source, "card", source)
-    return "snow" in (getattr(card, "type_line", "") or "").lower()
+    return supertype in (getattr(card, "type_line", "") or "").partition("—")[0].lower().split()
 
 
 def mana_options(card: Any) -> list[dict[str, int]]:

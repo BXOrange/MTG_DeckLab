@@ -167,7 +167,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         keyword_options_removed
         colored_only others_only_as_colorless
         abilities ability ability_from_trigger_event ability_kind ability_line act_on_chosen action
-        add_ability_lines add_colors add_counters add_keywords add_subtypes add_subtypes_from_source add_types
+        add_ability_lines add_colors add_counters add_keywords add_subtypes add_subtypes_from_source add_supertypes add_types
         additional_cost after all_cards all_counters all_or_nothing allow_colorless allow_partial_division card_type_choice
         allow_planeswalker alternatives answer arm_all as_permission at_random attach_target_optional
         avoid_last_attacked bake_previous_objects bake_source_object before bend_kind bounce_owner by_item
@@ -205,7 +205,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         protections quality random random_missing_kind random_order random_pick record_excess record_referent
         records reflexive_spell release remember remember_attached_controller remember_counters
         remember_trigger_stack_id remember_trigger_subject removal remove_allocated_at remove_from_combat
-        remove_keywords remove_kind remove_land_types remove_types removed_keywords repeat repeat_while replace
+        remove_keywords remove_kind remove_land_types remove_supertypes remove_types removed_keywords repeat repeat_while replace
         replacement resolution_local resource rest_action rest_order restricted_name restriction
         retain_trigger_index return_effects return_source_transformed reveal reveal_hand reveal_then reversed
         rider ring_bearer round_index round_up sacrifice sacrifice_or_discard sacrifice_source search_optional

@@ -1101,6 +1101,10 @@ class GameObject:
         self._granted_keywords: set[str] = set()
         self._granted_spell_keywords: set[str] = set()
         self._owned_card_added_types: set[str] = set()
+        #: RULE 205.4 / 613.1d: supertypes a layer-4 effect adds ("is snow", "are basic") or removes ("is no longer snow") —
+        #: `has_supertype` reads them over the printed type line. Re-derived by every `continuous.recompute`.
+        self._added_supertypes: set[str] = set()
+        self._removed_supertypes: set[str] = set()
         #: RULE 113.2c: how many separate grants stand behind each entry of `_granted_keywords` (a set can't say). A
         #: triggered keyword fires once per instance (RULE 702.116b Myriad, 702.83b Exalted, ...); see
         #: `combat.keyword_instances`. Re-derived by every `continuous.recompute`.
@@ -1550,6 +1554,8 @@ class GameObject:
         self._granted_keywords = set()
         self._granted_spell_keywords = set()
         self._owned_card_added_types = set()
+        self._added_supertypes = set()
+        self._removed_supertypes = set()
         self._granted_keyword_instances = {}
         self._granted_parametric_keywords = {}
         self.granted_ward_cost = None
@@ -2224,12 +2230,17 @@ class GameObject:
     def has_supertype(self, supertype: str) -> bool:
         """RULE 205.4: whether the object currently has ``supertype`` (basic, snow, legendary, world).
 
-        Legendary is the one supertype a modeled effect grants (the Ring emblem, `is_legendary`); a copy's
-        "isn't legendary" rewrites the copy's own type line. No modeled effect adds or removes basic, snow or
-        world, so those read the printed type line — kept in this one helper so the decision lives in one place."""
+        Legendary keeps its own grant flag (the Ring emblem, `is_legendary`). Every other supertype is the printed
+        type line, then a layer-4 add/remove (RULE 613.1d: Glittering Frost "is snow", Melting "no longer snow",
+        Rootpath Purifier "are basic"); a later-timestamped add after a remove wins because the layer pass drops the
+        word from the opposite set. Kept in this one helper so the decision lives in one place."""
         word = supertype.lower()
         if word == "legendary":
             return self.is_legendary
+        if word in self._removed_supertypes:
+            return False
+        if word in self._added_supertypes:
+            return True
         return word in self.card.type_line.partition("—")[0].lower().split()
 
     @property

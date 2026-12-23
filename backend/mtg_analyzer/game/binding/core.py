@@ -1198,7 +1198,7 @@ def _build_group_ok(
                 return False
             state = getattr(context, "state", None)
             obj = state.find_object(event_instance) if state is not None else None
-            if obj is None or "basic" in str(getattr(obj.card, "type_line", "") or "").lower():
+            if obj is None or obj.has_supertype("basic"):
                 return False
         if want_nonland:
             types = event.get("object_types")
@@ -2933,7 +2933,7 @@ def _trigger_condition(
             land = state.find_object(instance_id) if state is not None and instance_id is not None else None
             if land is None:
                 return False
-            is_basic = "basic" in str(getattr(land.card, "type_line", "") or "").lower()
+            is_basic = land.has_supertype("basic")
             return is_basic == (want == "basic")
 
         predicates.append(_land_basic_status_ok)

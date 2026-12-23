@@ -1295,6 +1295,8 @@ def condition_holds(
             len(mine.hand) > len(p.hand) for p in state.living_players() if p.id != controller_id
         )
     if kind == "is_basic":
+        if hasattr(subject, "has_supertype"):
+            return subject.has_supertype("basic")
         card = getattr(subject, "card", None)
         supertypes = str(getattr(card, "type_line", "") or "").split("—")[0].lower().split()
         return "basic" in supertypes

@@ -144,3 +144,4 @@ from . import alter_reality  # noqa: F401
 from . import artificial_evolution  # noqa: F401
 from . import abyssal_harvester  # noqa: F401
 from . import athreos_god_of_passage  # noqa: F401
+from . import arcum_s_weathervane  # noqa: F401
