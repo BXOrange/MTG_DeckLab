@@ -228,6 +228,20 @@ CARD_OWNERS: dict[str, str] = {
 #: Card -> a one-line hint at what its open sentence needs, kept from the retired family routing (2026-12-21 triage).
 #: Routes nothing; the work queue prints it beside the card. Drop the entry once the card is covered.
 GAP_NOTES: dict[str, str] = {
+    # PAR-353 wave 2 (2026-12-22) needs, recorded in the PAR-353 block; hints from the batch reports / novel fillers.
+    "Comet Storm": "multikicker count with 'another target for each time this spell was kicked'",
+    "Twinning Staff": "copy-count replacement (+1 copy when you would copy a spell)",
+    "Oblivion Sower": "put lands exiled from a target player's library onto the battlefield under your control",
+    "Everybody Lives!": "player-wide 'can't lose life this turn' plus per-player hexproof grant",
+    "Mimic Vat": "imprint-style linked exile with 'each other card exiled with ~' returned",
+    "Agitator Ant": "per-player put counters, then goad each creature 'that had counters'",
+    "Firebender Ascension": "attack-trigger copy of an ability on a quest counter threshold",
+    "Deadpool, Trading Card": "text-box exchange with another creature",
+    "Ringsight": "search for a card that shares a colour with a legendary creature you control",
+    "Nine-Lives Familiar": "revival counters: return with one fewer, intervening-if on the dying object",
+    "Mari, the Killing Quill": "remove counters from a card in exile/other zone as a cost/effect pair",
+    "Goblin Welder": "resolution check that both targets are still legal (simultaneous swap)",
+    "Kozilek, the Broken Reality": "each player manifests cards from hand; count of cards manifested this way",
     # Wave 4 (2026-12-23) needs, single-card or two-card mechanisms (search cited in the reports).
     "Master of Ceremonies": "each opponent chooses a mode, results per chooser (vote has no per-voter result)",
     "Frontier Warmonger": "attack trigger scoped to an opponent or their planeswalker + 'those creatures' pump referent",
