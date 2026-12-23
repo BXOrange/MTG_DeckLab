@@ -1,0 +1,16 @@
+{
+  "names": ["Elder Brain"],
+  "doc": "PAR-353 batch 20. Menace is the keyword's. 'Whenever this attacks a player' is ATTACKS filtered to defender_kind player (RULE 508.1b: attacking a planeswalker does not trigger it). The body is a `bind` of the defending player's hand size (`of: trigger_player`, measured before the exile, RULE 608.2c) around `exile_hand` (new `player` operand: defending_player) and `draw` (same operand: THEY draw that many). Then `cast_window_exiled_pool` over the cards exiled this way: a standing permission (for as long as they remain exiled, RULE 406) for the controller to play lands and cast spells (no only_spells) with the colour wildcard (RULE 609.4: mana of any colour).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "bind", "params": {
+        "name": "n",
+        "amount": {"kind": "resource", "resource": "hand_size", "of": "trigger_player"},
+        "effects": [
+          {"type": "exile_hand", "params": {"player": "defending_player"}},
+          {"type": "draw", "params": {"count": "$n", "player": "defending_player"}},
+          {"type": "cast_window_exiled_pool", "params": {"standing": true, "mana_wildcard": "color"}}
+        ]}}],
+     "trigger": {"event": "ATTACKS", "condition": {"subject": "self"}, "filter": {"defender_kind": "player"}}}
+  ]
+}

@@ -3852,6 +3852,10 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                     if getattr(triggered, "granted_keyword", None) not in remove_keywords
                 ]
                 obj._removed_keywords.update(remove_keywords)
+                if ability.params.get("cant_have"):
+                    # "...and can't have or gain <keyword>": a can't-effect, so a grant with a LATER timestamp (or a
+                    # temporary one) is pruned too, after every layer-6 source has been applied (below).
+                    obj._cant_have_keywords.update(remove_keywords)
                 if WARD_KEYWORD in {str(keyword).lower() for keyword in remove_keywords}:
                     obj.granted_ward_cost = None  # RULE 613.7: only a ward granted earlier is removed; a later grant re-adds
                 _trace(obj, 6, _source_name(ability), "loses " + ", ".join(remove_keywords))
@@ -3898,8 +3902,10 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                 _trace(obj, 6, _source_name(ability), "gains an upgraded mana ability")
             elif mana:
                 granted_mana_cost = ability.params.get("granted_mana_cost")
-                if mana_restriction or mana_any_combination or granted_mana_cost or ability.params.get("mana_amount_selector"):
+                if (mana_restriction or mana_any_combination or granted_mana_cost
+                        or ability.params.get("mana_amount_selector") or ability.params.get("mana_color_selector")):
                     obj._granted_mana_abilities.append({
+                        "color_selector": ability.params.get("mana_color_selector"),
                         "options": [dict(option) for option in mana],
                         "restriction": dict(mana_restriction) if mana_restriction else None,
                         "amount_selector": ability.params.get("mana_amount_selector"),
@@ -4139,6 +4145,11 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
             if residual:
                 _trace(obj, 6, "Until-EOT", "gains " + ", ".join(sorted(residual)),
                        duration="end_of_turn")
+        if obj._cant_have_keywords:
+            from .combat import _normalize  # function-scoped: combat imports this module (BUG-70 slug spelling)
+
+            barred = {_normalize(str(k)) for k in obj._cant_have_keywords}
+            obj._granted_keywords = {k for k in obj._granted_keywords if _normalize(str(k)) not in barred}
         if obj.temp_removed_keywords:
             obj._removed_keywords.update(obj.temp_removed_keywords)
             if WARD_KEYWORD in {str(keyword).lower() for keyword in obj.temp_removed_keywords}:
@@ -7341,6 +7352,9 @@ def extra_etb_counters_for(state: "GameState", obj: "GameObject") -> dict[str, i
         elif ability.params.get("count_per_artifact_mana"):
             # "…an additional +1/+1 counter on it for each mana from an artifact source spent to cast it." (Coin of Mastery)
             amount = int(getattr(obj, "mana_spent_to_cast_artifact", 0) or 0)
+        elif ability.params.get("count_per_treasure_mana"):
+            # "...for each mana from a Treasure spent to cast it." (Kalain, Reclusive Painter)
+            amount = int(getattr(obj, "mana_spent_to_cast_treasure", 0) or 0)
         elif ability.params.get("count_mana_value_minus") is not None:
             amount = max(0, mana_value - int(ability.params["count_mana_value_minus"]))
         elif ability.params.get("entry_characteristics") and "count" not in ability.params:

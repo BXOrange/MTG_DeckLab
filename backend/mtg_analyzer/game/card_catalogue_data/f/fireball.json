@@ -1,0 +1,8 @@
+{
+  "names": ["Fireball"],
+  "doc": "PAR-353 batch 20. Strive-shaped surcharge `strive_cost {1}` is the parser's claim (RULE 601.2f: {1} more per target beyond the first, the first target is free; 0 targets costs nothing extra). The damage is X (announced, RULE 107.3) divided evenly, rounded down, among any number of targets (`count` 0..ANY_NUMBER_TARGET_CAP, optional, RULE 115.1a; ruling 2017-11-17: zero targets is legal and then deals no damage): new rider `divided_evenly` on `damage` = each target still legal on resolution takes X // N, the remainder is lost, so more than X legal targets means none take damage (rulings 3 and 4).",
+  "specs": [
+    {"ability_kind": "spell_effect", "strive_cost": "{1}",
+     "effects": [{"type": "damage", "params": {"amount": "x", "target_kind": "any", "count": 1, "count_max": 10, "optional": true, "divided": true, "divided_evenly": true}}]}
+  ]
+}

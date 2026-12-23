@@ -1135,6 +1135,8 @@ class GameObject:
         #: `game/combat.py`. Reset every recompute exactly like
         #: `_granted_keywords`.
         self._removed_keywords: set[str] = set()
+        #: RULE 613.7: keywords an "can't have or gain" static bars regardless of timestamp (Archetype of Courage).
+        self._cant_have_keywords: set[str] = set()
         #: RULE 702.16 protection qualities granted by a layer-6 *standing*
         #: static ability ("Cats you control have protection from Rats" —
         #: Hungry Lynx; "Enchanted creature has protection from the chosen
@@ -1573,6 +1575,7 @@ class GameObject:
         self._granted_parametric_keywords = {}
         self.granted_ward_cost = None
         self._removed_keywords = set()
+        self._cant_have_keywords = set()
         self._granted_protections = set()
         self._protection_self_exempt = False
         self._combat_restrictions = []

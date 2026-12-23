@@ -1,0 +1,78 @@
+{
+ "names": [
+  "Tasha, the Witch Queen"
+ ],
+ "doc": "PAR-353 batch 20. The Demon trigger is the parser's claim (SPELL_CAST, spell_not_owned, RULE 108.3 owner). +1: `draw` for the controller only (the parser's claim wrongly drew for each opponent), then `exile` with `per_player: opponents` (one optional target per opponent from THAT player's graveyard, the Bronzebeak Foragers / Sepulchral Primordial shape, RULE 115.1/601.2c at activation) with `exile_counters: page` (a page counter on each card exiled, RULE 122.1). -3: `cast_window_exiled_pool` resolution-local (RULE 608.2g: only as the ability resolves, ruling 2022-06-10) free cast of one spell (only_spells) from the new pool `counter_kind: page` = every card in any player's exile with a page counter (not just this Tasha's: counters persist if Tasha leaves). Casting moves the card out of exile, so each exiled card can be cast once. 'Can be your commander' is a deck-building rule, not an ability.",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "create_token",
+     "params": {
+      "count": 1,
+      "power": 3,
+      "toughness": 3,
+      "colors": [
+       "B"
+      ],
+      "subtypes": [
+       "Demon"
+      ],
+      "keywords": [],
+      "token_name": "Demon"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "SPELL_CAST",
+    "condition": {
+     "subject": "you"
+    },
+    "spell_not_owned": true
+   }
+  },
+  {
+   "ability_kind": "activated",
+   "cost": {
+    "loyalty": 1
+   },
+   "effects": [
+    {
+     "type": "draw",
+     "params": {
+      "count": 1
+     }
+    },
+    {
+     "type": "exile",
+     "params": {
+      "target_kind": "that_player_graveyard_instant_or_sorcery",
+      "optional": true,
+      "exile_counters": {
+       "page": 1
+      },
+      "per_player": "opponents"
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "activated",
+   "cost": {
+    "loyalty": -3
+   },
+   "effects": [
+    {
+     "type": "cast_window_exiled_pool",
+     "params": {
+      "resolution_local": true,
+      "free": true,
+      "only_spells": true,
+      "counter_kind": "page"
+     }
+    }
+   ]
+  }
+ ]
+}

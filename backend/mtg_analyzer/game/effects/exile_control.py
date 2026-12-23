@@ -3082,12 +3082,24 @@ class ExileHandEffect(GameEffect):
     does for a *library* exile; the cards are simply gone.
     """
 
+    def __init__(self, player: Any = None, source: Optional["GameObject"] = None) -> None:
+        super().__init__(source)
+        #: A player operand (`effect_operands`) for "exile all cards from **that player's** hand" (Elder Brain:
+        #: ``defending_player``); ``None`` is the controller's own hand.
+        self.player = player
+
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        player = _controller_of(self.source, context)
+        from ..effect_operands import player_for  # function-scoped: effect_operands imports this package
+
+        player = _controller_of(self.source, context) if self.player is None else player_for(
+            self.player, context, self.source, targets)
         if player is None:
             return
+        before = len(context.exiled_objects)
         for card in list(player.hand):
             context.exile(card)
+        # RULE 608.2c: "the exiled cards" a later play window names (Elder Brain's `cast_window_exiled_pool`).
+        context.latest_exiled_visits = [(obj, obj.zone_incarnation) for obj in context.exiled_objects[before:]]
 
 
 class ExileTopFromEachPlayerCastFreeEffect(GameEffect):

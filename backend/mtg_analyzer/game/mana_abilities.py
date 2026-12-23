@@ -122,6 +122,9 @@ from . import continuous, static_conditions
 from ..models.cards.card_colors import effective_colors
 from .costs import REMOVE_COUNTERS_X, ActivationCost, parse_activation_cost
 
+#: A granted mana ability's ``color_selector`` for "any of this creature's colors" (Katilda, Dawnhart Prime): the grantee's own colours.
+OWN_COLORS_SELECTOR = "own_colors"
+
 #: Colours the five basic lands produce, by their basic land *type*.
 BASIC_LAND_MANA = {
     "Plains": "W",
@@ -741,11 +744,22 @@ SPELL_NOT_OWNED_KIND = "spell_not_owned"
 _SPELL_NOT_OWNED_RE = re.compile(r"spend this mana only to cast spells you don't own", re.IGNORECASE)
 
 
+#: RULE 605.3a (Freya Crescent): "Spend this mana only to cast an Equipment spell or activate an equip ability." The
+#: ability half is narrower than any ability of an Equipment: only the equip keyword's own ability (RULE 702.6a) -- the
+#: restriction carries ``ability_attach_kind`` and `_restriction_allows_activation` compares it with the cost's `attach_kind`.
+EQUIP_ABILITY_ATTACH_KIND = "equip"
+_EQUIPMENT_SPELL_OR_EQUIP_RE = re.compile(
+    r"spend this mana only to cast an equipment spell or activate an equip ability", re.IGNORECASE)
+
+
 def _parse_restriction(effect_text: str) -> Optional[dict[str, Any]]:
     """`parse_restriction` plus the owner-relative "spells you don't own" shape (stamped with the producing player at tap
     time, `resolve_restriction_owner`)."""
     if _SPELL_NOT_OWNED_RE.search(effect_text):
         return {"kind": SPELL_NOT_OWNED_KIND, "not_owned_by_you": True}
+    if _EQUIPMENT_SPELL_OR_EQUIP_RE.search(effect_text):
+        return {"kind": "type_spell", "types": ["equipment"], "allow_ability": True,
+                "ability_attach_kind": EQUIP_ABILITY_ATTACH_KIND}
     return _parse_oracle_restriction(effect_text)
 
 
@@ -849,8 +863,12 @@ def restriction_predicate_for_cast(obj: Any, has_x: bool = False) -> Callable[[d
     return lambda restriction: _restriction_allows_cast(restriction, obj, has_x)
 
 
-def _restriction_allows_activation(restriction: dict[str, Any], source: Any, has_x: bool) -> bool:
+def _restriction_allows_activation(restriction: dict[str, Any], source: Any, has_x: bool,
+                                   attach_kind: Optional[str] = None) -> bool:
     kind = restriction.get("kind")
+    required_attach = restriction.get("ability_attach_kind")
+    if required_attach is not None and attach_kind != required_attach:
+        return False  # RULE 702.6a: "activate an equip ability" is not "activate any ability of an Equipment"
     if kind == "contains_x":
         return has_x
     # legendary_spell/commander_spell/instant_or_sorcery_spell only ever
@@ -887,12 +905,13 @@ def restriction_predicate_for_turn_face_up() -> Callable[[dict], bool]:
     return lambda restriction: bool(restriction.get("allow_face_up"))
 
 
-def restriction_predicate_for_activation(source: Any, has_x: bool = False) -> Callable[[dict], bool]:
+def restriction_predicate_for_activation(source: Any, has_x: bool = False,
+                                         attach_kind: Optional[str] = None) -> Callable[[dict], bool]:
     """``restriction_predicate_for_cast``'s counterpart for activating an
     ability on ``source`` (RULE 605.3a's "... or activate an ability of a
     creature") — only a restriction explicitly recognised as covering
     ability activation (``allow_ability``) or ``contains_x`` ever applies."""
-    return lambda restriction: _restriction_allows_activation(restriction, source, has_x)
+    return lambda restriction: _restriction_allows_activation(restriction, source, has_x, attach_kind)
 
 
 #: PAR-19: "spend only mana produced by Treasures/basic lands/creatures to
@@ -1557,6 +1576,11 @@ def mana_abilities_for(obj: Any, state: Optional[Any] = None, *, resolve_amounts
         )
         for entry in getattr(obj, "_granted_mana_abilities", [])
     )
+    for entry, ability in zip(getattr(obj, "_granted_mana_abilities", []), granted[len(granted) - len(getattr(obj, "_granted_mana_abilities", [])):]):
+        if entry.get("color_selector") == OWN_COLORS_SELECTOR:
+            # RULE 105.2 / 605.1a: "Add one mana of any of this creature's colors" -- the grantee's own colours, read
+            # now (a colourless creature has no option, so the ability adds nothing).
+            ability.options = [{color: 1} for color in sorted(getattr(obj, "colors", None) or [])]
     for ability in granted:
         if ability.amount_selector is not None and resolve_amounts:
             ability.options = resolve_options(ability, obj, state)

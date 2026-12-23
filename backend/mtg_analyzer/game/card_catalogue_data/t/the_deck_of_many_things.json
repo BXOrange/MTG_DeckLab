@@ -1,0 +1,106 @@
+{
+ "names": [
+  "The Deck of Many Things"
+ ],
+ "doc": "PAR-353 batch 20. {2},{T}: ONE `roll_die` d20 whose result is modified by subtracting the number of cards in the controller's hand (`modifier_amount` hand_size, `modifier_subtract`, RULE 706.4: the table reads the modified result, ruling 2021-07-23). The roll and its table are all one ability (ruling 5). Rows: result 0 or less (no lower bound): discard your hand (`discard` whole_hand; the sentence 'if the result is 0 or less, discard your hand' is outside the table, but those results match no printed row so it is a row of its own); 1-9: `return_from_graveyard` `at_random` from your own graveyard to hand; 10-19: draw two; 20: `return_from_graveyard` (the controller picks any creature card in any graveyard, `pick`, under your control, RULE 110.2) followed by a permanent `grant_until` (rest_of_game, RULE 611.2c) on that creature of a DIES trigger whose `lose_game` hits `trigger_subject_owner` (RULE 108.3: its OWNER, not its controller; new `players` value of lose_game reading the DIES event's owner_id).",
+ "specs": [
+  {
+   "ability_kind": "activated",
+   "cost": {
+    "text": "{2}, {t}"
+   },
+   "effects": [
+    {
+     "type": "roll_die",
+     "params": {
+      "sides": 20,
+      "modifier_amount": {
+       "kind": "resource",
+       "resource": "hand_size"
+      },
+      "modifier_subtract": true,
+      "outcomes": [
+       {
+        "max": 0,
+        "effects": [
+         {
+          "type": "discard",
+          "params": {
+           "whole_hand": true
+          }
+         }
+        ]
+       },
+       {
+        "min": 1,
+        "max": 9,
+        "effects": [
+         {
+          "type": "return_from_graveyard",
+          "params": {
+           "target_kind": "graveyard_card",
+           "at_random": 1,
+           "destination": "hand"
+          }
+         }
+        ]
+       },
+       {
+        "min": 10,
+        "max": 19,
+        "effects": [
+         {
+          "type": "draw",
+          "params": {
+           "count": 2
+          }
+         }
+        ]
+       },
+       {
+        "min": 20,
+        "max": 20,
+        "effects": [
+         {
+          "type": "return_from_graveyard",
+          "params": {
+           "target_kind": "any_graveyard_creature",
+           "destination": "battlefield",
+           "under_your_control": true,
+           "pick": true,
+           "then_effects": [
+            {
+             "type": "grant_until",
+             "params": {
+              "previous_subject": true,
+              "duration": "rest_of_game",
+              "static": {
+               "type": "grant_triggered_ability",
+               "params": {
+                "trigger_event": "DIES",
+                "grant_effects": [
+                 {
+                  "type": "lose_game",
+                  "params": {
+                   "players": "trigger_subject_owner"
+                  }
+                 }
+                ],
+                "optional": false,
+                "affects": "self"
+               }
+              }
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

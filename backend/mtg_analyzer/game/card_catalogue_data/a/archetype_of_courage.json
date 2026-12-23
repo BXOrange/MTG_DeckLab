@@ -1,0 +1,49 @@
+{
+ "names": [
+  "Archetype of Courage"
+ ],
+ "doc": "PAR-353 batch 20. 'Creatures you control have first strike' is the parser's grant_keyword. 'Creatures your opponents control lose first strike and can't have or gain first strike' is a layer-6 remove_keyword over opponents' creatures (RULE 613.1f, 702.7): removal is read off every keyword source, with the rider `cant_have` (new, RULE 613.7: 'can't have or gain' is a can't-effect, so a first strike granted later or until end of turn is pruned after every layer-6 source, whatever its timestamp).",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_keyword",
+     "params": {
+      "affects": {
+       "zone": "battlefield",
+       "of": "you",
+       "filter": {
+        "card_type": "creature"
+       }
+      },
+      "keywords": [
+       "first_strike"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "remove_keyword",
+     "params": {
+      "affects": {
+       "zone": "battlefield",
+       "of": "opponents",
+       "filter": {
+        "card_type": "creature"
+       }
+      },
+      "keywords": [
+       "first_strike"
+      ],
+      "cant_have": true
+     }
+    }
+   ]
+  }
+ ]
+}

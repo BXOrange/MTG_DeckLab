@@ -202,6 +202,7 @@ EffectRegistry.register(
         group_and_players=p.get("group_and_players"),
         group_amount=p.get("group_amount"),
         division=p.get("division"), division_required=bool(p.get("division_required")), divided=bool(p.get("divided", False)),
+        divided_evenly=bool(p.get("divided_evenly", False)),
         announced_amount=p.get("announced_amount"),
         distinct_from_others=bool(p.get("distinct_from_others", False)),
         double_at=p.get("double_at"),
@@ -836,6 +837,7 @@ EffectRegistry.register(
         count_selector=p.get("count_selector"),
         creature_filter=p.get("creature_filter"),
         combat_only=bool(p.get("combat_only", False)),
+        to_player_only=bool(p.get("to_player_only", False)),
     ),
 )
 EffectRegistry.register(
@@ -1600,7 +1602,7 @@ EffectRegistry.register(
     # sibling of `exile_library`. "…then draw that many" (Invasion of
     # Kaldheim) is a `bind` over `resource: hand_size` around this.
     "exile_hand",
-    lambda p: ExileHandEffect(),
+    lambda p: ExileHandEffect(player=p.get("player")),
 )
 EffectRegistry.register(
     # Etali, Primal Storm (top card only); Etali, Primal Conqueror's ETB
@@ -1678,7 +1680,8 @@ EffectRegistry.register(
         pick=bool(p.get("pick", False)), max_mana_value=p.get("max_mana_value"),
         target_kind=p.get("target_kind", "any_graveyard_instant_or_sorcery"),
         free=bool(p.get("free", True)), exile_instead=bool(p.get("exile_instead", True)),
-        mana_wildcard=p.get("mana_wildcard"),
+        mana_wildcard=p.get("mana_wildcard"), pool_zones=p.get("pool_zones"), max_casts=p.get("max_casts"),
+        total_mana_value_max=p.get("total_mana_value_max"),
     ),
 )
 EffectRegistry.register(
@@ -3741,6 +3744,7 @@ EffectRegistry.register(
         max_casts=p.get("max_casts"), rest_to_bottom=bool(p.get("rest_to_bottom", False)),
         face_down_pool=bool(p.get("face_down_pool", False)), life_payment=bool(p.get("life_payment", False)),
         discarded_pool=bool(p.get("discarded_pool", False)), holder=p.get("holder"),
+        counter_kind=p.get("counter_kind"),
     ),
 )
 EffectRegistry.register(
@@ -4264,7 +4268,8 @@ EffectRegistry.register(
     lambda p: StaticAbility(
         "ability",
         affects=p.get("affects", "attached_permanent"),
-        params={"remove_keywords": list(p.get("keywords", [])), **_selectors(p)},
+        params={"remove_keywords": list(p.get("keywords", [])), "cant_have": bool(p.get("cant_have", False)),
+                **_selectors(p)},
     ),
 )
 EffectRegistry.register(
@@ -4793,6 +4798,7 @@ EffectRegistry.register(
             # where X is its mana value minus 4".
             **({"cast_only": True} if p.get("cast_only") else {}),
             **({"count_per_artifact_mana": True} if p.get("count_per_artifact_mana") else {}),
+            **({"count_per_treasure_mana": True} if p.get("count_per_treasure_mana") else {}),
             **({"min_mana_value": int(p["min_mana_value"])} if p.get("min_mana_value") is not None else {}),
             **({"count_mana_value_minus": int(p["count_mana_value_minus"])}
                if p.get("count_mana_value_minus") is not None else {}),

@@ -129,6 +129,8 @@ class GameEngine(
             raise ValueError("this effect does not permit that spell type")
         if choice.get("max_mana_value") is not None and card.converted_mana_cost >= choice["max_mana_value"]:
             raise ValueError("the resulting spell must have lesser mana value")
+        if choice.get("mana_value_budget") is not None and card.converted_mana_cost > choice["mana_value_budget"]:
+            raise ValueError("the spells' total mana value would be too high")
         if choice.get("free", True) and cast_options.get("x", 0) and "{X}" in (card.mana_cost_string or ""):
             raise ValueError("X in a free spell's mana cost must be zero")
         self.state.pending_choice = None
@@ -177,6 +179,8 @@ class GameEngine(
                 "allowed_spell_types": list(choice.get("allowed_spell_types") or []),
                 "noncreature_only": bool(choice.get("noncreature_only", False)),
                 "max_mana_value": choice.get("max_mana_value"),
+                "mana_value_budget": (None if choice.get("mana_value_budget") is None
+                                      else choice["mana_value_budget"] - card.converted_mana_cost),
                 "free": choice.get("free", True), "exile_after_cast": choice.get("exile_after_cast", False),
                 "mana_wildcard": choice.get("mana_wildcard"), "cast_rider": choice.get("cast_rider"),
                 "owner_life_loss": choice.get("owner_life_loss", False),
@@ -198,7 +202,7 @@ class GameEngine(
                 zone=zone, only_spells=followup.get("only_spells", False),
                 allowed_spell_types=followup.get("allowed_spell_types"),
                 noncreature_only=bool(followup.get("noncreature_only", False)),
-                max_mana_value=followup.get("max_mana_value"),
+                max_mana_value=followup.get("max_mana_value"), mana_value_budget=followup.get("mana_value_budget"),
                 free=followup.get("free", True), exile_after_cast=followup.get("exile_after_cast", False),
                 mana_wildcard=followup.get("mana_wildcard"), cast_rider=followup.get("cast_rider"),
                 owner_life_loss=followup.get("owner_life_loss", False),
@@ -229,7 +233,9 @@ class GameEngine(
                     continue
                 if ((choice.get("only_spells") and card.is_land)
                         or (choice.get("max_mana_value") is not None
-                            and card.converted_mana_cost >= choice["max_mana_value"])):
+                            and card.converted_mana_cost >= choice["max_mana_value"])
+                        or (choice.get("mana_value_budget") is not None
+                            and card.converted_mana_cost > choice["mana_value_budget"])):
                     continue
                 if card.is_land and self.can_play_land(player, obj, face=face):
                     actions.append(self._land_action(obj, face=face))

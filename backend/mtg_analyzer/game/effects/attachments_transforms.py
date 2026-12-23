@@ -884,13 +884,22 @@ class GrantCombatRestrictionEffect(GameEffect):
 class RemoveFromCombatEffect(GameEffect):
     """"Remove enchanted creature from combat." (RULE 506.4 — Observed Stasis) — the creature stops attacking/blocking
     without being tapped or untapped. ``target_kind="attached_permanent"`` names the Aura's host; the default
-    (``None``) is this effect's own source."""
+    (``None``) is this effect's own source. ``target_kind="attacking_or_blocking_creature"`` is the RULE 115 targeted form ("remove target
+    attacking or blocking creature from combat", Labyrinth of Skophos): the chosen creature leaves combat."""
 
     def __init__(self, source: Optional["GameObject"] = None, target_kind: Optional[str] = None) -> None:
         super().__init__(source)
         self.attached = target_kind == "attached_permanent"
+        # ENG-72: a bound ``target_kind`` arrives lowered to its target frame (a dict), not as the kind word.
+        self.targeted = isinstance(target_kind, dict) or target_kind == "attacking_or_blocking_creature"
+        self.target_spec = TargetSpec(kind=target_kind) if self.targeted else None
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        if self.targeted:
+            for chosen in targets or []:
+                if getattr(chosen, "zone", None) == Zone.BATTLEFIELD:  # RULE 608.2b: a target that left is skipped
+                    TapEffect._remove_from_combat(context, chosen)
+            return
         if self.attached:
             host_id = getattr(self.source, "attached_to", None)
             obj = context.state.find_object(host_id) if host_id is not None else None

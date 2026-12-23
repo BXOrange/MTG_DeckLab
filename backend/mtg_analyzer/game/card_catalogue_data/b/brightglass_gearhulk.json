@@ -1,0 +1,36 @@
+{
+ "names": [
+  "Brightglass Gearhulk"
+ ],
+ "doc": "PAR-353 batch 20. First strike and trample are keywords. 'You may search ... up to two ... reveal them, put them into your hand, then shuffle' is one optional `search` (RULE 701.23: the player may find fewer, count 2 'up to', `reveal` per RULE 701.20, the library is shuffled when the search ends) over artifact, creature and/or enchantment cards (`type` any-of) with mana value 1 or less (RULE 202.3: a card in the library, mana value from its mana cost; an X cost counts as 0).",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "search",
+     "params": {
+      "criteria": {
+       "type": [
+        "artifact",
+        "creature",
+        "enchantment"
+       ],
+       "max_mana_value": 1
+      },
+      "destination": "hand",
+      "count": 2,
+      "optional": true,
+      "reveal": true
+     }
+    }
+   ],
+   "trigger": {
+    "event": "ENTERS_BATTLEFIELD",
+    "condition": {
+     "subject": "self"
+    }
+   }
+  }
+ ]
+}

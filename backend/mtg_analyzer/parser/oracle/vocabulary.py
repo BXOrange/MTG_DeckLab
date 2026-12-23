@@ -337,7 +337,7 @@ PLAYER_SCOPE_SUBSETS: dict[str, frozenset[str]] = {
     # players: `for_each` over, `return_from_graveyard`, `lose_game`, the count/selector `players`
     "players": frozenset({
         "attacked_by_source_this_turn", "defending_player", "each_opponent", "each_other_player",
-        "each_player", "opponents", "players", "you"
+        "each_player", "opponents", "players", "trigger_subject_owner", "you"
     }),
     # pool_player_selector: `ChooseObjectsEffect`
     "pool_player_selector": frozenset({"all", "chooser", "defending_player"}),
