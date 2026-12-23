@@ -1,0 +1,70 @@
+{
+  "names": [
+    "Howlsquad Heavy"
+  ],
+  "doc": "PAR-353 batch 10. Legion Warboss's token shape without haste: the token gets the `attacks_if_able` flag for this combat.",
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "grant_keyword",
+          "params": {
+            "affects": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "creature",
+                "not_reference": true,
+                "subtype": "Goblin"
+              }
+            },
+            "keywords": [
+              "haste"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "create_token",
+          "params": {
+            "count": 1,
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "R"
+            ],
+            "subtypes": [
+              "Goblin"
+            ],
+            "token_name": "Goblin"
+          }
+        },
+        {
+          "type": "pump",
+          "params": {
+            "power": 0,
+            "toughness": 0,
+            "keywords": [
+              "attacks_if_able"
+            ],
+            "target_operand": {
+              "of": "created"
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "STEP_BEGIN",
+        "filter": {
+          "step": "begin_combat"
+        },
+        "phase_relation": "you"
+      }
+    }
+  ]
+}

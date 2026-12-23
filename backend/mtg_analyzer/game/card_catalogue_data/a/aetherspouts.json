@@ -1,0 +1,26 @@
+{
+  "names": [
+    "Aetherspouts"
+  ],
+  "doc": "PAR-353 batch 10. The untargeted group form of Plan for All Outcomes' `owner_puts_on_top_or_bottom` (``selector``: every attacking creature of any controller, fixed as the spell resolves, RULE 608.2c). Each creature's *owner* chooses top or bottom (RULE 401.4); the answers are collected first and all the creatures then move at the same time (`_offer_library_positions`).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "owner_puts_on_top_or_bottom",
+          "params": {
+            "selector": {
+              "zone": "battlefield",
+              "of": "any",
+              "filter": {
+                "card_type": "creature",
+                "attacking": true
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

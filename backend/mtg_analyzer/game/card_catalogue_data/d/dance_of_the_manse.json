@@ -1,0 +1,56 @@
+{
+  "names": [
+    "Dance of the Manse"
+  ],
+  "doc": "PAR-353 batch 10. A `return_from_graveyard` of up to X artifact and/or non-Aura enchantment cards from your graveyard, each with mana value X or less (`count_max`/`max_mana_value` \"x\", RULE 601.2c/107.3). With X of 6 or more (`source_x_paid_at_least`) every returned permanent becomes a 4/4 creature in addition to its other types, with no duration (RULE 611.2c: Rise from the Grave's `grant_until` over the previous clause's targets).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "return_from_graveyard",
+          "params": {
+            "target_kind": "graveyard_permanent",
+            "destination": "battlefield",
+            "count": 0,
+            "count_max": "x",
+            "max_mana_value": "x",
+            "creature_filter": {
+              "any_of": [
+                {
+                  "card_type": "artifact"
+                },
+                {
+                  "card_type": "enchantment",
+                  "without_subtype": "aura"
+                }
+              ]
+            },
+            "optional": true
+          }
+        },
+        {
+          "type": "grant_until",
+          "params": {
+            "previous_subject": true,
+            "duration": "rest_of_game",
+            "target_kind": null,
+            "static": {
+              "type": "type_change",
+              "params": {
+                "add_types": [
+                  "creature"
+                ],
+                "power": 4,
+                "toughness": 4
+              }
+            }
+          },
+          "condition": {
+            "source_x_paid_at_least": 6
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "names": [
+    "Paradox Haze"
+  ],
+  "doc": "PAR-353 batch 10. Enchant player is the Aura's own enchant line. The trigger is a STEP_BEGIN of an upkeep step on the enchanted player's turn whose `step_number` is 1 (only the turn's first upkeep triggers it, so the additional step does not retrigger it); the effect is `additional_end_step` with ``step: upkeep``, the RULE 500.8 sibling of the additional end step (`pending_extra_upkeep_steps`, inserted after the upkeep step in progress).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "additional_end_step",
+          "params": {
+            "step": "upkeep",
+            "only_first": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "STEP_BEGIN",
+        "filter": {
+          "step": "upkeep",
+          "step_number": 1
+        },
+        "phase_relation": "enchanted_player"
+      }
+    }
+  ]
+}

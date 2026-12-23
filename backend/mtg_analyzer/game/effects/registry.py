@@ -126,7 +126,7 @@ for _name, _factory in _ENCHANTED_SPELL_FACTORIES.items():  # RULE 303.4 / 702.5
     EffectRegistry.register(_name, _factory)
 
 EffectRegistry.register('additional_end_step', lambda p: AdditionalEndStepEffect(
-    only_first=bool(p.get('only_first', False))))
+    only_first=bool(p.get('only_first', False)), step=str(p.get('step', 'end'))))
 
 EffectRegistry.register('additional_beginning_phase', lambda p: AdditionalBeginningPhaseEffect())  # RULE 500.8
 
@@ -352,6 +352,7 @@ EffectRegistry.register(
         chooser=p.get("chooser", "owner"),
         top_depth=p.get("top_depth", 1),
         previous_subject=bool(p.get("previous_subject", False)),
+        selector=p.get("selector"),
     ),
 )
 EffectRegistry.register(
@@ -591,6 +592,7 @@ EffectRegistry.register(
         trigger_related=bool(p.get("trigger_related", False)), related_filter=p.get("related_filter"),
         any_number=bool(p.get("any_number", False)), group_relation=p.get("group_relation"),
         at_random=bool(p.get("at_random", False)),
+        total_mana_value_max=p.get("total_mana_value_max"),
     ),
 )
 EffectRegistry.register(
@@ -4539,6 +4541,7 @@ EffectRegistry.register(
         params={
             "trigger_event": p.get("trigger_event"),
             "related_to_source": bool(p.get("related_to_source", False)),
+            **({"host_is_subject": True} if p.get("host_is_subject") else {}),
             "grant_effects": list(p.get("grant_effects", [])),
             "once_per_turn": bool(p.get("once_per_turn", False)),
             "optional": bool(p.get("optional", False)),
@@ -4951,7 +4954,10 @@ EffectRegistry.register(
     # standing permission read by `continuous.hexproof_ignored_for`; not a RULE 613 layer.
     "hexproof_ignored_permission",
     lambda p: StaticAbility("hexproof_ignored", affects="self",
-                            params={"players": bool(p.get("players", False)), "scope": str(p.get("scope", "creature"))}),
+                            params={"players": bool(p.get("players", False)), "scope": str(p.get("scope", "creature")),
+                                    # Nowhere to Run: every caster's targeting, and its ward-suppression rider.
+                                    **({"caster": str(p["caster"])} if p.get("caster") else {}),
+                                    **({"ward_suppressed": True} if p.get("ward_suppressed") else {})}),
 )
 def _player_keywords_static(p: dict) -> StaticAbility:
     from ..continuous import PLAYER_KEYWORDS, PLAYER_KEYWORDS_LAYER  # avoid the continuous<->effects cycle
@@ -6205,6 +6211,7 @@ EffectRegistry.register(
         count_selector=p.get("count_selector"),
         referent=p.get("referent", "previous"),
         permanent=bool(p.get("permanent", False)),
+        mass_of_target_player=p.get("mass_of_target_player"),
     ),
 )
 EffectRegistry.register(

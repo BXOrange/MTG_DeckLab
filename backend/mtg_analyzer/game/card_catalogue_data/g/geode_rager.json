@@ -1,0 +1,29 @@
+{
+  "names": [
+    "Geode Rager"
+  ],
+  "doc": "PAR-353 batch 10. First strike is a keyword. Landfall trigger (Ob Nixilis, the Fallen's group condition) whose `goad` takes `mass_of_target_player` (the existing key's value vocabulary, new on goad): the target player's creatures as it resolves, RULE 701.15a/115.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "goad",
+          "params": {
+            "mass_of_target_player": "creature",
+            "target_kind": "player"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "group",
+          "controller": "you",
+          "other": false,
+          "type": "land"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "names": [
+    "The Legend of Kyoshi // Avatar Kyoshi",
+    "The Legend of Kyoshi"
+  ],
+  "doc": "PAR-353 batch 10. Chapters I and III are the parser's claims (greatest power as it resolves, RULE 608.2; exile then return transformed). Chapter II is `earthbend` (RULE 701.66) whose amount is the cards in your hand measured as it resolves, then a no-duration `grant_until` of the Island subtype on that land (``previous_subject``, RULE 611.2c; the ruling: it lasts while the land stays on the battlefield and keeps its other types).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "bind",
+          "params": {
+            "name": "n",
+            "amount": {
+              "kind": "count_selector",
+              "selector": {
+                "zone": "battlefield",
+                "of": "you",
+                "filter": {
+                  "card_type": "creature"
+                },
+                "aggregate": "max",
+                "value": "power"
+              }
+            },
+            "effects": [
+              {
+                "type": "draw",
+                "params": {
+                  "count": "$n"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SAGA_CHAPTER",
+        "chapter": [
+          1
+        ]
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "earthbend",
+          "params": {
+            "amount": {
+              "kind": "count_selector",
+              "selector": {
+                "zone": "hand",
+                "of": "you"
+              }
+            }
+          }
+        },
+        {
+          "type": "grant_until",
+          "params": {
+            "previous_subject": true,
+            "target_kind": null,
+            "duration": "rest_of_game",
+            "static": {
+              "type": "type_change",
+              "params": {
+                "add_subtypes": [
+                  "Island"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SAGA_CHAPTER",
+        "chapter": [
+          2
+        ]
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "blink",
+          "params": {
+            "subject": "source",
+            "under_your_control": true,
+            "transformed": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SAGA_CHAPTER",
+        "chapter": [
+          3
+        ]
+      }
+    }
+  ]
+}

@@ -723,6 +723,10 @@ def stamped_specs(effect: Any, *, polarity: bool = True, ability_source: bool = 
     stamped: list[TargetSpec] = []
     for index, spec in enumerate(getattr(effect, "target_specs", None) or []):
         spec = replace(_with_polarity(spec, hint), ability_source=ability_source)
+        if spec.total_mana_value_max == "x":
+            # "…with total mana value X or less" (Rampaging Yao Guai): the aggregate bound (RULE 601.2c) is the {X} the
+            # source was cast with (RULE 107.3), fixed here so every budget check below compares plain integers.
+            spec = replace(spec, total_mana_value_max=int(getattr(getattr(effect, "source", None), "x_paid", 0) or 0))
         if chooser and (slots is None or index in slots):
             spec = replace(spec, chooser=chooser, chooser_controls=bool(getattr(effect, "target_chooser_controls", False)))
         stamped.append(spec)

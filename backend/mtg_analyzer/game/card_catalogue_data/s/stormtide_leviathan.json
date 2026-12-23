@@ -1,0 +1,52 @@
+{
+  "names": [
+    "Stormtide Leviathan"
+  ],
+  "doc": "PAR-353 batch 10. Islandwalk is a keyword. All lands are Islands (parser claim); creatures of any controller with neither flying nor islandwalk can't attack (Moat's `cant_attack` flag with a `without_keyword` list).",
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "type_change",
+          "params": {
+            "affects": {
+              "zone": "battlefield",
+              "of": "any",
+              "filter": {
+                "card_type": "land"
+              }
+            },
+            "add_subtypes": [
+              "Island"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "grant_keyword",
+          "params": {
+            "affects": {
+              "zone": "battlefield",
+              "of": "any",
+              "filter": {
+                "card_type": "creature",
+                "without_keyword": [
+                  "flying",
+                  "islandwalk"
+                ]
+              }
+            },
+            "keywords": [
+              "cant_attack"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

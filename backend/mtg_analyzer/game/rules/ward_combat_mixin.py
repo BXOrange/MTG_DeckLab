@@ -277,6 +277,8 @@ class WardCombatMixin:
                 continue  # RULE 400.7 / 707.10c: an unchanged stale target is not this new object.
             if not isinstance(target, GameObject) or target not in self.state.permanents():
                 continue  # RULE 702.21: ward functions on battlefield permanents.
+            if continuous.ward_suppressed_for(self.state, target):
+                continue  # Nowhere to Run: its controller's opponents' creatures' ward abilities don't trigger.
             ward = (getattr(target, "parametric_keywords", None) or {}).get(continuous.WARD_KEYWORD)
             # RULE 613.1f / 702.21: a permanent that lost all abilities, or lost ward ("Shay Cormac": until end of turn),
             # has no printed ward either; a ward granted after the loss is `granted_ward_cost`, read below.

@@ -1,0 +1,66 @@
+{
+  "names": [
+    "Vorpal Sword"
+  ],
+  "doc": "PAR-353 batch 10. Equip is a keyword. The first line is the parser's claim. The activation is `grant_until` (end of turn, RULE 611.2b) of a `grant_triggered_ability` onto this Equipment (Goblin Flotilla's self grant) whose DAMAGE trigger is about the *equipped creature*, not the Equipment (`host_is_subject`, `_granted_trigger_condition`): it fires for whichever creature the Equipment is attached to when the combat damage is dealt (a re-equip this turn is followed). The body is `lose_game` of the damaged player (Summon: Primal Odin), RULE 104.3a.",
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "anthem",
+          "params": {
+            "power": 2,
+            "toughness": 0,
+            "affects": "attached_permanent"
+          }
+        },
+        {
+          "type": "grant_keyword",
+          "params": {
+            "affects": "attached_permanent",
+            "keywords": [
+              "deathtouch"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "grant_until",
+          "params": {
+            "self_subject": true,
+            "target_kind": null,
+            "duration": "end_of_turn",
+            "static": {
+              "type": "grant_triggered_ability",
+              "params": {
+                "affects": "self",
+                "trigger_event": "DAMAGE",
+                "host_is_subject": true,
+                "filter": {
+                  "combat": true,
+                  "is_player": true
+                },
+                "grant_effects": [
+                  {
+                    "type": "lose_game",
+                    "params": {
+                      "damaged_player": true
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "cost": {
+        "mana": "{5}{B}{B}{B}"
+      }
+    }
+  ]
+}

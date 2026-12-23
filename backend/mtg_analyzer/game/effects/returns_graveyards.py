@@ -1747,18 +1747,33 @@ class OwnerChoosesLibraryPositionEffect(GameEffect):
         source: Optional["GameObject"] = None,
         top_depth: int = 1,
         previous_subject: bool = False,
+        selector: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
+        #: "For each attacking creature, its owner puts it on their choice of the top or bottom of their library."
+        #: (Aetherspouts) -- the untargeted group form: every owner answers for each of their creatures, then all move
+        #: together (RULE 401.4, 608.2c).
+        self.selector = dict(selector) if isinstance(selector, dict) else None
         self.chooser = "controller" if chooser == "controller" else "owner"
         self.top_depth = max(1, int(top_depth))
         #: "Its owner puts it on their choice of the top or bottom of their library." after an earlier clause chose the
         #: creature (Power of Persuasion's 10-19 row): RULE 608.2c's referent, no target of its own.
         self.previous_subject = bool(previous_subject)
-        self.self_target = target_kind is None and not self.previous_subject
-        if not self.self_target and not self.previous_subject:
+        self.self_target = target_kind is None and not self.previous_subject and self.selector is None
+        if not self.self_target and not self.previous_subject and self.selector is None:
             self.target_spec = TargetSpec(kind=target_kind, optional=optional)
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        if self.selector is not None:
+            from ..continuous import group_selector_objects  # avoid the continuous<->effects cycle
+
+            controller = _controller_of(self.source, context)
+            group = group_selector_objects(context.state, controller.id if controller else None, self.selector, src=self.source)
+            _offer_library_positions(context.engine, {
+                "pending": [{"instance_id": o.instance_id, "incarnation": o.zone_incarnation, "owner_id": o.owner_id}
+                            for o in group], "placed": [],
+            })
+            return
         if self.previous_subject:
             target = next(iter(context.previous_targets), None)
         else:
@@ -1775,6 +1790,33 @@ class OwnerChoosesLibraryPositionEffect(GameEffect):
         if chooser is None:
             return
         context.engine._request_library_position(chooser, target, top_depth=self.top_depth)
+
+
+def _offer_library_positions(rules, frame):
+    """Ask each pending object's owner top or bottom (RULE 401.4), then put every object there at once (RULE 608.2c)."""
+    pending = list(frame["pending"])
+    placed = list(frame["placed"])
+    if pending:
+        head = pending[0]
+        obj = rules.state.find_object(head["instance_id"])
+        rules.open_choice({
+            "kind": "library_positions", "player_id": head["owner_id"], "pending": pending, "placed": placed,
+            "prompt": f"{obj.name}: Bibliotheksposition wählen",
+            "options": [{"id": "top", "label": "Oben auf die Bibliothek"}, {"id": "bottom", "label": "Unter die Bibliothek"}],
+        })
+        return
+    with rules.state.simultaneous():
+        for record in placed:
+            obj = rules.state.find_object(record["instance_id"])
+            if obj is not None and obj.zone_incarnation == record["incarnation"]:
+                rules.return_to_library(obj, record["position"])
+
+
+@continuations.choice("library_positions", answer=continuations.ANSWER_STR, decline="top", rule="401.4")
+def _resume_library_positions(rules, choice, answer):
+    head, *rest = choice["pending"]
+    position = "bottom" if answer == "bottom" else "top"  # an invalid answer is the top, as `library_position`
+    _offer_library_positions(rules, {"pending": rest, "placed": [*choice["placed"], {**head, "position": position}]})
 
 
 class ExileCreatureCardMakeSpiritEffect(GameEffect):

@@ -1,0 +1,21 @@
+{
+  "names": [
+    "Nowhere to Run"
+  ],
+  "doc": "PAR-353 batch 10. Flash is a keyword. One `hexproof_ignored_permission` static carries both printed sentences: `caster: any` frees creatures your opponents control from hexproof for every player's spells and abilities (`continuous.hexproof_ignored_for`, RULE 702.11b/609.4; hexproof itself stays), and `ward_suppressed` stops those creatures' ward abilities triggering (`ward_suppressed_for`, RULE 702.21a). Both end when this enchantment leaves (live static).",
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "hexproof_ignored_permission",
+          "params": {
+            "scope": "creature",
+            "caster": "any",
+            "ward_suppressed": true
+          }
+        }
+      ]
+    }
+  ]
+}

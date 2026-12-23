@@ -1,0 +1,68 @@
+{
+  "names": [
+    "Rivaz of the Claw"
+  ],
+  "doc": "PAR-353 batch 10. Menace and the Dragon-only mana ability are intrinsic. The once-per-turn graveyard cast permission is the parser's claim. The rider is a cast trigger (Dragon creature spell cast from a graveyard) whose `grant_until` (``previous_subject`` with ``referent: trigger_subject``, the spell on the stack, no duration, RULE 611.2c) gives that object a granted dies trigger exiling it (RULE 700.4, a trigger, not a replacement).",
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "graveyard_cast_permission",
+          "params": {
+            "permanent_only": false,
+            "once_per_turn": true,
+            "only_your_turn": true,
+            "spell_criteria": {
+              "all_types": [
+                "dragon",
+                "creature"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "grant_until",
+          "params": {
+            "previous_subject": true,
+            "referent": "trigger_subject",
+            "target_kind": null,
+            "duration": "rest_of_game",
+            "static": {
+              "type": "grant_triggered_ability",
+              "params": {
+                "trigger_event": "DIES",
+                "grant_effects": [
+                  {
+                    "type": "exile",
+                    "params": {
+                      "target_kind": null
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SPELL_CAST",
+        "condition": {
+          "subject": "you"
+        },
+        "spell_filter": {
+          "card_type": "creature",
+          "subtype": "Dragon"
+        },
+        "spell_cast_from": [
+          "graveyard"
+        ]
+      }
+    }
+  ]
+}

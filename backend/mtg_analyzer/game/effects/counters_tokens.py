@@ -1520,9 +1520,14 @@ class GoadEffect(GameEffect):
         count_selector: Optional[str] = None,
         referent: str = "previous",
         permanent: bool = False,
+        mass_of_target_player: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         self.count = count
+        #: "Goad each creature **target player** controls." (Geode Rager) -- RULE 701.15a over RULE 115's player target:
+        #: the value is the bare type word of the group ("creature", the same vocabulary `GainControlEffect` reads), the
+        #: group is whatever that player controls as the effect resolves (RULE 608.2), not a locked set.
+        self.mass_of_target_player = mass_of_target_player if mass_of_target_player == "creature" else None
         # ENG-61: the mass group is a structured ``{zone, of, filter}`` selector ("goad all creatures your opponents
         # control", "goad all suspected creatures" = ``{"filter": {"is_suspected": True}}``); the named strings are retired.
         self.selector = dict(selector) if isinstance(selector, dict) else None
@@ -1541,8 +1546,8 @@ class GoadEffect(GameEffect):
                 # players" constraint.
                 distinct_controllers=count_selector == "opponents",
             )
-            if target_kind is not None and self.selector is None
-            else None
+            if target_kind is not None and self.selector is None and self.mass_of_target_player is None
+            else (TargetSpec(kind="player") if self.mass_of_target_player else None)
         )
 
     def target_polarity(self) -> Optional[str]:
@@ -1552,6 +1557,12 @@ class GoadEffect(GameEffect):
         controller = _controller_of(self.source, context)
         goader_id = controller.id if controller is not None else None
         if goader_id is None:
+            return
+        if self.mass_of_target_player:
+            player = next((t for t in targets or [] if hasattr(t, "mana_pool")), None)
+            for obj in list(context.state.permanents_controlled_by(player.id)) if player is not None else []:
+                if obj.is_creature:
+                    context.goad(obj, goader_id, permanent=self.permanent)
             return
         if self.selector is not None:
             from ..continuous import group_selector_objects  # avoid the continuous↔effects cycle
