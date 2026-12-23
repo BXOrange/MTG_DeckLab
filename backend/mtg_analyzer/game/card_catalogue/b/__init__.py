@@ -97,7 +97,6 @@ from . import beckett_mariner_impetuous_ensign  # noqa: F401
 from . import b_elanna_torres_scrapper  # noqa: F401
 from . import barrel_down_sokenzan  # noqa: F401
 from . import blitzball  # noqa: F401
-from . import banshee  # noqa: F401
 from . import blitzwing_cruel_tormentor  # noqa: F401
 from . import bigger_on_the_inside  # noqa: F401
 

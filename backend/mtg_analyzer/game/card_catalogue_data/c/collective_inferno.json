@@ -1,0 +1,30 @@
+{
+  "names": [
+    "Collective Inferno"
+  ],
+  "doc": "As this enchantment enters, choose a creature type.\nDouble all damage that sources you control of the chosen type would deal.\n\nThe choice is the parser's ``choose_creature_type_on_enter`` (RULE 601.2b, stamped on `GameObject.chosen_type`). The\nreplacement is the standing ``double_damage`` (RULE 614.1) over *your* sources (``your_sources_only``) whose dealer\nmatches ``source_filter={\"subtype_from_source\": True}``, read against this enchantment's chosen type (the dealer\nfilter now receives the host as ``reference``). Any source qualifies, not only creatures: a non-creature dealer with\nthe type (a changeling artifact, a tribal spell) is doubled too.",
+  "specs": [
+    {
+      "ability_kind": "enter_replacement",
+      "effects": [
+        {
+          "type": "choose_creature_type_on_enter"
+        }
+      ]
+    },
+    {
+      "ability_kind": "replacement",
+      "effects": [
+        {
+          "type": "double_damage",
+          "params": {
+            "your_sources_only": true,
+            "source_filter": {
+              "subtype_from_source": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

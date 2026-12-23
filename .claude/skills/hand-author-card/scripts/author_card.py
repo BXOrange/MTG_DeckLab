@@ -39,6 +39,11 @@ Subcommands
               and every alias name it's registered under
   similar     find existing catalogue entries with the closest shape to a
               card or a raw text snippet, to adapt instead of write fresh
+  shard       emit a registered card's specs as a declarative JSON shard
+              (`game/card_catalogue_data/`, ENG-80); `--write` saves it,
+              `--delete-module` also removes its pure-declarative .py module
+              and its `__init__` import. `scaffold --shard` writes a new
+              card straight to a shard instead of a .py module.
 
 Usage (from backend/, venv active):
   AUTHOR=../.claude/skills/hand-author-card/scripts/author_card.py
@@ -47,6 +52,7 @@ Usage (from backend/, venv active):
   python $AUTHOR scaffold "Bruna, the Fading Light"
   python $AUTHOR check "Evolving Wilds"
   python $AUTHOR similar "Prevent all damage that would be dealt to ~ this turn."
+  python $AUTHOR shard "Banshee" --write --delete-module
 """
 
 from __future__ import annotations
@@ -54,9 +60,11 @@ from __future__ import annotations
 import argparse
 import ast
 import contextlib
+import dataclasses
 import difflib
 import io
 import inspect
+import json
 import os
 import re
 import sys
@@ -82,7 +90,7 @@ sys.path.insert(0, str(BACKEND))
 from mtg_analyzer.game import card_registry as catalogue  # noqa: E402
 from mtg_analyzer.models import Card, EventType  # noqa: E402
 from mtg_analyzer.parser.oracle.gate import parse_oracle  # noqa: E402
-from mtg_analyzer.parser.oracle.spec import AbilitySpec, EffectSpec  # noqa: E402
+from mtg_analyzer.parser.oracle.spec import AbilitySpec, EffectSpec, ParserProvenance  # noqa: E402
 from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH  # noqa: E402
 
 
@@ -310,6 +318,10 @@ def cmd_scaffold(args) -> None:
     if not body_lines:
         body_lines.append("        # TODO: no clauses at all reached here — check `text` output.")
 
+    if getattr(args, "shard", False):
+        _scaffold_shard(card, result, args)
+        return
+
     target = _card_target_path(card.name)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -332,6 +344,106 @@ def cmd_scaffold(args) -> None:
     test_path = _write_test_file(card, result, target)
     print(f"wrote {target}\nappended import to {init}\nwrote {test_path}")
     print("The standalone test file replaces the paste-in skeleton; fill in test_end_to_end.")
+
+
+def _shard_path(card_name: str) -> Path:
+    from mtg_analyzer.game.card_registry import shards
+    return shards.SHARD_DIR / _card_letter(card_name) / f"{_card_slug(card_name)}.json"
+
+
+def _scaffold_shard(card, result, args) -> None:
+    """ENG-80: a brand-new declarative card as one JSON shard (parser-claimed specs; unclaimed clauses are listed, not guessed)."""
+    from mtg_analyzer.game.card_registry import shards
+    # Hand-authored specs leave raw_text blank and carry no parser provenance (display text comes from the bound card).
+    clean = [dataclasses.replace(s, raw_text="", parser=ParserProvenance()) for s in result.effect_specs]
+    entry = shards.entry_from_specs([card.name], clean) if clean else {"names": [card.name], "specs": []}
+    for line in result.unclaimed:
+        print(f"# TODO unclaimed clause (add a spec for it to the shard's 'specs'): {line!r}", file=sys.stderr)
+    text = json.dumps(entry, indent=2, ensure_ascii=False) + "\n"
+    target = _shard_path(card.name)
+    if not getattr(args, "write", False):
+        print(f"# save as {target}  (no __init__ edit: the loader globs the directory)")
+        print(text, end="")
+        return
+    if not entry["specs"]:
+        sys.exit("nothing parser-claimed to write; author the specs by hand, then save the JSON above")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    test_path = _write_test_file(card, result, target)
+    print(f"wrote {target}\nwrote {test_path}\nno __init__ edit needed: the loader globs the directory")
+
+
+def cmd_shard(args) -> None:
+    """Round-trip helper: a registered .py card's specs as a shard JSON, proven lossless (optionally replacing the module)."""
+    from mtg_analyzer.game.card_registry import shards
+    factory = _existing_factory(args.name)
+    if factory is None:
+        sys.exit(f"{args.name!r} is not registered.")
+    if getattr(factory, "shard_path", None) is not None:
+        sys.exit(f"{args.name!r} already lives in {factory.shard_path}")
+    names = sorted(n for n, f in catalogue._REGISTRY.items() if f is factory)  # noqa: SLF001
+    key = args.name.strip().lower()
+    names = [n for n in names if n == key] + [n for n in names if n != key]
+    if hasattr(factory, "func"):
+        sys.exit("a register_family closure is not a one-card module; keep it as it is")
+    source = Path(inspect.getsourcefile(factory))
+    problems = _module_problems(source)
+    if problems:
+        sys.exit(f"{source.name} needs helper logic ({problems}); keep it as a .py module")
+    suppress = [kw for n in names for kw in sorted(catalogue.core._SUPPRESSED_KEYWORDS.get(n, ()))]  # noqa: SLF001
+    counters = catalogue.core._ENTRY_COUNTER_OVERRIDES.get(names[0])  # noqa: SLF001
+    specs = factory()
+    # Registered keys are lowercased; the shard keeps the printed names the module's register() calls spell out.
+    printed = [c.value.args[0].value for c in ast.parse(source.read_text(encoding="utf-8")).body
+               if isinstance(c, ast.Expr) and isinstance(c.value, ast.Call) and getattr(c.value.func, "id", "") == "register"
+               and isinstance(c.value.args[0], ast.Constant)]
+    display = printed or [args.name.strip()]
+    if sorted(n.lower() for n in display) != sorted(names):
+        sys.exit(f"register() names {display} do not match the registry's {names}; keep it as a .py module")
+    entry = shards.entry_from_specs(display, specs, suppress_keywords=suppress, entry_counters=counters,
+                                    doc=inspect.getdoc(factory) or "")
+    if shards.spec_has_tuples(specs):
+        print("# note: tuples in params are stored as JSON lists", file=sys.stderr)
+    text = json.dumps(entry, indent=2, ensure_ascii=False) + "\n"
+    target = _shard_path(args.name)
+    if not args.write:
+        print(f"# would save as {target}")
+        print(text, end="")
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    print(f"wrote {target}")
+    if args.delete_module:
+        init = source.parent / "__init__.py"
+        line = f"from . import {source.stem}  # noqa: F401\n"
+        lines = init.read_text(encoding="utf-8").splitlines(keepends=True)
+        if line not in lines:
+            sys.exit(f"wrote the shard, but {init} has no line {line!r}; remove {source} by hand")
+        init.write_text("".join(ln for ln in lines if ln != line), encoding="utf-8")
+        source.unlink()
+        print(f"removed {source} and its import in {init}")
+
+
+def _module_problems(path: Path) -> str:
+    """Why a card module is not pure data: anything but imports, one factory and register() calls."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    fns = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
+    calls = [n for n in tree.body if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
+             and getattr(n.value.func, "id", "") == "register"]
+    extra = [n for n in tree.body if not isinstance(n, (ast.ImportFrom, ast.FunctionDef, ast.Expr))]
+    if len(fns) != 1:
+        return f"{len(fns)} functions"
+    if not calls or any(len(c.value.args) != 2 for c in calls):
+        return "a register() call with extra arguments"
+    stray = [n for n in tree.body if isinstance(n, ast.Expr) and n not in calls
+             and not (isinstance(n.value, ast.Constant) and isinstance(n.value.value, str))]
+    if extra or stray:
+        return "module-level code besides the factory"
+    # A sibling runtime module or `_shared` helper registers behaviour a shard cannot carry; plain constants (EventType) are data.
+    if any("runtime" in (n.module or "") or "_shared" in (n.module or "") or any("runtime" in a.name for a in n.names)
+           for n in tree.body if isinstance(n, ast.ImportFrom)):
+        return "imports a runtime/_shared helper"
+    return ""
 
 
 def _write_test_file(card, result, target: Path) -> Path:
@@ -477,6 +589,12 @@ def _print_existing(name: str, *, must_exist: bool = False) -> None:
         return
     aliases = sorted(n for n, f in catalogue._REGISTRY.items() if f is factory)  # noqa: SLF001
     print(f"registered under: {', '.join(aliases)}")
+    shard_path = getattr(factory, "shard_path", None)
+    if shard_path is not None:  # ENG-80: a declarative shard has no Python source, its JSON is the source
+        print(f"shard file: {shard_path}")
+        print()
+        print(Path(shard_path).read_text(encoding="utf-8"))
+        return
     try:
         print(f"source file: {inspect.getsourcefile(factory)}")
     except TypeError:
@@ -605,6 +723,14 @@ def main() -> None:
     p_scaffold = add_name_cmd("scaffold", "full factory + register() + test skeleton")
     p_scaffold.add_argument("--write", action="store_true",
                             help="save the module and append its __init__ import; print only the test skeleton")
+    p_scaffold.add_argument("--shard", action="store_true",
+                            help="ENG-80: emit a declarative JSON shard (no .py, no __init__ edit); with --write, save it")
+
+    p_shard = sub.add_parser("shard", help="a registered .py card as a declarative JSON shard (round-trip helper)")
+    p_shard.add_argument("name")
+    p_shard.add_argument("--write", action="store_true", help="save the shard under game/card_catalogue_data/")
+    p_shard.add_argument("--delete-module", action="store_true",
+                         help="with --write: remove the pure-declarative .py module and its __init__ import")
 
     p_batch = sub.add_parser("batch", help="unclaimed clauses of several cards + look-alike pairs (shared-primitive triage)")
     p_batch.add_argument("names", nargs="+")
@@ -624,6 +750,7 @@ def main() -> None:
         "reuse": cmd_reuse,
         "scaffold": cmd_scaffold,
         "check": cmd_check,
+        "shard": cmd_shard,
         "similar": cmd_similar,
         "batch": cmd_batch,
     }[args.command](args)

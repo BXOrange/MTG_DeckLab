@@ -4,7 +4,7 @@
 Checks per card, in order (the first failing check is the one reported; later ones still run so a batch reports
 everything wrong at once):
 
-  authored  the card has a catalogue entry (`is_authored_card`)
+  authored  the card has a catalogue entry (`is_authored_card`): a `.py` module or a declarative JSON shard (ENG-80)
   frames    every spec the factory returns validates (`AbilitySpec.validate`) and stays inside its effect type's
             declared frame (`parser/oracle/frame_check.frame_violations`)
   bind      `bind_from_catalogue` binds a `GameObject` of the card without raising

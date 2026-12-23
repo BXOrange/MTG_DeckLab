@@ -187,6 +187,9 @@ def authored_source_files(name: str) -> list[Path]:
     factory = _REGISTRY.get(lowered) or (_REGISTRY.get(lowered.split("//")[0].strip()) if "//" in lowered else None)
     if factory is None:
         return []
+    shard_path = getattr(factory, "shard_path", None)  # ENG-80: a declarative shard has no code object, its file is the source
+    if shard_path is not None:
+        return [shard_path] if shard_path.is_file() else []
     code = getattr(inspect.unwrap(getattr(factory, "func", factory)), "__code__", None)
     if code is None:
         return []

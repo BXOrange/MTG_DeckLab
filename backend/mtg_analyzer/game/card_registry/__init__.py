@@ -44,6 +44,12 @@ from .core import (
 # re-export, since nothing here consumes card_catalogue's own names.
 from .. import card_catalogue  # noqa: F401
 
+# ENG-80: declarative JSON shards (`game/card_catalogue_data/`) register after every .py module, so a card defined in
+# both fails loudly instead of one silently overriding the other.
+from . import shards as _shards
+
+_shards.load_shards()
+
 __all__ = [
     "_REGISTRY",
     "card_coverage",
