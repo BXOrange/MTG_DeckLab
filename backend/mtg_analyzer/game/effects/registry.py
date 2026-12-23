@@ -1877,6 +1877,7 @@ EffectRegistry.register(
         pick_mode=p.get("pick_mode"),
         attach_to_previous=bool(p.get("attach_to_previous", False)),
         attach_host=p.get("attach_host"),
+        attach_host_kind=p.get("attach_host_kind"),
         shared_creature_type=bool(p.get("shared_creature_type", False)),
         distinct_mana_values=bool(p.get("distinct_mana_values", False)),
         distinct_names=bool(p.get("distinct_names", False)),

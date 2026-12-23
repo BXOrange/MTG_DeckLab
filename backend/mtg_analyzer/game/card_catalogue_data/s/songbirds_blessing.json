@@ -1,0 +1,26 @@
+{
+  "names": [
+    "Songbirds' Blessing"
+  ],
+  "doc": "MEC-205. RULE 701.20a/608.2d: reveal until an Aura card; the controller may put it onto the battlefield (RULE 303.4f: attached to a host chosen as it enters, not a target), and if they don't, or it has nothing legal to enchant (RULE 303.4g), it goes to hand. `hit_destination` \"battlefield_or_hand\" is `dig_hit_entry`; the rest go to the bottom in a random order (RULE 401.4).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "dig_until",
+          "params": {
+            "criteria": {"type": "Aura"},
+            "hit_destination": "battlefield_or_hand",
+            "rest_destination": "library_bottom_random",
+            "reveal": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ATTACKS",
+        "condition": {"subject": "attached_permanent"}
+      }
+    }
+  ]
+}

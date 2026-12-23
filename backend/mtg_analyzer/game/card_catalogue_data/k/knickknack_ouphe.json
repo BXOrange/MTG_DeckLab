@@ -1,0 +1,26 @@
+{
+  "names": ["Knickknack Ouphe"],
+  "doc": "MEC-205. RULE 107.3c/701.20a: reveal the top X cards (`count` \"x\", read from the permanent's announced X), then any number of Aura cards with mana value X or less go onto the battlefield together, each attached as it enters to an object its controller chooses (RULE 303.4f, not a target; one that can't enchant anything stays in the library, RULE 303.4g); the rest go to the bottom in a random order (RULE 401.4).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "inspect_cards",
+          "params": {
+            "zone": "library",
+            "count": "x",
+            "reveal": true,
+            "scope": "you",
+            "steps": [
+              {"op": "choose", "criteria": {"type": "Aura", "max_mana_value": "x"}, "count": "all", "optional": true, "chooser": "you", "all": false, "random": false},
+              {"op": "move", "pool": "chosen", "destination": "battlefield"},
+              {"op": "move", "pool": "rest", "destination": "bottom_random"}
+            ]
+          }
+        }
+      ],
+      "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}}
+    }
+  ]
+}

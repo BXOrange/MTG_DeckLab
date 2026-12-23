@@ -12,8 +12,12 @@ GRAVEYARD_OR_EXILE = 'graveyard_or_exile'
 
 
 def start_battlefield_batch(rules, objects, controller_id, *, tapped=False, after_effects=None, source=None,
-                            token_creation_events=None, controllers=None, hand_entry=None, encore_assignments=None):
-    frame = {'cards': [{'id': o.instance_id, 'from_zone': o.zone.value,
+                            token_creation_events=None, controllers=None, hand_entry=None, encore_assignments=None,
+                            aura_host=None):
+    # ``aura_host`` (RULE 303.4f): an Aura put onto the battlefield without being cast has its controller choose what it
+    # enchants as it enters -- a host kind from the target vocabulary narrows the choice ("only creatures can be enchanted
+    # this way"), ``True`` leaves it to the Aura's own enchant restriction.
+    frame = {'cards': [{'id': o.instance_id, 'choose_host': aura_host, 'from_zone': o.zone.value,
                         'expected_incarnation': o.zone_incarnation,
                         'controller_id': (controllers or {}).get(o.instance_id, controller_id or o.owner_id),
                         'created_token': bool(token_creation_events is not None and o.is_token),
@@ -286,7 +290,9 @@ def advance_battlefield_batch(rules, frame):
             if not rules.state.pending_choice:
                 frame['stage'] = 'attachment'
         elif stage == 'attachment':
-            if (frame.get('hand_entry') is not None and rules._attachment_kind(obj) == 'enchant'
+            if ((frame.get('hand_entry') is not None or record.get('choose_host'))
+                    and rules._attachment_kind(obj) == 'enchant'
+                    and not (record.get('attach_to') or record.get('attach_to_player'))
                     and not _offer_hand_entry_attachment(rules, frame, obj, record)):
                 record['entry_failed'] = True
                 frame['cursor'] += 1
@@ -334,6 +340,17 @@ def advance_battlefield_batch(rules, frame):
     _commit_battlefield_batch(rules, frame)
 
 
+#: `choose_host` kinds that restrict the object an entering Aura may enchant (RULE 303.4f), named like the target kinds.
+HOST_CREATURE = 'creature'
+HOST_CREATURE_YOU_CONTROL = 'creature_you_control'
+
+
+def _host_kind_ok(rules, host, kind, chooser_id):
+    if kind in (HOST_CREATURE, HOST_CREATURE_YOU_CONTROL) and not host.is_creature:
+        return False
+    return kind != HOST_CREATURE_YOU_CONTROL or host.controller_id == chooser_id
+
+
 def _offer_hand_entry_attachment(rules, frame, aura, record):
     # RULE 303.4f/g: an Aura entering without a spell chooses a legal
     # object or player already in the relevant zone. The choice isn't a target.
@@ -348,11 +365,12 @@ def _offer_hand_entry_attachment(rules, frame, aura, record):
     elif quality in {'player', 'opponent'}:
         hosts = []
     else:
-        hosts = [obj for obj in state.permanents() if rules._attachment_legal(aura, obj)]
+        hosts = [obj for obj in state.permanents() if rules._attachment_legal(aura, obj)
+                 and _host_kind_ok(rules, obj, record.get('choose_host'), record['controller_id'])]
     options = [{'id': str(host.instance_id), 'label': host.name, 'instance_id': host.instance_id,
                 'visit': host.zone_incarnation} for host in hosts]
     for player in players:
-        if not graveyard and rules._attachment_legal(aura, player):
+        if not graveyard and record.get('choose_host') in (None, True) and rules._attachment_legal(aura, player):
             options.append({'id': f'player:{player.id}', 'label': player.name, 'player_id': player.id})
     if not options:
         return False
