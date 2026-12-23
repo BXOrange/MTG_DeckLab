@@ -3981,6 +3981,37 @@ class SearchMixin:
                                     after_effects=after_effects, source=source)
         return hits
 
+    def _route_rest_inspected(
+        self, player: Player, rest_ids: list[int], destination: str, optional: bool = False
+    ) -> None:
+        """Send the unpicked inspected cards to ``destination``; when the printed text makes that a "you may" (Territory
+        Culler's "if you don't put the card into your hand, you may put it into your graveyard"), ask the controller
+        first and leave the cards where they are on a decline (RULE 608.2d: the controller decides as it resolves)."""
+        live = [iid for iid in rest_ids if self._object_by_instance_id(iid) is not None]
+        if not optional or not live:
+            self._handle_rest_inspected(player, rest_ids, destination)
+            return
+        self.open_choice({
+            "kind": "rest_optional",
+            "player_id": player.id,
+            "optional": True,
+            "prompt": "Übrige Karte(n) verschieben?",
+            "rest_ids": live,
+            "destination": destination,
+            "options": [
+                {"id": "move", "label": "Verschieben"},
+                {"id": "keep", "label": "Liegen lassen"},
+            ],
+        })
+
+    @continuations.choice("rest_optional", answer=continuations.ANSWER_FLAG, yes="move", rule="608.2d")
+    def _resume_rest_optional(self, choice: dict[str, Any], move: bool = False) -> None:
+        """Answer the optional rest step: yes moves the cards, no leaves them where the inspect left them."""
+        if move:
+            self._handle_rest_inspected(
+                self.state.player_by_id(choice["player_id"]), list(choice["rest_ids"]), choice["destination"],
+            )
+
     def _handle_rest_inspected(
         self, player: Player, rest_ids: list[int], destination: str
     ) -> None:
@@ -4059,6 +4090,7 @@ class SearchMixin:
         optional: bool = False,
         prompt: str = "Wähle eine Karte",
         source: Optional[GameObject] = None,
+        rest_optional: bool = False,
         decline_leaves_untouched: bool = False,
         max_picks: Union[int, str] = 1,
         criteria: Optional[dict[str, Any]] = None,
@@ -4145,7 +4177,7 @@ class SearchMixin:
 
         if not candidates:
             if not decline_leaves_untouched:
-                self._handle_rest_inspected(player, rest_ids, rest_destination)
+                self._route_rest_inspected(player, rest_ids, rest_destination, rest_optional)
             if else_specs:
                 self._apply_effect_specs(list(else_specs), source)
             return
@@ -4160,7 +4192,7 @@ class SearchMixin:
             prompt=prompt,
             source=source,
             rest_ids=rest_ids,
-            rest_destination=rest_destination,
+            rest_destination=rest_destination, rest_optional=rest_optional,
             decline_leaves_untouched=decline_leaves_untouched,
             else_specs=else_specs,
             distinct_card_types=distinct_card_types, pick_slots=pick_slots,

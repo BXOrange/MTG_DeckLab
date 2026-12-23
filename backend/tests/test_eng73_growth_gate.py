@@ -79,7 +79,8 @@ LINE_ROW_CEILING = 81
 #: PAR-339 batch 6 raised it 781 -> 782: `colored_only` ("This effect reduces only the amount of colored mana you pay": the exception to the
 #: RULE 118.7b/c spill every coloured reduction has by default); it replaced a spill flag that never shipped.
 #: PAR-342 M12 raised it 782 -> 783: `protection_from_colors_among` (whose colours a standing protection grant reads: "each color among permanents you control", "each of its colors"; three cards).
-PARAM_KEY_CEILING = 783
+#: MEC-201 raised it 783 -> 784: `rest_optional` (the "you may put it into your graveyard / on the bottom" second choice for an inspected top card; eleven cards).
+PARAM_KEY_CEILING = 784
 #: The full-cache param-key sweep runs every MODELED spec node (about 200 s idle).
 FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
 #: History entries up to and including this version predate the count suffix and are not rewritten.

@@ -375,6 +375,7 @@ EffectRegistry.register(
         rest_destination=p.get("rest_destination", "library_bottom_random"),
         optional=bool(p.get("optional", False)),
         prompt=p.get("prompt", "Wähle eine Karte"),
+        rest_optional=bool(p.get("rest_optional", False)),
         decline_leaves_untouched=bool(p.get("decline_leaves_untouched", False)),
         max_picks=p.get("max_picks", 1) if p.get("max_picks") == "all" else int(p.get("max_picks", 1) or 1),
         max_picks_if_teamwork=p.get("max_picks_if_teamwork"),
