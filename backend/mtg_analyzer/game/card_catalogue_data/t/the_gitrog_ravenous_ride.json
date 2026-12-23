@@ -1,0 +1,66 @@
+{
+ "names": [
+  "The Gitrog, Ravenous Ride"
+ ],
+ "doc": "PAR-353 batch 18. Saddle 1, haste and trample are keywords. Combat damage to a player (`DAMAGE`, combat, `is_player`): `choose_objects` (sacrifice, optional, 'you may') over only the creatures that saddled it this turn (`saddlers_only`, RULE 702.171; the pool is the Saddle payers recorded on the source). Its `then` (the 'if you do' body, run only on an actual sacrifice, RULE 608.2c) `bind`s X as the sacrificed creature's last-known power (`characteristic` of `previous_target`, RULE 608.2h), draws X cards, then puts up to X land cards from hand onto the battlefield tapped.",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "choose_objects",
+     "params": {
+      "action": "sacrifice",
+      "what": "creature",
+      "count": 1,
+      "optional": true,
+      "saddlers_only": true,
+      "then": [
+       {
+        "type": "bind",
+        "params": {
+         "name": "x",
+         "amount": {
+          "kind": "characteristic",
+          "characteristic": "power",
+          "of": "previous_target"
+         },
+         "effects": [
+          {
+           "type": "draw",
+           "params": {
+            "count": "$x"
+           }
+          },
+          {
+           "type": "put_from_hand_onto_battlefield",
+           "params": {
+            "criteria": {
+             "type": [
+              "Land"
+             ]
+            },
+            "count": "$x",
+            "tapped": true
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "trigger": {
+    "event": "DAMAGE",
+    "condition": {
+     "subject": "self"
+    },
+    "filter": {
+     "combat": true,
+     "is_player": true
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "names": [
+  "Screeching Scorchbeast"
+ ],
+ "doc": "PAR-353 batch 18. Flying/menace are keywords. 'Whenever this attacks, each player gets two rad counters' and the milled-cards trigger are the parser's claims, written out: CARDS_MILLED (one simultaneous mill, so one trigger per mill, ruling 2024-03-08) filtered to at least one nonland card, `bind` of the event's `nonland_count`, then that many 2/2 black Zombie Mutant tokens. 'You may' is `optional` (RULE 608.2d, asked on resolution); 'do this only once each turn' is `action_once_per_turn_marker`, which caps the action only once it was actually taken, so declining lets the ability trigger again that turn (ruling 5).",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "add_player_counters",
+     "params": {
+      "amount": 2,
+      "kind": "rad",
+      "selector": "each_player"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "ATTACKS",
+    "condition": {
+     "subject": "self"
+    }
+   }
+  },
+  {
+   "ability_kind": "triggered",
+   "optional": true,
+   "effects": [
+    {
+     "type": "bind",
+     "params": {
+      "name": "milled",
+      "amount": {
+       "kind": "trigger_event",
+       "field": "nonland_count"
+      },
+      "effects": [
+       {
+        "type": "create_token",
+        "params": {
+         "colors": [
+          "B"
+         ],
+         "subtypes": [
+          "Zombie",
+          "Mutant"
+         ],
+         "keywords": [],
+         "token_name": "Zombie Mutant",
+         "power": 2,
+         "toughness": 2,
+         "count": "$milled"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "type": "action_once_per_turn_marker",
+     "params": {}
+    }
+   ],
+   "raw_text": "whenever 1 or more nonland cards are milled, you may create that many 2/2 black zombie mutant creature tokens. do this only once each turn.",
+   "trigger": {
+    "event": "CARDS_MILLED",
+    "condition": {
+     "subject": "player",
+     "scope": "any"
+    },
+    "milled_nonland": true
+   }
+  }
+ ]
+}

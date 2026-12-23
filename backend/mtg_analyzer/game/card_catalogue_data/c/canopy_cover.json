@@ -1,0 +1,50 @@
+{
+ "names": [
+  "Canopy Cover"
+ ],
+ "doc": "PAR-353 batch 18. Enchant creature (keyword); 'can't be blocked except by creatures with flying or reach' is the parser's claim; 'can't be the target of spells or abilities your opponents control' is exactly hexproof (RULE 702.11a), granted to the enchanted creature.",
+ "specs": [
+  {
+   "ability_kind": "keyword",
+   "effects": [],
+   "keyword": {
+    "name": "enchant",
+    "quality": "creature"
+   }
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "combat_restriction",
+     "params": {
+      "kind": "only_blocked_by",
+      "filter": {
+       "card_type": "creature",
+       "keyword_any": [
+        "flying",
+        "reach"
+       ]
+      },
+      "affects": "attached_permanent"
+     }
+    }
+   ],
+   "raw_text": "enchanted creature can't be blocked except by creatures with flying or reach."
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_keyword",
+     "params": {
+      "affects": "attached_permanent",
+      "keywords": [
+       "hexproof"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

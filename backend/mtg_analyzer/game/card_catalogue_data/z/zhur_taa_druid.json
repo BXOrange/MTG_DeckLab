@@ -1,0 +1,26 @@
+{
+ "names": [
+  "Zhur-Taa Druid"
+ ],
+ "doc": "PAR-353 batch 18. {T}: Add {G} is the printed mana ability; 'Whenever you tap this creature for mana' is a mana-triggered ability on TAPPED_FOR_MANA (RULE 605.1b: it triggers, uses the stack) dealing 1 damage to each opponent (RULE 120.3).",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "damage",
+     "params": {
+      "amount": 1,
+      "selector": "each_opponent"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "TAPPED_FOR_MANA",
+    "condition": {
+     "subject": "self"
+    }
+   }
+  }
+ ]
+}
