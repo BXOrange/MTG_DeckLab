@@ -1727,7 +1727,7 @@ class DamageDeathMixin:
         player.gain_life(final)
         self.state.fire_event(GameEvent(EventType.LIFE_GAINED, player_id=player.id, amount=final))
 
-    def prevent_life_gain_this_turn(self, players: list[Player]) -> None:
+    def prevent_life_gain_this_turn(self, players: list[Player], rest_of_game: bool = False) -> None:
         """RULE 119.3/616.1: "`<players>` can't gain life this turn."
         (Roiling Vortex — an activated-ability rider, not a static; Erebos,
         God of the Dead prints the same clause as a standing "as long as
@@ -1738,6 +1738,9 @@ class DamageDeathMixin:
         RULE 119.3's "can't gain life" is absolute, no partial-prevention
         bank to track) rather than reusing that method's own numeric-shield
         shape, which doesn't fit "no gain at all, however much is offered".
+
+        ``rest_of_game`` ("can't gain life for the rest of the game", Screaming Nemesis) marks the shield so the
+        end-of-turn sweep of ``life_gain_prevention_shield`` effects keeps it.
         """
         for player in players:
             effect = ReplacementEffect(
@@ -1747,6 +1750,7 @@ class DamageDeathMixin:
                 description=f"{player.name}: kann kein Leben dazugewinnen",
             )
             effect.life_gain_prevention_shield = True
+            effect.lasts_rest_of_game = rest_of_game
             player.player_effects.append(effect)
 
     def prevent_damage_to_player(

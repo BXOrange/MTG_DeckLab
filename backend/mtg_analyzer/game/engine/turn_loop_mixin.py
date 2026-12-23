@@ -1320,6 +1320,7 @@ class TurnLoopMixin:
                 player.player_effects = [
                     e for e in player.player_effects
                     if not getattr(e, "life_gain_prevention_shield", False)
+                    or getattr(e, "lasts_rest_of_game", False)  # RULE 611.2c: "for the rest of the game"
                 ]
             # Same "this turn" expiry again (RULE 616, MEC-30), for
             # `RulesEngine.grant_damage_multiplier_this_turn`'s (Insult //

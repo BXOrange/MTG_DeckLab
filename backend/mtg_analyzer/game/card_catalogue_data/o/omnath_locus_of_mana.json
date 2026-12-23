@@ -1,0 +1,8 @@
+{
+  "names": ["Omnath, Locus of Mana"],
+  "doc": "PAR-353 batch 13: the parser-claimed `retain_mana` (green mana survives step and phase ends, RULE 500.4/106.4) plus a layer-7c self `anthem` whose count is the new selector `unspent_green_mana_you_have` (continuous.count_selector, green only; the sibling of Omnath, Locus of the Void's whole-pool selector).",
+  "specs": [
+    {"ability_kind": "static", "effects": [{"type": "retain_mana", "params": {"colors": ["G"]}}]},
+    {"ability_kind": "static", "effects": [{"type": "anthem", "params": {"affects": "self", "power": 1, "toughness": 1, "power_count": "unspent_green_mana_you_have", "toughness_count": "unspent_green_mana_you_have"}}]}
+  ]
+}

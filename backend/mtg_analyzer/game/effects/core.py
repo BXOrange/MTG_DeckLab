@@ -716,8 +716,8 @@ class GameContext:
             rider=rider, combat_only=combat_only, source_filter=source_filter, shield_source=shield_source,
         )
 
-    def prevent_life_gain_this_turn(self, players: list["Player"]) -> None:
-        self.engine.prevent_life_gain_this_turn(players)
+    def prevent_life_gain_this_turn(self, players: list["Player"], rest_of_game: bool = False) -> None:
+        self.engine.prevent_life_gain_this_turn(players, rest_of_game=rest_of_game)
 
     def grant_cant_lose_this_turn(self, player: "Player") -> None:
         self.engine.grant_cant_lose_this_turn(player)

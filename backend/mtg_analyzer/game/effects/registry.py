@@ -725,7 +725,7 @@ EffectRegistry.register(
     # RULE 119.3's "can't gain life this turn" — distinct from
     # "prevent_damage_shield" above (a damage shield, numeric or "all");
     # this cancels a `LIFE_GAIN` outright, no bank to track.
-    lambda p: PreventLifeGainEffect(recipient=p.get("recipient", "opponents")),
+    lambda p: PreventLifeGainEffect(recipient=p.get("recipient", "opponents"), duration=p.get("duration")),
 )
 EffectRegistry.register(
     # RULE 104.3a: "You can't lose the game this turn." (Angel's Grace,

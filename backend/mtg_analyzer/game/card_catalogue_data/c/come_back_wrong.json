@@ -1,0 +1,45 @@
+{
+  "names": [
+    "Come Back Wrong"
+  ],
+  "doc": "PAR-353 batch 13: destroy target creature (RULE 701.8); `return_from_graveyard` with `moved_pool` returns it only if a creature card was put into a graveyard this way (a token, or a creature that was not destroyed, never is) under the caster's control (RULE 110.2, new object RULE 400.7); the pick's then_effects arm a `create_delayed_trigger` (capture previous_or_self = the picked card) that sacrifices that returned object at the beginning of the caster's next end step (RULE 603.7, 513).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "destroy",
+          "params": {
+            "target_kind": "creature"
+          }
+        },
+        {
+          "type": "return_from_graveyard",
+          "params": {
+            "target_kind": "any_graveyard_creature",
+            "destination": "battlefield",
+            "under_your_control": true,
+            "pick": true,
+            "moved_pool": true,
+            "then_effects": [
+              {
+                "type": "create_delayed_trigger",
+                "params": {
+                  "step": "end",
+                  "scope": "controller",
+                  "capture": "previous_or_self",
+                  "effects": [
+                    {
+                      "type": "sacrifice_specific",
+                      "params": {}
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
