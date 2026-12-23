@@ -232,7 +232,8 @@ def specs_for(card: Any, include_granted: bool = True) -> list[AbilitySpec]:
     if factory is None and "//" in name:
         factory = _REGISTRY.get(name.split("//")[0].strip())
     # RULE 702.96: authored effects describe the original target text, not its overloaded rewrite.
-    if getattr(card, "overload_payment", None):
+    # RULE 702.148b: likewise the cleaved text is the printed text without its bracketed words.
+    if getattr(card, "overload_payment", None) or getattr(card, "cleave_payment", None):
         factory = None
     registered = factory is not None
     specs: list[AbilitySpec] = list(factory()) if registered else []

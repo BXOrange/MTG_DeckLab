@@ -6,13 +6,10 @@ from ...card_registry.core import register
 
 def _alchemists_retrieval() -> list[AbilitySpec]:
     """Return target nonland permanent [you control] to its owner's hand.
-    (Cleave {1}{U} — not modeled.)
 
-    — Alchemist's Retrieval. The base (non-cleave) mode via `return_to_hand`
-    with ``nonland_permanent_you_control``. Cleave (RULE 702.150 — an
-    alternative cost that removes the bracketed words, here broadening the
-    target to any nonland permanent) has no parser/engine support yet;
-    documented drop.
+    The normal cast (RULE 702.148a) keeps the bracketed words. The cleave cast (RULE 702.148b, {1}{U}) is the
+    parser's variant of the printed text without them (`parser/oracle/catalogue/cleave.py`), so this factory
+    serves only the normal cast (`card_registry.core` skips it for a cleaved card).
     """
     return [
         AbilitySpec(

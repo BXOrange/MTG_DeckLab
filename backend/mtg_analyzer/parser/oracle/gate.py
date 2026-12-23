@@ -54,6 +54,7 @@ from .catalogue.opening_hand import (
     opening_hand_graveyard_permission_line,
     opening_hand_reveal_permission_line,
 )
+from .catalogue import cleave as cleave_text
 from .catalogue.overload import variant as overload_variant
 from .catalogue.station import split_station_blocks, station_creature_threshold
 from .catalogue.clause_primitives import ACTION_ONCE_PER_TURN_MARKER
@@ -91,7 +92,7 @@ _ATTACH_KEYWORDS = ATTACH_KINDS
 
 #: Bumped when the catalogue/pipeline changes shape; stamped on every spec's provenance so a cached parse
 #: can be invalidated (docs/09 "Versioning"). Per-version changelog: `PARSER_VERSION_HISTORY.md` (this directory).
-PARSER_VERSION = "1220"
+PARSER_VERSION = "1221"
 
 
 def parser_source_hash() -> str:
@@ -756,6 +757,7 @@ def parse_oracle(card: Any) -> ParseResult:
     reason = unsupported_reason(card)
     if reason:
         return ParseResult(coverage=NEVER_SUPPORTED, unsupported_reason=reason)
+    card = cleave_text.base_view(card)  # RULE 702.148a: cast normally, the brackets are only punctuation
     key = _parse_cache_key(card)
     cached = _PARSE_CACHE.get(key)
     if cached is None:
@@ -777,6 +779,15 @@ def parse_oracle(card: Any) -> ParseResult:
                     cached = ParseResult(
                         specs=cached.specs, coverage=UNMODELED,
                         unclaimed=[f"Overload: {line}" for line in residue] or ["Overload"],
+                    )
+            if cached.modeled and any((spec.keyword or {}).get("name") == "cleave" for spec in cached.specs):
+                altered = cleave_text.variant(card)  # RULE 702.148b: the same card without its bracketed words
+                transformed = parse_oracle(altered) if altered is not None else None
+                if transformed is None or not transformed.modeled:
+                    residue = list(transformed.unclaimed) if transformed else []
+                    cached = ParseResult(
+                        specs=cached.specs, coverage=UNMODELED,
+                        unclaimed=[f"Cleave: {line}" for line in residue] or ["Cleave"],
                     )
         _PARSE_CACHE[key] = cached
     return copy.deepcopy(cached)

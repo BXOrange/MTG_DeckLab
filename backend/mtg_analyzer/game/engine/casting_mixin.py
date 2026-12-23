@@ -382,6 +382,16 @@ class CastingMixin:
 
             altered = variant(obj.card)
             return altered if altered is not None and parse_oracle(altered).modeled else None
+        if face == "cleave":
+            if obj.cleaved:
+                return obj.card
+            if "cleave" not in obj.parametric_keywords:
+                return None
+            from ...parser.oracle.catalogue.cleave import variant as cleave_variant
+            from ...parser.oracle.gate import parse_oracle
+
+            cleaved = cleave_variant(obj.card)
+            return cleaved if cleaved is not None and parse_oracle(cleaved).modeled else None
         if face == "prototype":
             from ..prototype import card_for
 
@@ -1218,11 +1228,11 @@ class CastingMixin:
             self._has_resolution_play_permission(player, obj) or self.state.has_free_cast_permission(obj)
         ):
             return False  # RULE 702.146a / 118.9a: from the graveyard with one alternative cost.
-        if face == "overload" and (
+        if face in ("overload", "cleave") and (
             free or alt_cost or evoke or surge or mutate or warp or blitz is not None
             or self._has_resolution_play_permission(player, obj) or self.state.has_free_cast_permission(obj)
         ):
-            return False  # RULE 118.9a: Overload is an alternative cost.
+            return False  # RULE 118.9a: Overload and cleave are alternative costs.
         cast_face = self._face_card(obj, face)
         aftermath = cast_face is not None and cast_face.has_aftermath
         # RULE 702.127a: the back half supplies its own permission and is forbidden elsewhere.
@@ -2145,6 +2155,10 @@ class CastingMixin:
             if not getattr(card, "overload_payment", None):
                 raise ValueError("No modeled Overload cost")
             cost = ManaCost.parse(card.overload_payment)
+        elif face == "cleave":
+            if not getattr(card, "cleave_payment", None):
+                raise ValueError("No modeled cleave cost")
+            cost = ManaCost.parse(card.cleave_payment)  # RULE 702.148a: paid rather than the mana cost
         elif face == "disturb":
             cost = self._disturb_cost(obj)
             if cost is None:
@@ -2436,7 +2450,7 @@ class CastingMixin:
             # RULE 107.3f: an announced {X} counts toward that total (`resolved_value`).
             cost = cost.increase_generic(floor - cost.resolved_value)
         return cost
-    def max_affordable_x(self, player: Player, obj: GameObject, blitz: Optional[int] = None, warp: bool = False) -> int:
+    def max_affordable_x(self, player: Player, obj: GameObject, blitz: Optional[int] = None, warp: bool = False, face: str = "front") -> int:
         """The highest X ``player`` could announce and still pay for ``obj``.
 
         MEC-13: mana-potential-aware, not real-pool-only — a player with
@@ -2454,11 +2468,13 @@ class CastingMixin:
         first payable value, 0 if even X=0 doesn't work.
         """
         bound = player.mana_pool.total() + mana_potential.max_potential_total(self, player)
-        if self.rules.mana_cost_of(obj.card).has_variable:
+        # RULE 702.148a: a cleave cost may carry its own {X}; the printed cost is then not what announces it.
+        printed = ManaCost.parse(obj.card.cleave_payment) if face == "cleave" else self.rules.mana_cost_of(obj.card)
+        if printed.has_variable:
             # RULE 601.2f / 107.3f: reductions apply to the announced X too, so an X beyond the mana at hand can
             # be affordable. Probe the total at the mana bound: whatever it shed (best case) raises the bound.
-            probe = self.effective_cast_cost(player, obj, bound, blitz=blitz, warp=warp)
-            bound += max(0, self.rules.mana_cost_of(obj.card).with_x(bound).resolved_value - probe.resolved_value)
+            probe = self.effective_cast_cost(player, obj, bound, blitz=blitz, warp=warp, face=face)
+            bound += max(0, printed.with_x(bound).resolved_value - probe.resolved_value)
         additional = getattr(obj, "additional_cast_cost", None)
         if additional is not None and additional.sacrifice_count and additional.sacrifice_count[0] == SACRIFICE_COUNT_X:
             bound = max(bound, len(self._sacrifice_count_pool(player, additional.sacrifice_count[1], obj)))
@@ -2472,9 +2488,9 @@ class CastingMixin:
         if additional is not None and additional.return_pick and additional.return_pick_count is None:
             bound = len(self._sacrifice_count_pool(player, additional.return_pick, obj))
         for x in range(bound, -1, -1):
-            if not self.can_cast(player, obj, x, blitz=blitz, warp=warp, assume_mana_available=True):
+            if not self.can_cast(player, obj, x, blitz=blitz, warp=warp, assume_mana_available=True, face=face):
                 continue
-            cost = self.effective_cast_cost(player, obj, x, blitz=blitz, warp=warp)
+            cost = self.effective_cast_cost(player, obj, x, blitz=blitz, warp=warp, face=face)
             if mana_potential.is_castable_via_potential(
                 self, player, cost, require_source_kind=getattr(obj, "mana_source_kind_restriction", None)):
                 return x
@@ -2703,7 +2719,7 @@ class CastingMixin:
             except Exception:
                 self.rules._end_bestow(obj)
                 raise
-        if face in ("back", "fuse", "prototype", "overload"):
+        if face in ("back", "fuse", "prototype", "overload", "cleave"):
             # RULE 601.2f: the offer includes potential mana for this face,
             # just like a front-face cast. Top it up before real-pool validation.
             self._auto_tap_for_cast_if_needed(
@@ -2725,17 +2741,19 @@ class CastingMixin:
             self.rules.switch_to_face(obj, alt)
             obj.prototyped = face == "prototype"
             obj.overloaded = face == "overload"
+            obj.cleaved = face == "cleave"
             try:
                 result = self._cast_current_face(
                     player, obj, targets, x, mode=mode, kicked=kicked, kicker_x=kicker_x, buyback=buyback,
                     target_groups=target_groups, free=free, alt_cost=alt_cost, mutate=mutate,
-                    transformed_cast_face=face if face == "overload" else None, mutate_under=mutate_under, bargained=bargained, entwine=entwine, blitz=blitz, evoke=evoke, warp=warp, surge=surge, exile_discount=exile_discount,
+                    transformed_cast_face=face if face in ("overload", "cleave") else None, mutate_under=mutate_under, bargained=bargained, entwine=entwine, blitz=blitz, evoke=evoke, warp=warp, surge=surge, exile_discount=exile_discount,
                     sacrifice_choice=sacrifice_choice, sacrifice_choices=sacrifice_choices, graveyard_sacrifice_choice=graveyard_sacrifice_choice, graveyard_exile_choices=graveyard_exile_choices, discard_choices=discard_choices, help_pay=help_pay,
                     pay_additional=pay_additional, teamwork=teamwork, teamwork_choices=teamwork_choices, tap_choices=tap_choices, hand_card_choices=hand_card_choices, counter_choices=counter_choices, chosen_type=chosen_type,
                 )
             except Exception:
                 obj.prototyped = False
                 obj.overloaded = False
+                obj.cleaved = False
                 self.rules.restore_face(obj, snapshot)
                 raise
             if is_adventure_cast:

@@ -633,7 +633,6 @@ KEYWORDS_WITHOUT_BEHAVIOUR: frozenset[str] = frozenset({
     # Triggered / static / replacement text that nothing builds from the keyword.
     "for_mirrodin",
     # Alternative / additional costs and cast permissions the casting pipeline never offers.
-    "cleave",
     # Designations / pre-game actions with no engine state.
     "companion", "compleated", "space_sculptor", "infinity",
 })
@@ -936,7 +935,7 @@ def parse_keywords(card: "Card") -> list[AbilitySpec]:
         names.append("Trample over planeswalkers")
         if not keyword_line_prints(text, "trample"):
             names = [n for n in names if keyword_slug(str(n)) != "trample"]  # only the variant is printed (Kevin)
-    for kw_name in ("Daybound", "Nightbound", "Beam me up", "Overload", "Prototype"):
+    for kw_name in ("Daybound", "Nightbound", "Beam me up", "Overload", "Cleave", "Prototype"):
         slug = keyword_slug(kw_name)
         if not any(keyword_slug(str(n)) == slug for n in names) and re.search(
             rf"^{re.escape(kw_name)}\b", text, re.I | re.M
