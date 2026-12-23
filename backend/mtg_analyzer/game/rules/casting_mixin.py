@@ -2327,6 +2327,7 @@ class CastingResolutionMixin:
         targets: Optional[list[Any]] = None,
         specs: Optional[list[dict[str, Any]]] = None,
         item_as_target: bool = False,
+        item_acts: bool = False,
         previous_targets: Optional[list[Any]] = None,
     ) -> None:
         """Park a loop body so it resumes at ``items[index]`` (ENG-35).
@@ -2366,6 +2367,7 @@ class CastingResolutionMixin:
             "source": source,
             "targets": targets,
             "item_as_target": bool(item_as_target),
+            "item_acts": bool(item_acts),
             "previous_targets": list(previous_targets) if previous_targets else None,
             # RULE 608.2h: every paused iteration retains the same firing spell.
             "trigger_event": copy.deepcopy(self.context.trigger_event),
@@ -2503,6 +2505,7 @@ class CastingResolutionMixin:
                 source=frame.get("source"), targets=frame.get("targets"),
                 specs=frame.get("specs"),
                 item_as_target=bool(frame.get("item_as_target")),
+                item_acts=bool(frame.get("item_acts")),
                 previous_targets=frame.get("previous_targets"),
             )
             self.state.deferred_effects[-1]["acting_player_id"] = frame.get("acting_player_id")
@@ -2526,6 +2529,9 @@ class CastingResolutionMixin:
         self.context.iteration_item = item
         outer_acting = self.context.acting_player_id
         self.context.acting_player_id = frame.get("acting_player_id")
+        if frame.get("item_acts") and getattr(item, "instance_id", None) is None and getattr(item, "id", None) is not None:
+            # RULE 109.5 / 608.2d: "target player chooses a creature **they** control" -- the body runs as the item player.
+            self.context.acting_player_id = item.id
         try:
             _apply_effects_partitioned(
                 effects,

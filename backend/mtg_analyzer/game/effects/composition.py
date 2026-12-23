@@ -1101,6 +1101,7 @@ class ForEachEffect(_CompositeEffect):
         context.engine.defer_iteration(
             [], items, source=self.source,
             specs=[dict(spec) for spec in self.inner_specs], item_as_target=True,
+            item_acts=bool(self.over.get("as_item_player")),
             previous_targets=list(context.previous_targets) if self.over.get("carry_previous") else None,
         )
         while (

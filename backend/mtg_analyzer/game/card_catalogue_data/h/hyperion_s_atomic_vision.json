@@ -1,0 +1,35 @@
+{
+  "names": [
+    "Hyperion's Atomic Vision"
+  ],
+  "doc": "PAR-353 batch 25. Behold cluster (RULE 701.4a): the optional 'you may behold a Hero' is the existing `additional_cost={'behold':..}` + `additional_cost_optional` cast variant (offered only when a matching permanent or hand card exists, so choosing it means something WAS beheld); 'if a Hero was beheld' reads `additional_cost_paid`. Hyperion's Atomic Vision: destroy a tapped creature, then scry 2 only when a Hero was beheld.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "destroy",
+          "params": {
+            "target_kind": "creature",
+            "creature_filter": {
+              "tapped": true
+            }
+          }
+        },
+        {
+          "type": "scry",
+          "params": {
+            "count": 2
+          },
+          "condition": {
+            "additional_cost_paid": true
+          }
+        }
+      ],
+      "additional_cost": {
+        "behold": "hero"
+      },
+      "additional_cost_optional": true
+    }
+  ]
+}

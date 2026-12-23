@@ -1731,6 +1731,7 @@ EffectRegistry.register(
         amount=int(p.get("amount", p.get("count", 1)) or 1),
         kind=str(p.get("kind", "+1/+1")),
         target=p.get("target"), target_kind=p.get("target_kind", "player"),
+        excludes_source=bool(p.get("excludes_source", False)),
     ),
 )
 EffectRegistry.register(

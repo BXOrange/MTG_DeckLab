@@ -1,0 +1,101 @@
+{
+  "names": [
+    "Vindictive Lich"
+  ],
+  "doc": "PAR-353 batch 25. 'Each mode must target a different player' (also Balor's gap) is the modal-block key `distinct_players` (RULE 115.3, 700.2): `TriggeredAbility.modes_distinct_players` caps how many modes may be chosen at the number of players some mode can target and removes a player an earlier chosen mode already targets from later modes' options. Vindictive Lich: 'choose one or more' (`at_least`), each mode a target-opponent effect: edict (sacrifice a creature of their choice), discard 2, lose 5 life.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [],
+      "trigger": {
+        "event": "DIES",
+        "condition": {
+          "subject": "self"
+        }
+      },
+      "modes": {
+        "choose": 1,
+        "at_least": true,
+        "or_both": false,
+        "distinct_players": true,
+        "options": [
+          [
+            {
+              "$effect": {
+                "type": "sacrifice",
+                "params": {
+                  "target_kind": {
+                    "pools": [
+                      {
+                        "object": "player",
+                        "zone": null,
+                        "scope": "not_you",
+                        "honours": [
+                          "active_player",
+                          "player_relation"
+                        ]
+                      }
+                    ]
+                  },
+                  "what": "creature",
+                  "count": 1
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "discard",
+                "params": {
+                  "count": 2,
+                  "target_kind": {
+                    "pools": [
+                      {
+                        "object": "player",
+                        "zone": null,
+                        "scope": "not_you",
+                        "honours": [
+                          "active_player",
+                          "player_relation"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "lose_life",
+                "params": {
+                  "amount": 5,
+                  "target_kind": {
+                    "pools": [
+                      {
+                        "object": "player",
+                        "zone": null,
+                        "scope": "not_you",
+                        "honours": [
+                          "active_player",
+                          "player_relation"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        ],
+        "descriptions": [
+          "Target opponent sacrifices a creature of their choice.",
+          "Target opponent discards 2 cards.",
+          "Target opponent loses 5 life."
+        ]
+      }
+    }
+  ]
+}

@@ -831,7 +831,7 @@ class CastWindowFromExiledPoolEffect(GameEffect):
             context.engine._grant_temp_play_permission(
                 obj, player, source_name, self.same_turn_only, self.mana_wildcard,
             )
-            _arm_play_clock(self, context, obj)
+            _arm_play_clock(self, context, obj, holder=player)
             if self.only_spells:
                 context.state.temp_play_spells_only.add(obj.instance_id)
             if self.standing:
@@ -4237,13 +4237,16 @@ class MultiplyDamageFromTargetEffect(GameEffect):
 
 
 
-def _arm_play_clock(effect, context, obj):
+def _arm_play_clock(effect, context, obj, holder=None):
     if not effect.duration:
         return
     from ..durations import arm_play_clock
     duration = effect.duration
     arm_play_clock(context, obj, "end_of_your_next_turn" if duration == "during_your_next_turn" else duration,
                    effect.condition, effect.source)
+    if holder is not None and effect.holder is not None:
+        # RULE 611.2b: "until THAT PLAYER's next end step" (Casey & Raph) counts the holder's turns, not the controller's.
+        context.state.temp_play_permission_clocks[obj.instance_id]["duration_data"]["player_id"] = holder.id
     if duration == "during_your_next_turn":
         context.state.temp_play_permission_clocks[obj.instance_id]["next_turn_only"] = True
 

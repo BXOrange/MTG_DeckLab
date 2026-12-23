@@ -1,0 +1,33 @@
+{
+  "names": [
+    "Piercing Exhale"
+  ],
+  "doc": "PAR-353 batch 25. Behold cluster (RULE 701.4a): the optional 'you may behold a Dragon' is the existing `additional_cost={'behold':..}` + `additional_cost_optional` cast variant (offered only when a matching permanent or hand card exists, so choosing it means something WAS beheld); 'if a Dragon was beheld' reads `additional_cost_paid`. Piercing Exhale: one-sided bite (`damage_equal_to_power`), then surveil 2 only when beheld.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "damage_equal_to_power",
+          "params": {
+            "dealer_kind": "creature_you_control",
+            "target_kind": "creature_or_planeswalker"
+          }
+        },
+        {
+          "type": "surveil",
+          "params": {
+            "count": 2
+          },
+          "condition": {
+            "additional_cost_paid": true
+          }
+        }
+      ],
+      "additional_cost": {
+        "behold": "dragon"
+      },
+      "additional_cost_optional": true
+    }
+  ]
+}
