@@ -1,0 +1,25 @@
+{
+  "names": ["Urabrask, Heretic Praetor"],
+  "doc": "PAR-353 b19. Haste is the card's own keyword; the controller's upkeep impulse draw is the parser's claim. At each OPPONENT's upkeep (`phase_relation: not_you`) a one-shot, turn-scoped draw replacement (RULE 614.1a, `next_draw_replacement` over the upkeep player via its `player` operand) is installed on THAT player: the next time they would draw this turn they instead exile the top card of their own library (`exile_top_of_library`, `active_player`: it is their turn) and they (`holder`: the active player) may play it this turn (`same_turn_only`). Not their draw-step draw only: the first draw of any kind that turn; an unused replacement lapses at end of turn.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {"type": "exile_top_of_library", "params": {"face_down": false, "player_selector": "controller", "count": 1, "position": "top"}},
+        {"type": "cast_window_exiled_pool", "params": {"same_turn_only": true}}
+      ],
+      "trigger": {"event": "STEP_BEGIN", "filter": {"step": "upkeep"}, "phase_relation": "you"},
+      "raw_text": "at the beginning of your upkeep, exile the top card of your library. you may play it this turn."
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [{"type": "next_draw_replacement", "params": {
+        "player": "active_player",
+        "effects": [
+          {"type": "exile_top_of_library", "params": {"face_down": false, "player_selector": "active_player", "count": 1, "position": "top"}},
+          {"type": "cast_window_exiled_pool", "params": {"same_turn_only": true, "holder": {"of": "active_player"}}}
+        ]}}],
+      "trigger": {"event": "STEP_BEGIN", "filter": {"step": "upkeep"}, "phase_relation": "not_you"}
+    }
+  ]
+}

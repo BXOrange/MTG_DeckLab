@@ -141,7 +141,20 @@ def _run_steps(rules, frame):
             frame['position'] += 1
             continue
         if op == 'choose':
-            pool = [o for o in _objects(rules, frame['rest']) if card_query.matches(o.card, step['criteria'])
+            from .. import effect_amounts, effect_conditions
+
+            source = rules.state.find_object(frame['source_id'])
+            # RULE 608.2c: "Then you may sacrifice a creature. If you do, you may put a creature card ... from among those
+            # cards" (Birthing Ritual) -- an ``if`` effect condition gates the pick on what the steps before it did.
+            if step.get('if') and not effect_conditions.condition_holds(step['if'], rules.context, source):
+                frame['position'] += 1
+                continue
+            # RULE 608.2h: a ``max_mana_value`` that is an amount ("1 plus the sacrificed creature's mana value") is
+            # measured now, once, as the pick begins.
+            criteria = dict(step['criteria'])
+            if isinstance(criteria.get('max_mana_value'), dict):
+                criteria['max_mana_value'] = effect_amounts.amount_of(criteria['max_mana_value'], rules.context, source)
+            pool = [o for o in _objects(rules, frame['rest']) if card_query.matches(o.card, criteria)
                     and o.instance_id not in frame['picked']]
             count = len(pool) + len(frame['picked']) if step['count'] == 'all' else step['count']
             if step.get('random'):

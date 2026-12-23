@@ -1,0 +1,13 @@
+{
+  "names": ["Kaya's Wrath"],
+  "doc": "PAR-353 b19. RULE 701.8/608.2: destroy every creature (`destroy` group), then gain life equal to the creatures YOU controlled that were destroyed this way: a `this_way_count` over the `destroyed` pool restricted `of: you` (the controller each creature had on the battlefield, `GameContext.destroyed_controllers`; a regenerated / indestructible survivor is not in the pool).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {"type": "destroy", "params": {"group": {"zone": "battlefield", "of": "any", "filter": {"card_type": "creature"}}}},
+        {"type": "gain_life", "params": {"amount": {"kind": "this_way_count", "pool": "destroyed", "card_type": "creature", "of": "you"}}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "names": ["Gyruda, Doom of Depths"],
+  "doc": "PAR-353 b19. Companion (RULE 702.139) is a deck-building condition that works only outside the game, so it adds no in-game spec (Jegantha, the Wellspring's precedent; designating a companion is MEC-144, not modelled). The ETB is Extract from Darkness's shape: `for_each` each_player over `mill` 4 (RULE 701.17), then an untargeted pick (`return_from_graveyard` pick) limited to the cards this resolution moved (`moved_pool`: exactly the milled cards of every player, RULE 608.2c 'from among the milled cards'), a creature card with an even mana value (`even_mana_value`; RULE 202.3: 0 is even, X counts as 0 in a graveyard), put onto the battlefield under your control (RULE 110.2). A card a graveyard replacement exiled instead of milling is not offered (the pick reads graveyards only).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {"type": "for_each", "params": {"over": {"players": "each_player"}, "effects": [
+          {"type": "mill", "params": {"count": 4, "target_kind": {"pools": [{"object": "player", "zone": null, "honours": ["active_player"]}]}}}
+        ]}},
+        {"type": "return_from_graveyard", "params": {
+          "target_kind": "any_graveyard_creature", "pick": true, "moved_pool": true,
+          "creature_filter": {"even_mana_value": true},
+          "destination": "battlefield", "under_your_control": true}}
+      ],
+      "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}}
+    }
+  ]
+}

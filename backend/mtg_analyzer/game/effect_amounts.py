@@ -903,7 +903,12 @@ def this_way_matching(context: "GameContext", source: Any, spec: dict[str, Any])
     if pool in THIS_WAY_EVENTS and not (spec.get("subtype") or spec.get("color")):
         return discarded_this_way(context, source, spec.get("card_type"), bool(spec.get("negate")), pool, by_you)
     found = [o for o in this_way_objects(context, source, pool) if this_way_matches(o, spec)]
-    if spec.get("of") == "you" and pool in _CONTEXT_POOL_FIELDS:
+    if spec.get("of") == "you" and pool == "destroyed":
+        # RULE 608.2h / 400.7: "creatures you controlled that were destroyed this way" (Kaya's Wrath) -- the controller each
+        # object had on the battlefield (`GameContext.destroyed_controllers`), recorded for untargeted mass destroys too.
+        mine = getattr(source, "controller_id", None)
+        found = [o for o in found if context.destroyed_controllers.get(getattr(o, "instance_id", None)) == mine]
+    elif spec.get("of") == "you" and pool in _CONTEXT_POOL_FIELDS:
         # RULE 608.2h: "if a creature you controlled was destroyed this way" (Demonic Junker) -- who controlled the object is
         # judged as it was before the instruction moved it (`GameContext.target_controllers_before`), not in its new zone.
         you = getattr(source, "controller_id", None)

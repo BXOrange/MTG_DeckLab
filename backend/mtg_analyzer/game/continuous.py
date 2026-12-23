@@ -5789,6 +5789,11 @@ def graveyard_redirect_source(state: "GameState", obj: Any) -> Any:
         if scope == "any":
             return ability
         controller_id = getattr(ability.source, "controller_id", None)
+        if scope == "you":
+            # RULE 614.1 (Necrodominance): "would be put into YOUR graveyard" -- only the static's controller's own graveyard.
+            if controller_id is not None and controller_id == getattr(obj, "owner_id", None):
+                return ability
+            continue
         if controller_id is not None and controller_id != getattr(obj, "owner_id", None):
             # RULE 108.4 / 110.2: only a permanent or spell has a controller, so "a card you didn't control" (Valgavoth,
             # Terror Eater) is a card of another owner that this static's controller does not currently control.

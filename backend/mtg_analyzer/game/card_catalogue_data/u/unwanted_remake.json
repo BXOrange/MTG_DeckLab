@@ -1,0 +1,13 @@
+{
+  "names": ["Unwanted Remake"],
+  "doc": "PAR-353 b19. Destroy target creature, then ITS controller manifests dread (RULE 701.62a): `manifest_dread` with the `previous_target_controller` referent, as Fear of Impostors does after a counter.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {"type": "destroy", "params": {"target_kind": "creature"}},
+        {"type": "manifest_dread", "params": {"player": "previous_target_controller"}}
+      ]
+    }
+  ]
+}

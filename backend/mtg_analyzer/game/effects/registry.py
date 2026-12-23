@@ -145,7 +145,7 @@ EffectRegistry.register("die_to_exile_this_turn", lambda p: InstallDieToExileThi
 EffectRegistry.register("damage_replacement_this_turn", lambda p: InstallDamageReplacementThisTurnEffect(
     p.get("replacement"), p.get("params"), until_your_next_turn=bool(p.get("until_your_next_turn", False)),
     recipient_from_trigger=bool(p.get("recipient_from_trigger", False))))
-EffectRegistry.register("next_draw_replacement", lambda p: InstallNextDrawReplacementEffect(p.get("effects")))
+EffectRegistry.register("next_draw_replacement", lambda p: InstallNextDrawReplacementEffect(p.get("effects"), player=p.get("player")))
 EffectRegistry.register("next_loss_replacement", lambda p: InstallNextLossReplacementEffect(p.get("effects")))
 EffectRegistry.register('linked_exile_permission', lambda p: StaticAbility(
     'linked_exile_permission', affects='controller', params=dict(p)))

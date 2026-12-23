@@ -1216,7 +1216,9 @@ class ReturnFromGraveyardEffect(GameEffect):
             ids &= {obj.instance_id for obj in context.previous_targets
                     if getattr(obj, "instance_id", None) is not None}
         if self.moved_pool:
-            ids &= {obj.instance_id for obj in context.moved_objects}
+            # RULE 701.17 / 608.2c: the cards a `for_each` loop's mills moved ("each player mills 4 cards. Put a creature
+            # card ... from among the milled cards", Gyruda) are pooled on `milled_objects`, one pool for every player.
+            ids &= {obj.instance_id for obj in [*context.moved_objects, *context.milled_objects]}
         candidates = [
             o for owner in context.state.living_players() for o in owner.graveyard
             if o.instance_id in ids

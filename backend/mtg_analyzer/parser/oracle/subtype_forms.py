@@ -160,7 +160,8 @@ def subtype_value_ok(value: Any, key: str = "subtype", kind: Optional[str] = Non
     if key == "add_subtypes" and lowered == ALL_CREATURE_TYPES_MARKER:
         return True
     if defining and key == "subtypes":
-        return lowered.isalpha() and lowered not in _CARD_TYPE_WORDS
+        # RULE 205.3: a defined token's creature type may be hyphenated ("Assembly-Worker").
+        return lowered.replace("-", "").isalpha() and lowered not in _CARD_TYPE_WORDS
     return lowered in VOCABULARY
 
 

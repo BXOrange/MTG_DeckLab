@@ -1,0 +1,11 @@
+{
+  "names": ["Mage Slayer"],
+  "doc": "PAR-353 b19. Equip is the card's own keyword. 'Whenever equipped creature attacks, it deals damage equal to its power to the player or planeswalker it's attacking' (RULE 120.3, 506.3): the attack trigger's `damage` has the equipped creature as the dealer (`dealer_subject: attached_permanent`, the host read live as the trigger resolves), the amount measured off the attacking creature (the trigger's subject) power (RULE 608.2h; a ruling: Mage Slayer leaving or re-equipping before resolution does not matter only for the dealer lookup is live on the host at resolution) to the `attacked_object` the host was declared against.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [{"type": "damage", "params": {"amount": {"kind": "characteristic", "characteristic": "power", "of": "trigger_subject"}, "selector": "attacked_object", "dealer_subject": "attached_permanent"}}],
+      "trigger": {"event": "ATTACKS", "condition": {"subject": "attached_permanent"}}
+    }
+  ]
+}

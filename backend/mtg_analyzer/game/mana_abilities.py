@@ -108,7 +108,7 @@ from ..parser.oracle.mana_riders import (
     split_sentences,
     counter_mana_riders as _counter_mana_riders,
     count_token_value as _rad_count_of,
-    parse_restriction as _parse_restriction,
+    parse_restriction as _parse_oracle_restriction,
     ABILITY_ONLY_KIND,
     ANY_SPELL_KIND,
     COLORLESS_WORD,
@@ -735,6 +735,20 @@ def _apply_mana_activation_limit(cost: ActivationCost, effect_text: str) -> None
 
 
 
+#: RULE 605.3a (Thieving Varmint): "Spend this mana only to cast spells you don't own." The one restriction shape that
+#: compares the spell's owner with the player the mana was produced for, which the parser's restriction vocabulary lacks.
+SPELL_NOT_OWNED_KIND = "spell_not_owned"
+_SPELL_NOT_OWNED_RE = re.compile(r"spend this mana only to cast spells you don't own", re.IGNORECASE)
+
+
+def _parse_restriction(effect_text: str) -> Optional[dict[str, Any]]:
+    """`parse_restriction` plus the owner-relative "spells you don't own" shape (stamped with the producing player at tap
+    time, `resolve_restriction_owner`)."""
+    if _SPELL_NOT_OWNED_RE.search(effect_text):
+        return {"kind": SPELL_NOT_OWNED_KIND, "not_owned_by_you": True}
+    return _parse_oracle_restriction(effect_text)
+
+
 def _matches_type_word(obj: Any, word: "str | list[str]") -> bool:
     """RULE 205.2/205.3 (MEC-174): whether ``obj`` is ``word`` — a card type, a subtype, or "colorless" (RULE 105.2c).
     A list is a conjunction ("colorless Eldrazi": every word must hold)."""
@@ -764,7 +778,8 @@ def _spell_zone_allowed(restriction: dict[str, Any], obj: Any) -> bool:
 
 def resolve_restriction_owner(restriction: Optional[dict[str, Any]], player_id: str) -> Optional[dict[str, Any]]:
     """A restriction naming "your commander" / "your graveyard" bound to the player the mana was produced for."""
-    if restriction is not None and (restriction.get("your_commander") or restriction.get("owned_by_you")):
+    if restriction is not None and (
+            restriction.get("your_commander") or restriction.get("owned_by_you") or restriction.get("not_owned_by_you")):
         return {**restriction, "owner_id": player_id}
     return restriction
 
@@ -777,6 +792,11 @@ def _restriction_allows_cast(restriction: dict[str, Any], obj: Any, has_x: bool)
         return has_x  # RULE 107.3: a spell whose cost has {X}; unlike contains_x, no ability qualifies
     if kind == TYPE_LIST_SPELL_KIND:
         return _matches_any_type_word(obj, restriction.get("types", ()))
+    if kind == SPELL_NOT_OWNED_KIND:
+        # RULE 108.3: the owner of a card is the player who started the game with it in their deck (or put it in the
+        # game); a stamped producer of None never matches (fail closed).
+        owner = restriction.get("owner_id")
+        return owner is not None and getattr(obj, "owner_id", None) != owner
     if kind == SPELL_FROM_ZONE_KIND:
         return _spell_zone_allowed(restriction, obj)
     if kind == ABILITY_ONLY_KIND:
