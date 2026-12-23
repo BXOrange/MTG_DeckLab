@@ -93,6 +93,7 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'any_land_type': ('filter', ('bool',), None),
     'any_number': ('amount', ('bool',), None),
     'any_number_of_players': ('agent', ('bool',), None),
+    'any_order': ('rider', ('bool',), None),
     'any_player': ('agent', ('bool',), None),
     'any_turn': ('condition', ('bool',), None),
     'arm_all': ('rider', ('bool',), None),
@@ -641,6 +642,7 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'name_reference': ('rider', ('dict',), None),
     'named_card': ('filter', ('str',), None),
     'named_token': ('patient', ('bool',), None),
+    'new_controller': ('agent', ('str',), None),
     'new_oracle_text': ('rider', ('str',), None),
     'new_type_line': ('rider', ('str',), None),
     'next_only': ('filter', ('bool',), None),
@@ -1881,9 +1883,9 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'gain_control_of_spell': ('target',),
     'gain_control_until_eot': (
         'condition', 'count_selector', 'creature_filter', 'duration', 'exact_mana_value', 'group', 'group_player',
-        'haste', 'mark_no_sacrifice', 'mass_of_target_player', 'max_mana_value', 'optional',
-        'player_from_trigger_event', 'selector', 'target', 'target_count', 'target_count_max', 'target_kind',
-        'total_mana_value_max', 'untap', 'while_source', 'while_target_filter',
+        'haste', 'mark_no_sacrifice', 'mass_of_target_player', 'max_mana_value', 'new_controller', 'optional',
+        'player_from_trigger_event', 'selector', 'self_subject', 'target', 'target_count', 'target_count_max',
+        'target_kind', 'total_mana_value_max', 'untap', 'while_source', 'while_target_filter',
     ),
     'gain_life': (
         'amount', 'amount_from_subject', 'amount_from_trigger_event', 'count_selector', 'count_selector_multiplier',
@@ -2114,7 +2116,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'inspect_cards': ('count', 'optional_look', 'reveal', 'scope', 'steps', 'target_kind', 'zone'),
     'inspect_top_choose': (
         'action', 'count', 'count_from_count_selector', 'count_plus', 'criteria', 'decline_leaves_untouched',
-        'distinct_card_types', 'else_effects', 'entry_counters', 'entry_specs', 'filter', 'max_picks',
+        'distinct_card_types', 'else_effects', 'entry_counters', 'entry_specs', 'filter', 'library_of', 'max_picks',
         'max_picks_if_teamwork', 'optional', 'pick_slots', 'placed_effects', 'prompt', 'rest_destination',
         'rest_optional', 'reveal',
     ),
@@ -2157,7 +2159,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'look_top_pay_life_loop': ('count', 'life_cost'),
     'look_top_select': ('count', 'rest_destination', 'rest_order', 'select_count', 'select_filter', 'select_optional'),
     'lose_all_player_counters': ('kind', 'player', 'selector', 'target_kind'),
-    'lose_game': ('life', 'players', 'reason'),
+    'lose_game': ('damaged_player', 'life', 'players', 'reason'),
     'lose_game_instead': ('effects',),
     'lose_game_trigger_damaged_player': ('reason',),
     'lose_life': (
@@ -2488,7 +2490,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'trigger_event_key',
     ),
     'return_to_library': (
-        'colors', 'count', 'creature_filter', 'depth', 'group', 'group_player', 'optional', 'position',
+        'any_order', 'colors', 'count', 'creature_filter', 'depth', 'group', 'group_player', 'optional', 'position',
         'same_graveyard', 'target', 'target_kind', 'with_source',
     ),
     'return_to_library_then_dig_shared_type': ('target', 'target_kind'),
