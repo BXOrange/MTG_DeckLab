@@ -7,6 +7,8 @@ Read-only: it writes only under `backend/data/exports/slot-inventory/`. Port of 
     slot_inventory.py build [--carrier] [--jobs N]   scan, inventory, candidates, queues (about a minute)
     slot_inventory.py queue PAR-353 [--head 30]      print the head of one owner's rank-ordered queue
     slot_inventory.py queue                          every owner's size and top-ranked head
+    slot_inventory.py queue PAR-353 --phases [--batch N --size 20] [--json]
+                                                     cluster-first phases A/B/C and ready, disjoint batches
 
 `build` makes two corpora of sentences: the **open** ones (what `find_fragments.collect_fragments` leaves
 unclaimed) and the **parser-modeled** ones (every sentence of a covered card, plus the claimed sentences of open
@@ -471,6 +473,150 @@ def format_entry(rec: dict) -> str:
     return f"{rank:>6}  {rec['card']}" + (f"  [{note}]" if note else "") + (f"  | {novel}" if novel else "")
 
 
+# ---------------------------------------------------------------- cluster-first phases (PAR-355)
+
+PHASE_A, PHASE_B, PHASE_C = "A", "B", "C"
+#: Phase A is the cards people play: the last ranked EDHREC bucket (`fragment_axes.TOP_RANK`, 5,000).
+PHASE_A_MAX_RANK = fragment_axes.TOP_RANK
+#: A card with more novel fillers than this is a true one-off (every extra filler is a further missing shape, so a
+#: shared cluster no longer pays): Phase C.
+MANY_FILLERS = 6
+#: Cluster label of a card in Phase B that shares no filler with another card of its filler count.
+UNIQUE_CLUSTER = "(no shared filler)"
+#: Cluster label of Phase B cards with no novel filler at all (every filler is already modeled text).
+OVERLAP_CLUSTER = "(composition overlap: no novel filler)"
+DEFAULT_BATCH_SIZE = 20
+UNRANKED = 10**9
+
+
+def _filler_keys(rec: dict) -> list[str]:
+    return [f"{kind}: {filler}" for kind, found in sorted(rec["novel"].items()) for filler in found]
+
+
+def _rank_key(rec: dict) -> tuple:
+    return (rec["rank"] is None, rec["rank"] or 0, rec["card"])
+
+
+def phase_queue(cards: list[dict], gap_notes: dict[str, str] | None = None) -> list[dict]:
+    """Order one owner's open cards into Phases A -> B -> C; return one entry per card, in work order:
+    `{"card", "rank", "phase", "cluster", "fillers", "note"}`.
+
+    A: rank <= `PHASE_A_MAX_RANK`, by rank. B: the rest, by novel-filler count (fewest first; the 0-filler overlap cards last), within a count by
+    shared filler (greedy: the filler on the most remaining cards of that count names the cluster; larger clusters
+    first, best rank as the tiebreak), so one batch holds cards that share one gap. C: cards with a `GAP_NOTES`
+    hint (already tried and found blocked, in every phase) or more than `MANY_FILLERS` fillers, rank order."""
+    notes = fragment_axes.GAP_NOTES if gap_notes is None else gap_notes
+    entries = {rec["card"]: {"card": rec["card"], "rank": rec["rank"], "fillers": _filler_keys(rec),
+                             "note": notes.get(rec["card"])} for rec in cards}
+    order = sorted(cards, key=_rank_key)
+    phase_a, phase_b, phase_c = [], [], []
+    for rec in order:
+        entry = entries[rec["card"]]
+        if entry["note"] or len(entry["fillers"]) > MANY_FILLERS:
+            phase_c.append(rec)
+        elif rec["rank"] is not None and rec["rank"] <= PHASE_A_MAX_RANK:
+            phase_a.append(rec)
+        else:
+            phase_b.append(rec)
+    result = []
+
+    def emit(recs: list[dict], phase: str, cluster) -> None:
+        for rec in recs:
+            entry = entries[rec["card"]]
+            result.append({**entry, "phase": phase, "cluster": cluster(rec) if callable(cluster) else cluster})
+
+    emit(phase_a, PHASE_A, "rank order")
+    by_count: dict[int, list[dict]] = collections.defaultdict(list)
+    for rec in phase_b:
+        by_count[len(entries[rec["card"]]["fillers"])].append(rec)
+    # 1-filler first, then 2, ...; the 0-filler overlap cards (a loose ceiling, no gap to cluster on) close Phase B
+    for count in sorted(by_count, key=lambda n: (n == 0, n)):
+        remaining = by_count[count]
+        if count == 0:
+            emit(remaining, PHASE_B, OVERLAP_CLUSTER)
+            continue
+        clusters: list[tuple[str, list[dict]]] = []
+        while remaining:
+            freq = collections.Counter(f for rec in remaining for f in entries[rec["card"]]["fillers"])
+            best = max(freq.values())
+            if best < 2:
+                clusters.append((UNIQUE_CLUSTER, remaining))
+                break
+            # ties: the filler whose first card ranks best, then alphabetical (deterministic)
+            filler = min((f for f, n in freq.items() if n == best),
+                         key=lambda f: (next(_rank_key(r) for r in remaining if f in entries[r["card"]]["fillers"]), f))
+            members = [r for r in remaining if filler in entries[r["card"]]["fillers"]]
+            clusters.append((filler, members))
+            remaining = [r for r in remaining if r not in members]
+        shared = sorted((c for c in clusters if c[0] != UNIQUE_CLUSTER), key=lambda c: (-len(c[1]), _rank_key(c[1][0])))
+        for filler, members in shared + [c for c in clusters if c[0] == UNIQUE_CLUSTER]:
+            emit(members, PHASE_B, f"{count}-filler: {filler}" if filler != UNIQUE_CLUSTER else
+                 f"{count}-filler: {UNIQUE_CLUSTER}")
+    emit(phase_c, PHASE_C, lambda rec: "GAP_NOTES" if entries[rec["card"]]["note"] else "many fillers")
+    return result
+
+
+def make_batches(ordered: list[dict], size: int) -> list[dict]:
+    """Cut the ordered queue into disjoint batches of at most `size` cards. A batch never spans two phases; in
+    Phase B it also starts a new batch at a cluster boundary when the current one is at least half full, so a batch
+    holds one gap (a cluster larger than `size` is split)."""
+    batches: list[dict] = []
+    current: list[dict] = []
+
+    def flush() -> None:
+        if current:
+            batches.append({"batch": len(batches) + 1, "phase": current[0]["phase"],
+                            "clusters": list(dict.fromkeys(e["cluster"] for e in current)),
+                            "cards": [e["card"] for e in current]})
+            current.clear()
+
+    for entry in ordered:
+        if current and (entry["phase"] != current[0]["phase"] or len(current) >= size or
+                        (entry["phase"] == PHASE_B and entry["cluster"] != current[-1]["cluster"]
+                         and len(current) * 2 >= size)):
+            flush()
+        current.append(entry)
+    flush()
+    return batches
+
+
+def phase_counts(ordered: list[dict]) -> dict[str, int]:
+    return {phase: sum(1 for e in ordered if e["phase"] == phase) for phase in (PHASE_A, PHASE_B, PHASE_C)}
+
+
+def print_phase_summary(ordered: list[dict]) -> None:
+    counts = phase_counts(ordered)
+    print(f"  phases: A (rank <= {PHASE_A_MAX_RANK:,}) {counts[PHASE_A]}, B (cluster-grouped) {counts[PHASE_B]}, "
+          f"C (GAP_NOTES / > {MANY_FILLERS} fillers) {counts[PHASE_C]}")
+
+
+def cmd_queue_phases(args, queue: list[dict]) -> None:
+    # authored since the last `build`: not open any more, so the queue stays fresh without a rebuild
+    ordered = phase_queue([rec for rec in queue if not is_registered(rec["card"])])
+    batches = make_batches(ordered, args.size)
+    by_card = {e["card"]: e for e in ordered}
+    if args.json:
+        selected = [b for b in batches if args.batch in (None, b["batch"])]
+        print(json.dumps({"parser_version": PARSER_VERSION, "owner": args.owner, "size": args.size,
+                          "counts": phase_counts(ordered), "batches": [
+                              {**b, "cards": [{"card": c, "rank": by_card[c]["rank"], "cluster": by_card[c]["cluster"],
+                                               "note": by_card[c]["note"]} for c in b["cards"]]}
+                              for b in selected]}, ensure_ascii=False, indent=1))
+        return
+    counts = phase_counts(ordered)
+    print(f"== {args.owner}: {len(ordered)} open cards; phase A {counts[PHASE_A]}, B {counts[PHASE_B]}, "
+          f"C {counts[PHASE_C]}; {len(batches)} batches of <= {args.size}")
+    for b in batches:
+        if args.batch not in (None, b["batch"]):
+            continue
+        print(f"-- batch {b['batch']} · phase {b['phase']} · {len(b['cards'])} cards · "
+              + " | ".join(b["clusters"]))
+        for card in b["cards"]:
+            e = by_card[card]
+            rank = e["rank"] if e["rank"] is not None else "-"
+            print(f"   {rank:>6}  {card}" + (f"  [{e['note']}]" if e["note"] else ""))
+
+
 def cmd_build(args) -> None:
     corpus = build_corpus(args.jobs, args.limit)
     print(f"open cards {len(corpus['open_names'])}, open sentences {len(corpus['rows'])}, "
@@ -486,11 +632,17 @@ def cmd_build(args) -> None:
         print(f"carrier composition cards: {len(cards)}")
     for owner, queue in sorted(load_queues(args.out_dir).items()):
         print(f"  {owner}: {len(queue)} cards")
+        if owner == "PAR-353":
+            print_phase_summary(phase_queue([rec for rec in queue if not is_registered(rec["card"])]))
     print(f"outputs -> {args.out_dir}")
 
 
 def cmd_queue(args) -> None:
     queues = load_queues(args.out_dir)
+    if args.phases or args.json or args.batch is not None:
+        if not args.owner:
+            sys.exit("--phases/--json/--batch need an owner (PAR-353)")
+        return cmd_queue_phases(args, queues.get(args.owner, []))
     owners = [args.owner] if args.owner else sorted(queues)
     for owner in owners:
         queue = queues.get(owner, [])
@@ -511,6 +663,10 @@ def main() -> None:
     p = sub.add_parser("queue", help="print the head of an owner's rank-ordered queue")
     p.add_argument("owner", nargs="?", help="PAR-353, MEC-nnn; omit for every owner")
     p.add_argument("--head", type=int, default=30)
+    p.add_argument("--phases", action="store_true", help="cluster-first Phases A/B/C, cut into batches")
+    p.add_argument("--batch", type=int, default=None, help="only batch N (1-based) of the --phases cut")
+    p.add_argument("--size", type=int, default=DEFAULT_BATCH_SIZE, help="cards per batch (default 20)")
+    p.add_argument("--json", action="store_true", help="machine-readable batches (implies --phases)")
     p.set_defaults(func=cmd_queue)
     args = ap.parse_args()
     if getattr(args, "jobs", None) is not None:

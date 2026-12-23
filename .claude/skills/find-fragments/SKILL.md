@@ -106,7 +106,19 @@ venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py build
 venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py build --carrier  # + carrier test
 venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py queue PAR-353 --head 30
 venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py queue            # every owner
+# cluster-first work queue (PAR-353): Phases A -> B -> C cut into disjoint batches
+venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py queue PAR-353 --phases --size 20
+venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py queue PAR-353 --batch 17 --size 20
+venv/bin/python ../.claude/skills/find-fragments/scripts/slot_inventory.py queue PAR-353 --json [--batch N]  # orchestrator slices
 ```
+
+`queue PAR-353 --phases` orders the open cards: **A** rank <= 5,000 in rank order; **B** rank > 5,000 (or unranked) by
+novel-filler count (1-filler first, then 2, ...; the 0-filler "overlap" cards, a loose ceiling, close the phase), and
+within a count by shared novel filler (greedy: the filler on the most cards names the cluster; larger clusters first,
+rank as tiebreak); **C** cards with a `GAP_NOTES` hint (in every phase: already tried and blocked) or more than
+`MANY_FILLERS` (6) fillers. Batches (`--size`, default 20) never span phases and are disjoint, so batch N is a stable
+slice for one `card-author`; `--json` adds rank, cluster and note per card. Cards authored since the last `build` are
+skipped (registry check), so the queue stays current; rebuild after parser changes. `build` prints the phase counts.
 
 The inventory splits each open sentence into slot fillers (noun phrase, condition, amount, verb frame) and checks
 each against the fillers of parser-modeled sentences (hand-authored cards dropped). **Since 2026-12-23 this is a
