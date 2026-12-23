@@ -3214,12 +3214,16 @@ class ManifestEffect(GameEffect):
 
     def __init__(
         self, count: int = 1, kind: str = "manifest", player: Optional[str] = None,
-        source: Optional["GameObject"] = None,
+        source: Optional["GameObject"] = None, library_of: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         self.count = count
         self.kind = kind
         self.player = player
+        #: ``"that_player"``: "manifest the top card of **that player's** library" (Orochi Soul-Reaver) -- the cards come
+        #: from the library of the player the firing trigger names, but the face-down permanents enter under this
+        #: effect's controller (RULE 701.40a: the manifesting player puts the card onto the battlefield).
+        self.library_of = library_of
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         player = _controller_of(self.source, context)
@@ -3227,12 +3231,20 @@ class ManifestEffect(GameEffect):
             controller_id = getattr(context.previous_targets[0], "controller_id", None)
             if controller_id is not None:
                 player = context.state.player_by_id(controller_id)
+        library_owner = None
+        if self.library_of == "that_player":
+            from ..targeting import trigger_player_antecedent  # function-scoped: targeting<->effects cycle
+
+            antecedent_id = trigger_player_antecedent(context.state, context.trigger_event)
+            if antecedent_id is None:
+                return  # RULE 608.2b: "that player" is not identifiable, so there is no library to take from
+            library_owner = context.state.player_by_id(antecedent_id)
         if player is not None:
             # "Manifest the top card of your library, then put X +1/+1
             # counters on **it**." (Wildcall) — the manifested permanent is
             # the next clause's referent, the same `created_objects` a token
             # maker fills.
-            context.created_objects.extend(context.manifest(player, self.count, kind=self.kind))
+            context.created_objects.extend(context.manifest(player, self.count, kind=self.kind, library_owner=library_owner))
 
 
 class ManifestDreadEffect(GameEffect):

@@ -1,0 +1,10 @@
+{
+  "names": ["Stargaze"],
+  "doc": "PAR-353 batch 15. Look at twice X cards (`count: twice_x`), put X of them into your hand (`select_count: x`, the sentinel substituted from the announced X, RULE 107.3c, via `_X_MAGNITUDE_ATTRS`) and the rest into your graveyard (`rest_destination: graveyard`), then lose X life (RULE 119.3). With fewer than 2X cards in the library the player looks at all of them (RULE 401.5) and still puts up to X into the hand.",
+  "specs": [
+    {"ability_kind": "spell_effect",
+     "effects": [
+       {"type": "look_top_select", "params": {"count": "twice_x", "select_count": "x", "rest_destination": "graveyard"}},
+       {"type": "lose_life", "params": {"amount": "x"}}]}
+  ]
+}

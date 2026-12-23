@@ -1,0 +1,16 @@
+{
+  "names": ["Astarion, the Decadent"],
+  "doc": "PAR-353 batch 15. Deathtouch and lifelink are the keyword catalogue's. The end-step trigger is a modal triggered ability (RULE 700.2, the mode and the opponent chosen as the trigger goes on the stack, RULE 603.3c/601.2c): Feed makes target opponent lose life equal to the life THEY lost this turn (`life_lost_this_turn` of the target, RULE 119.3, read on resolution, RULE 608.2h); Friends gains life equal to the life you gained this turn (`life_gained_this_turn`).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [],
+     "modes": {"or_both": false, "at_least": false, "choose": 1,
+       "options": [
+         [{"$effect": {"type": "lose_life", "params": {"target_kind": "opponent",
+             "amount": {"kind": "count_selector", "selector": "life_lost_this_turn", "of": "target"}}}}],
+         [{"$effect": {"type": "gain_life", "params": {"count_selector": "life_gained_this_turn"}}}]],
+       "descriptions": ["Feed — Target opponent loses life equal to the amount of life they lost this turn.",
+                        "Friends — You gain life equal to the amount of life you gained this turn."]},
+     "trigger": {"event": "STEP_BEGIN", "filter": {"step": "end"}, "phase_relation": "you"}}
+  ]
+}

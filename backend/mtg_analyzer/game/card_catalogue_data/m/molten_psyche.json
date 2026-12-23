@@ -1,0 +1,16 @@
+{
+  "names": ["Molten Psyche"],
+  "doc": "PAR-353 batch 15. The shuffle-and-redraw is the parser's claim. The Metalcraft rider is an effect-level `count_selector_at_least` condition (three artifacts, checked on resolution after the draws, RULE 608.2c) over a `for_each` of each opponent whose body binds THAT player's `cards_drawn_this_turn` (RULE 121.1, the redraw counts) into damage to that player, as Stormbreath Dragon does for hand size.",
+  "specs": [
+    {"ability_kind": "spell_effect",
+     "effects": [
+       {"type": "shuffle_hand_and_graveyard_into_library", "params": {"graveyard": false, "draw_that_many": true, "scope": "each_player"}},
+       {"type": "for_each", "params": {
+         "over": {"players": "each_opponent"},
+         "effects": [{"type": "bind", "params": {
+           "name": "n",
+           "amount": {"kind": "count_selector", "selector": "cards_drawn_this_turn", "of": "target"},
+           "effects": [{"type": "damage", "params": {"amount": "$n", "target_kind": "player"}}]}}]},
+        "condition": {"count_selector_at_least": {"selector": "artifacts_you_control", "count": 3}}}]}
+  ]
+}

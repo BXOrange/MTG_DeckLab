@@ -520,9 +520,11 @@ class GameContext:
         # RULE 309.6/309.7.
         self.engine.complete_dungeon(player)
 
-    def manifest(self, player: "Player", count: int = 1, kind: str = "manifest") -> list[Any]:
+    def manifest(
+        self, player: "Player", count: int = 1, kind: str = "manifest", library_owner: Optional["Player"] = None,
+    ) -> list[Any]:
         # RULE 701.40a manifest / RULE 701.58a cloak.
-        return self.engine.manifest(player, count, kind=kind) or []
+        return self.engine.manifest(player, count, kind=kind, library_owner=library_owner) or []
 
     def _request_manifest_dread(self, player: "Player") -> list[Any]:
         # RULE 701.40a's look-at-two variant.

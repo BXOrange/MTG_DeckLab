@@ -1,0 +1,13 @@
+{
+  "names": ["Indulgent Tormentor"],
+  "doc": "PAR-353 batch 15. Flying is a keyword. The upkeep trigger targets an opponent (RULE 115.1) who is asked to avoid the draw: `pay_cost_then` (`payer: target`) asks for the sacrifice of a creature of their choice, and its decline branch asks the same player to pay 3 life, whose own decline branch is the controller's draw (RULE 118.12 / 608.2d). Declining both gives the draw; taking either gives none. The two costs are asked in sequence rather than in one menu, which yields the same set of outcomes.",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "pay_cost_then", "params": {
+       "cost": "Sacrifice a creature", "payer": "target", "target_kind": "opponent", "effects": [],
+       "else_effects": [{"type": "pay_cost_then", "params": {
+         "cost": "Pay 3 life", "payer": "target", "target_kind": "opponent", "effects": [],
+         "else_effects": [{"type": "draw", "params": {"count": 1}}]}}]}}],
+     "trigger": {"event": "STEP_BEGIN", "filter": {"step": "upkeep"}, "phase_relation": "you"}}
+  ]
+}

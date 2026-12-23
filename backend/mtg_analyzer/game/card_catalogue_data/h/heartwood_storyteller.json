@@ -1,0 +1,10 @@
+{
+  "names": ["Heartwood Storyteller"],
+  "doc": "PAR-353 batch 15. Any player's noncreature spell (RULE 601.2i, `SPELL_CAST` with a group subject of any controller): `for_each` over every player but the caster (`each_other_player`, the caster excluded by `trigger_player`, so 'that player's opponents' in a multiplayer game, RULE 102.2) asks each of them (`optional`, `player: target`, `acting: chooser`, the Tempt-cycle shape) and that player draws (RULE 121.1, 608.2).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "for_each", "params": {"over": {"players": "each_other_player"}, "effects": [
+       {"type": "optional", "params": {"player": "target", "acting": "chooser", "effects": [{"type": "draw", "params": {"count": 1}}]}}]}}],
+     "trigger": {"event": "SPELL_CAST", "condition": {"subject": "group"}, "spell_exclude_card_types": ["creature"]}}
+  ]
+}

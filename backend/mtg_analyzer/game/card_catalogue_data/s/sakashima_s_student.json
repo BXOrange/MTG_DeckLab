@@ -1,0 +1,5 @@
+{
+  "names": ["Sakashima's Student"],
+  "doc": "PAR-353 batch 15. Ninjutsu is the parser-claimed keyword; the enter-as-copy replacement (RULE 614.1c, 707.9) mirrors Phantasmal Image with Ninja as the added subtype.",
+  "specs": [{"ability_kind": "enter_replacement", "effects": [{"type": "enter_as_copy", "params": {"target_kind": "creature", "add_subtypes": ["Ninja"]}}]}]
+}

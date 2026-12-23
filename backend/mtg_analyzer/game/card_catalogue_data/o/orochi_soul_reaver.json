@@ -1,0 +1,12 @@
+{
+  "names": ["Orochi Soul-Reaver"],
+  "doc": "PAR-353 batch 15. Ninjutsu is the keyword catalogue's. The batch trigger (RULE 510.2 / 603.2c, `CREATURES_DEALT_COMBAT_DAMAGE_TO_PLAYER`, once per player damaged per combat damage step) creates a Treasure and manifests the top card of THAT player's library (`manifest` with the new `library_of: that_player`, the Mind-Sculptor-style antecedent `trigger_player_antecedent`): the card leaves the damaged player's library and enters face down under Orochi's controller (RULE 701.40a, 708.3).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "create_token", "params": {"count": 1, "token_name": "Treasure"}},
+                 {"type": "manifest", "params": {"count": 1, "library_of": "that_player"}}],
+     "trigger": {"event": "CREATURES_DEALT_COMBAT_DAMAGE_TO_PLAYER",
+                 "condition": {"subject": "group", "controller": "you", "other": false, "filter": {"card_type": "creature"}},
+                 "contributors": {"min": 1}}}
+  ]
+}
