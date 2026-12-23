@@ -1,0 +1,39 @@
+{
+ "names": [
+  "Kalain, Reclusive Painter"
+ ],
+ "doc": "PAR-353 batch 20. The Treasure ETB is the parser's claim. 'Other creatures you control enter with an additional +1/+1 counter on them for each mana from a Treasure spent to cast them' is the `extra_etb_counter` static (RULE 614.1c, 122.6) with the new rider `count_per_treasure_mana`, read off the cast creature's `mana_spent_to_cast_treasure` (the per-source tally of RULE 601.2h payment; a creature not cast, or cast with no Treasure mana, gets none). Coin of Mastery's `count_per_artifact_mana` is the artifact-wide sibling.",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "create_token",
+     "params": {
+      "count": 1,
+      "token_name": "Treasure"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "ENTERS_BATTLEFIELD",
+    "condition": {
+     "subject": "self"
+    }
+   }
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "extra_etb_counter",
+     "params": {
+      "kind": "+1/+1",
+      "count_per_treasure_mana": true,
+      "cast_only": true
+     }
+    }
+   ]
+  }
+ ]
+}

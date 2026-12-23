@@ -1467,12 +1467,14 @@ class PreventDamageFromTargetEffect(GameEffect):
         count_selector: Optional[str] = None,
         combat_only: bool = False,
         creature_filter: Optional[dict] = None,
-        duration: Optional[str] = None, condition: Optional[dict] = None,
+        duration: Optional[str] = None, condition: Optional[dict] = None, to_player_only: bool = False,
     ) -> None:
         super().__init__(source)
         self.duration, self.duration_condition = duration, condition
         self.target = target
         self.amount = amount
+        #: "If this creature would deal combat damage **to a player**, prevent that damage" (Sokrates).
+        self.to_player_only = bool(to_player_only)
         #: "prevent all combat damage that would be dealt by target **blocked** creature" (Benalish Missionary,
         #: Songstitcher's "attacking creature with flying"): the announced source is narrowed by the RULE 115 filter.
         #: "prevent all **combat** damage X target creatures would deal this turn" (Serene Sunset, RULE 510.2).
@@ -1491,7 +1493,8 @@ class PreventDamageFromTargetEffect(GameEffect):
             return
         chosen = _chosen_targets(targets, self.target_spec.effective_count, self.target)
         for obj in chosen:
-            context.engine.prevent_damage_from_source(obj, self.amount, rider=self.rider, combat_only=self.combat_only)
+            context.engine.prevent_damage_from_source(obj, self.amount, rider=self.rider, combat_only=self.combat_only,
+                                                      to_player_only=self.to_player_only)
 
 
 class ExtraLandPlayEffect(GameEffect):

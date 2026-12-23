@@ -1,0 +1,25 @@
+{
+ "names": [
+  "Freya Crescent"
+ ],
+ "doc": "PAR-353 batch 20. Jump is the parser's `grant_keyword flying` gated by `your_turn`. The mana ability '{T}: Add {R}. Spend this mana only to cast an Equipment spell or activate an equip ability' is read off the oracle text by `game/mana_abilities.py` (a mana ability is no AbilitySpec, RULE 605.1a); before this card the sentence matched no restriction, so the R was unrestricted. `_parse_restriction` now recognises it as a `type_spell` [equipment] restriction (RULE 605.3a) with `allow_ability` and the new restriction field `ability_attach_kind: equip`: `restriction_predicate_for_activation` takes the paid cost's `attach_kind`, so only the equip keyword's own ability (RULE 702.6a) accepts the mana, not another ability of an Equipment or a Reconfigure.",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_keyword",
+     "params": {
+      "affects": "self",
+      "keywords": [
+       "flying"
+      ],
+      "active_if": {
+       "kind": "your_turn"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

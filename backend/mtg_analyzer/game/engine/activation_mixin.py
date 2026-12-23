@@ -511,7 +511,7 @@ class ActivationMixin:
             net = probe.resolved_value - self._reduced_activation_mana(
                 source, probe, cost, activating_player_id=player.id).resolved_value
             bound += max(0, net)
-        allows_restriction = restriction_predicate_for_activation(source, has_x=True)
+        allows_restriction = restriction_predicate_for_activation(source, has_x=True, attach_kind=getattr(cost, "attach_kind", None))
         wildcard = continuous.any_color_for_activation(self.state, player, source)
         # MEC-43: K'rrik, Son of Yawgmoth's standing "pay 2 life instead of
         # a {B} pip" permission (`continuous.life_for_mana_pip_color`).
@@ -719,7 +719,7 @@ class ActivationMixin:
             ):
                 return False
         elif mana.symbols and not assume_mana_available:
-            allows_restriction = restriction_predicate_for_activation(source, has_x=cost.mana.has_variable)
+            allows_restriction = restriction_predicate_for_activation(source, has_x=cost.mana.has_variable, attach_kind=cost.attach_kind)
             wildcard = continuous.any_color_for_activation(self.state, player, source)
             # MEC-43: K'rrik, Son of Yawgmoth's standing "pay 2 life instead
             # of a {B} pip" permission (`continuous.life_for_mana_pip_color`).
@@ -2165,7 +2165,7 @@ class ActivationMixin:
             if locked is not None and locked.symbols:
                 player.mana_pool.pay(locked, life_available=player.life)
         elif mana.symbols:
-            allows_restriction = restriction_predicate_for_activation(source, has_x=cost.mana.has_variable)
+            allows_restriction = restriction_predicate_for_activation(source, has_x=cost.mana.has_variable, attach_kind=cost.attach_kind)
             wildcard = continuous.any_color_for_activation(self.state, player, source)
             # MEC-43: K'rrik, Son of Yawgmoth's standing "pay 2 life instead
             # of a {B} pip" permission (`continuous.life_for_mana_pip_color`).

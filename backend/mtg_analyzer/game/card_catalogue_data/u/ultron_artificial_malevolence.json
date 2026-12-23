@@ -1,0 +1,69 @@
+{
+ "names": [
+  "Ultron, Artificial Malevolence"
+ ],
+ "doc": "PAR-353 batch 20. Group ENTERS trigger on another nontoken artifact you control (RULE 603.2). 'You may pay {2}. If you do' is `pay_cost_then` (the optional payment asked on resolution, RULE 608.2d/117.3). The token is `copy_permanent` of the entering permanent (referent trigger_event, RULE 707.2): a copy as it last existed on the battlefield, copiable values only. 'If the token isn't a creature, it becomes a 2/2 Robot Villain creature in addition to its other types' is NOT a copy exception (it is no copiable value, RULE 707.9 / 613): it is a separate permanent type-changing effect (`grant_until` over the created token, duration rest_of_game, `type_change` add creature + Robot Villain subtypes + base 2/2 (layer 7b)), gated on the token not being a creature, so a token of Ultron-made copy never copies the animation.",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "pay_cost_then",
+     "params": {
+      "cost": "{2}",
+      "effects": [
+       {
+        "type": "copy_permanent",
+        "params": {
+         "referent": "trigger_event",
+         "target_kind": null
+        }
+       },
+       {
+        "type": "grant_until",
+        "params": {
+         "previous_subject": true,
+         "duration": "rest_of_game",
+         "target_kind": null,
+         "static": {
+          "type": "type_change",
+          "params": {
+           "add_types": [
+            "creature"
+           ],
+           "add_subtypes": [
+            "Robot",
+            "Villain"
+           ],
+           "power": 2,
+           "toughness": 2
+          }
+         },
+         "referent": "created"
+        },
+        "condition": {
+         "kind": "not",
+         "condition": {
+          "kind": "is_card_type",
+          "of": "created",
+          "card_type": "creature"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "trigger": {
+    "event": "ENTERS_BATTLEFIELD",
+    "condition": {
+     "subject": "group",
+     "controller": "you",
+     "type": "artifact",
+     "nontoken": true,
+     "other": true
+    }
+   }
+  }
+ ]
+}

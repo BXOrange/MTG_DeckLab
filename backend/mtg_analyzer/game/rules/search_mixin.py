@@ -253,7 +253,8 @@ class SearchMixin:
                                  source: Optional[GameObject] = None, prompt: Optional[str] = None,
                                  decline_label: Optional[str] = None,
                                  after_specs: Optional[list[dict]] = None,
-                                 ends_word_of_command: bool = False) -> None:
+                                 ends_word_of_command: bool = False,
+                                 mana_value_budget: Optional[int] = None) -> None:
         """RULE 608.2g: offer a cast/play from the specified zone during this resolution. ``repeat`` offers the pool
         again after each cast; ``max_casts`` caps how many ("cast up to two sorcery spells from among them").
 
@@ -269,6 +270,9 @@ class SearchMixin:
         ``after_specs`` (the discover "if the discovered card's mana value is less than 10, create Treasure tokens") run
         for ``source`` once the offer has closed, whether the card was cast or not, after the spell is on the stack
         (RULE 608.2c: a later instruction follows the whole casting sequence).
+
+        ``mana_value_budget`` ("spells with total mana value 6 or less", Invoke Calamity): the mana value the offered
+        casts may still add up to, lowered by each cast (a card above what is left is no longer offered).
 
         ``ends_word_of_command`` keeps the Word of Command control window (RULE 724: "You control that player until
         ~ finishes resolving") open while the controlled player casts, and closes it when the offer closes."""
@@ -294,6 +298,7 @@ class SearchMixin:
             "kind": "play_during_resolution", "player_id": player.id, "mandatory": bool(mandatory),
             "zone": zone, "free": free, "exile_after_cast": exile_after_cast, "lock_casting": lock_casting,
             "repeat": repeat, "max_casts": max_casts, "only_spells": only_spells, "max_mana_value": max_mana_value,
+            "mana_value_budget": mana_value_budget,
             "allowed_spell_types": list(allowed_spell_types or []),
             "noncreature_only": bool(noncreature_only),
             "copy_for_player_id": copy_for_player_id,

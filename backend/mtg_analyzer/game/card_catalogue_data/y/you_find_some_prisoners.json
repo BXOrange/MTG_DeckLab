@@ -1,0 +1,57 @@
+{
+ "names": [
+  "You Find Some Prisoners"
+ ],
+ "doc": "PAR-353 batch 20. 'Choose one' (RULE 700.2): destroy target artifact; or interrogate: target opponent (RULE 115.1) -> `inspect_top_choose` over THEIR library (`library_of: target_opponent`), the top three cards all exiled face up (`action: exile`, mandatory; the rest go to exile too, `rest_destination: exile`, so the choice only decides which one is playable: 'choose 1 of them'). The picked card becomes the previous target and `cast_window_exiled_pool` (`from_previous`, not `same_turn_only`: until the end of YOUR next turn, held by the caster, RULE 611.2) lets the caster PLAY it (lands too, no `only_spells`) with the colour wildcard (RULE 609.4: mana of any colour to cast it).",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [],
+   "modes": {
+    "or_both": false,
+    "at_least": false,
+    "choose": 1,
+    "options": [
+     [
+      {
+       "$effect": {
+        "type": "destroy",
+        "params": {
+         "target_kind": "artifact"
+        }
+       }
+      }
+     ],
+     [
+      {
+       "$effect": {
+        "type": "inspect_top_choose",
+        "params": {
+         "count": 3,
+         "library_of": "target_opponent",
+         "action": "exile",
+         "optional": false,
+         "rest_destination": "exile",
+         "placed_effects": [
+          {
+           "type": "cast_window_exiled_pool",
+           "params": {
+            "from_previous": true,
+            "mana_wildcard": "color"
+           }
+          }
+         ],
+         "prompt": "Eine Karte w\u00e4hlen"
+        }
+       }
+      }
+     ]
+    ],
+    "descriptions": [
+     "Destroy target artifact.",
+     "Exile the top three cards of target opponent's library. Choose one of them. Until the end of your next turn, you may play that card, and you may spend mana as though it were mana of any color to cast it."
+    ]
+   }
+  }
+ ]
+}

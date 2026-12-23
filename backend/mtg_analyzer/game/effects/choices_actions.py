@@ -4471,6 +4471,14 @@ class LoseGameEffect(GameEffect):
             if victim is not None:
                 context.lose_games([victim], self.reason)
             return
+        if self.players == "trigger_subject_owner":
+            # RULE 108.3 / 104.3a: "When that creature dies, **its owner** loses the game" (The Deck of Many Things) --
+            # the DIES event's own owner (not its last controller, who put it onto the battlefield under their control).
+            owner_id = (context.trigger_event or {}).get("owner_id")
+            victim = next((p for p in context.state.living_players() if p.id == owner_id), None)
+            if victim is not None:
+                context.lose_games([victim], self.reason)
+            return
         if self.players == "attacked_by_source_this_turn":
             source_id = getattr(self.source, "instance_id", None)
             attacked_ids = {

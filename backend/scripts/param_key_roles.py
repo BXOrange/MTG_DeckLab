@@ -63,7 +63,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         any_amount any_amount_from_context any_amount_from_trigger_event any_amount_multiplier any_number
         at_least base budget cap_to cast_limit chosen_count collect_evidence color_count count count_amount
         count_from_context count_from_subject count_from_trigger_event count_from_trigger_event_counter
-        count_if_kicked count_mana_value_minus count_max count_per_artifact_mana count_plus         damage_per_card damage_per_hand_card dealer_count dealer_count_max delayed_removal_count depth
+        count_if_kicked count_mana_value_minus count_max count_per_artifact_mana count_per_treasure_mana count_plus         damage_per_card damage_per_hand_card dealer_count dealer_count_max delayed_removal_count depth
         discard_count double_at draw draw_if_neither_controlled draw_per_discard draw_per_removed draw_that_many
         dynamic_amount exact_count exile_from_graveyard exile_graveyard_cards extra_counters_from_x fixed_amount
         floor fraction_of_starting generic generic_per_card group_amount half hand_fraction ignore_highest
@@ -171,14 +171,14 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         additional_cost after all_cards all_counters all_or_nothing allow_colorless allow_partial_division card_type_choice
         allow_planeswalker alternatives answer arm_all as_permission at_random attach_target_optional
         avoid_last_attacked bake_previous_objects bake_source_object before bend_kind bounce_owner by_item
-        can_be_regenerated cant_be_countered capture capture_milled capture_previous card_name
+        can_be_regenerated to_player_only cant_be_countered cant_have capture capture_milled capture_previous card_name
         card_name_from_source carry_referent cast_cost cast_spells casts cause characteristic choose
         choose_delta choose_existing_kind choose_kind choose_name choose_new_targets choose_one
         choose_opponent_draw choose_tap_or_untap choose_zones chosen_fate contributors convoked copy_amounts
         copy_counters copy_for_other_players copy_of_revealed copy_of_sacrificed cost cost_override
         counter_choices_on_return counter_group counter_if_creature counter_source counters_on create_token
         creature_effects cumulative_upkeep_cost dealer_optional decline_leaves_untouched delayed departing_copy rest_optional
-        designation destroy_auras_if_exchanged destroy_own dies_this_turn_effects dig divided division
+        designation destroy_auras_if_exchanged destroy_own dies_this_turn_effects dig divided divided_evenly division
         division_required donor_subtype dungeon each_kind each_player_pick each_target_if_mana_color_spent
         effects effects_as_payer else else_effects else_simultaneous else_specs enchant_quality enter_counters
         entries entry_characteristics entry_choices entry_counters entry_options entry_specs event

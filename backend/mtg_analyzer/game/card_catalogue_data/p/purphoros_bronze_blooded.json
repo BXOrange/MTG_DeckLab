@@ -1,0 +1,87 @@
+{
+ "names": [
+  "Purphoros, Bronze-Blooded"
+ ],
+ "doc": "PAR-353 batch 20. Indestructible is a keyword; the devotion-gated 'isn't a creature' and the 'other creatures you control have haste' statics are the parser's claims. {2}{R}: `put_from_hand_onto_battlefield` (an optional pick, 'you may', made by the controller among the hand cards matching the criteria, RULE 608.2d; not auto-chosen) over red creature cards or artifact creature cards (`or` of two alternatives, each a creature: RULE 205.2), with a `placed_effects` rider that arms a delayed `sacrifice_specific` at the beginning of the NEXT end step on exactly the card placed (RULE 603.7 / 400.7: a captured object), so nothing is sacrificed when no card was put onto the battlefield.",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "type_change",
+     "params": {
+      "remove_types": [
+       "creature"
+      ],
+      "active_if": {
+       "kind": "control_count",
+       "selector": "devotion_to_red",
+       "max": 4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_keyword",
+     "params": {
+      "affects": {
+       "zone": "battlefield",
+       "of": "you",
+       "filter": {
+        "card_type": "creature",
+        "not_reference": true
+       }
+      },
+      "keywords": [
+       "haste"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "activated",
+   "cost": {
+    "text": "{2}{r}"
+   },
+   "effects": [
+    {
+     "type": "put_from_hand_onto_battlefield",
+     "params": {
+      "criteria": {
+       "type": "creature",
+       "or": [
+        {
+         "color": "R"
+        },
+        {
+         "type": "artifact"
+        }
+       ]
+      },
+      "count": 1,
+      "placed_effects": [
+       {
+        "type": "create_delayed_trigger",
+        "params": {
+         "step": "end",
+         "capture": "previous_targets",
+         "effects": [
+          {
+           "type": "sacrifice_specific",
+           "params": {}
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

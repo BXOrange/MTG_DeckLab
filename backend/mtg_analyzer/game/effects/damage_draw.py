@@ -118,6 +118,7 @@ class DealDamageEffect(GameEffect):
         divided: bool = False,
         division: Optional[list[int]] = None,
         division_required: bool = False,
+        divided_evenly: bool = False,
         distinct_from_others: bool = False,
         double_at: Optional[int] = None,
         amount_if_kicked: Optional[int] = None,
@@ -340,6 +341,10 @@ class DealDamageEffect(GameEffect):
         # deals twice X … instead" (RULE 107.3) — the pool doubles once the
         # resolved amount reaches that threshold.
         self.divided = divided
+        #: "…damage divided evenly, rounded down, among any number of targets" (Fireball): each target still legal as
+        #: it resolves takes the pool divided by their number, the remainder lost (RULE 601.2d needs no choice here, so
+        #: the division is made on resolution, 2017-11-17 ruling), unlike the as-you-choose default that deals it all.
+        self.divided_evenly = bool(divided_evenly)
         self.division_required = bool(division_required)
         self.double_at = double_at
         self.division: Optional[list[int]] = list(division) if division is not None else None
@@ -737,6 +742,8 @@ class DealDamageEffect(GameEffect):
             total *= 2  # RULE 107.3: "deals twice X … instead"
         if self.division is not None and len(self.division) == len(targets):
             amounts = [int(a) for a in self.division]
+        elif self.divided_evenly:
+            amounts = [total // len(targets)] * len(targets)
         else:
             base, extra = divmod(total, len(targets))
             amounts = [base + (1 if i < extra else 0) for i in range(len(targets))]

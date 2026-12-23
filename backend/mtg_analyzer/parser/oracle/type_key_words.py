@@ -78,7 +78,7 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     ('land_play_prohibition', 'scope'): frozenset({'all', 'you'}),
     ('linked_exile_move', 'destination'): frozenset({'battlefield', 'graveyard', 'hand'}),
     ('look_top_select', 'rest_destination'): frozenset({'graveyard', 'library_bottom', 'library_top', 'library_top_bottom'}),
-    ('lose_game', 'players'): frozenset({'attacked_by_source_this_turn'}),
+    ('lose_game', 'players'): frozenset({'attacked_by_source_this_turn', 'trigger_subject_owner'}),
     ('mill_recover_permanent', 'destination'): frozenset({'battlefield'}),
     ('mill_replacement', 'scope'): frozenset({'opponents'}),
     ('optional', 'acting'): frozenset({'chooser'}),

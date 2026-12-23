@@ -1,0 +1,22 @@
+{
+ "names": [
+  "Labyrinth of Skophos"
+ ],
+ "doc": "PAR-353 batch 20. '{T}: Add {C}' is read off the text as a mana ability. '{4}, {T}: Remove target attacking or blocking creature from combat' is `remove_from_combat` (RULE 506.4), which gained a targeted form: `target_kind: attacking_or_blocking_creature` (the existing target kind of Helicarrier Strike) makes only a creature in combat a legal target (RULE 115.1) and `RemoveFromCombatEffect` takes it out of combat on resolution (a target that left the battlefield is skipped, RULE 608.2b).",
+ "specs": [
+  {
+   "ability_kind": "activated",
+   "cost": {
+    "text": "{4}, {t}"
+   },
+   "effects": [
+    {
+     "type": "remove_from_combat",
+     "params": {
+      "target_kind": "attacking_or_blocking_creature"
+     }
+    }
+   ]
+  }
+ ]
+}

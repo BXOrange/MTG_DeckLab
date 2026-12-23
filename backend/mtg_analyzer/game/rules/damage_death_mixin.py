@@ -35,6 +35,8 @@ from ...models.game.game_state import DelayedTrigger, GameState, StackItem
 ALL_BUT_PREFIX = "all_but_"
 #: A prevention rider's ``recipient`` naming every opponent of the shield's controller ("each opponent mills that many cards").
 EACH_OPPONENT_RECIPIENT = "each_opponent"
+#: A prevention rider ``kind``: the source's controller and the damaged player each draw half the prevented amount, rounded down.
+DRAW_HALF_EACH_RIDER = "draw_half_each"
 from ...models.mana.mana_cost import ManaCost
 from ...models.game.player import Player
 from ...parser.oracle.catalogue.keywords import parse_keywords
@@ -2346,7 +2348,7 @@ class DamageDeathMixin:
 
     def prevent_damage_from_source(
         self, source: GameObject, amount: Union[int, str] = "all", rider: Optional[dict] = None,
-        combat_only: bool = False,
+        combat_only: bool = False, to_player_only: bool = False,
     ) -> None:
         """RULE 615/616.1d's *unscoped-recipient* one-shot shield — "the next
         time **target creature** would deal damage this turn, prevent that
@@ -2362,6 +2364,8 @@ class DamageDeathMixin:
         arbitrary but consistent home — the condition itself doesn't check
         "to", so whose list it sits on doesn't change what it does), swept
         by the same `damage_prevention_shield` cleanup pass.
+
+        ``to_player_only`` narrows it to damage dealt to a player ("would deal combat damage to a player", Sokrates).
         """
         controller = self.state.player_by_id(source.controller_id) if source.controller_id else None
         if controller is None:
@@ -2372,7 +2376,8 @@ class DamageDeathMixin:
             event_type=EventType.DAMAGE,
             replacement_fn=lambda e, c: e,  # replaced below once `effect` exists
             # RULE 510.2: "combat damage ... would deal" narrows to the event's combat flag (Serene Sunset).
-            condition=lambda e, c: e.get("source_id") == watched_source_id and (not combat_only or bool(e.get("combat"))),
+            condition=lambda e, c: (e.get("source_id") == watched_source_id and (not combat_only or bool(e.get("combat")))
+                                    and (not to_player_only or bool(e.get("is_player")))),
             description=f"{source.name}: Schadensverhinderung",
         )
         effect.duration_subject_id = watched_source_id
@@ -2595,6 +2600,16 @@ class DamageDeathMixin:
             source_id = event.get("source_id")
             source_obj = self.state.find_object(source_id) if source_id is not None else None
             self.deal_damage(source_controller, prevented, source=source_obj)
+            return
+        if kind == DRAW_HALF_EACH_RIDER:
+            # "This creature's controller and that player each draw half that many cards, rounded down" (Sokrates,
+            # RULE 107.1a): the prevented damage's source controller and the player it would have hit, one simultaneous draw.
+            half = prevented // 2
+            hit_player = event.get("target_id") if event.get("is_player") else None
+            with self.state.simultaneous():
+                for player_id in dict.fromkeys([event.get("source_controller_id"), hit_player]):
+                    if player_id is not None and half:
+                        self.draw(self.state.player_by_id(player_id), half)
             return
         recipient_key = rider.get("recipient", "you")
         if kind == "mill" and recipient_key == EACH_OPPONENT_RECIPIENT:

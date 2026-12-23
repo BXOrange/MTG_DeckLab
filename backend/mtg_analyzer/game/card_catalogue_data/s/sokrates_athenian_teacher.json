@@ -1,0 +1,45 @@
+{
+ "names": [
+  "Sokrates, Athenian Teacher"
+ ],
+ "doc": "PAR-353 batch 20. Defender is the keyword; 'has hexproof as long as it's untapped' is the parser's `grant_keyword` gated by `source_untapped`. Sokratic Dialogue is `prevent_damage_from_target` (RULE 615/616.1: a standing shield on the target creature as a damage source, 'all', persisting for the turn, swept at cleanup) with `combat_only` and the new rider `to_player_only` (damage dealt to a player; creatures and planeswalkers are still dealt damage), and a rider of the new kind `draw_half_each` (damage_death_mixin.DRAW_HALF_EACH_RIDER): the prevented damage's source controller and the player it would have hit each draw half the prevented amount rounded down (RULE 107.1a), read off the event at replacement time so a creature that changed controller uses its current controller. The shield is the creature's own, so it ends with the turn though the targeted creature may be anyone's.",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_keyword",
+     "params": {
+      "affects": "self",
+      "keywords": [
+       "hexproof"
+      ],
+      "active_if": {
+       "kind": "source_untapped"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "activated",
+   "cost": {
+    "text": "{t}"
+   },
+   "effects": [
+    {
+     "type": "prevent_damage_from_target",
+     "params": {
+      "target_kind": "creature",
+      "amount": "all",
+      "combat_only": true,
+      "to_player_only": true,
+      "rider": {
+       "kind": "draw_half_each"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

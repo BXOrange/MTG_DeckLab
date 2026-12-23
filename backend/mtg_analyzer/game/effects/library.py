@@ -664,9 +664,12 @@ class CastWindowFromExiledPoolEffect(GameEffect):
         duration: Optional[str] = None, condition: Optional[dict] = None, exile_instead: bool = False,
         from_previous: bool = False, max_casts: Optional[int] = None, rest_to_bottom: bool = False,
         face_down_pool: bool = False, life_payment: bool = False, discarded_pool: bool = False,
-        holder: Optional[dict] = None,
+        holder: Optional[dict] = None, counter_kind: Optional[str] = None,
     ) -> None:
         super().__init__(source)
+        #: "…a spell from among cards in exile with page counters on them" (Tasha, the Witch Queen): the pool is every
+        #: card in any player's exile that has a counter of this kind (RULE 122.1), not a preceding instruction's cards.
+        self.counter_kind = counter_kind
         #: A player operand (`effect_operands`) for who may play the cards when that is not the ability's controller:
         #: "**They** may play that card for as long as it remains exiled" (Gonti, Night Minister: the creature's controller).
         self.holder = holder
@@ -706,6 +709,9 @@ class CastWindowFromExiledPoolEffect(GameEffect):
         self.exile_instead = bool(exile_instead)
 
     def _pool(self, context: GameContext) -> list[Any]:
+        if self.counter_kind:
+            return [o for p in context.state.players for o in p.exile
+                    if (o.counters or {}).get(self.counter_kind, 0) > 0 and not o.face_down_in_exile]
         if self.discarded_pool:
             from ..effect_amounts import this_way_objects  # function-scoped: effect_amounts imports this package
 

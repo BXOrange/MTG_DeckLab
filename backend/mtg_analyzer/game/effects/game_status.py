@@ -404,8 +404,16 @@ class CastGraveyardInstantSorceryFreeExileEffect(GameEffect):
         self, source: Optional["GameObject"] = None, pick: bool = False, max_mana_value: Optional[int] = None,
         target_kind: str = "any_graveyard_instant_or_sorcery",
         free: bool = True, exile_instead: bool = True, mana_wildcard: Optional[str] = None,
+        pool_zones: Optional[list[str]] = None, max_casts: Optional[int] = None,
+        total_mana_value_max: Optional[int] = None,
     ) -> None:
         super().__init__(source)
+        #: Invoke Calamity ("cast up to two instant and/or sorcery spells with total mana value 6 or less from your
+        #: graveyard and/or hand"): the untargeted ``pick`` offer over several of the controller's own zones, at most
+        #: ``max_casts`` casts whose mana values add up to at most ``total_mana_value_max`` (RULE 601.2a, 608.2g).
+        self.pool_zones = [z for z in (pool_zones or ["graveyard"]) if z in ("graveyard", "hand")]
+        self.max_casts = None if max_casts is None else int(max_casts)
+        self.total_mana_value_max = None if total_mana_value_max is None else int(total_mana_value_max)
         #: Tinybones, the Pickpocket ("you may cast target nonland permanent card from that player's graveyard, and mana of
         #: any type can be spent to cast that spell"): the targeted window with its own cost paid (RULE 118.9 is the
         #: default; ``free`` False pays the mana cost), no exile rider (RULE 614.1 applies only where printed) and a
@@ -424,13 +432,16 @@ class CastGraveyardInstantSorceryFreeExileEffect(GameEffect):
             return
         if self.pick:
             candidates = [
-                o for o in player.graveyard
+                o for zone in self.pool_zones for o in getattr(player, zone)
                 if (o.card.is_instant or o.card.is_sorcery)
                 and (self.max_mana_value is None or o.mana_value <= self.max_mana_value)
             ]
             if candidates:
                 context.engine._request_resolution_play(
-                    player, candidates, zone="graveyard", free=True, only_spells=True, exile_after_cast=True,
+                    player, candidates, zone=self.pool_zones[0] if len(self.pool_zones) == 1 else self.pool_zones,
+                    free=True, only_spells=True, exile_after_cast=True,
+                    repeat=self.max_casts is not None and self.max_casts > 1, max_casts=self.max_casts,
+                    mana_value_budget=self.total_mana_value_max,
                 )
             return
         target = (targets or [None])[0]

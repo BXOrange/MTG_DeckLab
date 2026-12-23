@@ -1,0 +1,11 @@
+{
+  "names": ["Invoke Calamity"],
+  "doc": "PAR-353 batch 20. The cast offer is `cast_graveyard_instant_sorcery_free_exile` in its `pick` mode (the resolution-time free-cast window, RULE 608.2g/118.9) widened to the controller's graveyard AND hand (`pool_zones`), at most two casts (`max_casts`) whose mana values add up to at most 6 (`total_mana_value_max`: each cast lowers the mana value still offered, RULE 202.3 mana value of the card). `exile_instead` is the printed 'if those spells would be put into your graveyard, exile them instead' (RULE 614.1: the cast spells only, even when countered or when they resolve). Then 'Exile Invoke Calamity' is the ordinary self-exile (`exile`, target_kind null), so the spell never reaches the graveyard.",
+  "specs": [
+    {"ability_kind": "spell_effect",
+     "effects": [
+       {"type": "cast_graveyard_instant_sorcery_free_exile",
+        "params": {"pick": true, "pool_zones": ["graveyard", "hand"], "max_casts": 2, "total_mana_value_max": 6}},
+       {"type": "exile", "params": {"target_kind": null}}]}
+  ]
+}

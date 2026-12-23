@@ -1,0 +1,54 @@
+{
+ "names": [
+  "Katilda, Dawnhart Prime"
+ ],
+ "doc": "PAR-353 batch 20. 'Protection from Werewolves' is the keyword; the +1/+1-counter ability is the parser's claim. 'Human creatures you control have \"{T}: Add one mana of any of this creature's colors\"' is a `grant_mana_ability` (layer 6, RULE 613.1f; a granted mana ability, RULE 605.1a) over Human creatures you control, with `color_selector: own_colors` (new selector, mana_abilities.OWN_COLORS_SELECTOR): the options are the colours of the creature that HAS the ability, not Katilda's (the parser's '~'s colors' reading was wrong), so a colourless Human adds nothing (RULE 105.2).",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_mana_ability",
+     "params": {
+      "mana": [
+       {
+        "C": 1
+       }
+      ],
+      "color_selector": "own_colors",
+      "affects": {
+       "zone": "battlefield",
+       "of": "you",
+       "filter": {
+        "card_type": "creature",
+        "subtype": "human"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "activated",
+   "cost": {
+    "text": "{4}{g}{w}, {t}"
+   },
+   "effects": [
+    {
+     "type": "add_counters",
+     "params": {
+      "count": 1,
+      "kind": "+1/+1",
+      "group": {
+       "zone": "battlefield",
+       "of": "you",
+       "filter": {
+        "card_type": "creature"
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
