@@ -310,6 +310,14 @@ def test_karazikar_ignores_an_opponent_attacking_you():
     assert not _hand(eng, "p1") and not _hand(eng, "p2") and _life(eng, "p2") == 20
 
 
+def test_karazikar_ignores_its_controller_attacking_an_opponent():
+    # "Whenever an opponent attacks another one of your opponents": you are not an opponent (RULE 102.2), so your own
+    # attack on an opponent does not draw. The group condition's ``"controller": "opponent"`` used to be ignored.
+    eng = _karazikar_attack("p1", "p2")
+    answer(eng)
+    assert _life(eng, "p1") == 20 and _life(eng, "p2") == 20
+
+
 # -- Curse of Verbosity ---------------------------------------------------------------------------------------------------
 
 def _verbosity_attack(attacker_id, defender_id, cursed_id=None, players=3):

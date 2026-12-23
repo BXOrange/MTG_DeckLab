@@ -898,7 +898,9 @@ def _build_group_ok(
     # "during each OTHER player's untap step" (Seedborn Muse) — the
     # mirror image of ``"you"``: the event's player must be someone
     # *besides* this ability's own controller.
-    wants_not_you = condition.get("controller") == "not_you"
+    # RULE 102.2: without teams, every other player is an opponent, so "an opponent" (Karazikar, Valgavoth) is the same
+    # scope; it used to fall through and match every player, the ability's own controller included.
+    wants_not_you = condition.get("controller") in ("not_you", "opponent")
     wants_owner_you = condition.get("owner") == "you"
     # RULE 400.3 (PAR-235): "put into an opponent's graveyard" -- the card's *owner* is not this ability's controller.
     wants_owner_not_you = condition.get("owner") == "not_you"
