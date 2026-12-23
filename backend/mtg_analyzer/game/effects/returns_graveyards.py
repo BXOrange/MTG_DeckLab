@@ -631,7 +631,9 @@ def _milled_into_exile(obj: Any) -> bool:
 #: `ReturnFromGraveyardEffect.attach_host` values: the ability's own source / the permanent its source enchants.
 ATTACH_HOST_SOURCE = "source"
 ATTACH_HOST_ENCHANTED = "enchanted"
-ATTACH_HOSTS = (ATTACH_HOST_SOURCE, ATTACH_HOST_ENCHANTED)
+#: RULE 303.4f: no named host -- the Aura's controller chooses what it enchants as it enters (`attach_host_kind` narrows it).
+ATTACH_HOST_CHOSEN = "chosen"
+ATTACH_HOSTS = (ATTACH_HOST_SOURCE, ATTACH_HOST_ENCHANTED, ATTACH_HOST_CHOSEN)
 
 
 class ReturnFromGraveyardEffect(GameEffect):
@@ -707,6 +709,7 @@ class ReturnFromGraveyardEffect(GameEffect):
         pick_mode: Optional[str] = None,
         attach_to_previous: bool = False,
         attach_host: Optional[str] = None,
+        attach_host_kind: Optional[str] = None,
         shared_creature_type: bool = False,
         distinct_mana_values: bool = False,
         per_player: Optional[str] = None,
@@ -750,6 +753,9 @@ class ReturnFromGraveyardEffect(GameEffect):
         #: "…attached to **enchanted creature**" (Mantle of the Ancients): the host is named by the ability's own source,
         #: read when this resolves (RULE 303.4i / 301.5c, `_entry_host`). One of `ATTACH_HOSTS`.
         self.attach_host = attach_host if attach_host in ATTACH_HOSTS else None
+        #: With ``attach_host="chosen"``: "only creatures can be enchanted this way" (Retether) / "attached to a creature you
+        #: control" (Nomad Mythmaker) -- the kind of object the entry choice (RULE 303.4f, not a target) offers.
+        self.attach_host_kind = attach_host_kind
         #: "…any number of target creature cards that each have a different mana value X or less" (Agadeem's Awakening) --
         #: the group constraint lives on `TargetSpec.distinct_mana_values` (validated with the other RULE 601.2c group limits).
         self.distinct_mana_values = bool(distinct_mana_values)
@@ -969,6 +975,10 @@ class ReturnFromGraveyardEffect(GameEffect):
             player = _controller_of(self.source, context)
             controller_id = player.id if player is not None else None
         attach_to = None
+        if self.attach_host == ATTACH_HOST_CHOSEN and self.destination == "battlefield":
+            # RULE 303.4f/g: the Aura picks its host as it enters; with no legal one it stays in the graveyard.
+            self._return_battlefield_batch(context, [target])
+            return
         if self.attach_host and self.destination == "battlefield":
             allowed, attach_to = self._entry_host(context, target)
             if not allowed:
@@ -1060,6 +1070,8 @@ class ReturnFromGraveyardEffect(GameEffect):
                 return
             cards = [obj for obj in cards if context.engine._attachment_legal(obj, host, check_control=False)]
             options['attach_to'] = (host.instance_id, host.zone_incarnation)
+        elif self.attach_host == ATTACH_HOST_CHOSEN:
+            options['choose_host'] = self.attach_host_kind or True
         elif self.attach_host:
             host = self._named_host(context)
             if host is not None:
@@ -1338,6 +1350,10 @@ class ReturnFromGraveyardEffect(GameEffect):
                              and (not self._mass_subtype
                                   or str(self._mass_subtype).lower() in o.card.type_line.lower().split()
                                   or continuous.has_subtype(o, str(self._mass_subtype)))]
+                    if self.attach_host == ATTACH_HOST_CHOSEN and self.destination == "battlefield":
+                        # RULE 303.4f: one simultaneous entry whose Auras each pick their own host.
+                        self._return_battlefield_batch(context, cards)
+                        continue
                     for card in cards:
                         self._apply_one(context, card)
             return

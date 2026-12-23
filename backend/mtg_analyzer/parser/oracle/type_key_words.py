@@ -48,7 +48,7 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     ('delay_return_dying_subject', 'scope'): frozenset({'any', 'controller'}),
     ('destroy', 'group_player'): frozenset({'opponent', 'player'}),
     ('dig_until', 'digger'): frozenset({'each_opponent', 'event_player', 'facing', 'iteration_item_controller', 'previous_target_controller'}),
-    ('dig_until', 'hit_destination'): frozenset({'battlefield', 'battlefield_attacking', 'battlefield_tapped', 'cast_during_resolution', 'cast_free_window', 'cast_pool_resolution', 'cast_pool_window', 'exile', 'graveyard', 'hand', 'play_window'}),
+    ('dig_until', 'hit_destination'): frozenset({'battlefield', 'battlefield_attacking', 'battlefield_or_hand', 'battlefield_tapped', 'cast_during_resolution', 'cast_free_window', 'cast_pool_resolution', 'cast_pool_window', 'exile', 'graveyard', 'hand', 'play_window'}),
     ('dig_until', 'rest_destination'): frozenset({'exile', 'graveyard', 'hand', 'library_bottom_order', 'library_bottom_random', 'library_shuffled'}),
     ('discard', 'scope'): frozenset({'each_opponent', 'each_player'}),
     ('each_player_pay_or', 'scope'): frozenset({'active_player', 'controller', 'each_opponent', 'each_player', 'event_player'}),

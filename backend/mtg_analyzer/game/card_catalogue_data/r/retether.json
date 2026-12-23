@@ -1,0 +1,35 @@
+{
+  "names": [
+    "Retether"
+  ],
+  "doc": "MEC-205. RULE 303.4f/g: each Aura card in your graveyard returns to the battlefield attached to a creature its controller chooses as it enters (not a target); an Aura that can't enchant a creature stays in the graveyard (`attach_host` \"chosen\", `attach_host_kind` \"creature\").",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "return_from_graveyard",
+          "params": {
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "card",
+                  "zone": "graveyard",
+                  "scope": "you",
+                  "targetable": false,
+                  "honours": ["color", "mana_value", "creature_filter", "subtype", "exclude_legendary"],
+                  "terms": [{"types": ["enchantment"]}]
+                }
+              ]
+            },
+            "destination": "battlefield",
+            "players": "you",
+            "creature_filter": {"subtype": "aura"},
+            "attach_host": "chosen",
+            "attach_host_kind": "creature"
+          }
+        }
+      ]
+    }
+  ]
+}

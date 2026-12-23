@@ -32,6 +32,10 @@ class InspectCardsEffect(GameEffect):
                                              or getattr(self.source, 'controller_id', None))
         if player is None:
             return
+        # RULE 107.3c: "the top X cards ... with mana value X or less" (Knickknack Ouphe) reads the announced X of the
+        # permanent whose ability this is, once the pool is looked at.
+        from .composition import _resolve_x
+        self.params = _resolve_x(self.params, int(getattr(self.source, 'x_paid', 0) or 0))
         if self.params['scope'] == 'target':
             owners = list(targets or [])[:1]
         elif self.params['scope'] == 'each_player':
@@ -85,7 +89,8 @@ def _move(rules, frame, objects, destination):
     source = rules.state.find_object(frame['source_id'])
     if destination in ('battlefield', 'battlefield_tapped'):
         from .battlefield_batches import start_battlefield_batch
-        start_battlefield_batch(rules, objects, player.id, tapped=destination.endswith('tapped'))
+        # RULE 303.4f: an Aura among them is attached to an object its controller chooses as it enters.
+        start_battlefield_batch(rules, objects, player.id, tapped=destination.endswith('tapped'), aura_host=True)
         return
     if destination == 'bottom_random':
         import random

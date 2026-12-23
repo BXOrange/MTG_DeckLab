@@ -105,6 +105,8 @@ PLACEMENTS: dict[str, Placement] = {
     "bottom_random": _p("library", position="bottom", order="random"),
     # -- a choice of two placements ("put it onto the battlefield tapped or into your hand")
     "battlefield_tapped_or_hand": Placement(alternatives=("battlefield_tapped", "hand")),
+    # RULE 608.2d: "you may put that card onto the battlefield. If you don't, put it into your hand" (Songbirds' Blessing)
+    "battlefield_or_hand": Placement(alternatives=("battlefield", "hand")),
     # -- verbs the engine performs on the object
     "destroy": Placement(verb="destroy"),
     "destroy_no_regen": Placement(verb="destroy_no_regen"),
@@ -142,8 +144,8 @@ _REST = frozenset({
 })
 #: ``hit_destination``: what becomes of the card a dig / reveal-until stopped on.
 _HIT = frozenset({
-    "battlefield", "battlefield_tapped", "battlefield_attacking", "hand", "graveyard", "exile", "library_bottom_random",
-    "cast_during_resolution", "cast_free", "cast_free_window", "cast_pool_resolution", "cast_pool_window", "play_window",
+    "battlefield", "battlefield_tapped", "battlefield_attacking", "battlefield_or_hand", "hand", "graveyard", "exile",
+    "library_bottom_random", "cast_during_resolution", "cast_free", "cast_free_window", "cast_pool_resolution", "cast_pool_window", "play_window",
 })
 #: ``chosen_fate`` / ``other_fate``: what happens to a pile (`effects.piles`: ``FATE_*``).
 _FATE = frozenset({

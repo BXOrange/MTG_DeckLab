@@ -1,0 +1,25 @@
+{
+  "names": [
+    "Nomad Mythmaker"
+  ],
+  "doc": "MEC-205. RULE 303.4f/g: the Aura card targeted in a graveyard enters under your control attached to a creature you control chosen as it enters (not a target); with no such creature it stays where it is.",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "return_from_graveyard",
+          "params": {
+            "target_kind": "any_graveyard_enchantment",
+            "destination": "battlefield",
+            "under_your_control": true,
+            "creature_filter": {"subtype": "aura"},
+            "attach_host": "chosen",
+            "attach_host_kind": "creature_you_control"
+          }
+        }
+      ],
+      "cost": {"text": "{w}, {t}"}
+    }
+  ]
+}

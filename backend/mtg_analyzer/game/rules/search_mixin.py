@@ -2002,6 +2002,7 @@ class SearchMixin:
             untap_if_lands_at_least=choice.get("untap_if_lands_at_least"),
             reveal=choice.get("reveal", False),
             attach_host_id=self._entry_attach_host_id(choice),
+            choose_aura_host=not self._search_attaches_found(choice),
         )
         # "…if you don't put a card … this way, <body>." (The Vast Scrier) —
         # the search finished and nothing was picked.
@@ -2027,6 +2028,16 @@ class SearchMixin:
             finally:
                 self.context.previous_targets = outer_previous
                 self.context.created_objects = outer_created
+    @continuations.choice("dig_hit_entry", answer=continuations.ANSWER_STR, rule="608.2d")
+    def _resume_dig_hit_entry(self, choice, answer):
+        obj = self.state.find_object(choice["instance_id"])
+        if answer not in ("battlefield", "hand"):
+            self.open_choice(choice)
+            raise ValueError("Choose battlefield or hand")
+        if obj is None or obj.zone_incarnation != choice["visit"]:
+            return  # RULE 400.7: it is a new object now
+        self._move_dig_hit(self.state.player_by_id(choice["library_owner_id"]), obj, answer)
+
     @continuations.choice("search_destination", rule="608.2d")
     def _resume_search_destination(self, choice, answer):
         if answer not in {"battlefield_tapped", "hand"}:
@@ -2202,6 +2213,7 @@ class SearchMixin:
         untap_if_lands_at_least: Optional[int] = None,
         reveal: bool = False,
         attach_host_id: Optional[int] = None,
+        choose_aura_host: bool = False,
     ) -> None:
         """Move every chosen card to its destination, then shuffle the
         library (RULE 701.19e) — unless ``exile_rest`` suppresses it
@@ -2260,6 +2272,7 @@ class SearchMixin:
             effective_destinations.append(dest)
 
         shuffle = "library" in zones and not exile_rest
+        unhosted_auras: list[GameObject] = []
         # "Shuffle, then put on top/bottom" (RULE 701.19e for a library
         # destination): the found card must land *after* the shuffle, so its
         # position is known — otherwise the shuffle would move it.
@@ -2361,6 +2374,13 @@ class SearchMixin:
                     )
         if shuffle and not to_library:
             self.shuffle_library(player)
+        if unhosted_auras:
+            from ..effects.battlefield_batches import start_battlefield_batch
+
+            start_battlefield_batch(
+                self, unhosted_auras, chooser_id or player.id, aura_host=True,
+                tapped=any(d == "battlefield_tapped" for d in effective_destinations),
+            )
 
         if remember_source_id is not None:
             remembered_source = self.state.find_object(remember_source_id)
@@ -2408,6 +2428,12 @@ class SearchMixin:
             if spec.get("type") == "attach" and params.get("target_kind") == "source" and params.get("mover") == "created":
                 return choice.get("then_source_id")
         return None
+
+    @staticmethod
+    def _search_attaches_found(choice: dict[str, Any]) -> bool:
+        """Whether the search's follow-up names the found card's host itself (an ``attach`` instruction), so its entry
+        needs no RULE 303.4f choice."""
+        return any(spec.get("type") in ("attach", "attach_chosen") for spec in choice.get("then_specs") or [])
 
     def _aura_cannot_enter_attached(self, obj: GameObject, host_id: Optional[int]) -> bool:
         """RULE 303.4f/303.4g: an Aura put onto the battlefield attached to a given object must be able to enchant
@@ -3733,6 +3759,9 @@ class SearchMixin:
                     )
                 )
             return
+        if destination == "battlefield_or_hand":
+            self._offer_dig_hit_entry(player, obj, caster or player)
+            return
         player.remove_from_zone(obj, origin)
         if destination == "battlefield_attacking":
             # RULE 508.4: "put that card onto the battlefield tapped and attacking" (Raph & Mikey) — the shared
@@ -3759,6 +3788,39 @@ class SearchMixin:
             return
         obj.zone = Zone.HAND
         player.add_to_zone(obj, Zone.HAND)
+    def _offer_dig_hit_entry(self, player: Player, obj: GameObject, chooser: Player) -> None:
+        """"You may put that card onto the battlefield. If you don't, put it into your hand." (Songbirds' Blessing)
+        -- RULE 608.2d: the choice is the controller's, made while the dug card is still in the library (RULE 701.20a).
+        An Aura with nothing it could enchant cannot enter (RULE 303.4g), so there is nothing to decide: it goes to hand."""
+        if not self._aura_has_legal_host(obj):
+            self._move_dig_hit(player, obj, "hand")
+            return
+        self.open_choice({
+            "kind": "dig_hit_entry", "player_id": chooser.id, "optional": False, "library_owner_id": player.id,
+            "prompt": f"{obj.name} ins Spiel legen? Sonst auf die Hand.", "instance_id": obj.instance_id,
+            "visit": obj.zone_incarnation,
+            "options": [{"id": "battlefield", "label": "Ins Spiel legen"}, {"id": "hand", "label": "Auf die Hand"}],
+        })
+
+    def _aura_has_legal_host(self, obj: GameObject) -> bool:
+        """RULE 303.4f/g: whether an Aura entering without a spell has any object or player it could be attached to."""
+        if self._attachment_kind(obj) != "enchant":
+            return True
+        return (any(self._attachment_legal(obj, host) for host in self.state.permanents())
+                or any(self._attachment_legal(obj, p) for p in self.state.living_players()))
+
+    def _move_dig_hit(self, player: Player, obj: GameObject, destination: str) -> None:
+        """Take a dug card out of the library (or exile) and send it on: a hand, or a battlefield entry batch that lets an
+        Aura pick its host (RULE 303.4f)."""
+        if destination == "battlefield":
+            from ..effects.battlefield_batches import start_battlefield_batch
+
+            start_battlefield_batch(self, [obj], player.id, aura_host=True)
+            return
+        player.remove_from_zone(obj, obj.zone)
+        obj.zone = Zone.HAND
+        player.add_to_zone(obj, Zone.HAND)
+
     def _exiled_by_id(
         self, player: Player, exiled_ids: list[int], instance_id: int
     ) -> Optional[GameObject]:
