@@ -1,0 +1,128 @@
+{
+  "names": [
+    "Jace, the Mind Sculptor"
+  ],
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "inspect_cards",
+          "params": {
+            "zone": "library",
+            "count": 1,
+            "reveal": false,
+            "scope": "target",
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "player",
+                  "zone": null,
+                  "honours": [
+                    "active_player"
+                  ]
+                }
+              ]
+            },
+            "steps": [
+              {
+                "op": "choose",
+                "criteria": {},
+                "count": 1,
+                "optional": true,
+                "chooser": "you",
+                "all": false,
+                "random": false
+              },
+              {
+                "op": "move",
+                "pool": "chosen",
+                "destination": "bottom"
+              }
+            ]
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": 2
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "draw",
+          "params": {
+            "count": 3
+          }
+        },
+        {
+          "type": "put_hand_cards_on_library",
+          "params": {
+            "count": 2,
+            "position": "top"
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": 0
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "return_to_hand",
+          "params": {
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "permanent",
+                  "zone": "battlefield",
+                  "honours": [
+                    "color",
+                    "mana_value",
+                    "creature_filter"
+                  ],
+                  "emit_controller": true,
+                  "terms": [
+                    {
+                      "types": [
+                        "creature"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": -1
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "exile_library",
+          "params": {
+            "target_kind": "player"
+          }
+        },
+        {
+          "type": "shuffle_hand_and_graveyard_into_library",
+          "params": {
+            "scope": "target",
+            "graveyard": false
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": -12
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 11: +2, 0 and -1 are the parser's claims (loyalty code untouched, MEC-203). The -12 is `exile_library` with target_kind player (the small hook added with this card: the library's owner is the ability's RULE 115 target, the cards are not) then `shuffle_hand_and_graveyard_into_library` scope target with graveyard=False ('that player shuffles their hand into their library', RULE 701.20, the same shared target)."
+}

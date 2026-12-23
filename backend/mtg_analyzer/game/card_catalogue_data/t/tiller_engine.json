@@ -1,0 +1,58 @@
+{
+  "names": [
+    "Tiller Engine"
+  ],
+  "doc": "PAR-353 batch 11: a modal triggered ability (choose one, RULE 700.2, chosen when the trigger goes on the stack) on the ENTERS_BATTLEFIELD of a land you control that entered tapped (Amulet of Vigor's group subject with filter tapped: true, read as the land enters, RULE 614.12 / 603.6a). Mode 1 untaps that land (`tap` untap on the trigger's group subject, Amulet's shape); mode 2 taps target nonland permanent an opponent controls (Junk Winder's target kind).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [],
+      "modes": {
+        "or_both": false,
+        "at_least": false,
+        "choose": 1,
+        "options": [
+          [
+            {
+              "$effect": {
+                "type": "tap",
+                "params": {
+                  "target_kind": "trigger_subject",
+                  "untap": true,
+                  "trigger_event_key": "__group_subject__"
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "tap",
+                "params": {
+                  "target_kind": "nonland_permanent_you_dont_control",
+                  "untap": false
+                }
+              }
+            }
+          ]
+        ],
+        "descriptions": [
+          "Untap that land.",
+          "Tap target nonland permanent an opponent controls."
+        ]
+      },
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "group",
+          "controller": "you",
+          "other": false,
+          "type": "land",
+          "filter": {
+            "tapped": true
+          }
+        }
+      }
+    }
+  ]
+}

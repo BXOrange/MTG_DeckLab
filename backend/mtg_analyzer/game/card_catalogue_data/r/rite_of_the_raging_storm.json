@@ -1,0 +1,63 @@
+{
+  "names": [
+    "Rite of the Raging Storm"
+  ],
+  "doc": "PAR-353 batch 11: the first line is Combat Calligrapher's `cant_attack_defender` (defender_scope player_or_planeswalker) with attacker_filter object_filter by name (`matches_object_filter` name, RULE 201.2). The upkeep trigger fires on every player's upkeep (STEP_BEGIN, no phase_relation) and runs its body *as the active player* (`trigger_subject_referent` acting active_player, Fevered Visions' shape, RULE 109.5): 'that player creates' a 5/1 red Elemental token named Lightning Rager with trample, haste and its own printed delayed sacrifice ability, given as the token's oracle text (RULE 111.4, the token's characteristics are copiable).",
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "cant_attack_defender",
+          "params": {
+            "defender_scope": "player_or_planeswalker",
+            "attacker_filter": {
+              "object_filter": {
+                "name": "Lightning Rager"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "trigger_subject_referent",
+          "params": {
+            "acting": "active_player",
+            "effects": [
+              {
+                "type": "create_token",
+                "params": {
+                  "count": 1,
+                  "power": 5,
+                  "toughness": 1,
+                  "colors": [
+                    "R"
+                  ],
+                  "subtypes": [
+                    "Elemental"
+                  ],
+                  "keywords": [
+                    "trample",
+                    "haste"
+                  ],
+                  "token_name": "Lightning Rager",
+                  "oracle_text": "At the beginning of the end step, sacrifice this token."
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "STEP_BEGIN",
+        "filter": {
+          "step": "upkeep"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "names": [
+    "Strength of Will"
+  ],
+  "doc": "PAR-353 batch 11: `pump` indestructible on the one target creature you control until end of turn, then Legolas's Quick Reflexes' shape for the quoted ability: `grant_until` (previous_subject, end_of_turn) of a `grant_triggered_ability` on DAMAGE whose body puts that many +1/+1 counters on the creature (amount_from_trigger_event amount; Hungering Hydra's claim). The granted trigger is about the damage's recipient (`recipient: self`, the small hook added with this card in `continuous._granted_trigger_condition`: RULE 603.1 'is dealt damage'; before it a granted DAMAGE trigger could only be about the dealer). The creature must survive the damage to get the counters (indestructible helps; the trigger resolves after state-based actions).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "pump",
+          "params": {
+            "keywords": [
+              "indestructible"
+            ],
+            "target_kind": "creature_you_control"
+          }
+        },
+        {
+          "type": "grant_until",
+          "params": {
+            "target_kind": null,
+            "previous_subject": true,
+            "duration": "end_of_turn",
+            "static": {
+              "type": "grant_triggered_ability",
+              "params": {
+                "trigger_event": "DAMAGE",
+                "recipient": "self",
+                "grant_effects": [
+                  {
+                    "type": "add_counters",
+                    "params": {
+                      "kind": "+1/+1",
+                      "amount_from_trigger_event": "amount"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

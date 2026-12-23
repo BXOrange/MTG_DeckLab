@@ -1,0 +1,32 @@
+{
+  "names": [
+    "Geode Golem"
+  ],
+  "doc": "PAR-353 batch 11: Trample is the keyword. The trigger is the damaged-player combat-damage trigger (Lord of the Void's DAMAGE shape) over Commander Spock's resolution-local cast window with `pool_zone: command` (the small hook added with this card: the pool is the controller's own commander cards in the command zone, RULE 903.3) and free=True (RULE 118.9: no mana cost, the commander tax is still paid, ruling 2018-07-13). The offer is made during this resolution only (RULE 608.2g), so the cast cannot be delayed; the trigger fires even with no commander in the command zone and then does nothing (the pool is read when it resolves).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "cast_window_exiled_pool",
+          "params": {
+            "pool_zone": "command",
+            "resolution_local": true,
+            "only_spells": true,
+            "free": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "DAMAGE",
+        "condition": {
+          "subject": "self"
+        },
+        "filter": {
+          "combat": true,
+          "is_player": true
+        }
+      }
+    }
+  ]
+}

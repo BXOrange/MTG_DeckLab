@@ -2649,11 +2649,23 @@ class ExileLibraryEffect(GameEffect):
     never legal RULE 115 targets, and `ExileEffect.selector`'s mass-board-
     wipe vocabulary only ever reads the *battlefield*, so this is its own
     effect rather than a reused selector.
+
+    ``target_kind="player"`` (Jace, the Mind Sculptor's -12: "exile all cards from **target player's** library") names the
+    library's owner as this ability's RULE 115 target; the cards are not targeted. A target that is gone does nothing
+    (RULE 608.2b).
     """
 
+    def __init__(self, source: Optional["GameObject"] = None, target_kind: Optional[str] = None) -> None:
+        super().__init__(source)
+        if target_kind is not None:
+            self.target_spec = TargetSpec(kind=target_kind)
+
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        player = _controller_of(self.source, context)
-        if player is None:
+        if self.target_spec is not None:
+            player = (targets[0] if targets else None)
+        else:
+            player = _controller_of(self.source, context)
+        if player is None or getattr(player, "instance_id", None) is not None:
             return
         for obj in list(player.library):
             context.exile(obj)

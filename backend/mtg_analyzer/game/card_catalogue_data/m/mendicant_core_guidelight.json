@@ -1,0 +1,57 @@
+{
+  "names": [
+    "Mendicant Core, Guidelight"
+  ],
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "pt_cda",
+          "params": {
+            "affects": "self",
+            "power_count": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "artifact"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "pay_cost_then",
+          "params": {
+            "cost": "pay {1}",
+            "effects": [
+              {
+                "type": "copy_spell",
+                "params": {
+                  "spell_from_trigger_event": "instance_id"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SPELL_CAST",
+        "condition": {
+          "subject": "you"
+        },
+        "spell_filter": {
+          "card_type": "artifact"
+        },
+        "active_if": {
+          "kind": "your_speed_is_max"
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 11: the power CDA is the parser's claim; Start your engines! is the keyword. Max speed trigger: SPELL_CAST by you of an artifact spell, active_if your_speed_is_max (Aether Syphon's gate, checked on trigger and resolution, RULE 603.4), then `pay_cost_then` {1} (the may-pay, RULE 118.12) over `copy_spell` of the cast spell (spell_from_trigger_event instance_id); a copied permanent spell becomes a token on resolution (RULE 707.10)."
+}

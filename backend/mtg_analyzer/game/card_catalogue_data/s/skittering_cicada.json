@@ -1,0 +1,44 @@
+{
+  "names": [
+    "Skittering Cicada"
+  ],
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "flash_permission",
+          "params": {
+            "type_filter": [
+              "colorless"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "pump",
+          "params": {
+            "amount_from_trigger_event": "mana_value",
+            "keywords": [
+              "trample"
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SPELL_CAST",
+        "condition": {
+          "subject": "you"
+        },
+        "spell_filter": {
+          "colorless": true
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 11: Flash is the keyword and the colorless-spell flash permission is the parser's claim. The trigger is Manaplasm's pump (amount_from_trigger_event mana_value, RULE 202.3 the spell's mana value as cast) over Echoes of Eternity's colorless spell_filter, with trample added until end of turn by the same pump (keywords)."
+}

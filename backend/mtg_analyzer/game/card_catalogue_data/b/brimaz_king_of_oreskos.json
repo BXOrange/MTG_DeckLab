@@ -1,0 +1,70 @@
+{
+  "names": [
+    "Brimaz, King of Oreskos"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "create_token",
+          "params": {
+            "count": 1,
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "W"
+            ],
+            "subtypes": [
+              "Cat",
+              "Soldier"
+            ],
+            "keywords": [
+              "vigilance"
+            ],
+            "token_name": "Cat Soldier",
+            "attacking": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ATTACKS",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "create_token",
+          "params": {
+            "count": 1,
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "W"
+            ],
+            "subtypes": [
+              "Cat",
+              "Soldier"
+            ],
+            "keywords": [
+              "vigilance"
+            ],
+            "token_name": "Cat Soldier",
+            "blocking": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "BLOCKS",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 11: Vigilance is the keyword and the attack trigger is the parser's claim. The block trigger is the BLOCKS event of Brimaz itself (once per creature it blocks, ruling 2014-02-01) creating the Cat Soldier token with `blocking: true`, the hook added with this card (`create_token` -> `RulesEngine.put_onto_battlefield_blocking`): the token enters blocking the attacker the event names (related_ids[0], RULE 509.3d), never declared as a blocker, so no BLOCKS trigger fires for it."
+}

@@ -1,0 +1,56 @@
+{
+  "names": [
+    "Planetarium of Wan Shi Tong"
+  ],
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "scry",
+          "params": {
+            "count": 2
+          }
+        }
+      ],
+      "cost": {
+        "text": "{1}, {t}"
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "reveal_top",
+          "params": {
+            "look": true
+          }
+        },
+        {
+          "type": "cast_window_exiled_pool",
+          "params": {
+            "pool_zone": "library",
+            "resolution_local": true,
+            "only_spells": true,
+            "free": true
+          }
+        },
+        {
+          "type": "action_once_per_turn_marker",
+          "params": {}
+        }
+      ],
+      "trigger": {
+        "event": [
+          "SCRY",
+          "SURVEIL"
+        ],
+        "condition": {
+          "subject": "you"
+        }
+      },
+      "raw_text": "whenever you scry or surveil, look at the top card of your library. you may cast that card without paying its mana cost. do this only once each turn."
+    }
+  ],
+  "doc": "PAR-353 batch 11: the {1},{T}: Scry 2 is the parser's claim. 'Whenever you scry or surveil' is one trigger on both events (Denzilore Fatehold's event list). Body: reveal_top look=True (looking is not revealing, RULE 701.20 / 400.2: only the controller learns the card), then Commander Spock's library cast window (cast_window_exiled_pool pool_zone library, resolution_local, only_spells, free: RULE 608.2g / 118.9, 'you may cast that card without paying its mana cost'), then the 'do this only once each turn' marker, which caps the optional action rather than the trigger (PAR-135; the trigger itself still fires on every scry)."
+}
