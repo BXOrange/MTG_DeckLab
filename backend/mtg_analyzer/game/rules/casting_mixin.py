@@ -237,6 +237,8 @@ def _creature_type_options(state: GameState, controller_id: Optional[str]) -> li
 #: options`'s open-ended board scan: there's no analogous "irrelevant to
 #: offer" case, since any of the five is always a legal, meaningful choice
 #: regardless of what's actually on the board.
+#: RULE 702.98a: Unleash's as-enters choice -- with the additional +1/+1 counter, or without any.
+UNLEASH_COUNTER_OPTIONS: list[dict] = [{"kind": "+1/+1", "count": 1}, {"kind": "+1/+1", "count": 0}]
 _BASIC_LAND_TYPE_OPTIONS: list[str] = ["Plains", "Island", "Swamp", "Mountain", "Forest"]
 #: RULE 205.2a card types a "choose a card type" pick offers, as the protection-quality word each answer is stored as
 #: (`combat._CARD_TYPE_PROTECTIONS`'s vocabulary; "creatures" is `is_protected_from`'s own branch).
@@ -701,6 +703,10 @@ class CastingResolutionMixin:
         for kind, amount in continuous.extra_etb_counters_for(self.state, obj).items():
             if amount > 0:
                 self._add_entry_counters(obj, kind, amount)
+        # RULE 614.12: another permanent's "as it enters, it becomes ..." stamps, part of the same entry replacement.
+        from ..entry_characteristics import stamp_entering_characteristics
+        for changes, source in continuous.entry_characteristics_for(self.state, obj):
+            stamp_entering_characteristics(self.state, obj, changes, obj.controller_id, source)
 
     def enter_land_tapped(self, obj: GameObject) -> None:
         """Resolve ``obj``'s RULE 614.1 tapped-entry as it's played.
@@ -3656,9 +3662,17 @@ class CastingResolutionMixin:
         if not obj.enter_choice_effects and not obj.riot_entry_prepared:
             # RULE 614.12 / 702.136: after copy/characteristic choices, check
             # the would-be permanent, including Riot granted by existing statics.
-            from ..riot import entry_instances
+            from ..riot import entry_instances, entry_keyword_instances
             obj.riot_entry_prepared = True
             obj.enter_choice_effects = [ChooseRiotReplacement() for _ in range(entry_instances(self.state, obj))]
+            if "unleash" not in obj.intrinsic_keywords:
+                # RULE 702.98a / 614.12: Unleash granted by another permanent ("Other Dogs you control have unleash",
+                # Tesak) is the same as-enters "you may have it enter with an additional +1/+1 counter" choice.
+                obj.enter_choice_effects += [
+                    ChooseEnterCounterReplacement(options=[dict(option) for option in UNLEASH_COUNTER_OPTIONS],
+                                                  description="Unleash")
+                    for _ in range(entry_keyword_instances(self.state, obj, "unleash"))
+                ]
         if not obj.enter_choice_effects:
             continuation()
             return
@@ -3998,6 +4012,14 @@ class CastingResolutionMixin:
                 obj.chosen_colors.append(chosen)
         if continuation is not None:
             continuation()
+    def _has_read_ahead_as_entering(self, obj: GameObject) -> bool:
+        """RULE 702.155 / 614.12: printed Read Ahead, or one granted by a permanent already on the battlefield
+        ("Sagas you control have read ahead", Barbara Wright) -- several instances behave as one (702.155b ruling)."""
+        if "read_ahead" in obj.intrinsic_keywords:
+            return True
+        from ..riot import entry_keyword_instances
+        return entry_keyword_instances(self.state, obj, "read_ahead") > 0
+
     def _offer_read_ahead(self, obj: GameObject, continuation: Callable[[], None]) -> None:
         """RULE 702.155/715.3b: a Saga with Read Ahead lets its controller
         choose a number from 1 to its final chapter number as it enters,
@@ -4020,7 +4042,7 @@ class CastingResolutionMixin:
             obj.is_token
             or not obj.card.is_saga
             or final <= 1
-            or "read_ahead" not in obj.intrinsic_keywords
+            or not self._has_read_ahead_as_entering(obj)
         ):
             continuation()
             return

@@ -181,7 +181,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         designation destroy_auras_if_exchanged destroy_own dies_this_turn_effects dig divided division
         division_required donor_subtype dungeon each_kind each_player_pick each_target_if_mana_color_spent
         effects effects_as_payer else else_effects else_simultaneous else_specs enchant_quality enter_counters
-        entries entry_choices entry_counters entry_options entry_specs event
+        entries entry_characteristics entry_choices entry_counters entry_options entry_specs event
         event_key event_player_events excess_then_trigger excess_to_controller excess_to_controller_if_trample
         exclusive exile_counters exile_effects exile_rest exile_standing_free_cast exile_then_cast_free
         extra_counter_if_creature extra_counter_if_planeswalker extra_counters extra_qualities extra_statics

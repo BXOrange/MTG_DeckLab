@@ -1,0 +1,10 @@
+{
+  "names": ["Displaced Dinosaurs"],
+  "doc": "As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. RULE 614.12: an `extra_etb_counter` static with no counter and an `entry_characteristics` stamp (`continuous.entry_characteristics_for`); `other` is false because it applies to itself if historic.",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [{"type": "extra_etb_counter", "params": {
+       "filter": {"historic": true}, "other": false,
+       "entry_characteristics": {"add_types": ["creature"], "add_subtypes": ["Dinosaur"], "power": 7, "toughness": 7}}}]}
+  ]
+}

@@ -1674,6 +1674,12 @@ class GameState:
         if enters_attacking:
             obj.tapped = True
         self.battlefield.append(obj)
+        if any((getattr(stamp, "params", None) or {}).get("entry_stamp")
+               and stamp.params["object_incarnations"].get(obj.instance_id) == obj.zone_incarnation
+               for stamp in self.floating_statics):
+            # RULE 614.12: characteristics another effect stamped on it as it enters are part of the entrant when its
+            # entry event fires, so a trigger or the event's own type list sees them (Displaced Dinosaurs).
+            continuous.recompute(self)
         if enters_attacking:
             self.fire_event(GameEvent(EventType.ATTACKING_ENTRY_REPLACED, instance_id=obj.instance_id,
                                       controller_id=obj.controller_id))

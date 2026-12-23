@@ -1,0 +1,67 @@
+{
+  "names": [
+    "Ghost Vacuum"
+  ],
+  "doc": "{T}: Exile target card from a graveyard (linked to this artifact). {6}, {T}, Sacrifice: put each creature card exiled with it onto the battlefield under your control with a flying counter on it; each is a 1/1 Spirit in addition to its other types (RULE 614.12 `entry_characteristics`, stamped on every returned card as it enters). Sorcery speed. The first ability is the parser's, plus `track_exiled_with` for the link (RULE 607.2a).",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "exile",
+          "params": {
+            "track_exiled_with": true,
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "card",
+                  "zone": "graveyard",
+                  "targetable": false,
+                  "honours": [
+                    "color",
+                    "mana_value",
+                    "creature_filter",
+                    "subtype",
+                    "exclude_legendary"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "cost": {
+        "text": "{t}"
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "return_all_exiled_with",
+          "params": {
+            "card_types": [
+              "creature"
+            ],
+            "under_your_control": true,
+            "counter_if_creature": {
+              "kind": "flying",
+              "count": 1
+            },
+            "entry_characteristics": {
+              "add_subtypes": [
+                "Spirit"
+              ],
+              "power": 1,
+              "toughness": 1
+            }
+          }
+        }
+      ],
+      "cost": {
+        "text": "{6}, {t}, Sacrifice this artifact",
+        "sorcery_speed_only": true
+      }
+    }
+  ]
+}

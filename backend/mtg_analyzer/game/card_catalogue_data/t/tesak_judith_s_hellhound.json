@@ -1,0 +1,87 @@
+{
+  "names": [
+    "Tesak, Judith's Hellhound"
+  ],
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "grant_keyword",
+          "params": {
+            "affects": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "creature",
+                "not_reference": true,
+                "subtype": "Dog"
+              }
+            },
+            "keywords": [
+              "unleash"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "grant_keyword",
+          "params": {
+            "affects": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "creature",
+                "has_counter": true
+              }
+            },
+            "keywords": [
+              "haste"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "for_each",
+          "params": {
+            "over": {
+              "selector": {
+                "zone": "battlefield",
+                "of": "any",
+                "filter": {
+                  "attacking": true,
+                  "card_type": "creature"
+                }
+              }
+            },
+            "effects": [
+              {
+                "type": "add_mana",
+                "params": {
+                  "colors": [
+                    "R"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ATTACKS",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    }
+  ],
+  "doc": "Unleash (the card's own keyword). Other Dogs you control have unleash: RULE 702.98a / 614.12, read as the Dog enters (`riot.entry_keyword_instances` in `casting_mixin._offer_enter_choices`)."
+}
