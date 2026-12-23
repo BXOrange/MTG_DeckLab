@@ -416,9 +416,13 @@ def build(specs_cache: Path | None, specs=None):
     from mtg_analyzer.parser.oracle import frame_check
 
     # ENG-80: `families()` imports the catalogue, which loads the JSON shards and validates them against the frames this
-    # run is about to replace; a shard using a key the old frames lack would fail the import. Off before that import.
-    frame_check.ENFORCE = False
-    effect_factories, replacement_factories, markers = families()
+    # run is about to replace; a shard using a key the old frames lack would fail the import. Off for that import only,
+    # so a test process that calls `build` keeps enforcing afterwards (`harvest` switches it off for its own parse).
+    enforce, frame_check.ENFORCE = frame_check.ENFORCE, False
+    try:
+        effect_factories, replacement_factories, markers = families()
+    finally:
+        frame_check.ENFORCE = enforce
     factories = {**replacement_factories, **effect_factories}
     assert not set(effect_factories) & set(replacement_factories)
     known = set(factories) | markers
