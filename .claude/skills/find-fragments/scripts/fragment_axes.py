@@ -359,6 +359,27 @@ GAP_NOTES: dict[str, str] = {
     "The Irencrag": "becomes a legendary Equipment named Everflame with equip {3}, +3/+3, losing other abilities",
     "Vesuvan Duplimancy": "SPELL_CAST 'targets only a single artifact or creature you control' plus copy of that target",
     "Karmic Justice": "post-destroy event carrying the destroying spell or ability's controller",
+    # Wave 9 (2026-12-23) needs.
+    "Tarrian's Journal // The Tomb of Aclazotz": "back face: cast a creature spell from your graveyard this turn; it enters with a finality counter as a Vampire",
+    "Cosmic Intervention": "turn-long 'would be put into a graveyard from the battlefield, exile instead' for your permanents, return at next end step",
+    "Mirror March": "coin-flip-until-you-lose loop making one hasty token copy per win, exiled at end",
+    "Dina's Guidance": "search whose destination (hand or graveyard) is chosen after the find",
+    "Aminatou, the Fateshifter": "-6: each player gains control of the next player's nonland permanents (direction chosen, simultaneous, indefinite)",
+    "Benthic Anomaly": "token copy with P/T equal to totals of chosen opponents' creatures and a changed type",
+    "Foil": "alternative cost 'discard an Island card and another card'",
+    "Unstable Amulet": "play permission that ends when another card is exiled with the source",
+    "Realmbreaker, the Invasion Tree": "resolution-time pick restricted to the targeted opponent's graveyard (pick has no prior-target context)",
+    "Neyith of the Dire Hunt": "'one or more creatures fight or become blocked' needs FIGHTS / BECOMES_BLOCKED batched (RULE 603.2c)",
+    "Clockspinning": "choose a counter kind on a permanent or suspended card, then remove or add one",
+    "Umbra Mystic": "grant umbra armor to Auras attached to your permanents",
+    "Tato Farmer": "graveyard-card target qualifier 'put there from a library this turn' (Captain N'ghathrod shares it)",
+    "Captain N'ghathrod": "graveyard-card target qualifier 'put there from their library this turn' (Tato Farmer shares it)",
+    "Senu, Keen-Eyed Protector": "triggered ability that functions from exile; enter attacking with a chosen defender",
+    "Balor": "modal trigger whose modes must each target a different player",
+    "Call the Spirit Dragons": "per-colour iteration choosing a Dragon each; count of distinct Dragons for the win",
+    "Knollspine Dragon": "target announced only to feed an amount (damage dealt to that opponent this turn)",
+    "Ob Nixilis, Captive Kingpin": "batched LIFE_LOST per opponent equal to exactly 1 (RULE 603.2c)",
+    "Guff Rewrites History": "each player shuffles a permanent they control, then reveals until nonland and casts it free",
 }
 #: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
 PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})
