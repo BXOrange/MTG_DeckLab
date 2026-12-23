@@ -67,13 +67,15 @@ class LinkedExileMoveEffect(GameEffect):
     """An untargeted linked-card operand, with serializable exact-visit choices."""
     def __init__(self, destination='hand', card_filter=None, all_cards=False,
                  under_your_control=False, tapped=False, visits=None, haste=False, position=None, keywords=None, source=None,
-                 target_kind=None, entry_counters=None):
+                 target_kind=None, entry_counters=None, exact_mana_value=None):
         super().__init__(source)
         #: "put target creature card exiled with ~ onto the battlefield ..." (The Darkness Crystal): a RULE 115 target
         #: of the ability (chosen on activation), not a resolution-time pick; ``entry_counters`` are the "additional"
         #: counters it enters with (RULE 122.6a).
         from ..targeting import TargetSpec  # function-scoped: targeting imports the effect layer
-        self.target_spec = TargetSpec(kind=target_kind) if target_kind else None
+        #: ``exact_mana_value`` ("target card with mana value X exiled with ~", Bronzebeak Foragers): the bound on that
+        #: target, ``"x"`` being the X announced for this activation (RULE 107.3k, resolved in `targeting`).
+        self.target_spec = TargetSpec(kind=target_kind, exact_mana_value=exact_mana_value) if target_kind else None
         self.entry_counters = dict(entry_counters or {})
         #: ``'random'``: the card is the top of a face-down pile that was shuffled (Mangara's Tome, Parallel Thoughts), i.e. a
         #: uniformly random card of the linked pile (RULE 701.20: the shuffle is unobservable beyond which card comes first).
@@ -147,4 +149,5 @@ EFFECT_FACTORIES['linked_exile_move'] = lambda p: LinkedExileMoveEffect(
     destination=p.get('destination', 'hand'), card_filter=p.get('card_filter'),
     all_cards=bool(p.get('all_cards')), under_your_control=bool(p.get('under_your_control')),
     tapped=bool(p.get('tapped')), visits=p.get('visits'), haste=bool(p.get('haste')), position=p.get('position'),
-    keywords=p.get('keywords'), target_kind=p.get('target_kind'), entry_counters=p.get('entry_counters'))
+    keywords=p.get('keywords'), target_kind=p.get('target_kind'), entry_counters=p.get('entry_counters'),
+    exact_mana_value=p.get('exact_mana_value'))

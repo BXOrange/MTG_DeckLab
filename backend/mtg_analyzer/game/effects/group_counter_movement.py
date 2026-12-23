@@ -27,9 +27,13 @@ class MoveGroupCountersEffect(GameEffect):
     again by this instruction.
     """
 
-    def __init__(self, group, kind=None, from_group=False, all_counters=False, minimum=0, source=None):
+    def __init__(self, group, kind=None, from_group=False, all_counters=False, minimum=0, source=None,
+                 previous_subject=False):
         super().__init__(source)
         self.group, self.kind, self.from_group = group, kind, from_group
+        #: "…onto that creature" (Slippery Bogbonder): the recipient is the object an earlier clause of this
+        #: resolution targeted, not the source; the group donates to it (RULE 122.5, nothing targeted here).
+        self.previous_subject = bool(previous_subject)
         self.all_counters = all_counters
         self.minimum = max(0, int(minimum))
 
@@ -38,14 +42,23 @@ class MoveGroupCountersEffect(GameEffect):
 
         player = _controller_of(self.source, context)
         source = self.source
-        if source not in context.state.permanents():
-            return
-        visit = context.resolving_source_incarnation
-        if visit is not None and source.zone_incarnation != visit:
-            return  # RULE 400.7: the named source has left this zone visit.
-        members = group_selector_objects(context.state, player.id, self.group, src=source)
-        members = [obj for obj in members if obj is not source]
-        donors, recipients = (members, [source]) if self.from_group else ([source], members)
+        if self.previous_subject:
+            # RULE 608.2b: the earlier clause's target, if it is still the same object on the battlefield.
+            earlier = list(getattr(context, "previous_targets", []) or [])
+            recipient = earlier[0] if earlier else None
+            if recipient is None or recipient not in context.state.permanents():
+                return
+            members = group_selector_objects(context.state, player.id, self.group, src=source)
+            donors, recipients = [obj for obj in members if obj is not recipient], [recipient]
+        else:
+            if source not in context.state.permanents():
+                return
+            visit = context.resolving_source_incarnation
+            if visit is not None and source.zone_incarnation != visit:
+                return  # RULE 400.7: the named source has left this zone visit.
+            members = group_selector_objects(context.state, player.id, self.group, src=source)
+            members = [obj for obj in members if obj is not source]
+            donors, recipients = (members, [source]) if self.from_group else ([source], members)
         pairs = []
         for donor in donors:
             kinds = [self.kind] if self.kind else list(counter_totals(donor))

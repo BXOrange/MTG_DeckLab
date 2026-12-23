@@ -1,0 +1,1 @@
+{"names":["Horizon Stone"],"doc":"RULE 106.4/614: standing `unspent_mana_colorless` static (as Omnath, Locus of the Void); mana that would empty from the pool stays as colourless. Its {T}: Add {C}{C} ability is the parser's own claim.","specs":[{"ability_kind":"static","effects":[{"type":"unspent_mana_colorless","params":{}}]}]}

@@ -739,6 +739,11 @@ _HAND_NAMED: dict[str, Frame] = {
     # A face-up creature card in an exile zone (Espers to Magicite's reflexive target): never a RULE 115 hexproof question.
     "exiled_creature_card": Frame((Pool("card", "exile", (_t(types=("creature",), face_down=False),), targetable=False),)),
     # "target creature card exiled with ~" (The Darkness Crystal): only a card linked to the source by RULE 607.2a.
+    # "target card with mana value X exiled with ~" (Bronzebeak Foragers): any card linked to the source by RULE 607.2a,
+    # narrowed by the mana-value bound the requirement carries (``exact_mana_value``).
+    "card_exiled_with_source": Frame((Pool(
+        "card", "exile", (_t(face_down=False),), honours=_MV, targetable=False,
+        relation=RELATION_EXILED_WITH_SOURCE),)),
     "creature_card_exiled_with_source": Frame((Pool(
         "card", "exile", (_t(types=("creature",), face_down=False),), targetable=False,
         relation=RELATION_EXILED_WITH_SOURCE),)),

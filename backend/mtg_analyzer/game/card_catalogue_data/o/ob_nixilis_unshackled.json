@@ -1,0 +1,5 @@
+{"names":["Ob Nixilis, Unshackled"],"doc":"RULE 603.2/701.23: the LIBRARY_SEARCHED trigger (opponents only) makes the *searching player* sacrifice a creature of their own choice and lose 10 life, both addressed through the `trigger_player` referent (the parser's own claim addressed the sacrifice to the active player, which is wrong when an opponent searches on another player's turn). The second ability (+1/+1 counter whenever another creature dies) is the parser's claim; flying/trample are keywords.","specs":[
+{"ability_kind":"triggered","trigger":{"event":"LIBRARY_SEARCHED","condition":{"subject":"player","scope":"not_you"}},"effects":[
+ {"type":"sacrifice","params":{"what":"creature","count":1,"player":{"of":"trigger_player"}}},
+ {"type":"lose_life","params":{"amount":10,"player":{"of":"trigger_player","as":"self"}}}]},
+{"ability_kind":"triggered","effects":[{"type":"add_counters","params":{"count":1,"kind":"+1/+1"}}],"trigger":{"event":"DIES","condition":{"subject":"group","controller":"any","other":true,"type":"creature"}},"raw_text":"whenever another creature dies, put a +1/+1 counter on ~."}]}
