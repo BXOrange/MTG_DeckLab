@@ -333,6 +333,7 @@ KEYS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'enter_counters': ('rider', ('dict',), None),
     'enters_with_counter': ('filter', ('str',), 'counter'),
     'entries': ('rider', ('list',), None),
+    'entry_characteristics': ('rider', ('dict',), None),
     'entry_choices': ('rider', ('bool',), None),
     'entry_counters': ('rider', ('dict',), None),
     'entry_counters_by_type': ('filter', ('dict',), None),
@@ -1821,7 +1822,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     ),
     'extra_etb_counter': (
         'active_if', 'cast_only', 'count', 'count_mana_value_minus', 'count_per_artifact_mana', 'count_selector',
-        'filter', 'kind', 'min_mana_value', 'nontoken', 'other', 'self_only',
+        'entry_characteristics', 'filter', 'kind', 'min_mana_value', 'nontoken', 'other', 'self_only',
     ),
     'extra_land_drop': (
         'ability_kind', 'active_if', 'active_player_only', 'affects', 'count', 'level_counter', 'max_level',
@@ -2433,8 +2434,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'restrict_target_player_this_turn': ('activations', 'casts', 'land_plays', 'selector', 'spell_types'),
     'retain_mana': ('colors',),
     'return_all_exiled_with': (
-        'card_types', 'counter_if_creature', 'destination', 'own_only', 'sacrifice_source', 'tapped',
-        'under_your_control',
+        'card_types', 'counter_if_creature', 'destination', 'entry_characteristics', 'own_only', 'sacrifice_source',
+        'tapped', 'under_your_control',
     ),
     'return_captured_exile_visits': ('entry_options', 'visits'),
     'return_captured_graveyard_card': (),
