@@ -290,3 +290,5 @@ from . import scourge_of_fleets  # noqa: F401
 from . import semblance_anvil  # noqa: F401
 from . import sire_of_stagnation  # noqa: F401
 from . import sovereign_okinec_ahau  # noqa: F401
+from . import sensation_gorger  # noqa: F401
+from . import squeaking_pie_grubfellows  # noqa: F401

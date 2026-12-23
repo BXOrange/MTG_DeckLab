@@ -1372,13 +1372,23 @@ class RevealTopEffect(GameEffect):
     and leaves `revealed_card` as it was reset to (``None``).
     """
 
-    def __init__(self, whose: str = "you", source: Optional["GameObject"] = None) -> None:
+    def __init__(self, whose: str = "you", source: Optional["GameObject"] = None, look: bool = False) -> None:
         super().__init__(source)
         self.whose = str(whose or "you")
+        #: "look at the top card of your library" (Kinship): the card is remembered for the clauses that follow but no
+        #: REVEAL event is published, so it stays hidden until a later `reveal_top` reveals it.
+        self.look = bool(look)
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         context.revealed_card = None
         context.revealed_objects = []
+        if self.look:
+            # RULE 701.20 / 400.2: looking is not revealing; only the effect's controller learns the card.
+            player = _reveal_whose_player(self.whose, self.source, context, targets)
+            if player is not None and player.library:
+                context.revealed_card = player.library[-1]
+                context.revealed_objects = [context.revealed_card]
+            return
         if self.whose == "each_player":
             # RULE 701.20 / 608.2c: finish every reveal before any draw.
             for player in context.state.living_players_apnap():
@@ -1484,9 +1494,13 @@ class CastRevealedCardFreeEffect(GameEffect):
     ENG-37 B5.
     """
 
-    def __init__(self, whose: str = "you", source: Optional["GameObject"] = None, bottom_if_not_cast: bool = False) -> None:
+    def __init__(self, whose: str = "you", source: Optional["GameObject"] = None, bottom_if_not_cast: bool = False,
+                 include_lands: bool = False) -> None:
         super().__init__(source)
         self.whose = str(whose or "you")
+        #: "you may play that card without paying its mana cost" (Leaf-Crowned Elder): a land card may be played too
+        #: (RULE 305.1), through the resolution-play offer rather than the spell-only "cast_free" pick.
+        self.include_lands = bool(include_lands)
         #: "If you don't cast it, put it on the bottom of your library" (Descendants' Path): the revealed card, still in the
         #: library, goes to the bottom once the offer closes without a cast (also when nothing can be cast, RULE 608.2c).
         self.bottom_if_not_cast = bool(bottom_if_not_cast)
@@ -1497,6 +1511,11 @@ class CastRevealedCardFreeEffect(GameEffect):
             return
         player = _reveal_whose_player(self.whose, self.source, context, targets)
         if player is None:
+            return
+        if self.include_lands:
+            context.engine._request_resolution_play(
+                player, [card], only_spells=False, zone=card.zone.value, source=self.source,
+            )
             return
         if self.bottom_if_not_cast:
             context.engine._request_resolution_play(

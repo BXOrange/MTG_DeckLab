@@ -161,7 +161,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
     """.split()),
     "rider": frozenset("""
         unlinked permanent_grants
-        as_turned_face_up bottom_if_not_cast
+        as_turned_face_up bottom_if_not_cast include_lands
         fixed_new_word granted_statics
         keyword_options_removed
         colored_only others_only_as_colorless

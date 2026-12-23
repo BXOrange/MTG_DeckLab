@@ -74,3 +74,7 @@ from . import wall_of_deceit  # noqa: F401
 from . import whim_of_volrath  # noqa: F401
 from . import whelming_wave  # noqa: F401
 from . import wild_magic_surge  # noqa: F401
+from . import wandering_graybeard  # noqa: F401
+from . import waterspout_weavers  # noqa: F401
+from . import winnower_patrol  # noqa: F401
+from . import wolf_skull_shaman  # noqa: F401
