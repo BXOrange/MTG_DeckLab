@@ -7455,8 +7455,8 @@ def extra_land_plays_for(state: "GameState", player: "Player") -> int:
     """
     total = 0
     for ability in _battlefield_static_abilities(state):
-        if ability.layer != "extra_land_drop":
-            continue
+        if ability.layer != "extra_land_drop" or ability.params.get("ability_kind"):
+            continue  # an ``ability_kind`` grant raises that kind's activation limit (`loyalty_activations`), not land plays
         gate = ability.params.get("active_if")
         if gate and not static_conditions.condition_holds(gate, state, ability.source, ability.source.controller_id):
             continue

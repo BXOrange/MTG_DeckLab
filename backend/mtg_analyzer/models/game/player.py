@@ -84,6 +84,9 @@ class Player:
         #: the per-turn cap on top of the standing `"extra_land_drop"` static
         #: grant (`game/continuous.py`'s `extra_land_plays_for`).
         self.extra_land_plays_this_turn = 0
+        #: RULE 606.3: loyalty activations beyond the limit that `ExtraLandPlayEffect` (``ability_kind: loyalty``, The
+        #: Chain Veil) granted this turn, for each planeswalker the player controls; reset each turn.
+        self.extra_loyalty_activations_this_turn = 0
 
         #: "Until end of turn, you may play lands and cast spells from
         #: your graveyard." (Yawgmoth's Will-shaped, MEC-12) — the turn

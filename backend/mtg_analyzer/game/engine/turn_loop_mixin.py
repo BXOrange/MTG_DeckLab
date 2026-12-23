@@ -192,7 +192,9 @@ class TurnLoopMixin:
         # RULE 606.3: loyalty usage expires every turn, including an
         # opponent's turn on which an emblem may permit activation.
         for permanent in self.state.battlefield:
-            permanent.activated_loyalty_this_turn = False
+            permanent.loyalty_activations_this_turn = 0
+        for player in self.state.players:
+            player.extra_loyalty_activations_this_turn = 0
         # RULE 700.2 / MEC-68: "this turn" modal history expires before a
         # new turn's triggers can be collected or placed.
         self.state.trigger_mode_history.clear()
@@ -965,7 +967,7 @@ class TurnLoopMixin:
                     if was_tapped and not obj.tapped and continuous.matches_untap_cap_filter(obj, cap):
                         cap_counts[i] += 1
             # RULE 606.3: a new loyalty ability may be activated this turn.
-            obj.activated_loyalty_this_turn = False
+            obj.loyalty_activations_this_turn = 0
             # RULE 500.4-adjacent: a `GraveyardCastPermissionEffect`'s "once
             # during each of your turns" restriction (Lurrus-shaped) resets
             # the same way.

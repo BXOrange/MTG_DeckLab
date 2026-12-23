@@ -836,7 +836,7 @@ EffectRegistry.register(
 )
 EffectRegistry.register(
     "extra_land_play",
-    lambda p: ExtraLandPlayEffect(count=p.get("count", 1)),
+    lambda p: ExtraLandPlayEffect(count=p.get("count", 1), ability_kind=p.get("ability_kind")),
 )
 EffectRegistry.register(
     "graveyard_play_permission_this_turn",  # Yawgmoth's Will's own first clause
@@ -5700,7 +5700,9 @@ EffectRegistry.register(
     "extra_land_drop",
     lambda p: StaticAbility(
         "extra_land_drop", affects=p.get("affects", "you"),
-        params={"count": p.get("count", 1), "active_if": _top_library_gate(p)}
+        # ``ability_kind: loyalty`` (Oath of Teferi) raises RULE 606.3's activation limit instead of the land drop.
+        params={"count": p.get("count", 1), "active_if": _top_library_gate(p),
+                **({"ability_kind": p["ability_kind"]} if p.get("ability_kind") else {})}
     ),
 )
 EffectRegistry.register(

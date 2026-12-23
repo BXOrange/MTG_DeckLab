@@ -705,9 +705,10 @@ class GameObject:
         #: triggers, whoever controlled them, copies included (the cards'
         #: rulings); a new object (RULE 400.7) starts from zero.
         self.ability_resolutions: dict[str, tuple[int, int]] = {}
-        #: Whether a loyalty ability of this planeswalker has been activated
-        #: this turn (RULE 606.3: only one per turn). Reset each untap step.
-        self.activated_loyalty_this_turn: bool = False
+        #: How many loyalty abilities of this planeswalker have been activated
+        #: this turn (RULE 606.3: one per turn unless a rule raises the limit,
+        #: `game/loyalty_activations.py`). Reset each untap step.
+        self.loyalty_activations_this_turn: int = 0
         #: How many times this object's own `GraveyardCastPermissionEffect`
         #: grant (Lurrus of the Dream-Den-shaped, `game/graveyard_cast.py`)
         #: has been used this turn — gates its ``once_per_turn`` restriction.
@@ -1535,6 +1536,15 @@ class GameObject:
         self._duration_copy_layers: list[dict[str, Any]] = []
 
     @property
+    def activated_loyalty_this_turn(self) -> bool:
+        """Whether any loyalty ability of this permanent was activated this turn (RULE 606.3)."""
+        return self.loyalty_activations_this_turn > 0
+
+    @activated_loyalty_this_turn.setter
+    def activated_loyalty_this_turn(self, value: bool) -> None:
+        self.loyalty_activations_this_turn = int(bool(value))
+
+    @property
     def cant_be_sacrificed_this_turn(self) -> bool:
         """RULE 701.17: whether this permanent cannot be sacrificed right now: the one-shot rider ("this turn")
         or a standing static prohibition derived by the layer engine."""
@@ -1786,7 +1796,7 @@ class GameObject:
         self.counter_timestamps = {}
         self.attacking = False
         self.combat_defender = None
-        self.activated_loyalty_this_turn = False
+        self.loyalty_activations_this_turn = 0
         self.attacked_this_turn = False  # RULE 400.7: a new zone visit has not attacked.
         self.times_attacked_this_turn = 0
         self.graveyard_casts_this_turn = 0

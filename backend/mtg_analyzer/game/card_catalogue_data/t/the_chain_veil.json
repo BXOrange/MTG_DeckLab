@@ -1,0 +1,56 @@
+{
+  "names": [
+    "The Chain Veil"
+  ],
+  "doc": "RULE 606.3 / the 2014-07-18 rulings: each resolution is a rules change for the rest of the turn, so it covers planeswalkers that arrive later and stacks with itself (`extra_land_play` with `ability_kind: loyalty`, read by `game/loyalty_activations.py`). The end-step life loss reads the turn's `ACTIVATED_ABILITY` events (`is_loyalty_ability`).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "lose_life",
+          "params": {
+            "amount": 2
+          },
+          "condition": {
+            "kind": "event_this_turn",
+            "max": 0,
+            "trigger": {
+              "event": "ACTIVATED_ABILITY",
+              "condition": {
+                "subject": "you"
+              },
+              "filter": {
+                "is_loyalty_ability": true
+              }
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "STEP_BEGIN",
+        "filter": {
+          "step": "end"
+        },
+        "phase_relation": "you"
+      },
+      "raw_text": "at the beginning of your end step, if you didn't activate a loyalty ability of a planeswalker this turn, you lose 2 life."
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "extra_land_play",
+          "params": {
+            "count": 1,
+            "ability_kind": "loyalty"
+          }
+        }
+      ],
+      "cost": {
+        "text": "{4}, {t}"
+      },
+      "raw_text": "{4}, {t}: for each planeswalker you control, you may activate 1 of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn."
+    }
+  ]
+}

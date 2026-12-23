@@ -5,6 +5,7 @@ from __future__ import annotations
 from .core import GameEffect, EffectRegistry, GROUP_REFERENCES
 from ._runtime import install, register
 from .. import continuations
+from ..loyalty_activations import LOYALTY_KIND
 from ...models.cards.type_line import type_line_has_type
 from ...models.mana.mana_cost import ManaCost
 from typing import Any
@@ -1478,15 +1479,23 @@ class ExtraLandPlayEffect(GameEffect):
     which `GameEngine.can_play_land` adds to the per-turn cap alongside the
     standing static grant; `GameEngine.begin_turn` resets it to 0 each turn
     the same way `lands_played_this_turn` resets.
+
+    ``ability_kind: loyalty`` (The Chain Veil) grants extra loyalty activations of each planeswalker instead of land
+    plays (RULE 606.3, `Player.extra_loyalty_activations_this_turn`).
     """
 
-    def __init__(self, count: int = 1, source: Optional["GameObject"] = None) -> None:
+    def __init__(self, count: int = 1, source: Optional["GameObject"] = None, ability_kind: Optional[str] = None) -> None:
         super().__init__(source)
         self.count = count
+        self.ability_kind = ability_kind
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         player = _controller_of(self.source, context)
-        if player is not None:
+        if player is None:
+            return
+        if self.ability_kind == LOYALTY_KIND:
+            player.extra_loyalty_activations_this_turn += self.count
+        else:
             player.extra_land_plays_this_turn += self.count
 
 
