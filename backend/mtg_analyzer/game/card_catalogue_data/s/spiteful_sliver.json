@@ -1,0 +1,37 @@
+{
+ "names": [
+  "Spiteful Sliver"
+ ],
+ "doc": "PAR-353 batch 22. Layer-6 `grant_triggered_ability` (Tale of Katara and Toph / Strength of Will shape) over Sliver creatures you control (itself included): a DAMAGE trigger about the granted creature as the recipient (`recipient: self`, RULE 603.1 'is dealt damage'), whose body deals that much damage (the firing event's amount, RULE 120.3) to target player or planeswalker (RULE 115.1, chosen as the trigger is put on the stack).",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_triggered_ability",
+     "params": {
+      "affects": {
+       "zone": "battlefield",
+       "of": "you",
+       "filter": {
+        "card_type": "creature",
+        "subtype": "sliver"
+       }
+      },
+      "trigger_event": "DAMAGE",
+      "recipient": "self",
+      "grant_effects": [
+       {
+        "type": "damage",
+        "params": {
+         "amount_from_trigger_event": "amount",
+         "target_kind": "player_or_planeswalker"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

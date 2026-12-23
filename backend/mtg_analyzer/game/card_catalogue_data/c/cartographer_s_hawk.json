@@ -1,0 +1,64 @@
+{
+ "names": [
+  "Cartographer's Hawk"
+ ],
+ "doc": "PAR-353 batch 22. Flying is a keyword. Trigger: DAMAGE self/combat/player, with the printed 'a player who controls more lands than you' as trigger-time `active_if` defending_player_has_more over lands (RULE 603.4-style check when it would trigger, 508.5). The body is `seq` with `if_you_do_from` 1 (RULE 608.2c): return self to its owner's hand (mandatory), then the optional Plains search to the battlefield tapped, then shuffle.",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "seq",
+     "params": {
+      "effects": [
+       {
+        "type": "return_to_hand",
+        "params": {
+         "target_kind": null
+        }
+       },
+       {
+        "type": "optional",
+        "params": {
+         "effects": [
+          {
+           "type": "search",
+           "params": {
+            "criteria": {
+             "basic": true,
+             "type": "plains"
+            },
+            "destination": "battlefield_tapped"
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "if_you_do_from": 1
+     }
+    }
+   ],
+   "trigger": {
+    "event": "DAMAGE",
+    "condition": {
+     "subject": "self"
+    },
+    "filter": {
+     "combat": true,
+     "is_player": true
+    },
+    "active_if": {
+     "kind": "defending_player_has_more",
+     "selector": {
+      "zone": "battlefield",
+      "of": "you",
+      "filter": {
+       "card_type": "land"
+      }
+     }
+    }
+   }
+  }
+ ]
+}

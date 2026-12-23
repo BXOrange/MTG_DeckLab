@@ -1,0 +1,31 @@
+{
+ "names": [
+  "Outrageous Robbery"
+ ],
+ "doc": "PAR-353 batch 22. Target opponent (RULE 115.1) exiles the top X cards of their own library face down (`exile_top_of_library` face_down over the target player, X sentinel in `count`, RULE 406.3); `cast_window_exiled_pool` over exactly that face-down pool (`face_down_pool`) lets the controller play them for as long as they remain exiled (`standing`; RULE 406.3: they may look at them, a land is playable too) and spend mana as though it were mana of any type to cast them (`mana_wildcard: type`, RULE 609.4b).",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [
+    {
+     "type": "exile_top_of_library",
+     "params": {
+      "face_down": true,
+      "player_selector": "target",
+      "target_kind": "opponent",
+      "count": "x",
+      "position": "top"
+     }
+    },
+    {
+     "type": "cast_window_exiled_pool",
+     "params": {
+      "standing": true,
+      "face_down_pool": true,
+      "mana_wildcard": "type"
+     }
+    }
+   ]
+  }
+ ]
+}

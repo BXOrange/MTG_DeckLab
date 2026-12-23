@@ -1,0 +1,104 @@
+{
+  "names": [
+    "Phyrexian Scriptures"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "add_counters",
+          "params": {
+            "count": 1,
+            "kind": "+1/+1",
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "permanent",
+                  "zone": "battlefield",
+                  "honours": [
+                    "color",
+                    "mana_value",
+                    "creature_filter"
+                  ],
+                  "emit_controller": true,
+                  "terms": [
+                    {
+                      "types": [
+                        "creature"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "optional": true
+          }
+        },
+        {
+          "type": "grant_until",
+          "params": {
+            "duration": "rest_of_game",
+            "static": {
+              "type": "type_change",
+              "params": {
+                "add_types": [
+                  "artifact"
+                ]
+              }
+            },
+            "previous_subject": true,
+            "target_kind": null
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SAGA_CHAPTER",
+        "chapter": [
+          1
+        ]
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "destroy",
+          "params": {
+            "group": {
+              "zone": "battlefield",
+              "of": "any",
+              "filter": {
+                "without_card_type": "artifact",
+                "card_type": "creature"
+              }
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SAGA_CHAPTER",
+        "chapter": [
+          2
+        ]
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "exile_all_graveyards",
+          "params": {
+            "opponents_only": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SAGA_CHAPTER",
+        "chapter": [
+          3
+        ]
+      }
+    }
+  ]
+}

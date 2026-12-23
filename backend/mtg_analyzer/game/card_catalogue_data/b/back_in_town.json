@@ -1,0 +1,31 @@
+{
+ "names": [
+  "Back in Town"
+ ],
+ "doc": "PAR-353 batch 22. X target creature cards (RULE 601.2c: exactly X, `count`/`count_max` the announced {X}, Curse of the Swine's idiom) from your graveyard restricted to the Outlaw collective term (RULE 205.3m: Assassin, Mercenary, Pirate, Rogue, Warlock, the `creature_filter.subtype_any` list) returned to the battlefield (RULE 701.3).",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [
+    {
+     "type": "return_from_graveyard",
+     "params": {
+      "target_kind": "graveyard_card",
+      "destination": "battlefield",
+      "count": "x",
+      "count_max": "x",
+      "creature_filter": {
+       "subtype_any": [
+        "Assassin",
+        "Mercenary",
+        "Pirate",
+        "Rogue",
+        "Warlock"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

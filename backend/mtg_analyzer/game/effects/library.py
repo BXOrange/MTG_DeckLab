@@ -542,6 +542,15 @@ class ImpulsiveDrawEffect(GameEffect):
             if antecedent_id is None:
                 return
             player = context.state.player_by_id(antecedent_id)
+        batch_players: list[Any] = []
+        if player is None and self.library_of == "matching_opponents":
+            # RULE 603.2c: "each of those opponents' libraries" -- the players a batch trigger's members damaged,
+            # captured when it triggered (`matching_opponent_ids`); one exile per library, in event order.
+            ids = (getattr(context, "trigger_event", None) or {}).get("matching_opponent_ids") or ()
+            batch_players = [p for p in (context.state.player_by_id(i) for i in ids) if p is not None]
+            if not batch_players:
+                return
+            player = batch_players[0]
         if player is None:
             player = controller
         player = player or context.active_player
@@ -551,7 +560,7 @@ class ImpulsiveDrawEffect(GameEffect):
         if count <= 0:
             return
         # One exile per library; every permission is held by the effect's controller.
-        libraries = list(context.state.living_players()) if self.each_player else [player]
+        libraries = list(context.state.living_players()) if self.each_player else (batch_players or [player])
         exiled = []
         for library_owner in libraries:
             exiled.extend(context.exile_with_play_permission(

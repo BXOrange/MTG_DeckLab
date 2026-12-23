@@ -1,0 +1,103 @@
+{
+ "names": [
+  "Sylvan Offering"
+ ],
+ "doc": "PAR-353 batch 22. Benevolent Offering's shape: two independent 'choose an opponent' clauses (RULE 608.2d, chosen as the spell resolves, not targets; rulings 2014-11-07: the same or different opponents), each a `_request_choose_player` (opponents_only; a lone opponent is taken without a prompt) whose follow-up creates the token for you and, via `creators: chosen_player`, for that player. X is the spell's X (RULE 107.3), the Treefolk is X/X, the Elf Warriors are X 1/1s. X is read as the `x_paid` operand (`pt_amount` for the X/X body, `count` for the Elf Warriors) because the follow-up effects run after the spell's own X substitution pass.",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [
+    {
+     "type": "_request_choose_player",
+     "params": {
+      "opponents_only": true,
+      "then_effects": [
+       {
+        "type": "create_token",
+        "params": {
+         "token_name": "Treefolk",
+         "colors": [
+          "G"
+         ],
+         "subtypes": [
+          "Treefolk"
+         ],
+         "keywords": [],
+         "count": 1,
+         "pt_amount": {
+          "kind": "x_paid"
+         }
+        }
+       },
+       {
+        "type": "create_token",
+        "params": {
+         "token_name": "Treefolk",
+         "colors": [
+          "G"
+         ],
+         "subtypes": [
+          "Treefolk"
+         ],
+         "keywords": [],
+         "count": 1,
+         "creators": "chosen_player",
+         "pt_amount": {
+          "kind": "x_paid"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "type": "_request_choose_player",
+     "params": {
+      "opponents_only": true,
+      "then_effects": [
+       {
+        "type": "create_token",
+        "params": {
+         "token_name": "Elf Warrior",
+         "colors": [
+          "G"
+         ],
+         "subtypes": [
+          "Elf",
+          "Warrior"
+         ],
+         "keywords": [],
+         "count": {
+          "kind": "x_paid"
+         },
+         "power": 1,
+         "toughness": 1
+        }
+       },
+       {
+        "type": "create_token",
+        "params": {
+         "token_name": "Elf Warrior",
+         "colors": [
+          "G"
+         ],
+         "subtypes": [
+          "Elf",
+          "Warrior"
+         ],
+         "keywords": [],
+         "count": {
+          "kind": "x_paid"
+         },
+         "creators": "chosen_player",
+         "power": 1,
+         "toughness": 1
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

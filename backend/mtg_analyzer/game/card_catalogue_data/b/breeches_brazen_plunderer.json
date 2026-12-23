@@ -1,0 +1,71 @@
+{
+ "names": [
+  "Breeches, Brazen Plunderer"
+ ],
+ "doc": "PAR-353 batch 22. Partner and Menace are keywords. Malcolm's two-trigger shape for 'one or more Pirates you control deal damage to your opponents': combat uses the per-opponent contributor event (`that_player`: the damaged opponent's library), noncombat the DAMAGE batch (RULE 603.2c: one trigger per simultaneous batch) with the new `library_of: matching_opponents` (the batch capture's `matching_opponent_ids`, the players its members damaged): `impulsive_draw` exiles the top card of each such library and grants this controller play permission this turn (RULE 601.3b-style, any card incl. lands) with `mana_wildcard: color` for casting them (RULE 609.4b).",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "impulsive_draw",
+     "params": {
+      "count": 1,
+      "same_turn_only": true,
+      "library_of": "that_player",
+      "mana_wildcard": "color"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "CREATURES_DEALT_COMBAT_DAMAGE_TO_PLAYER",
+    "condition": {
+     "subject": "group",
+     "controller": "you",
+     "other": false,
+     "filter": {
+      "subtype": "pirate"
+     },
+     "recipient_is_opponent": true
+    },
+    "contributors": {
+     "min": 1
+    }
+   }
+  },
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "impulsive_draw",
+     "params": {
+      "count": 1,
+      "same_turn_only": true,
+      "library_of": "matching_opponents",
+      "mana_wildcard": "color"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "EVENT_BATCH",
+    "batch": {
+     "of": "DAMAGE",
+     "min": 1
+    },
+    "condition": {
+     "subject": "group",
+     "controller": "you",
+     "other": false,
+     "filter": {
+      "subtype": "pirate"
+     },
+     "recipient_is_opponent": true
+    },
+    "filter": {
+     "combat": false,
+     "is_player": true
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "names": [
+  "Volcanic Vision"
+ ],
+ "doc": "PAR-353 batch 22. Return target instant/sorcery card from your graveyard (RULE 601.2c target, `return_from_graveyard` to hand), then `bind` measures the returned card's mana value once (RULE 608.2h: its value now in hand, X counted 0 by RULE 202.3e) and deals that much damage to each creature your opponents control (RULE 120.3), then Volcanic Vision exiles itself (`exile` target_kind null: it goes to exile instead of the graveyard as the last instruction).",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [
+    {
+     "type": "return_from_graveyard",
+     "params": {
+      "target_kind": "graveyard_instant_or_sorcery",
+      "destination": "hand"
+     }
+    },
+    {
+     "type": "bind",
+     "params": {
+      "name": "n",
+      "amount": {
+       "kind": "characteristic",
+       "of": "previous_subject",
+       "index": 0,
+       "characteristic": "mana_value"
+      },
+      "effects": [
+       {
+        "type": "damage",
+        "params": {
+         "amount": "$n",
+         "group": {
+          "zone": "battlefield",
+          "of": "opponents",
+          "filter": {
+           "card_type": "creature"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "type": "exile",
+     "params": {
+      "target_kind": null
+     }
+    }
+   ]
+  }
+ ]
+}
