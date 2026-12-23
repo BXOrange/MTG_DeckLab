@@ -784,7 +784,7 @@ DEPENDENCY_POOL_LIMIT: int = 16
 #: The per-object derived fields a layer-4/5 effect can write; the dependency
 #: probe saves and restores exactly these around a tentative application.
 _DEPENDENCY_SCRATCH_FIELDS: tuple[str, ...] = (
-    "_added_types", "_removed_types", "_added_subtypes", "_derived_subtypes",
+    "_added_types", "_removed_types", "_added_supertypes", "_removed_supertypes", "_added_subtypes", "_derived_subtypes",
     "_derived_printing", "_derived_colors", "_derived_name", "_loses_all_abilities", "_keeps_mana_abilities", "_intrinsic_mana_lost", "_granted_legendary", "static_trace",
     "_derived_power", "_derived_toughness",
 )
@@ -3011,6 +3011,9 @@ def _off_battlefield_objects(state: "GameState", scope: str, controller_id: Opti
         return []
     if scope == "your_graveyard":
         return list(player.graveyard)
+    if scope == "your_library":
+        # "land cards in your library are basic" (Rootpath Purifier).
+        return list(player.library)
     if scope != "cards_you_own":
         return []
     out: list[Any] = []
@@ -3058,6 +3061,7 @@ def _apply_off_battlefield_types(state: "GameState", abilities: list[StaticAbili
     for obj in previous:
         obj._added_subtypes = set()
         obj._owned_card_added_types = set()
+        obj._added_supertypes = set()
     stamped: list[Any] = []
 
     for ability in _in_layer(abilities, "type"):
@@ -3072,7 +3076,9 @@ def _apply_off_battlefield_types(state: "GameState", abilities: list[StaticAbili
         # RULE 613.1d: a card-type addition on a spell or card outside the battlefield ("The same is true for
         # creature spells you control and creature cards you own that aren't on the battlefield", Biotransference).
         add_types = [str(t).lower() for t in ability.params.get("add_types", [])]
-        if not add_subtypes and not add_types:
+        # RULE 205.4 + 613.1d: "land cards in your library are basic" (Rootpath Purifier).
+        add_supertypes = [str(t).lower() for t in ability.params.get("add_supertypes", [])]
+        if not add_subtypes and not add_types and not add_supertypes:
             continue
         controller_id = getattr(ability.source, "controller_id", None)
         off_filter = ability.params.get("off_battlefield_filter")
@@ -3094,6 +3100,7 @@ def _apply_off_battlefield_types(state: "GameState", abilities: list[StaticAbili
                 continue
             obj._added_subtypes.update(add_subtypes)
             obj._owned_card_added_types.update(add_types)
+            obj._added_supertypes.update(add_supertypes)
             stamped.append(obj)
 
     state._off_battlefield_typed = stamped
@@ -3374,6 +3381,14 @@ def _apply_layer_4_type(state: "GameState", abilities: list) -> dict[int, tuple[
                     obj._granted_legendary = False
                 obj._removed_types.add(type_name)
                 obj._added_types.discard(type_name)
+            # RULE 205.4 + 613.1d: "is snow" / "is no longer snow" / "are basic" change supertypes only; every other
+            # type, subtype and supertype stays. Same most-recent-operation-wins discipline as the card types above.
+            for word in ability.params.get("remove_supertypes", []):
+                obj._removed_supertypes.add(str(word).lower())
+                obj._added_supertypes.discard(str(word).lower())
+            for word in ability.params.get("add_supertypes", []):
+                obj._added_supertypes.add(str(word).lower())
+                obj._removed_supertypes.discard(str(word).lower())
             for subtype_name in add_subtypes:
                 # RULE 613.7: `abilities` is already timestamp-sorted, so an
                 # add that runs *after* an overwrite already stamped on this

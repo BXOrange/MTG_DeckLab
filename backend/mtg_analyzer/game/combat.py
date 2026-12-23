@@ -1018,7 +1018,7 @@ def matches_object_filter(
         for sub in filt["all_of"]
     ):
         return False
-    if filt.get("not_basic_land") and obj.is_land and "basic" in obj.card.type_line.lower().split():
+    if filt.get("not_basic_land") and obj.is_land and obj.has_supertype("basic"):
         return False
     min_power = filt.get("min_power")
     if min_power is not None and (obj.power or 0) < min_power:

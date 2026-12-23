@@ -363,6 +363,11 @@ BATTLEFIELD_CLASSES: dict[str, tuple[Term, ...]] = {
     "forest": (_t(types=("land",), type_line_words=("forest",)),),
     "room": (_t(type_line_words=("room",)),),
     "legendary_permanent": (_t(supertypes=("legendary",)),),
+    # RULE 205.4g: the snow supertype, which a layer-4 effect can add or remove (MEC-195).
+    "snow_permanent": (_t(supertypes=("snow",)),),
+    "nonsnow_permanent": (_t(not_supertypes=("snow",)),),
+    "snow_land": (_t(types=("land",), supertypes=("snow",)),),
+    "nonsnow_basic_land": (_t(types=("land",), supertypes=("basic",), not_supertypes=("snow",)),),
     # RULE 700.6: historic is an artifact, a legendary or a Saga.
     "historic_permanent": (_t(types=("artifact",)), _t(supertypes=("legendary",)), _t(subtypes=("saga",))),
     # RULE 105.3: exactly one colour; a colourless permanent is not monocoloured.
@@ -571,6 +576,10 @@ _HAND_NAMED: dict[str, Frame] = {
         "permanent", SCOPE_NEITHER_OWN_NOR_CONTROL, honours=(_C,), emit=True),
     "legendary_permanent": _row("legendary_permanent", honours=(_C,)),
     "another_legendary_permanent_you_control": _row("legendary_permanent", _Y, another=True),
+    "snow_permanent": _row("snow_permanent", honours=_ALL_BOUNDS),
+    "nonsnow_permanent": _row("nonsnow_permanent", honours=_ALL_BOUNDS),
+    "snow_land": _row("snow_land", honours=_ALL_BOUNDS),
+    "nonsnow_basic_land": _row("nonsnow_basic_land", honours=_ALL_BOUNDS),
     "historic_permanent_you_control": _row("historic_permanent", _Y, honours=(_C,)),
     "monocolored_permanent": _row("monocolored_permanent"),
     "incubator_token_you_control": _row("incubator_token", _Y),

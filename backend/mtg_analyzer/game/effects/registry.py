@@ -4825,6 +4825,9 @@ EffectRegistry.register(
             "legendary": bool(p.get("legendary", False)),
             # RULE 205.3i "…lose all land types" (Alpine Moon, MEC-134): drops the land subtypes, keeps every other one.
             **({"remove_land_types": True} if p.get("remove_land_types") else {}),
+            # RULE 205.4 + 613.1d: "is snow" / "is no longer snow" / "are basic" -- supertype add/remove (MEC-195).
+            **({"add_supertypes": list(p["add_supertypes"])} if p.get("add_supertypes") else {}),
+            **({"remove_supertypes": list(p["remove_supertypes"])} if p.get("remove_supertypes") else {}),
             # RULE 205.1a: replacement card types ("becomes a 4/4 Horror creature").
             # Artifact-creature animation instead uses add_types under RULE 205.1b.
             **({"set_types": list(p["set_types"])} if p.get("set_types") else {}),
