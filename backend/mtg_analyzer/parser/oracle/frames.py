@@ -2235,7 +2235,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'name', 'nonbasic', 'object_filter', 'power_gt_selector', 'power_lt_selector', 'subtype',
         'subtype_from_source', 'tokens',
     ),
-    'next_draw_replacement': ('effects',),
+    'next_draw_replacement': ('effects', 'player'),
     'next_loss_replacement': ('effects',),
     'nils_end_step_counters': (),
     'no_max_hand_size': ('affects',),
