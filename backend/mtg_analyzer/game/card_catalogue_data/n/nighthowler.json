@@ -1,0 +1,14 @@
+{
+  "names": ["Nighthowler"],
+  "doc": "PAR-353 b19. Bestow is the card's own keyword. 'This creature and enchanted creature each get +X/+X, where X is the number of creature cards in all graveyards' is four layer-7c anthems ({self, attached_permanent} x {power, toughness}) counting creature cards in every graveyard (`of: any`); counted continuously (RULE 611.3a static), so it changes as graveyards do. Unbestowed, the attached half matches nothing (RULE 702.103: a bestowed Aura is attached; when it falls off it is a creature again).",
+  "specs": [
+    {"ability_kind": "static", "effects": [
+      {"type": "anthem", "params": {"affects": "self", "power": 1, "toughness": 1,
+        "power_count": {"zone": "graveyard", "of": "any", "filter": {"card_type": "creature"}},
+        "toughness_count": {"zone": "graveyard", "of": "any", "filter": {"card_type": "creature"}}}},
+      {"type": "anthem", "params": {"affects": "attached_permanent", "power": 1, "toughness": 1,
+        "power_count": {"zone": "graveyard", "of": "any", "filter": {"card_type": "creature"}},
+        "toughness_count": {"zone": "graveyard", "of": "any", "filter": {"card_type": "creature"}}}}
+    ]}
+  ]
+}

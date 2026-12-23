@@ -1,0 +1,15 @@
+{
+  "names": ["Necrodominance"],
+  "doc": "PAR-353 b19. Skip your draw step (RULE 614.10); at your end step pay any amount of life (RULE 119.4) and draw that many; maximum hand size 5 (RULE 402.2); and RULE 614.1 'if a card or token would be put into YOUR graveyard from anywhere, exile it instead': `graveyard_redirect` with scope `you` (the static's controller's own graveyard only; an opponent's cards still reach their own graveyard). The three parser-claimed clauses are copied from its `reuse` output.",
+  "specs": [
+    {"ability_kind": "static", "effects": [{"type": "skip_step", "params": {"step": "draw"}}], "raw_text": "skip your draw step."},
+    {
+      "ability_kind": "triggered",
+      "effects": [{"type": "amount_payment", "params": {"resource": "life", "scope": "you", "repeat": false, "effects": [{"type": "draw", "params": {"count": "$paid"}}]}}],
+      "trigger": {"event": "STEP_BEGIN", "filter": {"step": "end"}, "phase_relation": "you"},
+      "raw_text": "at the beginning of your end step, you may pay any amount of life. if you do, draw that many cards."
+    },
+    {"ability_kind": "static", "effects": [{"type": "hand_size_set", "params": {"affects": "you", "amount": 5}}], "raw_text": "your maximum hand size is 5."},
+    {"ability_kind": "static", "effects": [{"type": "graveyard_redirect", "params": {"scope": "you"}}]}
+  ]
+}

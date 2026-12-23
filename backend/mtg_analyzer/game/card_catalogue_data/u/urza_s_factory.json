@@ -1,0 +1,11 @@
+{
+  "names": ["Urza's Factory"],
+  "doc": "PAR-353 b19. The {T}: Add {C} ability is read off the oracle text by game/mana_abilities.py (it needs no entry). {7},{T}: create one 2/2 colorless Assembly-Worker artifact creature token (RULE 111.4: a token's name defaults to its subtypes).",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [{"type": "create_token", "params": {"count": 1, "power": 2, "toughness": 2, "colors": [], "keywords": [], "subtypes": ["assembly-worker"], "token_name": "Assembly-Worker", "is_artifact": true}}],
+      "cost": {"text": "{7}, {t}"}
+    }
+  ]
+}

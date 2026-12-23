@@ -1,0 +1,14 @@
+{
+  "names": ["Liliana's Triumph"],
+  "doc": "PAR-353 b19. Each opponent sacrifices a creature of their own choice (RULE 701.21, simultaneous), then, if you control a Liliana planeswalker (checked on resolution, after the sacrifice), each opponent discards a card of their choice.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {"type": "choose_player_objects", "params": {"action": "sacrifice", "player_scope": "each_opponent", "permanent_filter": {"creature": true}}},
+        {"type": "discard", "params": {"count": 1, "scope": "each_opponent"},
+         "condition": {"kind": "control_count", "selector": {"zone": "battlefield", "of": "you", "filter": {"card_type": "planeswalker", "subtype": "liliana"}}, "min": 1}}
+      ]
+    }
+  ]
+}

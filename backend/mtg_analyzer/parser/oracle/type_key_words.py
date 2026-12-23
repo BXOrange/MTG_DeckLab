@@ -65,7 +65,7 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
         'cascade', 'convoke', 'deathtouch', 'delve', 'demonstrate', 'improvise', 'lifelink', 'rebound', 'ripple', 'split_second',
         'storm'}),
     ('grant_triggered_ability', 'recipient_relation'): frozenset({'opponent'}),
-    ('graveyard_redirect', 'scope'): frozenset({'any', 'opponent', 'opponent_uncontrolled', 'self'}),
+    ('graveyard_redirect', 'scope'): frozenset({'any', 'opponent', 'opponent_uncontrolled', 'self', 'you'}),
     ('group_put_from_hand', 'scope'): frozenset({'each_player', 'opponents'}),
     ('hexproof_ignored_permission', 'scope'): frozenset({'creature', 'permanent'}),
     ('impulsive_look', 'hit_destination'): frozenset({'battlefield', 'battlefield_attacking', 'hand'}),

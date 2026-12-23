@@ -1,0 +1,16 @@
+{
+  "names": ["Siphon Insight"],
+  "doc": "PAR-353 b19. Flashback is the card's own keyword. Gonti, Lord of Luxury's shape: `inspect_top_choose` over TARGET OPPONENT's library (RULE 115.1; the cards looked at are theirs, the choice is the controller's): count 2, a mandatory pick of exactly one card exiled face down (RULE 406.3), the other put on the bottom of that library (RULE 401.4: one card, so no order). The pick becomes the previous target, so `cast_window_exiled_pool` (from_previous, standing) lets the controller play it (a land too: not spells-only) for as long as it remains exiled, spending mana as though it were mana of any color (`mana_wildcard: color`, RULE 609.4).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {"type": "inspect_top_choose", "params": {
+          "count": 2, "library_of": "target_opponent", "action": "exile_face_down", "optional": false,
+          "rest_destination": "library_bottom_random",
+          "placed_effects": [{"type": "cast_window_exiled_pool", "params": {"from_previous": true, "standing": true, "mana_wildcard": "color"}}],
+          "prompt": "Karte verdeckt ins Exil schicken"}}
+      ]
+    }
+  ]
+}

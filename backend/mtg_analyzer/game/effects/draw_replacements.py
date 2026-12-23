@@ -52,12 +52,20 @@ class DrawInsteadReplacement(ReplacementEffect):
 
 class InstallNextDrawReplacementEffect(GameEffect):
     """"The next time you would draw a card this turn, <body> instead." Parks the one-shot replacement."""
-    def __init__(self, body=None, source=None):
+    def __init__(self, body=None, source=None, player=None):
         super().__init__(source)
         self.body = body or []
+        #: Whose draw is replaced: a player operand (`effect_operands`), default the ability's controller. Urabrask,
+        #: Heretic Praetor: "at the beginning of each opponent's upkeep, the next time THEY would draw a card this turn".
+        self.player = player
 
     def apply(self, context, targets=None):
-        player = context.state.player_by_id(self.source.controller_id)
+        if self.player is not None:
+            from ..effect_operands import player_for  # function-scoped: effect_operands imports this package
+
+            player = player_for(self.player, context, self.source, targets)
+        else:
+            player = context.state.player_by_id(self.source.controller_id)
         if player is not None:
             player.player_effects.append(DrawInsteadReplacement(
                 self.body, one_shot=True, owner_id=player.id, source=self.source))

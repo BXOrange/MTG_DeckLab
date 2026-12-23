@@ -1,0 +1,25 @@
+{
+  "names": ["Birthing Ritual"],
+  "doc": "PAR-353 b19. End-step trigger with the RULE 603.4 intervening-if 'you control a creature' (`active_if`, re-checked on resolution). `inspect_cards` looks at the top seven (not revealed, RULE 701.20a); step 1 opens the RULE 608.2c 'this way' window (`mark_event_log`) and offers the optional sacrifice of a creature; step 2, only `if` a creature was sacrificed this way, lets the controller pick a creature card among the looked-at cards with mana value at most 1 plus the sacrificed creature's mana value as it last existed on the battlefield (the SACRIFICE event's last-known-information snapshot, RULE 608.2h; {X} counts as 0 off the stack); step 3 puts the pick onto the battlefield and step 4 the rest on the bottom of the library in a random order (RULE 401.4).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [{"type": "inspect_cards", "params": {
+        "zone": "library", "count": 7, "reveal": false, "scope": "you",
+        "steps": [
+          {"op": "effects", "effects": [
+            {"type": "mark_event_log", "params": {}},
+            {"type": "optional", "params": {"effects": [{"type": "sacrifice", "params": {"what": "creature", "count": 1, "selector": "controller"}}]}}
+          ]},
+          {"op": "choose",
+           "criteria": {"type": "creature", "max_mana_value": {"kind": "this_way_sum", "pool": "sacrificed", "characteristic": "mana_value", "card_type": "creature", "of": "you", "plus": 1}},
+           "count": 1, "optional": true, "chooser": "you", "all": false, "random": false,
+           "if": {"kind": "this_way_pool", "pool": "sacrificed", "card_type": "creature", "of": "you"}},
+          {"op": "move", "pool": "chosen", "destination": "battlefield"},
+          {"op": "move", "pool": "rest", "destination": "bottom_random"}
+        ]}}],
+      "trigger": {"event": "STEP_BEGIN", "filter": {"step": "end"}, "phase_relation": "you",
+                  "active_if": {"kind": "control_count", "selector": "creatures_you_control", "min": 1}}
+    }
+  ]
+}

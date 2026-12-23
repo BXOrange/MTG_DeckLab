@@ -1,0 +1,5 @@
+{
+  "names": ["Thieving Varmint"],
+  "doc": "PAR-353 b19. Deathtouch, lifelink and the mana ability '{T}, Pay 1 life: Add two mana of any one color. Spend this mana only to cast spells you don't own' are read off the oracle text by `game/mana_abilities.py` (a mana ability is no AbilitySpec, RULE 605.1a, as Jegantha, the Wellspring). The restriction is the new `spell_not_owned` kind (RULE 605.3a / 108.3): `mana_abilities._parse_restriction` recognises the sentence and stamps the producing player at tap time (`not_owned_by_you`), `_restriction_allows_cast` then admits a spell only when its owner differs from that player (a card cast from an opponent's library / graveyard / exile, or a stolen card). The mana pays no ability costs and no spell you own.",
+  "specs": []
+}
