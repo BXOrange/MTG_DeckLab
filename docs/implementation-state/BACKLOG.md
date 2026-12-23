@@ -44,21 +44,11 @@ exists, then [10_COMPLETION_ROADMAP.md](10_COMPLETION_ROADMAP.md). Parked ticket
 
 ## ENG — Game engine
 
-- **ENG-79 · Parallel test loop.** The 30.5k-test suite runs in one process on a 10-core host (≈ 13 min `-q`, ≈ 11 min
-  `--full-cache`). Add `pytest-xdist` to the backend dev requirements; `scripts/run_tests.py` runs `-n auto --dist
-  loadgroup` by default with an opt-out flag; every `full_cache_parse` user goes into one `xdist_group` so the session
-  pool parse runs once; fix (never skip) the order dependencies the parallel run exposes; replace the idle 5 s
-  websocket waits in `tests/api/test_request_guard.py` with a test-only timeout. Done when pass/skip/xfail counts match
-  the serial run and `-q` < 2 min, `--full-cache` < 4 min; update the ticket agents' and `OPERATIONS.md` test notes.
-- **ENG-80 · Sharded declarative card-spec store.** `game/card_catalogue/` already holds 2,502 eager-imported `.py`
-  modules (87k LOC, median 33 lines), most of them pure declarative `AbilitySpec` / `EffectSpec` data with zero custom
-  code. Add a strict data-shard loader (JSON/JSONL shards by letter or batch under `game/card_catalogue_data/` or
-  similar) registered through `game/card_registry/`, validated against `AbilitySpec.validate`, `frame_check`,
-  `vocabulary`, `satisfiability`, and `bind_from_catalogue`; update `author_card.py` and `accept_authored.py` to
-  accept sharded entries alongside `.py` modules (keep `.py` only for entries that genuinely need helper logic).
-  Done when a batch of declarative cards registers, binds, passes `accept_authored.py`, and does not touch any
-  `__init__.py` import list or add per-card `.py` files.
 
+- **ENG-81 · `-q` suite under 2 minutes.** ENG-79 left `run_tests.py -q` at 2:12 (quiet) to 2:21 (load ≈ 9) with
+  31,761 tests; the rest is collection, ≈ 31 s per xdist process (pytest assertion rewriting ≈ 33 s cumulative on a cold
+  worktree, import-time `re` compilation ≈ 5.5 s). Try a shared `PYTHONPYCACHEPREFIX` / warm `.pyc` for workers and
+  trimming heavy module-level test imports. Done when `-q` < 2 min on a quiet host with unchanged counts.
 ## PAR — Parser
 
 **Goal: 100 % of the Commander-legal pool.** Done means zero open Commander-legal cards, except the permanent
@@ -107,7 +97,6 @@ general coverage.
 
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
 - **MEC-191 · Statics of other permanents that change how an object enters (RULE 614.12).** Nothing applies a characteristic change or a granted as-enters choice to another entering permanent. Cards: Displaced Dinosaurs ("as a historic permanent you control enters, it becomes a 7/7 Dinosaur"), Barbara Wright ("Sagas you control have read ahead").
-- **MEC-195 · Snow and basic supertype changes in layer 4 (RULE 205.4a, 205.4g, 613.1d).** `GameObject.has_supertype` notes that no modeled effect adds or removes basic, snow or world. Cards: Glittering Frost, Thermal Flux, Arcum's Weathervane, Melting, Rimefeather Owl, Rootpath Purifier (its library land cards overlap MEC-192).
 - **MEC-199 · Rules-accurate time travel (RULE 701.56a).** `RulesEngine.time_travel` always removes a time counter from
   your suspended cards and adds one to your permanents; the rule is a per-object choice (add, remove or neither) for
   each permanent you control and suspended card you own that has a time counter, applied at once. Cards: The Tenth Doctor

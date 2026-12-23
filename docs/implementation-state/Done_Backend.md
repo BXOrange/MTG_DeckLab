@@ -3805,6 +3805,17 @@ Trigger heads that count a group within one event, built as shared event aggrega
 
 ## Continuous Effects & Layer System
 
+### Supertype changes in layer 4 (MEC-195, RULE 205.4a, 205.4g, 613.1d)
+
+- **What:** `type_change` takes `add_supertypes` / `remove_supertypes` (rider); `continuous._apply_type_ability` applies
+  them most-recent-wins into `GameObject._added_supertypes` / `_removed_supertypes` (reset in `reset_derived`), and
+  `has_supertype` reads printed, then removed, then added. Readers that parsed the type line now read the derived state:
+  `combat` `not_basic_land`, `mana_abilities.is_snow_source_for` ({S}) and the basic check, `binding/core` played-land
+  and nonbasic-entering conditions, `static_conditions` `is_basic`. Off-battlefield scope `your_library` (MEC-192's
+  layer) for library land cards. Target kinds `snow_permanent`, `nonsnow_permanent`, `snow_land`, `nonsnow_basic_land`.
+- **Cards:** Glittering Frost, Melting, Rootpath Purifier, Thermal Flux, Arcum's Weathervane, Rimefeather Owl.
+- **Tests:** `tests/test_mec195_supertype_changes.py` (incl. the four kinds' offers by derived supertype).
+
 ### Colour and type changes off the battlefield and for every player's cards (MEC-192, RULE 611.3c, 613.1d-e)
 
 - **What:** the off-battlefield layer reached only subtypes of its controller's own cards. A new `off_battlefield: "all_cards"` scope covers every card in every non-battlefield zone and every spell, whoever owns it; `_apply_off_battlefield_types` stamps `add_types` as well as subtypes, narrowed by the new `off_battlefield_filter` (e.g. "nonland permanent cards"); `_apply_off_battlefield_colors` re-applies layer-5 colour abilities in timestamp order to non-battlefield objects and stack spells, so a newer floating recolour (Ersatz Gnomes) beats an older Painter's Servant. `spend_mana_as_any_color.all_players` and `grant_any_color_for_activation` with `each_player` give Mycosynth Lattice's third clause for casts and activations; the `ManaPool` "color" wildcard now lets colourless mana pay a coloured pip (RULE 609.4b, Lattice ruling; also Chromatic Orrery, Agatha's Soul Cauldron, Quicksilver Elemental).
@@ -6550,6 +6561,22 @@ The look count also accepts an `effect_amounts` operand measured at resolution.
 
 ## Instruction-Set Architecture (ISA) & Composition
 
+### ENG-80: Sharded declarative card-spec store
+
+- **What:** `game/card_registry/shards.py` loads one JSON shard per card from `game/card_catalogue_data/<letter>/`
+  (`.jsonl` batches also accepted) after the `.py` catalogue: `names` (every registered name, incl. split halves and
+  `A // B`), `specs` (`AbilitySpec` fields by name; nested `EffectSpec` as `{"$effect": …}`), `suppress_keywords`,
+  `entry_counters`, `doc`. Strict at import (`ShardError`): unknown keys, fields or `$` markers, non-whitelisted effect
+  types (`EffectRegistry`, `ReplacementRegistry`, the binder's declared marker types), non-finite numbers, nesting > 24,
+  failed `AbilitySpec.validate`, or a name registered by a `.py` module or another shard. It never imports, evals or
+  calls anything a shard names. One file per card, so parallel authors never edit the same file.
+- **Tooling:** `author_card.py scaffold --shard`, `shard "<card>" --write --delete-module` (proves the round trip,
+  refuses modules with helper logic), `check` shows the shard; `accept_authored.py` and the coverage digest read the
+  shard file. All 2,480 registered factories round-trip losslessly; a full shard load would take ≈ 1.2 s against ≈ 7 s
+  for the `.py` import.
+- **Converted:** Banshee, Crooked Scales, Astral Drift, Collective Inferno (their tests unchanged).
+- **Tests:** `tests/game/catalogue/test_eng80_card_shards.py`. Guide: `docs/Reference/11_CARD_CATALOGUE_AUTHORING_GUIDE.md` §2a.
+
 ### Mechanic flags retired into ordinary specs (PAR-174)
 
 - **What:** the six card-specific top-level `AbilitySpec` fields (`rad_counters_on_combat_damage`, `rad_counters_on_attacked`, `mill_return_from_graveyard`, `enter_or_graveyard_discard_land`, `impulsive_draw_on_combat_damage`, `counter_death_return`) with their validators, binder branches, `GameObject` attributes and dedicated `_collect_*` trigger paths are gone; the nine cards using them are ordinary specs. Glowing One, Infesting Radroach and Vexing Radgull: a combat-damage-to-a-player trigger over `add_player_counters` (`damaged_player`; Radroach's "that many" from the trigger event; Radgull's "if they don't have any … otherwise proliferate" an `if_else` checked on resolution, RULE 608.2). Struggle for Project Purity: a `PLAYER_ATTACKED` trigger with the new `attacking_player` referent (`effect_conditions.subject_of`). Radroach's return: a `MILL_CARD` trigger over `return_self_from_graveyard_to_hand`, fired by the graveyard-function scan. Ragavan: one damage trigger (Treasure, then `impulsive_draw` from that player's library). Marchesa, Necroskitter, The Reaper, King No More: group dies triggers with `has_counter_kind`, the shapes the parser already emits. Mox Diamond: `enter_replacement` → `entry_effect` → `pay_cost_then` ("Discard a land card") whose else branch is the new `put_entering_into_graveyard`; for a resolving spell it abandons the entry, inside a battlefield batch (blink, reanimation) it marks `GameObject.entry_abandoned`, and `advance_battlefield_batch` sends that card to its owner's graveyard while the rest of the batch enters (RULE 614.12; the card never enters and fires no enter triggers).
@@ -9255,6 +9282,20 @@ Reusable support includes additional token batches under replacement effects (Ch
   trigger still goes on the stack when the condition is false (it then does nothing).
 - **Also found:** "target creature or planeswalker" parses on 83 cards but drops the
   planeswalker half of the target — filed as `PAR-127`.
+
+### ENG-79: Parallel test loop
+
+- **What:** `scripts/run_tests.py` runs `-n auto --dist loadgroup --timeout 60` by default (`--serial` opts out;
+  `pytest-xdist` in `requirements-dev.txt`); counts match the serial run. The full-cache pool parse is striped over
+  spawned interpreters (`tests/support/full_cache.observe_card_pool`, ≈ 65 s instead of ≈ 280 s) and shared per run
+  across xdist workers (`observe_card_pool_shared`: the first worker parses and publishes this run's observed clauses
+  and memo in the run's private temp root, the others load them; a failed parse fails every worker; nothing from an
+  earlier run is read). Verdict strings are interned on memo warm-up (an `is UNMODELED` check broke on pickled copies).
+  `test_par175_clause_linkage.py`, the bug87 and bug105 sweeps share the parse; `MTG_PARSE_JOBS=1` inside pytest (fork
+  in a threaded worker can deadlock); polling deadlines in `test_dynamic_analysis.py` use a named ceiling.
+- **Measured:** `--full-cache` 3m41s (32,278 passed, load ≈ 3; was ≈ 11 min serial); `-q` 2m12s–2m21s (was ≈ 13 min).
+  The `-q` < 2 min target moved to ENG-81 (collection time).
+- **Docs:** `docs/Reference/OPERATIONS.md#tests`.
 
 ## Player Assets & Identity
 

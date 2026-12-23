@@ -217,9 +217,6 @@ DEFAULT_OWNER = "PAR-353"
 #: drop the entry once the card is covered.
 CARD_OWNERS: dict[str, str] = {
     "Displaced Dinosaurs": "MEC-191", "Barbara Wright": "MEC-191",
-    "Glittering Frost": "MEC-195", "Thermal Flux": "MEC-195", "Arcum's Weathervane": "MEC-195",
-    "Rootpath Purifier": "MEC-195",
-    "Melting": "MEC-195",
     "Tesak, Judith's Hellhound": "MEC-191",
     # MEC-203 (filed 2026-12-22, wave 3).
     "The Chain Veil": "MEC-203",
