@@ -1491,6 +1491,9 @@ class CastingMixin:
                     and not kicker_costs.is_multi_cost(obj)):
                 return False
             count = kicker_costs.kicked_count(kicked)
+            # RULE 107.1b / 702.33a: "Kicker {X}. X can't be 0." (Thieving Skydiver) -- a kicked announcement with a smaller X is illegal.
+            if kicker_x < int((obj.parametric_keywords.get("kicker") or {}).get("min_x") or 0):
+                return False
             squad = obj.parametric_keywords.get("squad", {})
             if squad.get("discard") and self._resolve_discard_cost(
                 player, count * squad["discard"], discard_choices, exclude=obj,

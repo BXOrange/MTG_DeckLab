@@ -17,7 +17,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         controller_target_active controller_target_kind counts_by_player creators damaged_player defender_scope
         defending_player defending_player_of_source digger divider each_opponent each_player from_player_id
         group_and_players group_controller group_player library_of mass_of_target_player measure_per_player
-        exiler holder of_controller opponent opponent_id original_placer other_opponents owner_of_source owners payer
+        exiler holder new_controller of_controller opponent opponent_id original_placer other_opponents owner_of_source owners payer
         per_opponent per_player player player_from_target player_from_trigger_event player_id player_ids
         player_index player_relation player_role player_scope players previous_group_scope protected_scope
         protects_controller recipient_creatures_scope recipient_is_activator recipient_relation recipient_scope
@@ -160,7 +160,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         categories description descriptions labels note prompt reason result_name template
     """.split()),
     "rider": frozenset("""
-        attaches_item
+        any_order attaches_item
         unlinked permanent_grants
         as_turned_face_up bottom_if_not_cast include_lands
         fixed_new_word granted_statics

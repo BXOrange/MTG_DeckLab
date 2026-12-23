@@ -488,9 +488,14 @@ class ReturnToLibraryEffect(GameEffect):
         with_source: bool = False,
         same_graveyard: bool = False,
         group_player: Optional[str] = None,
+        any_order: bool = False,
     ) -> None:
         super().__init__(source)
         self.target = target
+        #: PAR-353 (Bow of Nylea): "put up to four target cards from your graveyard on the bottom of your library **in any
+        #: order**" -- RULE 401.4: the library's owner arranges the cards they put there, so once they are all on the bottom
+        #: an ordering choice follows (`RulesEngine._order_library_bottom`) instead of the fixed order the targets came in.
+        self.any_order = bool(any_order)
         #: PAR-353 (Teferi, Temporal Pilgrim): "target opponent ... Then they shuffle each nonland permanent **they**
         #: control into its owner's library" -- the group is read for the player an earlier clause of this ability
         #: targeted (`GROUP_SCOPE_PLAYERS`), not for the ability's controller.
@@ -540,6 +545,10 @@ class ReturnToLibraryEffect(GameEffect):
             return
         for obj in objs:
             self._place(context, obj)
+        if self.any_order and self.position == "bottom":
+            for owner_id in dict.fromkeys(o.owner_id for o in objs):
+                ids = [o.instance_id for o in objs if o.owner_id == owner_id and o.zone == Zone.LIBRARY]
+                context.engine._order_library_bottom(context.state.player_by_id(owner_id), ids)
 
     def _source_if_in_play(self) -> list[Any]:
         """The source as one of the moved objects: only the object that activated / was cast (RULE 400.7), so a
@@ -1979,6 +1988,10 @@ SHARED_TYPE_SOURCE = "source"
 SHARED_TYPE_TRIGGER_CREATURE = "trigger_creature"
 
 
+#: `InspectTopChooseEffect`'s ``library_of`` value naming the ability's targeted opponent's library (RULE 115.1).
+LIBRARY_OF_TARGET_OPPONENT = "target_opponent"
+
+
 class InspectTopChooseEffect(GameEffect):
     """Bounded top-N library inspect and filtered pick (MEC-72).
 
@@ -2023,8 +2036,15 @@ class InspectTopChooseEffect(GameEffect):
         reveal: bool = False,
         entry_counters: Optional[dict[str, int]] = None,
         entry_specs: Optional[list[dict]] = None,
+        library_of: Optional[str] = None,
     ) -> None:
         super().__init__(source)
+        #: PAR-353 (Gonti, Lord of Luxury): "look at the top four cards of **target opponent's** library, exile one of them
+        #: face down ..." -- RULE 115.1 names the opponent as this ability's target; the cards inspected are theirs, while the
+        #: choosing stays with the controller (the `player_from_target` split of "whose library" from "who answers").
+        self.library_of_target_opponent = library_of == LIBRARY_OF_TARGET_OPPONENT
+        if self.library_of_target_opponent:
+            self.target_spec = TargetSpec(kind="opponent", description="Gegner")
         self.reveal = bool(reveal)
         self.entry_counters = dict(entry_counters or {})
         self.entry_specs = list(entry_specs or [])
@@ -2067,8 +2087,14 @@ class InspectTopChooseEffect(GameEffect):
             max_picks = self.max_picks_if_teamwork
         count = self._measured(self.count, context, targets)
         criteria = self._resolved_criteria(context)
+        library_owner = None
+        if self.library_of_target_opponent:
+            chosen = _chosen_targets(targets, 1, None)
+            library_owner = chosen[0] if chosen and not hasattr(chosen[0], "instance_id") else None
+            if library_owner is None:
+                return  # RULE 608.2b: the target is gone, so the ability does nothing
         context.engine.inspect_top_n_choose(
-            player,
+            player, library_owner=library_owner,
             count=count,
             action=self.action,
             filter_criteria=self.filter,

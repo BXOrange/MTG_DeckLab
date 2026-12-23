@@ -104,6 +104,9 @@ def enchant_non_subtype_predicate(quality: str) -> Optional[Callable[[Any], bool
 #: MEC-173: `max_mana_value` / `exact_mana_value` sentinels measured off the announced X when targets are offered.
 X_LESS_THAN_BOUND = "x_less_than"
 X_PLUS_ONE_BOUND = "x_plus_one"
+#: PAR-353 (Thieving Skydiver): "target artifact with mana value X or less" where X is Kicker's own announced {X}
+#: (`GameObject.kicker_x_paid`, RULE 702.33), a different X from the {X} of the spell's own mana cost.
+KICKER_X_BOUND = "kicker_x"
 SOURCE_POWER_BOUND = "source_power"
 SOURCE_POWER_LESS_THAN_BOUND = "source_power_less_than"
 #: PAR-295: "with lesser mana value" (Havi, Scrap Trawler) -- strictly below the mana value the creature that died / was
@@ -1920,6 +1923,8 @@ def _legal_targets_for(
         # MEC-173 (Scrap Welder): "mana value less than X" is strict, one under the announced X (a card of mana value
         # X is not a legal target).
         spec = replace(spec, max_mana_value=int(getattr(source, "x_paid", 0) or 0) - 1)
+    if spec.max_mana_value == KICKER_X_BOUND:
+        spec = replace(spec, max_mana_value=int(getattr(source, "kicker_x_paid", 0) or 0))
     if spec.max_mana_value in ("x", "-x"):
         x_paid = int(getattr(source, "x_paid", 0) or 0)
         spec = replace(spec, max_mana_value=x_paid if spec.max_mana_value == "x" else -x_paid)

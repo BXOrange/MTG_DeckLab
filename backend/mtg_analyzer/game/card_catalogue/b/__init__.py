@@ -123,3 +123,5 @@ from . import balduvian_shaman  # noqa: F401
 from . import bruvac_the_grandiloquent  # noqa: F401
 from . import brainstealer_dragon  # noqa: F401
 from . import berserk  # noqa: F401
+from . import blade_of_the_bloodchief  # noqa: F401
+from . import bow_of_nylea  # noqa: F401

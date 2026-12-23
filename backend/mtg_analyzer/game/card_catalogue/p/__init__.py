@@ -119,3 +119,4 @@ from . import primevals_glorious_rebirth  # noqa: F401
 from . import planar_nexus  # noqa: F401
 from . import pact_of_the_serpent  # noqa: F401
 from . import pyroclast_consul  # noqa: F401
+from . import pantlaza_sun_favored  # noqa: F401

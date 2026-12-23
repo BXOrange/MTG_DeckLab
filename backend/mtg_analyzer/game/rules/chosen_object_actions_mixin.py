@@ -271,8 +271,12 @@ class ChosenObjectActionsMixin:
                 self.exile(obj)
             if action == "exile_face_down":
                 # RULE 406.3: "exile one of them face down" (PAR-292 M12). Set after the move, which clears the
-                # flag. No viewer list: the legacy default shows a face-down exiled card to its owner only.
+                # flag. No viewer list: the legacy default shows a face-down exiled card to its owner only -- unless the
+                # chooser exiled another player's card, which the chooser may look at (Gonti, Lord of Luxury).
                 obj.face_down_in_exile = True
+                if obj.owner_id != player.id:
+                    obj.face_down_exile_viewers = {player.id}
+                    obj.face_down_exile_viewers_explicit = True
             if action == "exile_face_down_linked":
                 obj.face_down_in_exile = True
                 obj.face_down_exile_viewers = {player.id}
