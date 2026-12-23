@@ -167,6 +167,12 @@ or the test setup.
   check prepares eligible handlers per observed context and reuses default-reading
   match results only within one clause. If that check starts passing actual
   readings to builders, include the complete reading in the reuse key first.
+  The pass is striped over one freshly **spawned** interpreter per CPU (never
+  fork inside a threaded xdist worker), each parsing from an empty memo; results
+  and observed clauses are merged in the parent, and a failing stripe fails the
+  fixture. Whole-pool sweeps (`test_par175_clause_linkage.py`,
+  `test_bug87_frame_bounds.py`) take their cards from `full_cache_parse` instead of
+  re-parsing the cache themselves (ENG-79: about 280 s serial, about 65 s striped).
 - **Plain `pytest -q` skips the full-cache tier** (`test_cube_batch_*`, anything
   marked `full_cache`): run `pytest --full-cache` or `MTG_FULL_CACHE_TESTS=1`
   before closing engine or parser work. It reads an isolated cache:
