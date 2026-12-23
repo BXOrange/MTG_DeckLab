@@ -101,6 +101,15 @@ general coverage.
   each permanent you control and suspended card you own that has a time counter, applied at once. Cards: The Tenth Doctor
   (its first ability is buildable with `dig_until` plus MEC-188's `time_counters_on_exiled.count`); re-check every
   claimed time-travel card against the choice.
+- **MEC-205 · Aura cards put onto the battlefield attached (RULE 303.4f).** An Aura card put onto the battlefield without
+  being cast is attached to an object chosen as it enters (controller-chosen host, or a fixed host: "attached to this
+  creature"), and it is not targeted. Entry-time attach params exist for returns and tokens (`attach_to_previous`,
+  `attach_to_trigger_subject`, `hand_entry` in `battlefield_batches`), but no shared path puts an Aura card from hand,
+  graveyard or a reveal onto the battlefield with a host choice. Sized 2026-12-23 over the 4,355 open cards (wave 7):
+  Academy Researchers, Auratouched Mage, Danitha, Benalia's Hope, Evershrike, Glimpse of Tomorrow, Holy Avenger,
+  Iridescent Drake, Knickknack Ouphe, Liberated Livestock, Nomad Mythmaker, Vault 101: Birthday Party, Retether,
+  Songbirds' Blessing. Confirm each card's gap with `engine_bench.py` first; cards that existing params already cover
+  go back to PAR-353.
 
 ## PLR — Player management
 

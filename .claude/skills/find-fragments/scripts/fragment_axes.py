@@ -215,7 +215,22 @@ DEFAULT_OWNER = "PAR-353"
 #: Card -> the MEC ticket that must land before the card can be covered: a missing engine mechanism confirmed by grep and
 #: `engine_bench.py primitives`. Overrides both tracks. Every value must be an open ticket (`tests/test_par_card_owners.py`);
 #: drop the entry once the card is covered.
-CARD_OWNERS: dict[str, str] = {}
+CARD_OWNERS: dict[str, str] = {
+    # MEC-205 (filed 2026-12-23, wave 7): Aura cards entering attached without being cast.
+    "Academy Researchers": "MEC-205",
+    "Auratouched Mage": "MEC-205",
+    "Danitha, Benalia's Hope": "MEC-205",
+    "Evershrike": "MEC-205",
+    "Glimpse of Tomorrow": "MEC-205",
+    "Holy Avenger": "MEC-205",
+    "Iridescent Drake": "MEC-205",
+    "Knickknack Ouphe": "MEC-205",
+    "Liberated Livestock": "MEC-205",
+    "Nomad Mythmaker": "MEC-205",
+    "Vault 101: Birthday Party": "MEC-205",
+    "Retether": "MEC-205",
+    "Songbirds' Blessing": "MEC-205",
+}
 #: Card -> a one-line hint at what its open sentence needs, kept from the retired family routing (2026-12-21 triage).
 #: Routes nothing; the work queue prints it beside the card. Drop the entry once the card is covered.
 GAP_NOTES: dict[str, str] = {
@@ -314,8 +329,28 @@ GAP_NOTES: dict[str, str] = {
     "Questing Beast": "target kind 'planeswalker that player controls' (target_frames.py may grow with a justified kind)",
     "Spider-Sense": "target kind 'spell or triggered ability' (target_frames.py may grow with a justified kind)",
     "Silent-Blade Oni": "cast a spell from another player's hand without paying its cost",
-    "Songbirds' Blessing": "dig_until hit optionally onto the battlefield, else to hand, with a chosen Aura host (RULE 303.4f)",
     "Vincent Valentine // Galian Beast": "front face MODELED; the queue keeps it open (back face?), re-check before authoring",
+    # Wave 7 (2026-12-23) needs.
+    "Out of the Tombs": "replacement for a draw from an empty library: return a creature card from your graveyard instead (third sibling of win/counters_instead_of_empty_draw; Living Conundrum shares it)",
+    "Doubling Cube": "double each type of unspent mana (no pool-doubling primitive)",
+    "Court of Locthwain": "linked-exile play permission spendable with any mana type, plus a monarch-gated free cast from among those cards",
+    "The Book of Exalted Deeds": "'can't lose / opponents can't win' granted to a target Angel as its own static (a floating static would outlive it)",
+    "Eden, Seat of the Sanctum": "sacrifice restricted to the source in sacrifice_chosen_then; graveyard return excluding the source ('another target permanent card')",
+    "Bumi, Unleashed": "attack restriction scoped to one later additional combat phase (only land creatures attack)",
+    "See Double": "conditional 'you may choose both' (or_both is unconditional)",
+    "Slicer, Hired Muscle // Slicer, High-Speed Antagonist": "convert (More Than Meets the Eye) trigger plus goad/control-swap 'if you do' chain",
+    "Rona, Herald of Invasion // Rona, Tolarian Obliterator": "back face: random exile from the damage source controller's hand, then play it free",
+    "Edgar, Charmed Groom // Edgar Markov's Coffin": "counter kind 'bloodline' missing: build_counter_vocabulary.py reads only card.oracle_text (back faces missed)",
+    "Sower of Discord": "'choose two players' stored on the object, plus a damage-to-one-chosen-player trigger (Bitter Feud, The Brothers' War share it)",
+    "Prisoner's Dilemma": "secret simultaneous per-opponent choice",
+    "Nicol Bolas, Dragon-God": "has all loyalty abilities of other planeswalkers on the battlefield",
+    "Vexing Puzzlebox": "die-roll rider on a mana ability (rules-accurate only as a mana ability)",
+    "Victory Chimes": "mana ability where a player of your choice adds {C}",
+    "The Master, Multiplied": "'triggered abilities you control can't cause you to sacrifice or exile your tokens' (sacrifice_prohibition is not source-aware; no exile prohibition)",
+    "Diluvian Primordial": "one target per opponent (up to one instant or sorcery from each opponent's graveyard), then cast each free",
+    "Desecrate Reality": "one target per opponent, plus 'three or more colorless mana spent' (no colorless-spent tally)",
+    "Sorcerer Class": "level-gated mana ability whose spend restriction allows paying Class levels; 'that spell deals damage' trigger",
+    "Sorin of House Markov // Sorin, Ravenous Neonate": "front face MODELED; back face missing from the test cache, re-check before authoring",
 }
 #: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
 PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})
