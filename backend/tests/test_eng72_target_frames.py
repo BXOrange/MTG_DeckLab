@@ -184,10 +184,13 @@ class TestLegalTargetsAreUnchanged:
         # Anonymous) likewise: its offers are checked in `test_par330_block_piles.py`. `other_creature_you_own` and
         # `aura_or_equipment_you_control` (PAR-336 M7) likewise; the kinds are exercised by the Arwen, Phyrexian Obliterator-era cards' bindings in `test_par336_m7.py`.
         # `creature_card_exiled_with_source` (PAR-353, The Darkness Crystal): its offers are checked in `test_par353_batch_4.py`.
+        # The four snow/basic kinds (MEC-195: Thermal Flux, Arcum's Weathervane) are checked in
+        # `test_mec195_supertype_changes.py`.
         assert {_current_kind(kind) for kind in golden["kinds"]} | {
             "equipment_attached_to_source", "player_or_planeswalker_or_creature_subtype",
             "triggered_ability_you_control", "other_creature_you_own", "aura_or_equipment_you_control",
-            "nontoken_creature_you_own", "creature_card_exiled_with_source"} == set(tf.every_kind())
+            "nontoken_creature_you_own", "creature_card_exiled_with_source",
+            "snow_permanent", "nonsnow_permanent", "snow_land", "nonsnow_basic_land"} == set(tf.every_kind())
 
     def test_every_kind_offers_something_somewhere_on_the_board(self, recorded_results) -> None:
         """Guards the board against going vacuous: a kind that never offers anything proves nothing."""

@@ -118,3 +118,30 @@ def test_rimefeather_owl_makes_every_permanent_with_an_ice_counter_snow_and_coun
     plain.counters.pop("ice")
     _recompute(eng)
     assert not plain.has_supertype("snow") and (owl.power, owl.toughness) == (1, 1)
+
+
+def test_the_snow_and_basic_target_kinds_offer_by_derived_supertype():
+    """The four MEC-195 target kinds (ENG-72 golden predates them) offer by the derived supertype, not the type line."""
+    from mtg_analyzer.game.targeting import TargetSpec, legal_targets
+
+    eng = game()
+    main_phase(eng)
+    plain = _land(eng)
+    snowy = _land(eng, SNOW_FOREST, name="Snow-Covered Forest")
+    nonbasic = _land(eng, "Land", name="Nonbasic Land")
+    bear = filler(eng, "Bear", "Creature — Bear", power=2, toughness=2)
+    snow_bear = filler(eng, "Snow Bear", "Snow Creature — Bear", power=2, toughness=2)
+
+    def offers(kind):
+        return {o["instance_id"] for o in legal_targets(eng.state, "p1", TargetSpec(kind=kind))}
+
+    assert offers("snow_land") == {snowy.instance_id}
+    assert offers("nonsnow_basic_land") == {plain.instance_id}
+    assert offers("snow_permanent") == {snowy.instance_id, snow_bear.instance_id}
+    assert offers("nonsnow_permanent") == {plain.instance_id, nonbasic.instance_id, bear.instance_id}
+    # Melting removes snow from lands only: the snow land joins the nonsnow sides, the snow creature stays snow.
+    card(eng, "Melting")
+    _recompute(eng)
+    assert offers("snow_land") == set()
+    assert offers("nonsnow_basic_land") == {plain.instance_id, snowy.instance_id}
+    assert offers("snow_permanent") == {snow_bear.instance_id}
