@@ -1,0 +1,36 @@
+{
+  "names": [
+    "Everything Comes to Dust"
+  ],
+  "doc": "PAR-353 batch 21. Convoke is a keyword. One mass `exile` over a union (`any_of`, RULE 608.2c: a single simultaneous instruction): every artifact, every enchantment, and every creature that shares NO creature type with a creature that convoked this spell. The new group-filter key `without_creature_type_shared_with_convokers` reads `GameObject.convoker_creature_types`, the creature types each convoking creature had as it was tapped for the cost (RULE 702.51c + 608.2h; a creature that left the battlefield before resolution still counts, and a changeling convoker shares every type). Creature types only (RULE 205.3m).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "exile",
+          "params": {
+            "group": {
+              "zone": "battlefield",
+              "of": "any",
+              "filter": {
+                "any_of": [
+                  {
+                    "card_type": "artifact"
+                  },
+                  {
+                    "card_type": "enchantment"
+                  },
+                  {
+                    "card_type": "creature",
+                    "without_creature_type_shared_with_convokers": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

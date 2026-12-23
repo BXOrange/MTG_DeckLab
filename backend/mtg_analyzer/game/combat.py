@@ -884,6 +884,9 @@ _FILTER_KEYS: frozenset[str] = frozenset(
         # MEC-171 / RULE 608.2h: "...that shares a creature type with the exiled card" -- a creature type in common with
         # the object the reference's (the ability source's) instruction just moved (`cost_referents`, by kind).
         "shares_creature_type_with_referent",
+        # RULE 702.51c + 205.3m (PAR-353, Everything Comes to Dust): "...except those that share a creature type with a creature
+        # that convoked this spell" -- true when the object shares NO creature type with the reference spell's convokers.
+        "without_creature_type_shared_with_convokers",
         # ENG-64 / RULE 205.2a: "...a permanent that shares a card type with it" (Martyr's Bond) -- a card type in
         # common with the reference object (`continuous.card_types_of`, so a subtype never counts).
         "shares_card_type_with_reference",
@@ -1664,6 +1667,12 @@ def matches_object_filter(
         words = {str(word) for record in recorded for word in record.get("subtypes") or ()} & CREATURE_SUBTYPES
         if not any(has_subtype(obj, word) for word in words):
             return False  # no recorded object (or a creature-type-less one) shares nothing with this one
+    if filt.get("without_creature_type_shared_with_convokers"):
+        from .continuous import CREATURE_SUBTYPES, has_subtype  # function-scoped: continuous imports this module lazily
+
+        convoked_types = set(getattr(reference, "convoker_creature_types", None) or ()) & CREATURE_SUBTYPES
+        if any(has_subtype(obj, word) for word in convoked_types):
+            return False
     if filt.get("shares_card_type_with_reference"):
         from .continuous import card_types_of  # function-scoped: continuous imports this module lazily
 

@@ -1,0 +1,41 @@
+{
+  "names": [
+    "Serpent of Yawning Depths"
+  ],
+  "doc": "PAR-353 batch 21. A group `combat_restriction` `only_blocked_by` (Champion of Lambholt's affects shape; RULE 509.1b): Krakens, Leviathans, Octopuses and Serpents you control (including itself, an Enchantment Creature - Serpent) can be blocked only by a creature with one of those subtypes. One entry with `subtype_any` is an OR; separate entries would AND.",
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "combat_restriction",
+          "params": {
+            "kind": "only_blocked_by",
+            "affects": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "creature",
+                "subtype_any": [
+                  "kraken",
+                  "leviathan",
+                  "octopus",
+                  "serpent"
+                ]
+              }
+            },
+            "filter": {
+              "card_type": "creature",
+              "subtype_any": [
+                "kraken",
+                "leviathan",
+                "octopus",
+                "serpent"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

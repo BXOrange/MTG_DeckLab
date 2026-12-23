@@ -1,0 +1,64 @@
+{
+  "names": [
+    "Preacher of the Schism"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "create_token",
+          "params": {
+            "count": 1,
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "W"
+            ],
+            "subtypes": [
+              "Vampire"
+            ],
+            "keywords": [
+              "lifelink"
+            ],
+            "token_name": "Vampire"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ATTACKS",
+        "condition": {
+          "subject": "self"
+        },
+        "attacked_player_has_most_life": true
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "draw",
+          "params": {
+            "count": 1
+          }
+        },
+        {
+          "type": "lose_life",
+          "params": {
+            "amount": 1
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ATTACKS",
+        "condition": {
+          "subject": "self"
+        },
+        "active_if": {
+          "kind": "life_most_or_tied"
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 21. Deathtouch is a keyword; the Vampire trigger is the parser's claim. The second trigger is the same ATTACKS head gated by a new `life_most_or_tied` static condition (RULE 119.1: your life total is at least every other player's, checked when the ability would trigger via the trigger's `active_if`), then draw a card and lose 1 life."
+}

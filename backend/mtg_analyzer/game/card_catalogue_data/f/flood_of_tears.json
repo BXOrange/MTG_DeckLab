@@ -1,0 +1,56 @@
+{
+  "names": [
+    "Flood of Tears"
+  ],
+  "doc": "PAR-353 batch 21. One sequence in printed order (RULE 608.2c). `mark_event_log` opens the 'this way' window, then the mass `return_to_hand` over every nonland permanent (Crush of Tentacles' group). The 'four or more nontoken permanents you control' count is `this_way_count` over the `returned` pool (a bounce is logged as the permanent leaving the battlefield for the hand, RULE 701.3), restricted to `of: you` (the controller the permanent had, RULE 608.2h) and to nontoken via the new `nontoken` flag of the this-way spec (RULE 111.1: the event's object_types carry the Token marker), compared with `amount_compare`; the optional put from hand is gated on that count at resolution (RULE 608.2d: you may, the permanent card is your choice).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "mark_event_log",
+          "params": {}
+        },
+        {
+          "type": "return_to_hand",
+          "params": {
+            "group": {
+              "zone": "battlefield",
+              "of": "any",
+              "filter": {
+                "without_card_type": "land"
+              }
+            }
+          }
+        },
+        {
+          "type": "put_from_hand_onto_battlefield",
+          "params": {
+            "criteria": {
+              "type": [
+                "Land",
+                "Creature",
+                "Artifact",
+                "Enchantment",
+                "Planeswalker",
+                "Battle"
+              ]
+            },
+            "count": 1
+          },
+          "condition": {
+            "kind": "amount_compare",
+            "op": "ge",
+            "left": {
+              "kind": "this_way_count",
+              "pool": "returned",
+              "of": "you",
+                            "nontoken": true
+            },
+            "right": {"kind": "fixed", "amount": 4}
+          }
+        }
+      ]
+    }
+  ]
+}

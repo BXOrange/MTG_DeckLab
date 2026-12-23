@@ -1,0 +1,89 @@
+{
+  "names": [
+    "Reluctant Role Model"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "transfer_event_counters",
+          "params": {
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "permanent",
+                  "zone": "battlefield",
+                  "honours": [
+                    "color",
+                    "mana_value",
+                    "creature_filter"
+                  ],
+                  "emit_controller": true,
+                  "terms": [
+                    {
+                      "types": [
+                        "creature"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "optional": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "DIES",
+        "condition": {
+          "subject": "self_or_group",
+          "controller": "you",
+          "other": true,
+          "type": "creature"
+        },
+        "event_counter_gate": {
+          "min": 1
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "add_counters",
+          "params": {
+                        "kind_options": [
+              {
+                "kind": "flying",
+                "count": 1
+              },
+              {
+                "kind": "lifelink",
+                "count": 1
+              },
+              {
+                "kind": "+1/+1",
+                "count": 1
+              }
+            ]
+          },
+          "condition": {
+            "kind": "source_tapped"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "STEP_BEGIN",
+        "filter": {
+          "step": "main2"
+        },
+        "phase_relation": "you",
+        "active_if": {
+          "kind": "source_tapped"
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 21. Lifelink and the dies-with-counters transfer are the parser's claims. Survival: STEP_BEGIN main2 of your own turn; the intervening 'if ~ is tapped' (RULE 603.4) is `active_if source_tapped` at trigger time and the same `source_tapped` condition on the effect, so it is asked again as the ability resolves. The counter kind is picked on resolution by the controller (RULE 608.2d) through add_counters `kind_options` (flying, lifelink or +1/+1)."
+}

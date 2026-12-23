@@ -1,0 +1,35 @@
+{
+  "names": [
+    "Pyre of Heroes"
+  ],
+  "doc": "PAR-353 batch 21. Activated {2}, {T}, sacrifice a creature, sorcery speed (`sorcery_speed_marker`). The search (Transfigure's `mana_value_from`, cmp eq, plus 1) is bounded by the sacrificed creature's mana value as the cost moved it (`GameObject.sacrificed_cost_mana_value`, RULE 608.2h; {X} counts as 0) and by `shares_creature_type_with: sacrificed`, a placeholder `SearchLibraryEffect._resolved_criteria` resolves to the creature types the cost's `cost_referents` record kept (RULE 205.3m: creature types only; a typeless sacrificed creature matches nothing). The card goes onto the battlefield (not tapped) and the library is shuffled by the search.",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "search",
+          "params": {
+            "criteria": {
+              "type": "Creature",
+              "shares_creature_type_with": "sacrificed"
+            },
+            "destination": "battlefield",
+            "mana_value_from": {
+              "source": "sacrificed_cost",
+              "plus": 1,
+              "cmp": "eq"
+            }
+          }
+        },
+        {
+          "type": "sorcery_speed_marker",
+          "params": {}
+        }
+      ],
+      "cost": {
+        "text": "{2}, {t}, sacrifice a creature"
+      }
+    }
+  ]
+}

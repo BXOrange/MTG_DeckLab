@@ -1,0 +1,45 @@
+{
+  "names": [
+    "Prishe's Wanderings"
+  ],
+  "doc": "PAR-353 batch 21. `search` (Scampering Surveyor's basic-land-or-subtype criteria, here Town, battlefield tapped) with the shuffle built in, then a RULE 603.12 `reflexive_trigger` ('when you search your library this way'): it triggers whenever the search happened, even if nothing was found, and its target (creature you control) is chosen as it goes on the stack, not when the spell is cast (the card's ruling).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "search",
+          "params": {
+            "criteria": {
+              "or": [
+                {
+                  "type": "Land",
+                  "basic": true
+                },
+                {
+                  "type": "Town"
+                }
+              ]
+            },
+            "destination": "battlefield_tapped"
+          }
+        },
+        {
+          "type": "reflexive_trigger",
+          "params": {
+            "then_trigger": [
+              {
+                "type": "add_counters",
+                "params": {
+                  "count": 1,
+                  "kind": "+1/+1",
+                  "target_kind": "creature_you_control"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

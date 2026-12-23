@@ -479,6 +479,9 @@ class GameObject:
         #: RULE 702.51c — instance ids of the creatures tapped to pay this spell's Convoke ("each creature that
         #: convoked this spell …", Lethal Scheme). Stamped by `_consume_cast_help`; reset as a new object.
         self.convoker_visits: list[tuple[int, int]] = []
+        #: RULE 702.51c + 608.2h: the creature types the convoking creatures had as they were tapped ("creatures that share
+        #: a creature type with a creature that convoked this spell", Everything Comes to Dust).
+        self.convoker_creature_types: set[str] = set()
         #: RULE 601.2a — the zone this object was cast from ("graveyard", "hand", …); ``None`` if never cast.
         #: Stamped at cast time and carried on its `ENTERS_BATTLEFIELD` event as ``cast_from_zone`` ("…or was cast
         #: from a graveyard", Kotis, Sibsig Champion).
@@ -1769,6 +1772,7 @@ class GameObject:
         self.cast_via_sneak = False
         self.sneak_defender = None
         self.convoker_visits = []
+        self.convoker_creature_types = set()
         self.cast_from_zone = None
         self.cast_permission_cost = None
         self.greatest_creature_power_as_cast = 0

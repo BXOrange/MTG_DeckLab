@@ -217,6 +217,9 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "life_at_least",  # + ``amount``
         "life_over_starting_at_least",  # + ``amount`` — RULE 103.4, "N life more than your starting life total"
         "life_at_most",
+        # "while you have the most life or are tied for most life" (Preacher of the Schism, PAR-353): the controller's life
+        # total is at least that of every other player still in the game.
+        "life_most_or_tied",
         # "as long as an opponent has N or less life" (Bloodghast, PAR-60) —
         # true when any one opponent satisfies it. + ``amount``.
         "opponent_life_at_most",
@@ -1550,6 +1553,10 @@ def condition_holds(
         )
     if kind == "life_at_most":
         return int(getattr(player, "life", 0)) <= int(condition.get("amount", 0))
+    if kind == "life_most_or_tied":
+        # RULE 119.1: each player has a life total; "most life" compares against every other player still in the game.
+        return all(int(getattr(player, "life", 0)) >= int(getattr(p, "life", 0))
+                   for p in state.living_players() if p.id != player.id)
     if kind == "opponent_life_at_most":
         # "as long as an opponent has 10 or less life" (Bloodghast, PAR-60) —
         # true when *any one* opponent satisfies it, the same "an opponent"

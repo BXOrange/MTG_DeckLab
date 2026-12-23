@@ -1,0 +1,39 @@
+{
+  "names": [
+    "Bramble Sovereign"
+  ],
+  "doc": "PAR-353 batch 21. Group ENTERS trigger (another nontoken creature, any controller). 'You may pay {1}{G}. If you do' is `pay_cost_then` (the controller of the Sovereign pays, RULE 608.2d); the body is `copy_permanent` of the entering creature (`referent: trigger_event`, whose captured last-known battlefield visit covers a creature that already left, RULE 608.2h) made by the entering creature's controller (new `creators: trigger_subject_controller` on copy_permanent, the create_token word of the same name), RULE 707.2 / 111.2. The payment is made once per resolution.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "pay_cost_then",
+          "params": {
+            "cost": "pay {1}{G}",
+            "effects": [
+              {
+                "type": "copy_permanent",
+                "params": {
+                  "target_kind": null,
+                  "referent": "trigger_event",
+                  "creators": "trigger_subject_controller"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "group",
+          "controller": "any",
+          "other": true,
+          "type": "creature",
+          "nontoken": true
+        }
+      }
+    }
+  ]
+}
