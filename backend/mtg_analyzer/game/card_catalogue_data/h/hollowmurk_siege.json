@@ -1,0 +1,84 @@
+{
+  "names": [
+    "Hollowmurk Siege"
+  ],
+  "doc": "PAR-353 batch 11: Phenomenon Investigators' shape. choose_named_mode enter choice, then one trigger per mode gated by named_mode. Sultai: COUNTER event (a counter of any kind put on a creature you control, RULE 122), limit=once each turn. Abzan: ATTACKERS_DECLARED (Case of the Trampled Garden's 'whenever you attack') with a +1/+1 counter on target attacking creature, then menace until end of turn on that creature.",
+  "specs": [
+    {
+      "ability_kind": "enter_replacement",
+      "effects": [
+        {
+          "type": "choose_named_mode",
+          "params": {
+            "options": [
+              "Sultai",
+              "Abzan"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "draw",
+          "params": {
+            "count": 1
+          }
+        }
+      ],
+      "trigger": {
+        "event": "COUNTER",
+        "named_mode": "sultai",
+        "limit": true,
+        "condition": {
+          "subject": "group",
+          "controller": "you",
+          "other": false,
+          "filter": {
+            "card_type": "creature"
+          }
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "add_counters",
+          "params": {
+            "count": 1,
+            "kind": "+1/+1",
+            "target_kind": "creature",
+            "creature_filter": {
+              "attacking": true
+            }
+          }
+        },
+        {
+          "type": "pump",
+          "params": {
+            "keywords": [
+              "menace"
+            ],
+            "previous_subject": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ATTACKERS_DECLARED",
+        "named_mode": "abzan",
+        "condition": {
+          "subject": "you"
+        },
+        "attackers_declared": {
+          "filter": {
+            "card_type": "creature"
+          },
+          "min": 1
+        }
+      }
+    }
+  ]
+}

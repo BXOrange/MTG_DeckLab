@@ -1,0 +1,136 @@
+{
+  "names": [
+    "Tezzeret, Master of the Bridge"
+  ],
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "cost_reduction",
+          "params": {
+            "spell_filter": {
+              "card_type_any": [
+                "creature",
+                "planeswalker"
+              ]
+            },
+            "increase": false,
+            "generic": 1,
+            "per": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "artifact"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "bind",
+          "params": {
+            "name": "n",
+            "amount": {
+              "kind": "count_selector",
+              "selector": {
+                "zone": "battlefield",
+                "of": "you",
+                "filter": {
+                  "card_type": "artifact"
+                }
+              }
+            },
+            "effects": [
+              {
+                "type": "damage",
+                "params": {
+                  "amount": "$n",
+                  "selector": "each_opponent"
+                }
+              },
+              {
+                "type": "gain_life",
+                "params": {
+                  "amount": "$n"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": 2
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "return_from_graveyard",
+          "params": {
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "card",
+                  "zone": "graveyard",
+                  "scope": "you",
+                  "targetable": false,
+                  "honours": [
+                    "color",
+                    "mana_value",
+                    "creature_filter",
+                    "subtype",
+                    "exclude_legendary"
+                  ],
+                  "terms": [
+                    {
+                      "types": [
+                        "artifact"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "destination": "hand"
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": -3
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "exile_top_of_library",
+          "params": {
+            "count": 10,
+            "player_selector": "controller",
+            "position": "top"
+          }
+        },
+        {
+          "type": "choose_objects",
+          "params": {
+            "action": "zone_to_battlefield",
+            "what": "artifact",
+            "count": "all",
+            "pool_zone": "exiled_this_way",
+            "prompt": "Artefaktkarten auf das Schlachtfeld"
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": -8
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 11: the parser-claimed static affinity and -3 are copied as they are (loyalty code untouched, MEC-203). The +2 is the parser's bind over the artifact count with its gain_life moved inside the bind body (as claimed, the gain_life read an unbound 'x' and gained nothing): both the damage and the life use the one 'x' measured on resolution (RULE 608.2). The -8 is exile_top_of_library (count 10, RULE 406) then a mandatory choose_objects count 'all' over exactly the cards that exile just moved (pool_zone exiled_this_way, as Lord of the Void), keeping artifact cards and putting them onto the battlefield (RULE 110.2); the other exiled cards stay exiled."
+}

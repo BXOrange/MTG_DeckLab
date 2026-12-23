@@ -3477,6 +3477,7 @@ class CreateTokenEffect(GameEffect):
         creators: str = "you",
         tapped: bool = False,
         attacking: bool = False,
+        blocking: bool = False,
         attacks_event_player: bool = False,
         legendary: bool = False,
         pt_amount: Optional[dict] = None,
@@ -3598,6 +3599,9 @@ class CreateTokenEffect(GameEffect):
         #: the fresh token into the current combat via `RulesEngine.put_onto_
         #: battlefield_attacking` right after it enters.
         self.attacking = bool(attacking)
+        #: PAR-353 (Brimaz, King of Oreskos): "...create a token that's **blocking that creature**" -- the token enters the
+        #: battlefield blocking the attacker the firing BLOCKS event names (`RulesEngine.put_onto_battlefield_blocking`).
+        self.blocking = bool(blocking)
         #: PAR-286, RULE 508.4 / 506.3: "…tapped and attacking **that player**" (Seraphic Greatsword) -- the token
         #: attacks the player the firing attack event names (``defending_player_id``), not an auto-chosen defender.
         self.attacks_event_player = bool(attacks_event_player)
@@ -3870,6 +3874,12 @@ class CreateTokenEffect(GameEffect):
                     context.engine.put_onto_battlefield_attacking(token)
                 defender = getattr(token, "combat_defender", None) or {}
                 defender_picks.append((token, defender.get("id") if defender.get("kind") == "player" else None))
+        if self.blocking:
+            # The attacker is the creature on the other side of the block that fired this trigger (RULE 509.3d).
+            related = (context.trigger_event or {}).get("related_ids") or []
+            attacker = context.state.find_object(related[0]) if related else None
+            for token in made:
+                context.engine.put_onto_battlefield_blocking(token, attacker)
         if self.extra_counters:
             kind = str(self.extra_counters.get("kind", "+1/+1"))
             amount = payload["extra_counter_amount"]

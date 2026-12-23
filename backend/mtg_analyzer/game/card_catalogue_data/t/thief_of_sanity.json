@@ -1,0 +1,45 @@
+{
+  "names": [
+    "Thief of Sanity"
+  ],
+  "doc": "PAR-353 batch 11: Gonti, Lord of Luxury's shape on a combat-damage trigger. One `inspect_top_choose` over the damaged player's library (library_of that_player, the small hook added with this card: the cards looked at are theirs, the choosing stays with the controller): count 3, a mandatory pick of exactly one card exiled face down (RULE 406.3), the rest put into their graveyard (RULE 404.2: their owner's graveyard). The pick becomes the previous target, so cast_window_exiled_pool (from_previous) gives the controller a standing permission ('for as long as it remains exiled') to cast it only as a spell, with the type mana wildcard (RULE 609.4).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "inspect_top_choose",
+          "params": {
+            "count": 3,
+            "library_of": "that_player",
+            "action": "exile_face_down",
+            "optional": false,
+            "rest_destination": "graveyard",
+            "placed_effects": [
+              {
+                "type": "cast_window_exiled_pool",
+                "params": {
+                  "from_previous": true,
+                  "standing": true,
+                  "only_spells": true,
+                  "mana_wildcard": "type"
+                }
+              }
+            ],
+            "prompt": "Karte verdeckt ins Exil schicken"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "DAMAGE",
+        "condition": {
+          "subject": "self"
+        },
+        "filter": {
+          "combat": true,
+          "is_player": true
+        }
+      }
+    }
+  ]
+}

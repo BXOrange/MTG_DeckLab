@@ -1,0 +1,66 @@
+{
+  "names": [
+    "Consult the Star Charts"
+  ],
+  "doc": "PAR-353 batch 11: kicker is the keyword; the spell is an if_else on the kicked flag (RULE 702.33) over two `inspect_top_choose` bodies that differ only in max_picks (1, or 2 when kicked). Both look at the top X cards where X is the lands you control, measured on resolution (RULE 608.2h; the count is an effect_amounts count_selector), take mandatory picks into the hand, and put the rest on the bottom of the library in a random order (RULE 401.4).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "if_else",
+          "params": {
+            "condition": {
+              "kind": "kicked",
+              "min": 1
+            },
+            "then": [
+              {
+                "type": "inspect_top_choose",
+                "params": {
+                  "count": {
+                    "kind": "count_selector",
+                    "selector": {
+                      "zone": "battlefield",
+                      "of": "you",
+                      "filter": {
+                        "card_type": "land"
+                      }
+                    }
+                  },
+                  "action": "library_to_hand",
+                  "max_picks": 2,
+                  "optional": false,
+                  "rest_destination": "library_bottom_random",
+                  "prompt": "Karte auf die Hand nehmen"
+                }
+              }
+            ],
+            "else": [
+              {
+                "type": "inspect_top_choose",
+                "params": {
+                  "count": {
+                    "kind": "count_selector",
+                    "selector": {
+                      "zone": "battlefield",
+                      "of": "you",
+                      "filter": {
+                        "card_type": "land"
+                      }
+                    }
+                  },
+                  "action": "library_to_hand",
+                  "max_picks": 1,
+                  "optional": false,
+                  "rest_destination": "library_bottom_random",
+                  "prompt": "Karte auf die Hand nehmen"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

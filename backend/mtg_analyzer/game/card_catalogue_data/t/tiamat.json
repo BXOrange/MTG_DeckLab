@@ -1,0 +1,38 @@
+{
+  "names": [
+    "Tiamat"
+  ],
+  "doc": "PAR-353 batch 11: an ETB trigger gated by the was_cast flag (Annie Flash's 'if you cast it', an intervening-if checked on trigger and resolution, RULE 603.4); `search` for up to five Dragon cards (criteria type Dragon, not_names Tiamat) that must each have a different name (distinct_names, RULE 201.2), revealed, into the hand; the library is shuffled afterwards (RULE 701.19).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "search",
+          "params": {
+            "criteria": {
+              "type": "dragon",
+              "not_names": [
+                "Tiamat"
+              ]
+            },
+            "count": 5,
+            "destination": "hand",
+            "reveal": true,
+            "distinct_names": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        },
+        "active_if": {
+          "kind": "flag",
+          "flag": "was_cast"
+        }
+      }
+    }
+  ]
+}

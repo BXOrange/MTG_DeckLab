@@ -698,7 +698,7 @@ class CastWindowFromExiledPoolEffect(GameEffect):
         self.card_filter = dict(card_filter or {})
         self.resolution_local = bool(resolution_local)
         self.any_number = bool(any_number)
-        self.pool_zone = pool_zone if pool_zone in ("graveyard", "library") else "exile"
+        self.pool_zone = pool_zone if pool_zone in ("graveyard", "library", "command") else "exile"
         self.linked = linked
         self.own_only = own_only
         self.only_lands = only_lands
@@ -723,6 +723,11 @@ class CastWindowFromExiledPoolEffect(GameEffect):
             from ..linked_exile import linked_cards
             return [obj for obj in linked_cards(context.state, self.source, context.resolving_source_incarnation)
                     if not obj.face_down_in_exile]
+        if self.pool_zone == "command":
+            # RULE 903.3 / 903.8: "your commander" is a commander card its controller owns, here in the command zone (Geode
+            # Golem); the commander tax is still paid when it is cast, only the mana cost is waived (RULE 118.9c).
+            player = _controller_of(self.source, context)
+            return [o for o in (player.command if player is not None else []) if o.is_commander and o.owner_id == player.id]
         if self.pool_zone == "library":
             from ..effect_conditions import revealed_card_on_library_top
             obj = context.revealed_card

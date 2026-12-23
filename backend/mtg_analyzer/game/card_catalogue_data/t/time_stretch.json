@@ -1,0 +1,20 @@
+{
+  "names": [
+    "Time Stretch"
+  ],
+  "doc": "PAR-353 batch 11: take_extra_turn (RULE 500.7: extra turns stack, the most recently created is taken first) with count 2 on a target player; its own target_kind 'player' names the player taking them.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "take_extra_turn",
+          "params": {
+            "count": 2,
+            "target_kind": "player"
+          }
+        }
+      ]
+    }
+  ]
+}

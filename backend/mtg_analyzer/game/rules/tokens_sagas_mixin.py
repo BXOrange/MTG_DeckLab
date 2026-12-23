@@ -288,6 +288,26 @@ class TokensSagasMixin:
         if entrant is not None and entrant in self.state.battlefield:
             self.put_onto_battlefield_attacking(entrant)
 
+    def put_onto_battlefield_blocking(self, obj: GameObject, attacker: Optional[GameObject]) -> bool:
+        """A creature enters the battlefield **blocking** ``attacker`` ("create a token that's blocking that creature",
+        Brimaz, King of Oreskos). Like a creature put onto the battlefield attacking (RULE 508.4), it was never declared as
+        a blocker: no ``BLOCKS`` event fires, so "whenever ~ blocks" abilities do not trigger (Brimaz ruling 2014-02-01),
+        and blocking restrictions do not apply. The attacker becomes blocked by it (RULE 509). Returns whether
+        the object joined combat: it must be a creature, controlled by a player other than the attacker's controller
+        (the defending side), and ``attacker`` must still be an attacking creature on the battlefield.
+        """
+        if (
+            attacker is None or not obj.is_creature or not getattr(attacker, "attacking", False)
+            or attacker.zone != Zone.BATTLEFIELD or obj.controller_id == attacker.controller_id
+            or self.state.current_phase != "combat"
+        ):
+            return False
+        obj.blocking = attacker.instance_id
+        attacker.is_blocked = True
+        if obj.instance_id not in attacker.blocked_by:
+            attacker.blocked_by.append(obj.instance_id)
+        return True
+
     def put_onto_battlefield_attacking(
         self, obj: GameObject, defender: Optional[dict[str, Any]] = None
     ) -> bool:

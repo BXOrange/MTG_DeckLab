@@ -2793,6 +2793,9 @@ def player_protected_from_source(state, player, source) -> bool:
 #: imports; it's one entry, not worth a shared-module indirection).
 _GRANTED_EVENT_KEYS: dict[str, str] = {"DAMAGE": "source_id", "COUNTER": "target_id"}
 
+#: The DAMAGE event's recipient key (RULE 603.1's recipient-side trigger, `binding.core._subject_event_key`).
+_DAMAGE_RECIPIENT_EVENT_KEY = "target_id"
+
 #: RULE 119.3 player-subject grantable events ("Equipped creature has
 #: 'Whenever **you** gain life, …'" — Field-Tested Frying Pan/Light of
 #: Promise/Sunbond) — like `STEP_BEGIN`, these carry no object-identity key
@@ -2815,6 +2818,7 @@ def _granted_trigger_condition(
     phase_relation: Optional[str] = None,
     related_to_source: bool = False,
     host_is_subject: bool = False,
+    recipient: bool = False,
 ):
     """The `TriggeredAbility.condition` for one object's granted ability.
 
@@ -2863,6 +2867,8 @@ def _granted_trigger_condition(
     unregistered event, not a path any card exercises today.
     """
     key = _GRANTED_EVENT_KEYS.get(trigger_event or "", "instance_id")
+    if recipient and trigger_event == "DAMAGE":
+        key = _DAMAGE_RECIPIENT_EVENT_KEY  # "is dealt damage": the object hit, not the one that dealt it
     filt = dict(event_filter) if event_filter else None
     # STEP_BEGIN is intrinsically subject-less.  An unscoped "at the
     # beginning of each upkeep" ability therefore fires once for every
@@ -3927,6 +3933,7 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                             ability.params.get("phase_relation"),
                             bool(ability.params.get("related_to_source", False)),
                             bool(ability.params.get("host_is_subject", False)),
+                            ability.params.get("recipient") == "self",
                         )
                     # PAR-32: AND any firing-event gate flags the re-granted
                     # trigger carried ("no opponent has more life than that

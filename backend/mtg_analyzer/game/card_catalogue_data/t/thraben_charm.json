@@ -1,0 +1,66 @@
+{
+  "names": [
+    "Thraben Charm"
+  ],
+  "doc": "PAR-353 batch 11: a plain 'choose one' spell_effect (Boros Charm's modes shape). Mode 1 is damage with a structured count_selector amount x2 ('twice the number of creatures you control', measured on resolution, RULE 608.2h) to one target creature; mode 2 destroy target enchantment; mode 3 exile_target_graveyard any_number (RULE 115.1 'any number of target players': zero is legal).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [],
+      "modes": {
+        "or_both": false,
+        "at_least": false,
+        "choose": 1,
+        "options": [
+          [
+            {
+              "$effect": {
+                "type": "damage",
+                "params": {
+                  "amount": {
+                    "kind": "count_selector",
+                    "selector": {
+                      "zone": "battlefield",
+                      "of": "you",
+                      "filter": {
+                        "card_type": "creature"
+                      }
+                    },
+                    "multiply": 2
+                  },
+                  "target_kind": "creature"
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "destroy",
+                "params": {
+                  "target_kind": "enchantment"
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "exile_target_graveyard",
+                "params": {
+                  "target_kind": "player",
+                  "any_number": true
+                }
+              }
+            }
+          ]
+        ],
+        "descriptions": [
+          "Thraben Charm deals damage equal to twice the number of creatures you control to target creature.",
+          "Destroy target enchantment.",
+          "Exile any number of target players' graveyards."
+        ]
+      }
+    }
+  ]
+}

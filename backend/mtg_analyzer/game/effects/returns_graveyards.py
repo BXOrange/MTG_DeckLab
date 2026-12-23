@@ -2032,6 +2032,9 @@ SHARED_TYPE_TRIGGER_CREATURE = "trigger_creature"
 
 #: `InspectTopChooseEffect`'s ``library_of`` value naming the ability's targeted opponent's library (RULE 115.1).
 LIBRARY_OF_TARGET_OPPONENT = "target_opponent"
+#: ... and the player the firing trigger names ("look at the top three cards of **that player's** library", Thief of Sanity;
+#: the damaged player of a combat-damage event, the same antecedent `ImpulsiveDrawEffect`'s ``that_player`` reads).
+LIBRARY_OF_THAT_PLAYER = "that_player"
 
 
 class InspectTopChooseEffect(GameEffect):
@@ -2085,6 +2088,7 @@ class InspectTopChooseEffect(GameEffect):
         #: face down ..." -- RULE 115.1 names the opponent as this ability's target; the cards inspected are theirs, while the
         #: choosing stays with the controller (the `player_from_target` split of "whose library" from "who answers").
         self.library_of_target_opponent = library_of == LIBRARY_OF_TARGET_OPPONENT
+        self.library_of_that_player = library_of == LIBRARY_OF_THAT_PLAYER
         if self.library_of_target_opponent:
             self.target_spec = TargetSpec(kind="opponent", description="Gegner")
         self.reveal = bool(reveal)
@@ -2135,6 +2139,13 @@ class InspectTopChooseEffect(GameEffect):
             library_owner = chosen[0] if chosen and not hasattr(chosen[0], "instance_id") else None
             if library_owner is None:
                 return  # RULE 608.2b: the target is gone, so the ability does nothing
+        elif self.library_of_that_player:
+            from ..targeting import trigger_player_antecedent  # function-scoped: targeting<->effects cycle
+
+            antecedent_id = trigger_player_antecedent(context.state, context.trigger_event)
+            library_owner = context.state.player_by_id(antecedent_id) if antecedent_id is not None else None
+            if library_owner is None:
+                return  # RULE 608.2b: "that player" is not identifiable, so there is no library to look at
         context.engine.inspect_top_n_choose(
             player, library_owner=library_owner,
             count=count,

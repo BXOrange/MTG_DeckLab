@@ -1490,7 +1490,7 @@ EffectRegistry.register(
     "choose_void_counter_card",
     lambda p: ChooseVoidCounterCardEffect(),
 )
-EffectRegistry.register("exile_library", lambda p: ExileLibraryEffect())
+EffectRegistry.register("exile_library", lambda p: ExileLibraryEffect(target_kind=p.get("target_kind")))
 EffectRegistry.register("owner_draw_then_shuffle", lambda p: OwnerDrawThenShuffleEffect())
 EffectRegistry.register(
     "shuffle_target_into_library_reveal_top",  # Chaos Warp
@@ -3549,6 +3549,7 @@ EffectRegistry.register(
         target_kind=p.get("target_kind"),
         tapped=bool(p.get("tapped", False)),
         attacking=bool(p.get("attacking", False)),
+        blocking=bool(p.get("blocking", False)),
         attacks_event_player=bool(p.get("attacks_event_player", False)),
         legendary=bool(p.get("legendary", False)),
         pt_amount=p.get("pt_amount"),
@@ -4545,6 +4546,10 @@ EffectRegistry.register(
             "trigger_event": p.get("trigger_event"),
             "related_to_source": bool(p.get("related_to_source", False)),
             **({"host_is_subject": True} if p.get("host_is_subject") else {}),
+            # RULE 603.1 / 120.3: "gains 'Whenever this creature is *dealt* damage, ...'" (Strength of Will) -- the granted DAMAGE
+            # trigger is about the damage's recipient, not its source (`continuous._granted_trigger_condition`).
+            # ``"self"`` is the only form: the granted-to permanent is the recipient.
+            **({"recipient": str(p["recipient"])} if p.get("recipient") else {}),
             "grant_effects": list(p.get("grant_effects", [])),
             "once_per_turn": bool(p.get("once_per_turn", False)),
             "optional": bool(p.get("optional", False)),

@@ -1,0 +1,49 @@
+{
+  "names": [
+    "Extract from Darkness"
+  ],
+  "doc": "PAR-353 batch 11: Ashiok's claimed `for_each` each_player over `mill` 2 (RULE 701.17), then an *untargeted* pick (`return_from_graveyard` pick=True: the controller chooses a creature card from any graveyard as the spell resolves, after the mill, so a just-milled creature is a legal choice; nothing is targeted, RULE 115) put onto the battlefield under the controller's control (RULE 110.2, under_your_control).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "for_each",
+          "params": {
+            "over": {
+              "players": "each_player"
+            },
+            "effects": [
+              {
+                "type": "mill",
+                "params": {
+                  "count": 2,
+                  "target_kind": {
+                    "pools": [
+                      {
+                        "object": "player",
+                        "zone": null,
+                        "honours": [
+                          "active_player"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "return_from_graveyard",
+          "params": {
+            "target_kind": "any_graveyard_creature",
+            "pick": true,
+            "destination": "battlefield",
+            "under_your_control": true
+          }
+        }
+      ]
+    }
+  ]
+}

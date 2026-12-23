@@ -147,7 +147,14 @@ _GRANT_PREFIX_RE = re.compile(r"\b(?:gains?|loses?|choice of)\b")
 #: quality on a multi-protection permanent ("Protection from red and from
 #: blue" — the Sword-of-X-and-Y cycle), so the *clause* is captured whole and
 #: `protections_of` splits it on " and from " to recover each quality.
-_PROTECTION_RE = re.compile(r"protection from ([a-z][a-z -]*?)(?=[.,;\n(]|$)")
+_PROTECTION_RE = re.compile(r"protection from ([a-z][a-z0-9 -]*?)(?=[.,;\n(]|$)")
+
+#: RULE 702.16a / 202.3: "protection from mana value N or less" (Reaver Titan) -- a quality matched against the source's
+#: current mana value, with the bound and its direction.
+_PROTECTION_MV_RE = re.compile(r"mana value (\d+) or (less|greater)$")
+
+#: A leading ability word ("Void Shields — Protection from ...") is flavour: the keyword line is what follows it (RULE 207.2c).
+_ABILITY_WORD_PREFIX_RE = re.compile(r"^[a-z' -]+ — (?=protection from )")
 
 #: "protection from <quality>" qualities that name a card type rather than a
 #: colour/"creatures"/blanket form, mapped to the `Card` attribute that
@@ -247,6 +254,7 @@ def protections_of_text(text: str) -> frozenset[str]:
         # RULE 702.16a: only the printed keyword list supplies intrinsic protection.
         # Protection inside an instruction is installed by that ability's effect.
         listing = False
+        line = _ABILITY_WORD_PREFIX_RE.sub("", line)
         for item in line.split(","):
             item = item.strip().removeprefix("and ")
             if listing and item.startswith("from "):
@@ -2119,6 +2127,12 @@ def protection_qualities_cover(quals: "frozenset[str] | set[str]", source: "Game
         if any(q.startswith("mv:") and q[3:].isdigit() and source.mana_value == int(q[3:])
                for q in other_quals):
             return True
+        for quality in other_quals:
+            bound = _PROTECTION_MV_RE.match(quality)
+            if bound is not None:
+                value = int(bound[1])
+                if source.mana_value <= value if bound[2] == "less" else source.mana_value >= value:
+                    return True
         if any(_quality_matches_type(q, source_card) for q in other_quals if not q.startswith("mv:")):
             return True
     return False

@@ -1,0 +1,29 @@
+{
+  "names": [
+    "Reaver Titan"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "damage",
+          "params": {
+            "amount": 5,
+            "selector": "each_opponent"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ATTACKS",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 11: Void Shields is text-read protection (combat.protections_of_text handles the ability-word prefix and the 'mana value N or less' quality); Crew is a keyword; the attack trigger is the parser-claimed spec. The parser's quality-less protection keyword spec is suppressed (its validator has no 'mana value' quality); combat reads the quality from the oracle text.",
+  "suppress_keywords": [
+    "protection"
+  ]
+}
