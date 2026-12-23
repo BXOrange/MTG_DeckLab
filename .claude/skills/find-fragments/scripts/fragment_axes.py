@@ -225,6 +225,13 @@ CARD_OWNERS: dict[str, str] = {
 #: Card -> a one-line hint at what its open sentence needs, kept from the retired family routing (2026-12-21 triage).
 #: Routes nothing; the work queue prints it beside the card. Drop the entry once the card is covered.
 GAP_NOTES: dict[str, str] = {
+    # PAR-353 wave 5 (2026-12-23) needs.
+    "Skrelv, Defector Mite": "temporary hexproof from a colour chosen at resolution + 'can't be blocked by that colour'",
+    "All Will Be One": "named target kind: opponent, creature or planeswalker an opponent controls (target_frames.py)",
+    "Norn's Annex": "per-creature attack tax with the attacker's choice of {W/P}: {W} or 2 life",
+    "Multiversal Passage": "as-enters basic land type choice + pay 2 life or enters tapped; sets its own land type",
+    "Emrakul, the World Anew": "protection from spells and from permanents cast this turn; madness for {C}x6",
+    "Thousand Moons Smithy // Barracks of the Thousand": "cached card lacks the back-face oracle text (data, re-check the cache)",
     # PAR-353 wave 2 (2026-12-22) needs, recorded in the PAR-353 block; hints from the batch reports / novel fillers.
     "Comet Storm": "multikicker count with 'another target for each time this spell was kicked'",
     "Twinning Staff": "copy-count replacement (+1 copy when you would copy a spell)",
