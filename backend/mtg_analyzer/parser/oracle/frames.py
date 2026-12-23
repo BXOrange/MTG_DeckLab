@@ -1824,10 +1824,10 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'filter', 'kind', 'min_mana_value', 'nontoken', 'other', 'self_only',
     ),
     'extra_land_drop': (
-        'active_if', 'active_player_only', 'affects', 'count', 'level_counter', 'max_level', 'min_count',
-        'min_count_selector', 'min_level',
+        'ability_kind', 'active_if', 'active_player_only', 'affects', 'count', 'level_counter', 'max_level',
+        'min_count', 'min_count_selector', 'min_level',
     ),
-    'extra_land_play': ('count',),
+    'extra_land_play': ('ability_kind', 'count'),
     'extra_villainous_choice': (),
     'extra_vote': ('count', 'optional'),
     'face_down_pile': ('all_or_nothing', 'card_types', 'count', 'destination', 'from_zone', 'kind', 'target_kind', 'with_source'),
