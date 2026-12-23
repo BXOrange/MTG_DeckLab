@@ -487,9 +487,14 @@ class ReturnToLibraryEffect(GameEffect):
         creature_filter: Optional[dict[str, Any]] = None,
         with_source: bool = False,
         same_graveyard: bool = False,
+        group_player: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         self.target = target
+        #: PAR-353 (Teferi, Temporal Pilgrim): "target opponent ... Then they shuffle each nonland permanent **they**
+        #: control into its owner's library" -- the group is read for the player an earlier clause of this ability
+        #: targeted (`GROUP_SCOPE_PLAYERS`), not for the ability's controller.
+        self.group_player = group_player if group_player in GROUP_SCOPE_PLAYERS else None
         #: "Shuffle ~ and target creature into their owners' libraries" (Void Stalker, Gomazoa, Serene Remembrance):
         #: the source itself moves together with the targets / group, every affected library shuffled once (RULE 701.24a).
         self.with_source = bool(with_source)
@@ -555,7 +560,9 @@ class ReturnToLibraryEffect(GameEffect):
         if self.group is not None:
             # The group is read before anything moves: "each creature it's blocking" ends with the blocker's own move.
             moved = self._source_if_in_play()
-            moved += [o for o in _group_objects(context, self.group, None, self.source, None) or [] if o not in moved]
+            scoped = targets[0] if (self.group_player and targets) else None
+            moved += [o for o in _group_objects(context, self.group, self.group_player, self.source, scoped) or []
+                      if o not in moved]
             self._place_all(context, moved)
             return
         if self.target_spec is None:

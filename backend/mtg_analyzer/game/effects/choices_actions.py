@@ -1723,8 +1723,14 @@ class ChooseObjectsEffect(GameEffect):
         requires_source_permanent: bool = False,
         rest_destination: Optional[str] = None,
         random_pick: bool = False,
+        attaches_item: bool = False,
     ) -> None:
         super().__init__(source)
+        #: PAR-353 (Inventory Management): "for each Aura and Equipment you control, you may attach **it** to a creature you
+        #: control" -- under a `for_each` the item handed in as ``targets`` is what gets attached (RULE 301.5c / 303.4); the
+        #: pick is its host, drawn only from the creatures it can legally attach to (`_attachment_legal`), so an item with no
+        #: legal host asks nothing. Use with ``action="attach_source"``.
+        self.attaches_item = bool(attaches_item)
         #: PAR-298 (RULE 706): "choose a creature at random, then destroy the rest" (Last One Standing): the engine's RNG
         #: makes the pick, nobody is asked; ``rest_destination`` still sees the whole candidate pool.
         self.random_pick = bool(random_pick)
@@ -1801,6 +1807,13 @@ class ChooseObjectsEffect(GameEffect):
         if pooled is None:
             return
         player, candidates = pooled
+        choice_source = self.source
+        if self.attaches_item:
+            item = targets[0] if targets else None
+            if item is None or item.zone != Zone.BATTLEFIELD:
+                return
+            candidates = [c for c in candidates if context.engine._attachment_legal(item, c, False)]
+            choice_source = item
         count = len(candidates) if self.count == "all" else self.count
         if self.count_amount is not None:
             from .. import effect_amounts  # function-scoped: effect_amounts imports this package
@@ -1815,7 +1828,7 @@ class ChooseObjectsEffect(GameEffect):
             candidates = picked
         context.choose_objects(
             player, candidates, self.action, count=count,
-            optional=self.optional and not self.random_pick, prompt=self.prompt, source=self.source,
+            optional=self.optional and not self.random_pick, prompt=self.prompt, source=choice_source,
             then_specs=self.then, then_specs_if_commander=self.then_if_commander,
             else_specs=self.else_effects, then_that_many=self.then_that_many,
             distinct_card_types=self.distinct_card_types, pick_slots=self.pick_slots,
@@ -1863,16 +1876,25 @@ class ChooseObjectsEffect(GameEffect):
         elif self.pool_player_selector != "chooser":
             raise ValueError(f"Unknown choice pool player: {self.pool_player_selector}")
         if self.pool_zones is not None:
-            if any(zone not in {"hand", "command", "graveyard", "exile"} for zone in self.pool_zones):
+            if any(zone not in {"hand", "command", "graveyard", "exile", "battlefield"} for zone in self.pool_zones):
                 raise ValueError("Unsupported choice pool zone")
+            # PAR-353 (Stinging Study): "a commander you own on the battlefield or in the command zone" -- the battlefield
+            # part is every permanent the chooser OWNS, whoever controls it now (it is not the controller's own zone list).
             pool = [obj for zone in self.pool_zones
-                    for obj in (getattr(pool_player, zone) if pool_player else [])
+                    for obj in ((context.state.permanents() if zone == "battlefield"
+                                 else getattr(pool_player, zone)) if pool_player else [])
                     if obj.owner_id == player.id]
         elif self.pool_zone == "battlefield":
             pool = (list(context.state.permanents()) if self.pool_player_selector == "all"
                     else context.state.permanents_controlled_by(pool_player.id) if pool_player else [])
         elif self.pool_zone in {"graveyard", "hand"}:
             pool = getattr(pool_player, self.pool_zone) if pool_player else []
+        elif self.pool_zone == "exiled_this_way":
+            # RULE 608.2c / 406: "exile the top seven cards of that player's library, then put a creature card from among
+            # them onto the battlefield" (Lord of the Void) -- only the cards this resolution's exile just moved there.
+            # RULE 400.7: the exact zone visit the exile made (`latest_exiled_visits`), so a card that already moved on is gone.
+            pool = [obj for obj, visit in (getattr(context, "latest_exiled_visits", None) or [])
+                    if obj.zone == Zone.EXILE and obj.zone_incarnation == visit]
         elif self.pool_zone == "batch_members":
             # RULE 603.2c: "a token that's a copy of one of them" (Twilight Diviner) -- only the objects of the firing
             # batch that matched its head, still on the battlefield, whoever controls them.

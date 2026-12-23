@@ -229,9 +229,12 @@ class TokensSagasMixin:
             self._create_tokens_loop(token_card, controller_id, Zone.BATTLEFIELD, resolved.get("amount", count), result,
                                      defer_entry=defer_entry, attach_to=pending.get("attach_to"))
         for batch in resolved.get("additional_tokens", []):
-            from ...services.token_database import synthesize_token_card
+            from ...services.token_database import default_token_database, synthesize_token_card
             definition = batch["definition"]
-            extra_card = synthesize_token_card(
+            # RULE 111.10: a predefined extra token ("an additional Map token", Worldwalker Helm) keeps its own printed
+            # ability, so it comes from the token catalogue, as for a substituted token above.
+            named = default_token_database().get_token(definition["token_name"]) if definition.get("named_token") else None
+            extra_card = named if named is not None else synthesize_token_card(
                 name=definition.get("token_name", "Creature"), power=definition.get("power", 1),
                 toughness=definition.get("toughness", 1), colors=definition.get("colors", []),
                 subtypes=definition.get("subtypes", []), keywords=definition.get("keywords", []),

@@ -284,7 +284,7 @@ class StackInteractionMixin:
         self.exile(obj)
         return True
 
-    def move_spell_off_stack(self, target: Any, destination: str = "hand") -> bool:
+    def move_spell_off_stack(self, target: Any, destination: str = "hand", depth: int = 1) -> bool:
         """Pull a spell off the stack into ``destination`` (RULE 400.1).
 
         Distinct from `return_to_hand`/`exile`, which move a *battlefield*
@@ -321,6 +321,9 @@ class StackInteractionMixin:
             obj.zone = Zone.LIBRARY
             if destination == "library_bottom":
                 owner.library.insert(0, obj)
+            elif depth > 1:
+                # RULE 401.7 / PAR-353 (Commit): "second from the top" -- ``depth - 1`` cards stay above it.
+                self._insert_library_nth_from_top(owner, obj, depth)
             else:
                 owner.library.append(obj)
             return True

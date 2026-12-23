@@ -12,3 +12,4 @@ from . import zedruu_the_greathearted  # noqa: F401
 from . import zoological_study  # noqa: F401
 from . import zirilan_of_the_claw  # noqa: F401
 from . import zellix_sanity_flayer  # noqa: F401
+from . import zirda_the_dawnwaker  # noqa: F401

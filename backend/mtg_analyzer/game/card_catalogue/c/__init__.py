@@ -205,3 +205,5 @@ from . import court_of_ambition  # noqa: F401
 from . import court_of_cunning  # noqa: F401
 from . import cosmos_elixir  # noqa: F401
 from . import cunning_rhetoric  # noqa: F401
+from . import command_bridge  # noqa: F401
+from . import commit_memory  # noqa: F401

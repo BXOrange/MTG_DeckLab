@@ -1263,6 +1263,11 @@ class DamageDeathMixin:
         stay above it; a library with fewer than ``depth`` cards puts it on the
         bottom (RULE 401.7).
         """
+        if obj.zone == Zone.STACK and self._stack_item_for(obj) is not None:
+            # "Put target spell ... into its owner's library" (Commit): the spell leaves the stack unresolved and uncountered
+            # (RULE 608.2b does not apply; a copy simply ceases to exist, RULE 707.10a).
+            self.move_spell_off_stack(obj, "library_bottom" if position == "bottom" else "library_top", depth)
+            return
         was_on_battlefield = obj in self.state.battlefield
         owner = self.state.player_by_id(obj.owner_id)
         if was_on_battlefield:

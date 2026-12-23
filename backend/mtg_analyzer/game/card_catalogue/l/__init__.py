@@ -85,3 +85,4 @@ from . import life_and_limb  # noqa: F401
 from . import lutri_the_spellchaser  # noqa: F401
 from . import lightning_army_of_one  # noqa: F401
 from . import leaf_crowned_elder  # noqa: F401
+from . import lord_of_the_void  # noqa: F401

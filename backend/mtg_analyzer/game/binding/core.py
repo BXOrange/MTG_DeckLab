@@ -1500,8 +1500,17 @@ def _batch_condition(
     members = _batch_members(trigger, source)
     need = max(1, int(trigger["batch"].get("min", 1) or 1))
 
+    # RULE 603.4 / 601.2h: "...enter, if none of them were cast or no mana was spent to cast them" (Satoru, the
+    # Infiltrator) -- a gate on the whole matched batch: no member may be a spell that had mana spent on it.
+    none_cast_with_mana = bool(trigger["batch"].get("none_cast_with_mana"))
+
     def _batch_ok(event: Any, context: Any, members=members, need=need) -> bool:
-        return len(members(event, context)) >= need
+        matched = members(event, context)
+        if none_cast_with_mana and any(
+            m.get("cast_from_zone") is not None and int(m.get("mana_spent_to_cast") or 0) > 0 for m in matched
+        ):
+            return False
+        return len(matched) >= need
 
     return _batch_ok
 

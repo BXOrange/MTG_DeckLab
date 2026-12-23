@@ -74,3 +74,4 @@ from . import ixidron  # noqa: F401
 from . import invert_polarity  # noqa: F401
 from . import increasing_vengeance  # noqa: F401
 from . import ink_dissolver  # noqa: F401
+from . import inventory_management  # noqa: F401

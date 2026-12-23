@@ -79,3 +79,4 @@ from . import wandering_graybeard  # noqa: F401
 from . import waterspout_weavers  # noqa: F401
 from . import winnower_patrol  # noqa: F401
 from . import wolf_skull_shaman  # noqa: F401
+from . import worldwalker_helm  # noqa: F401
