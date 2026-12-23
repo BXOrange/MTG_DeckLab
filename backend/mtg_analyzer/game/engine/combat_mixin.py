@@ -1176,6 +1176,10 @@ class CombatMixin:
             if o.attacking and o.controller_id == player.id and not (o.is_blocked or o.blocked_by)
         ]
 
+    def _commander_ninjutsu_ready(self, player: Player, obj: GameObject) -> bool:
+        """RULE 702.49 (commander ninjutsu, Yuriko): ``obj`` is a commander in ``player``'s command zone that carries it."""
+        return bool(getattr(obj, "commander_ninjutsu", False) and obj.is_commander and obj in player.command)
+
     def _ninjutsu_cost(self, obj):
         printed = getattr(obj, "ninjutsu_cost", None)
         granted = continuous.zone_keyword_cost(self.state, obj, "ninjutsu")
@@ -1199,7 +1203,9 @@ class CombatMixin:
         cost = self._keyword_cost_adjusted(self._ninjutsu_cost(ninja), "ninjutsu", player, ninja)
         if cost is None:
             raise ValueError(f"{ninja.name} has no ninjutsu")
-        if ninja not in player.hand or ninja.owner_id != player.id:
+        # RULE 702.49d / 903.3: "commander ninjutsu" also works from the command zone, for the commander it is printed on.
+        from_zone = Zone.COMMAND if self._commander_ninjutsu_ready(player, ninja) else Zone.HAND
+        if (ninja not in player.hand and from_zone is Zone.HAND) or ninja.owner_id != player.id:
             raise ValueError(f"{ninja.name} is not in hand")
         if returned_attacker not in self.ninjutsu_unblocked_attackers(player):
             raise ValueError(f"{returned_attacker.name} is not an unblocked attacker you control")
@@ -1211,14 +1217,15 @@ class CombatMixin:
         defender = returned_attacker.combat_defender  # RULE 702.49d, before leaving combat
         self.rules.return_to_hand(returned_attacker)  # RULE 702.49a's own cost
         # RULE 702.49a: reveal as part of paying the cost without moving the card.
-        self.state.reveal_card(ninja, player.id)
+        if from_zone is Zone.HAND:
+            self.state.reveal_card(ninja, player.id)
 
         from ..effects.ninjutsu import NinjutsuEffect  # function-scoped: effects import engine types
 
         item = StackItem(
             kind="ability",
             controller_id=player.id,
-            effects=[NinjutsuEffect(ninja.instance_id, player.id, ninja.zone_incarnation, defender)],
+            effects=[NinjutsuEffect(ninja.instance_id, player.id, ninja.zone_incarnation, defender, from_zone)],
             description=f"Ninjutsu: put {ninja.name} onto the battlefield tapped and attacking",
             source=ninja,
             category="activated_ability",

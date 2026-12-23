@@ -1,0 +1,11 @@
+{
+  "names": ["Lich-Knights' Conquest"],
+  "doc": "Sacrifice any number of artifacts, enchantments, and/or tokens. Return that many creature cards from your graveyard to the battlefield. `sacrifice_chosen_then` (RULE 701.21, the untargeted chooser; the player may stop at any number, including zero) over the union word artifact_or_enchantment_or_token, its follow-up bound to the number actually sacrificed (the x sentinel, RULE 608.2c); the return is an untargeted pick of that many creature cards from your graveyard (RULE 400.7: the sacrificed permanents are not cards in the pool unless they are creature cards, which the spell chose before returning). PAR-353.",
+  "specs": [
+    {"ability_kind": "spell_effect",
+     "effects": [{"type": "sacrifice_chosen_then", "params": {
+       "what": "artifact_or_enchantment_or_token", "count": "any", "optional": true,
+       "effects": [{"type": "return_from_graveyard", "params": {
+         "target_kind": "graveyard_creature", "pick": true, "count": "x", "destination": "battlefield"}}]}}]}
+  ]
+}

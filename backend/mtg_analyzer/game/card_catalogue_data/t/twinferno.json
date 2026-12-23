@@ -1,0 +1,65 @@
+{
+  "names": [
+    "Twinferno"
+  ],
+  "doc": "Choose one. Mode 1 creates a one-shot turn-scoped trigger (RULE 603.7a, `create_turn_trigger` with `once`): when you next cast an instant or sorcery spell this turn, copy that spell (`copy_spell` off the firing event, choosing new targets). Mode 2: target creature you control gains double strike until end of turn (pump keyword grant). PAR-353.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [],
+      "modes": {
+        "choose": 1,
+        "options": [
+          [
+            {
+              "$effect": {
+                "type": "create_turn_trigger",
+                "params": {
+                  "once": true,
+                  "trigger": {
+                    "event": "SPELL_CAST",
+                    "condition": {
+                      "subject": "you"
+                    },
+                    "spell_filter": {
+                      "card_type_any": [
+                        "instant",
+                        "sorcery"
+                      ]
+                    }
+                  },
+                  "effects": [
+                    {
+                      "type": "copy_spell",
+                      "params": {
+                        "spell_from_trigger_event": "instance_id",
+                        "choose_new_targets": true
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "pump",
+                "params": {
+                  "target_kind": "creature_you_control",
+                  "keywords": [
+                    "double_strike"
+                  ]
+                }
+              }
+            }
+          ]
+        ],
+        "descriptions": [
+          "Wenn du in diesem Zug deinen nächsten Spontanzauber oder Hexereizauber wirkst, kopiere ihn. Du darfst neue Ziele für die Kopie wählen.",
+          "Eine Zielkreatur, die du kontrollierst, erhält Doppelschlag bis zum Ende des Zuges."
+        ]
+      }
+    }
+  ]
+}

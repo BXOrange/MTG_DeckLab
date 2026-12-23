@@ -1,0 +1,15 @@
+{
+  "names": ["Molten Echoes"],
+  "doc": "As this enters, choose a creature type (`choose_creature_type_on_enter`, the parser's claim). Whenever a nontoken creature you control of the chosen type enters (group ENTERS trigger, `nontoken`, plus the new trigger predicate `entering_of_chosen_type`, which reads GameObject.chosen_type live, RULE 603.2), create a token that's a copy of that creature (`copy_permanent` referent trigger_event, RULE 707.2, with haste) and exile it at the beginning of the next end step (`create_delayed_trigger` capturing created_objects, the Rionya shape). PAR-353.",
+  "specs": [
+    {"ability_kind": "enter_replacement", "effects": [{"type": "choose_creature_type_on_enter", "params": {}}]},
+    {"ability_kind": "triggered",
+     "effects": [
+       {"type": "copy_permanent", "params": {"referent": "trigger_event", "target_kind": null, "haste": true}},
+       {"type": "create_delayed_trigger", "params": {"step": "end", "capture": "created_objects",
+          "effects": [{"type": "exile_specific", "params": {}}]}}],
+     "trigger": {"event": "ENTERS_BATTLEFIELD",
+                 "condition": {"subject": "group", "controller": "you", "type": "creature", "nontoken": true, "other": false},
+                 "entering_of_chosen_type": true}}
+  ]
+}

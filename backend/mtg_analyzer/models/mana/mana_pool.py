@@ -187,7 +187,7 @@ class ManaPool:
         see that field's docstring. ``is_snow`` (MEC-43 round 3) tags it as
         snow-sourced for `snow_pool`'s own independent, orthogonal count —
         see that field's docstring for why it can't reuse ``source_kind``.
-        ``keep_until`` (`KEEP_UNTIL_VALUES`, unrestricted mana only) is "you don't lose this mana as steps and
+        ``keep_until`` (`KEEP_UNTIL_VALUES`) is "you don't lose this mana as steps and
         phases end" — see `kept`.
         """
         if mana_type not in self.pool:
@@ -212,10 +212,15 @@ class ManaPool:
             return
         for lot in self.restricted:
             if (lot["restriction"] == restriction and lot.get("source_kind") == source_kind
-                    and lot.get("rider") == rider and lot.get("source_subtypes", ()) == source_subtypes):
+                    and lot.get("rider") == rider and lot.get("source_subtypes", ()) == source_subtypes
+                    and lot.get("keep_until") == (keep_until if keep_until in KEEP_UNTIL_VALUES else None)):
                 lot["amounts"][mana_type] = lot["amounts"].get(mana_type, 0) + amount
                 return
         lot: dict[str, Any] = {"restriction": restriction, "amounts": {mana_type: amount}}
+        if keep_until in KEEP_UNTIL_VALUES:
+            # RULE 500.4: "until end of turn, you don't lose this mana as steps and phases end" holds for restricted
+            # mana too (Karn, Legacy Reforged); `empty` keeps the lot until its bucket expires.
+            lot["keep_until"] = keep_until
         if source_kind is not None:
             lot["source_kind"] = source_kind  # only when tagged, so untagged lots keep their original shape
         if rider:
@@ -282,7 +287,8 @@ class ManaPool:
         for mana_type in self.pool:
             self.pool[mana_type] = min(self.pool[mana_type], survives[mana_type])
             self.snow_pool[mana_type] = 0
-        self.restricted.clear()
+        self.restricted = [lot for lot in self.restricted
+                           if lot.get("keep_until") in KEEP_UNTIL_VALUES and lot["keep_until"] not in expire]
         capacity = dict(self.pool)
         retained = []
         for lot in self.rider_lots:

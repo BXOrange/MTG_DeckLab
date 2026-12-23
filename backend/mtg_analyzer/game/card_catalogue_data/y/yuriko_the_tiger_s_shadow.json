@@ -1,0 +1,17 @@
+{
+  "names": ["Yuriko, the Tiger's Shadow"],
+  "doc": "Commander ninjutsu {U}{B}: the ordinary ninjutsu keyword spec (RULE 702.49) flagged `commander`, which lets the activation also come from the command zone (the small engine hook in `GameEngine.ninjutsu`/`NinjutsuEffect`). Whenever a Ninja you control deals combat damage to a player, reveal the top card of your library and put that card into your hand; each opponent loses life equal to that card's mana value (the parser's claim for the trigger). PAR-353.",
+  "specs": [
+    {"ability_kind": "keyword", "effects": [], "keyword": {"name": "ninjutsu", "cost": "{U}{B}", "commander": true}},
+    {"ability_kind": "triggered",
+     "effects": [
+       {"type": "reveal_top", "params": {"whose": "you"}},
+       {"type": "put_revealed_card", "params": {"destination": "hand"}},
+       {"type": "bind", "params": {"name": "n",
+         "amount": {"kind": "characteristic", "characteristic": "mana_value", "of": "revealed", "minimum": 0},
+         "effects": [{"type": "lose_life", "params": {"amount": "$n", "selector": "each_opponent"}}]}}],
+     "trigger": {"event": "DAMAGE",
+                 "condition": {"subject": "group", "controller": "you", "other": false, "filter": {"subtype": "ninja"}},
+                 "filter": {"combat": true, "is_player": true}}}
+  ]
+}

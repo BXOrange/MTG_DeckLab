@@ -4426,10 +4426,13 @@ class LoseGameEffect(GameEffect):
 
     def __init__(
         self, reason: str = "effect", source: Optional["GameObject"] = None, players: Optional[str] = None,
-        life: Optional[int] = None, damaged_player: bool = False,
+        life: Optional[int] = None, damaged_player: bool = False, target_kind: Optional[str] = None,
     ) -> None:
         super().__init__(source)
         self.reason = reason
+        #: "**Target opponent** loses the game" (Mirrodin Besieged): a real RULE 115 player target instead of the
+        #: controller.
+        self.target_spec = TargetSpec(kind=target_kind) if target_kind is not None else None
         #: "**that player** loses the game" off a damage trigger (Summon: Primal Odin): the player the firing DAMAGE
         #: event hit, not the controller.
         self.damaged_player = bool(damaged_player)
@@ -4441,6 +4444,10 @@ class LoseGameEffect(GameEffect):
         self.players = players
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        if self.target_spec is not None:
+            # RULE 104.3a / 608.2b: the chosen player loses; a target that is no longer legal leaves nothing to lose.
+            context.lose_games([t for t in (targets or []) if hasattr(t, "life")], self.reason)
+            return
         if self.damaged_player:
             # RULE 104.3a: "that player loses the game" -- the player the firing DAMAGE event hit (``target_id``),
             # not the effect's controller (Summon: Primal Odin).

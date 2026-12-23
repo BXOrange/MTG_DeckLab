@@ -1,0 +1,20 @@
+{
+  "names": ["Urabrask's Forge"],
+  "doc": "At the beginning of combat on your turn, put an oil counter on this artifact, then create an X/1 red Phyrexian Horror creature token with trample and haste, where X is the number of oil counters on this artifact. Sacrifice that token at the beginning of the next end step. PAR-353: the token's power is measured after the counter is placed (create_token pt_amount over the source's oil counters, fixed toughness 1) and the sacrifice is a delayed trigger bound to the created token (RULE 603.7).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {"type": "add_counters", "params": {"count": 1, "kind": "oil"}},
+        {"type": "create_token", "params": {
+          "count": 1, "toughness": 1, "colors": ["R"], "subtypes": ["Phyrexian", "Horror"],
+          "keywords": ["trample", "haste"], "token_name": "Phyrexian Horror",
+          "pt_amount": {"kind": "counters", "counter": "oil", "of": "source"}}},
+        {"type": "create_delayed_trigger", "params": {
+          "step": "end", "capture": "created_objects",
+          "effects": [{"type": "sacrifice_specific", "params": {}}]}}
+      ],
+      "trigger": {"event": "STEP_BEGIN", "filter": {"step": "begin_combat"}, "phase_relation": "you"}
+    }
+  ]
+}

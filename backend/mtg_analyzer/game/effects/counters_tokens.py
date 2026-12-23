@@ -3658,7 +3658,9 @@ class CreateTokenEffect(GameEffect):
         power, toughness = self.power, self.toughness
         if self.pt_amount is not None:
             x = self._measured(self.pt_amount, context, targets)
-            power, toughness = x, x
+            # RULE 111.4 / 208.2: "an X/1 token, where X is ..." (Urabrask's Forge) states a fixed toughness; a zero
+            # or absent toughness is the "X/X" shape, where the measured amount is both.
+            power, toughness = x, (self.toughness or x)
         card = None
         # A bare named token (no inline stats) → the curated catalogue, so it
         # keeps its printed abilities. Inline stats always synthesize.

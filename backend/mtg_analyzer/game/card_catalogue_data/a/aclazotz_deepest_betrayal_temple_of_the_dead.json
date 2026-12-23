@@ -1,0 +1,113 @@
+{
+  "names": [
+    "Aclazotz, Deepest Betrayal // Temple of the Dead",
+    "Aclazotz, Deepest Betrayal"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "bind",
+          "params": {
+            "name": "action_start",
+            "amount": {
+              "kind": "event_cursor"
+            },
+            "effects": [
+              {
+                "type": "discard",
+                "params": {
+                  "count": 1,
+                  "scope": "each_opponent"
+                }
+              },
+              {
+                "type": "for_each",
+                "params": {
+                  "over": {
+                    "players": "each_opponent",
+                    "action_result": {
+                      "event": "DISCARD_CARD",
+                      "start": "$action_start",
+                      "count": 1,
+                      "negated": true
+                    }
+                  },
+                  "effects": [
+                    {
+                      "type": "draw",
+                      "params": {
+                        "count": 1
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ATTACKS",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "create_token",
+          "params": {
+            "count": 1,
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "B"
+            ],
+            "subtypes": [
+              "Bat"
+            ],
+            "keywords": [
+              "flying"
+            ],
+            "token_name": "Bat"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "DISCARD_CARD",
+        "condition": {
+          "subject": "group",
+          "controller": "not_you",
+          "other": false,
+          "filter": {
+            "card_type": "land"
+          }
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "return_self_from_graveyard_untargeted",
+          "params": {
+            "destination": "battlefield",
+            "tapped": true,
+            "transformed": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "DIES",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    }
+  ],
+  "doc": "Flying, lifelink (keyword catalogue). Attack trigger and the discarded-land Bat trigger are the parser's claims (the 'for each opponent who can't' draw is the negated DISCARD_CARD action result). When it dies it returns to the battlefield tapped and transformed under its owner's control (the Ojer cycle's `return_self_from_graveyard_untargeted`, RULE 712.14a). PAR-353."
+}

@@ -1,0 +1,29 @@
+{
+  "names": ["Mirrodin Besieged"],
+  "doc": "As this enters, choose Mirran or Phyrexian (the named-mode enter choice, RULE 614.12/700.2: stamped on the permanent as chosen_mode, read back by each mode's trigger). Mirran: whenever you cast an artifact spell, create a 1/1 colorless Myr artifact creature token. Phyrexian: at the beginning of your end step, draw then discard a card, then if there are fifteen or more artifact cards in your graveyard, target opponent loses the game. The opponent target is announced when the trigger goes on the stack (RULE 603.3d) whether or not the count is reached (RULE 603.4 does not apply: there is no intervening if), and the graveyard is counted on resolution after the loot. PAR-353.",
+  "specs": [
+    {
+      "ability_kind": "enter_replacement",
+      "effects": [{"type": "choose_named_mode", "params": {"options": ["Mirran", "Phyrexian"]}}]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [{"type": "create_token", "params": {
+        "count": 1, "power": 1, "toughness": 1, "colors": [], "subtypes": ["Myr"], "keywords": [],
+        "is_artifact": true, "token_name": "Myr"}}],
+      "trigger": {"event": "SPELL_CAST", "condition": {"subject": "you"}, "spell_filter": {"card_type": "artifact"},
+                  "named_mode": "mirran"}
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {"type": "draw", "params": {"count": 1}},
+        {"type": "discard", "params": {"count": 1}},
+        {"type": "lose_game", "params": {"target_kind": "opponent", "reason": "mirrodin_besieged"},
+         "condition": {"kind": "control_count",
+                       "selector": {"zone": "graveyard", "of": "you", "filter": {"card_type": "artifact"}}, "min": 15}}
+      ],
+      "trigger": {"event": "STEP_BEGIN", "filter": {"step": "end"}, "phase_relation": "you", "named_mode": "phyrexian"}
+    }
+  ]
+}

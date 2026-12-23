@@ -2399,7 +2399,8 @@ class SacrificeChosenThenEffect(GameEffect):
         super().__init__(source)
         self.what = what
         self.count = count
-        self.effects = list(effects or [])
+        # Not named ``effects``: the resolver treats an effect with an ``effects`` list as an ability wrapper.
+        self.then_specs = list(effects or [])
         self.trigger = list(trigger or [])
         #: ``False`` for a mandatory "sacrifice another creature" (Disciple of Bolas) rather than
         #: the "you may" the MEC-103 cards print.
@@ -2428,7 +2429,7 @@ class SacrificeChosenThenEffect(GameEffect):
             player, pool, "sacrifice", count=count, optional=self.optional, source=self.source,
             prompt="Wähle Permanents zum Opfern",
             then_that_many={
-                "effects": self.effects, "trigger": self.trigger,
+                "effects": self.then_specs, "trigger": self.trigger,
                 **({"measure": self.measure} if self.measure else {}),
             },
         )
@@ -2451,7 +2452,8 @@ class DiscardChosenThenEffect(GameEffect):
     ) -> None:
         super().__init__(source)
         self.what = what
-        self.effects = list(effects or [])
+        # Not named ``effects``: the resolver treats an effect with an ``effects`` list as an ability wrapper.
+        self.then_specs = list(effects or [])
         self.trigger = list(trigger or [])
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
@@ -2467,7 +2469,7 @@ class DiscardChosenThenEffect(GameEffect):
         context.engine._request_choose_objects(
             player, pool, "discard", count=len(pool), optional=True, source=self.source,
             prompt="Karten zum Abwerfen wählen",
-            then_that_many={"effects": self.effects, "trigger": self.trigger},
+            then_that_many={"effects": self.then_specs, "trigger": self.trigger},
         )
 
 

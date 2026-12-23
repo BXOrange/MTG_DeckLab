@@ -1127,7 +1127,8 @@ EffectRegistry.register(
 )
 EffectRegistry.register(
     "grant_search_prohibited",
-    lambda p: GrantSearchProhibitedEffect(scope=p.get("scope", "opponents")),
+    lambda p: GrantSearchProhibitedEffect(
+        scope=p.get("scope", "opponents"), own_effects_only=bool(p.get("own_effects_only", False))),
 )
 EffectRegistry.register(
     "grant_search_limited_to_top_n",
@@ -2936,7 +2937,8 @@ EffectRegistry.register(
 )
 EffectRegistry.register(
     "lose_game", lambda p: LoseGameEffect(reason=p.get("reason", "effect"), players=p.get("players"), life=p.get("life"),
-                                      damaged_player=bool(p.get("damaged_player", False)))
+                                      damaged_player=bool(p.get("damaged_player", False)),
+                                      target_kind=p.get("target_kind"))
 )
 EffectRegistry.register(
     "lose_game_trigger_damaged_player",
