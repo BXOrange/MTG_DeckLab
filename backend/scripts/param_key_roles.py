@@ -215,7 +215,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         source_hand_mana_cost source_mode spell_from_exile spell_from_trigger_event spell_stack_id stage
         standing start_with_next_opponent static static_specs step steps success sweep_time_counters
         take_control_on_regeneration tap_cost tap_fighters tap_lands_empty_pool_if_unpaid tap_on_return
-        tap_target_if_colorless tapped then then_draw_discarded then_draw_hand_size then_effects then_opponent
+        tap_target_if_colorless tapped then then_add_mana then_draw_discarded then_draw_hand_size then_effects then_opponent
         then_specs then_trigger then_trigger_exiled_power then_trigger_modes to_library_top_if_clash_won
         to_optional token token_add_subtypes token_name token_set_colors track_exiled_with tracked transformed
         trigger trigger_attacks trigger_contributors trigger_event trigger_event_key turn_face_up

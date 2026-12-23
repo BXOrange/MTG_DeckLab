@@ -1,0 +1,14 @@
+{
+  "names": ["Apex of Power"],
+  "doc": "PAR-353 batch 15. Exile seven, cast-window (parser-claimed), then the add-ten-mana rider is an `if_else` on `source_was_cast_from_hand` (RULE 601.2, 608.2) adding ten mana of one chosen colour (`colors: [ANY]` with `any_amount`).",
+  "specs": [
+    {"ability_kind": "spell_effect",
+     "effects": [
+       {"type": "exile_top_of_library", "params": {"face_down": false, "player_selector": "controller", "count": 7, "position": "top"}},
+       {"type": "cast_window_exiled_pool", "params": {"only_spells": true, "same_turn_only": true}},
+       {"type": "if_else", "params": {
+         "condition": {"kind": "source_was_cast_from_hand"},
+         "then": [{"type": "add_mana", "params": {"colors": ["ANY"], "any_amount": 10}}],
+         "else": []}}]}
+  ]
+}

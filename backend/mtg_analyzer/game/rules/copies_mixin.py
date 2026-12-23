@@ -906,7 +906,9 @@ class CopiesMixin:
         if not self.state.pending_face_up_copy:  # else SBAs run once the choice is answered
             self.check_state_based_actions()
         return True
-    def manifest(self, player: Player, count: int = 1, kind: str = "manifest") -> list[GameObject]:
+    def manifest(
+        self, player: Player, count: int = 1, kind: str = "manifest", library_owner: Optional[Player] = None,
+    ) -> list[GameObject]:
         """Manifest (RULE 701.40a) or cloak (RULE 701.58a) the top ``count``
         cards of ``player``'s library: turn each face down and put it onto
         the battlefield as a 2/2 face-down creature.
@@ -919,11 +921,14 @@ class CopiesMixin:
         701.40f's "nothing to manifest" case).
         """
         made: list[GameObject] = []
+        # RULE 701.40a: "manifest the top card of *that player's* library" takes it from there, and the manifesting
+        # player (``player``) is the one who controls the permanent.
+        library = library_owner or player
         for _ in range(max(0, count)):
-            if not player.library:
+            if not library.library:
                 break
-            obj = player.library[-1]
-            player.remove_from_zone(obj, Zone.LIBRARY)
+            obj = library.library[-1]
+            library.remove_from_zone(obj, Zone.LIBRARY)
             obj.controller_id = player.id
             self.turn_face_down(obj, kind)
             # RULE 708.3: the card is turned face down *before* it enters,

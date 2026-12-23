@@ -1,0 +1,11 @@
+{
+  "names": ["Neheb, Dreadhorde Champion"],
+  "doc": "PAR-353 batch 15. Trample is a keyword. Combat damage to a player or a planeswalker (`player_or_planeswalker` trigger filter, RULE 510.2): the discard is 'any number' (`any_number`, the ceiling is the hand size, RULE 701.8, the player may pick none), and the queued tail draws that many (`then_draw_discarded`) and adds that much {R} that lasts until end of turn (`then_add_mana`, `keep_until: end_of_turn`, RULE 106.4 / 500.5), where 'that many' is the number actually discarded.",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "discard", "params": {"any_number": true, "then_draw_discarded": true,
+                                                "then_add_mana": {"color": "R", "keep_until": "end_of_turn"}}}],
+     "trigger": {"event": "DAMAGE", "condition": {"subject": "self"},
+                 "filter": {"combat": true, "player_or_planeswalker": true}}}
+  ]
+}

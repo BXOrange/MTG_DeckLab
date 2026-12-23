@@ -1,0 +1,11 @@
+{
+  "names": ["Mnemonic Deluge"],
+  "doc": "PAR-353 batch 15. Infinite Diversity's shape with a fixed count of three and any graveyard as the source: exile the target (RULE 701.13), `copy_exiled_card_x_times` makes three copies (RULE 707.12) offered as one repeated free-cast window (RULE 608.2g), then Mnemonic Deluge exiles itself.",
+  "specs": [
+    {"ability_kind": "spell_effect",
+     "effects": [
+       {"type": "exile", "params": {"target_kind": "any_graveyard_instant_or_sorcery"}},
+       {"type": "copy_exiled_card_x_times", "params": {"count": 3, "free": true}},
+       {"type": "exile", "params": {"target_kind": null}}]}
+  ]
+}

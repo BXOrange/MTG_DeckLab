@@ -411,6 +411,7 @@ EffectRegistry.register(
         unless_discard=p.get("unless_discard"), player_id=p.get("player_id"),
         hand_fraction=p.get("hand_fraction"), hand_criteria=p.get("hand_criteria"),
         reveal_hand=bool(p.get("reveal_hand", False)),
+        any_number=bool(p.get("any_number", False)), then_add_mana=p.get("then_add_mana"),
     ),
 )
 EffectRegistry.register(
@@ -463,6 +464,7 @@ EffectRegistry.register(
     "draw_cards_discarded_delta",
     lambda p: DiscardCardsDiscardedDeltaDrawEffect(
         player_id=p.get("player_id"), before=int(p.get("before", 0) or 0),
+        draw=bool(p.get("draw", True)), then_add_mana=p.get("then_add_mana"),
     ),
 )
 EffectRegistry.register(
@@ -3452,7 +3454,7 @@ EffectRegistry.register(
     "manifest",
     lambda p: ManifestEffect(
         count=p.get("count", p.get("amount", 1)), kind=p.get("kind", "manifest"),
-        player=p.get("player"),
+        player=p.get("player"), library_of=p.get("library_of"),
     ),
 )
 EffectRegistry.register("manifest_dread", lambda p: ManifestDreadEffect(player=p.get("player")))

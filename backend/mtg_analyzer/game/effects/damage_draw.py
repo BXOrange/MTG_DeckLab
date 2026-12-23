@@ -1599,10 +1599,18 @@ class DiscardEffect(GameEffect):
         hand_fraction: Optional[dict[str, Any]] = None,
         hand_criteria: Optional[dict[str, Any]] = None,
         reveal_hand: bool = False,
+        any_number: bool = False,
+        then_add_mana: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
         self.count = count
         self.player = player
+        #: "You may discard **any number of cards**" (Neheb, Dreadhorde Champion): the optional ceiling is the discarding
+        #: player's own hand size when they discard (RULE 701.8, 601.2b), not a printed number.
+        self.any_number = bool(any_number)
+        #: "...add that much {R}" (Neheb): ``{"color": "R", "keep_until": "end_of_turn"}`` queued after the discard as
+        #: mana equal to the number actually discarded (see `DiscardCardsDiscardedDeltaDrawEffect`).
+        self.then_add_mana = dict(then_add_mana) if then_add_mana else None
         #: PAR-291 M3 "target player reveals their hand and discards all **<class>** cards" (Amnesia, Trapfinder's
         #: Trick, Shatter Assumptions): a `card_query` criteria; every matching hand card is discarded without a
         #: choice (RULE 701.8), ``count`` is ignored. Shown to all by the discard itself.
@@ -1747,20 +1755,21 @@ class DiscardEffect(GameEffect):
             if self.then_draw_hand_size and discarded:
                 context.draw(player, discarded)
             return
-        if self.count_max is not None:
+        if self.count_max is not None or self.any_number:
             if not player.hand:
                 return  # nothing to discard, so nothing to draw
             then = list(self._then_specs() or [])
-            if self.then_draw_discarded:
+            if self.then_draw_discarded or self.then_add_mana:
                 before = int(
                     (context.state.cards_discarded_this_turn or {}).get(player.id, 0) or 0
                 )
                 then.append({
                     "type": "draw_cards_discarded_delta",
-                    "params": {"player_id": player.id, "before": before},
+                    "params": {"player_id": player.id, "before": before, "draw": self.then_draw_discarded,
+                               **({"then_add_mana": self.then_add_mana} if self.then_add_mana else {})},
                 })
             context.discard_choice(
-                player, self.count_max, source=self.source,
+                player, len(player.hand) if self.any_number else self.count_max, source=self.source,
                 then_specs=then or None, optional=True,
             )
             return
@@ -2147,11 +2156,15 @@ class DiscardCardsDiscardedDeltaDrawEffect(GameEffect):
 
     def __init__(
         self, player_id: Optional[str] = None, before: int = 0,
-        source: Optional["GameObject"] = None,
+        source: Optional["GameObject"] = None, draw: bool = True, then_add_mana: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
         self.player_id = player_id
         self.before = int(before)
+        self.draw = bool(draw)
+        #: "...and add that much {R}" (Neheb, Dreadhorde Champion): the same delta, paid out as mana of ``color`` that
+        #: lasts until ``keep_until`` (RULE 106.4 / 500.5).
+        self.add_mana = dict(then_add_mana) if then_add_mana else None
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         try:
@@ -2160,8 +2173,10 @@ class DiscardCardsDiscardedDeltaDrawEffect(GameEffect):
             return
         after = int((context.state.cards_discarded_this_turn or {}).get(self.player_id, 0) or 0)
         n = after - self.before
-        if n > 0:
+        if n > 0 and self.draw:
             context.draw(player, n)
+        if n > 0 and self.add_mana:
+            context.add_mana(player, str(self.add_mana.get("color", "C")), n, keep_until=self.add_mana.get("keep_until"))
 
 
 class MayDiscardThenDrawMillEffect(GameEffect):
