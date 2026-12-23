@@ -1,0 +1,11 @@
+{
+  "names": ["Master of Cruelties"],
+  "doc": "PAR-353 batch 12. First strike and deathtouch are keywords. 'Can only attack alone' is the new `combat_restriction` kind `only_attack_alone` (RULE 508.1a; checked as the declaration closes, like `cant_attack_alone`). The trigger is the unblocked-attacker event of this creature (RULE 509.1h/508.1m: `ATTACKER_UNBLOCKED`, subject self); its life-total set (RULE 119.5, `set_life` 1, selector `attacked_player`: only an attack aimed at a player itself counts as 'attacks a player') and the 'assigns no combat damage this combat' (RULE 510.1, `assign_no_combat_damage`) resolve together. The life total becomes 1 by losing life, so the usual replacement/prevention of life loss applies.",
+  "specs": [
+    {"ability_kind": "static", "effects": [{"type": "combat_restriction", "params": {"kind": "only_attack_alone", "affects": "self"}}]},
+    {"ability_kind": "triggered",
+     "effects": [{"type": "set_life", "params": {"amount": 1, "selector": "attacked_player"}},
+                 {"type": "assign_no_combat_damage", "params": {}}],
+     "trigger": {"event": "ATTACKER_UNBLOCKED", "condition": {"subject": "self"}}}
+  ]
+}

@@ -1,0 +1,91 @@
+{
+ "names": [
+  "Summon: Leviathan"
+ ],
+ "doc": "PAR-353 batch 12. Ward {2} is the keyword catalogue's; the saga's lore-counter/sacrifice frame is the engine's. Chapter I returns every creature (any controller) that is none of the five listed types to its owner's hand: `return_to_hand` over a group whose filter is an `all_of` of `without_subtype` per type (RULE 205.3, a changeling is every type so it stays). Chapters II and III arm a turn-scoped trigger (RULE 603.7a, `create_turn_trigger`) on any player's attacking creature of those types (`subtype_any`, group subject controller `any`), whose effect is the saga controller's draw (RULE 608.2: 'you' is the ability's controller).",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "trigger": {
+    "event": "SAGA_CHAPTER",
+    "chapter": [
+     1
+    ]
+   },
+   "effects": [
+    {
+     "type": "return_to_hand",
+     "params": {
+      "group": {
+       "zone": "battlefield",
+       "of": "any",
+       "filter": {
+        "card_type": "creature",
+        "all_of": [
+         {
+          "without_subtype": "Kraken"
+         },
+         {
+          "without_subtype": "Leviathan"
+         },
+         {
+          "without_subtype": "Merfolk"
+         },
+         {
+          "without_subtype": "Octopus"
+         },
+         {
+          "without_subtype": "Serpent"
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "triggered",
+   "trigger": {
+    "event": "SAGA_CHAPTER",
+    "chapter": [
+     2,
+     3
+    ]
+   },
+   "effects": [
+    {
+     "type": "create_turn_trigger",
+     "params": {
+      "trigger": {
+       "event": "ATTACKS",
+       "condition": {
+        "subject": "group",
+        "controller": "any",
+        "other": false,
+        "filter": {
+         "card_type": "creature",
+         "subtype_any": [
+          "Kraken",
+          "Leviathan",
+          "Merfolk",
+          "Octopus",
+          "Serpent"
+         ]
+        }
+       }
+      },
+      "effects": [
+       {
+        "type": "draw",
+        "params": {
+         "count": 1
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

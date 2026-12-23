@@ -1,0 +1,12 @@
+{
+  "names": ["Heliod, the Radiant Dawn // Heliod, the Warped Eclipse", "Heliod, the Radiant Dawn"],
+  "doc": "PAR-353 batch 12 (front face; the back face is its own shard `Heliod, the Warped Eclipse`). The enters trigger targets an enchantment card that isn't a God in your graveyard (`graveyard_enchantment` narrowed by `without_subtype` God, RULE 115.1/702.6) and returns it to your hand. The transform ability is the parser's claim ({3}{U/P} Phyrexian mana, sorcery timing).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "return_from_graveyard", "params": {"target_kind": "graveyard_enchantment", "destination": "hand", "creature_filter": {"without_subtype": "God"}}}],
+     "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}}},
+    {"ability_kind": "activated",
+     "effects": [{"type": "transform", "params": {}}, {"type": "sorcery_speed_marker", "params": {}}],
+     "cost": {"text": "{3}{u/p}"}}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+ "names": [
+  "Mutable Explorer"
+ ],
+ "doc": "PAR-353 batch 12. Changeling is the keyword catalogue's. The enters trigger creates a Mutavault land token (`is_land`, no curated token entry exists; the token carries Mutavault's name, so the Mutavault catalogue entry supplies its animation and its printed `{T}: Add {C}` is the token's text) tapped (RULE 110.5a, `create_token` `tapped`).",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "create_token",
+     "params": {
+      "count": 1,
+      "token_name": "Mutavault",
+      "tapped": true,
+      "is_land": true,
+      "oracle_text": "{T}: Add {C}.\n{1}: This token becomes a 2/2 creature with all creature types until end of turn. It's still a land."
+     }
+    }
+   ],
+   "trigger": {
+    "event": "ENTERS_BATTLEFIELD",
+    "condition": {
+     "subject": "self"
+    }
+   }
+  }
+ ]
+}

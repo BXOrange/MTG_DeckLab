@@ -1,0 +1,14 @@
+{
+  "names": ["Sphinx's Tutelage"],
+  "doc": "PAR-353 batch 12. The {5}{U} loot is the parser's claim. The draw trigger is a `repeat_process` whose body is the targeted mill of two cards (RULE 701.17); the target opponent is announced once when the trigger goes on the stack (RULE 603.3d) and every repetition mills that same player (`RepeatProcessEffect` now announces and forwards its body's targets). The repeat gate is the new `milled_nonland_cards_share_color` condition over the cards that pass milled (RULE 105.1/202.2), re-read after each pass; the process stops when fewer than two nonland cards, or no shared color, were milled (an emptied library mills fewer cards).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "repeat_process", "params": {
+       "effects": [{"type": "mill", "params": {"count": 2, "target_kind": "opponent"}}],
+       "repeat_while": {"kind": "milled_nonland_cards_share_color"}}}],
+     "trigger": {"event": "DRAW", "condition": {"subject": "you"}}},
+    {"ability_kind": "activated",
+     "effects": [{"type": "draw", "params": {"count": 1}}, {"type": "discard", "params": {"count": 1}}],
+     "cost": {"text": "{5}{u}"}}
+  ]
+}

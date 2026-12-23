@@ -1763,9 +1763,9 @@ _MAX_CLASH_REPEAT_ITERATIONS = 20
 class _RepeatProcessNextEffect(GameEffect):
     """Resume a process only after its current round's choices finish."""
 
-    def __init__(self, process, iteration):
+    def __init__(self, process, iteration, targets=None):
         super().__init__(process.source)
-        self.process, self.iteration = process, iteration
+        self.process, self.iteration, self.targets = process, iteration, targets
 
     def apply(self, context, targets=None):
         if isinstance(self.process.repeat_while, dict):
@@ -1774,7 +1774,7 @@ class _RepeatProcessNextEffect(GameEffect):
         else:
             repeat = self.process.repeat_while != 'clash_won' or bool(context.clash_won)
         if repeat:
-            self.process._apply_iteration(context, self.iteration)
+            self.process._apply_iteration(context, self.iteration, self.targets)
 
 
 class RepeatProcessEffect(GameEffect):
@@ -1803,10 +1803,18 @@ class RepeatProcessEffect(GameEffect):
         self.inner_specs = list(effects or [])
         self.repeat_while = repeat_while
 
-    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        self._apply_iteration(context, 0)
+    @property
+    def target_specs(self):
+        # RULE 601.2c / 603.3d: a process that targets ("target opponent mills two cards ... repeat this process", Sphinx's
+        # Tutelage) names its target once, when the ability is put on the stack; every repetition reads that same target.
+        from .composition import _build  # function-scoped: composition imports this module
 
-    def _apply_iteration(self, context, iteration):
+        return [spec for effect in _build(self.inner_specs, self.source) for spec in effect.target_specs]
+
+    def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
+        self._apply_iteration(context, 0, targets)
+
+    def _apply_iteration(self, context, iteration, targets=None):
         from ..binding.core import build_effects  # function-scoped: effects↔binder cycle
         from ...parser.oracle.spec import EffectSpec
         from .core import _apply_effects_partitioned
@@ -1817,8 +1825,8 @@ class RepeatProcessEffect(GameEffect):
             EffectSpec(type=d['type'], params=dict(d.get('params') or {})) for d in self.inner_specs
         ], self.source)
         _apply_effects_partitioned([
-            *built, _RepeatProcessNextEffect(self, iteration + 1),
-        ], context, None, None, source=self.source)
+            *built, _RepeatProcessNextEffect(self, iteration + 1, targets),
+        ], context, targets, None, source=self.source)
 
 
 class PlaneswalkEffect(GameEffect):

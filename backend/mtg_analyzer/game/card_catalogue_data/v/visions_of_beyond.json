@@ -1,0 +1,11 @@
+{
+  "names": ["Visions of Beyond"],
+  "doc": "PAR-353 batch 12. Draw a card, or three instead when a graveyard has twenty or more cards: an `if_else` on the new `any_graveyard_count` condition (RULE 404.1, any one player's graveyard, the largest counts, not the sum) checked as the spell resolves (RULE 608.2). Both branches are a plain draw, so the 'instead' is the branch itself.",
+  "specs": [
+    {"ability_kind": "spell_effect",
+     "effects": [{"type": "if_else", "params": {
+       "condition": {"kind": "any_graveyard_count", "min": 20},
+       "then": [{"type": "draw", "params": {"count": 3}}],
+       "else": [{"type": "draw", "params": {"count": 1}}]}}]}
+  ]
+}

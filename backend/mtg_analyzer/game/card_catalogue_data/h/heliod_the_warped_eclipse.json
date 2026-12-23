@@ -1,0 +1,9 @@
+{
+  "names": ["Heliod, the Warped Eclipse"],
+  "doc": "PAR-353 batch 12 (back face of Heliod, the Radiant Dawn). 'You may cast spells as though they had flash' is the parser's `flash_permission`. The cost reduction is the per-count `cost_reduction` (Rakdos, Lord of Riots' shape: generic only, RULE 118.7, applied after increases) over the new `opponents_cards_drawn_this_turn` count selector (RULE 121.1: the cards your opponents have drawn this turn, summed over every opponent from the per-turn draw tally).",
+  "specs": [
+    {"ability_kind": "static", "effects": [{"type": "flash_permission", "params": {}}]},
+    {"ability_kind": "static",
+     "effects": [{"type": "cost_reduction", "params": {"affects": "your_spells", "generic": 1, "per": "opponents_cards_drawn_this_turn"}}]}
+  ]
+}

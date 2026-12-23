@@ -202,6 +202,8 @@ CONTEXT_CONDITION_KINDS: frozenset[str] = frozenset(
         "previous_target_was_yours",
         # Demonic Covenant — two of the cards this resolution's mill moved have exactly the same set of card types.
         "milled_cards_share_all_types",
+        # Sphinx's Tutelage -- two nonland cards milled this way share a color (RULE 105.1/202.2), any pair among them.
+        "milled_nonland_cards_share_color",
         # Grist, the Hunger Tide — a card this resolution's mill moved has the creature subtype ``subtype``
         # (``name: "source"``: a card named like the source counts too, for "isn't on the battlefield, it's an Insect").
         "milled_subtype_this_way",
@@ -672,6 +674,16 @@ def _context_holds(
             return None
         type_sets = [frozenset(card_types_of(obj)) for obj in milled]
         return any(type_sets[i] == type_sets[j] for i in range(len(type_sets)) for j in range(i + 1, len(type_sets)))
+
+    if kind == "milled_nonland_cards_share_color":
+        # "If two nonland cards that share a color were milled this way" (Sphinx's Tutelage): colorless cards share none.
+        from ..models.cards.card_colors import effective_colors  # function-scoped: the models package imports lazily
+
+        milled = getattr(context, "milled_objects", None)
+        if milled is None:
+            return None
+        colors = [set(effective_colors(obj)) for obj in milled if not getattr(obj, "is_land", False)]
+        return any(colors[i] & colors[j] for i in range(len(colors)) for j in range(i + 1, len(colors)))
 
     if kind == "milled_subtype_this_way":
         from .continuous import has_subtype

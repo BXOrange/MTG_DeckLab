@@ -1,0 +1,13 @@
+{
+  "names": ["Frontline Medic"],
+  "doc": "PAR-353 batch 12. Battalion is the parser's claim (the attackers_declared trigger, indestructible until end of turn). The sacrifice ability is Mana Leak's `counter` with `unless_pays` {3} narrowed to a spell with {X} in its mana cost: the new `mana_cost_has_x` spell-filter key (RULE 107.3, read off the printed mana cost like the other `SPELL_FILTER_EXTRA_KEYS`, enforced when the target is chosen, RULE 601.2c). Sacrificing is a cost (RULE 602.2b), so the creature is gone before the ability resolves.",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "pump", "params": {"keywords": ["indestructible"], "selector": {"zone": "battlefield", "of": "you", "filter": {"card_type": "creature"}}}}],
+     "trigger": {"event": "ATTACKERS_DECLARED", "condition": {"subject": "you"},
+                 "attackers_declared": {"filter": {"card_type": "creature"}, "min": 2, "other": true, "includes_source": true}}},
+    {"ability_kind": "activated",
+     "effects": [{"type": "counter", "params": {"unless_pays": "{3}", "mana_cost_has_x": true}}],
+     "cost": {"text": "sacrifice ~"}}
+  ]
+}

@@ -344,6 +344,8 @@ class CombatMixin:
                 continue
             if combat.combat_restrictions(obj, "cant_attack_alone") and self._attacking_alone(obj):
                 raise ValueError(f"{obj.name} can't attack alone")
+            if combat.combat_restrictions(obj, "only_attack_alone") and not self._attacking_alone(obj):
+                raise ValueError(f"{obj.name} can only attack alone")  # RULE 508.1a
     def _fire_attacks_alone_event(self) -> None:
         """RULE 506.5-adjacent "whenever ~ attacks alone" (`EventType.
         ATTACKS_ALONE`) — an aggregate over the finished attack, for the same
@@ -1005,6 +1007,12 @@ class CombatMixin:
             self._declared_attack_pairs(attacker_ids) + [(obj, defender) for obj, defender, _ in resolved])
         if capped_by is not None:
             raise ValueError(f"{capped_by.name} limits how many creatures can attack each combat")
+        # RULE 508.1a: "~ can only attack alone" -- the declaration (already declared plus this call's) may hold no other attacker.
+        declared = {o.instance_id: o for o, _ in self._declared_attack_pairs(attacker_ids)} | {obj.instance_id: obj for obj, _, _ in resolved}
+        if len(declared) > 1:
+            lone = next((o for o in declared.values() if combat.combat_restrictions(o, "only_attack_alone")), None)
+            if lone is not None:
+                raise ValueError(f"{lone.name} can only attack alone")
         enlisted_ids = {obj.instance_id for _, obj in enlistments}
         if len(attacker_ids) != len(resolved):
             raise ValueError("duplicate attacker")
