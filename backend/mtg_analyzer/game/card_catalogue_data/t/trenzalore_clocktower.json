@@ -1,0 +1,50 @@
+{
+ "names": [
+  "Trenzalore Clocktower"
+ ],
+ "doc": "PAR-353 batch 22. The mana ability and its time counter are read off the land's own mana-ability text (RULE 605.3b, Eumidian Hatchery's shape). The second ability: cost {1}{U}, {T}, remove twelve time counters and exile itself (all costs, RULE 602.2b), `activation_condition` control_count of a Time Lord (RULE 602.5b, checked on activation); effect seq: `shuffle_hand_and_graveyard_into_library` (RULE 701.20, controller only) then draw seven.",
+ "specs": [
+  {
+   "ability_kind": "activated",
+   "effects": [
+    {
+     "type": "seq",
+     "params": {
+      "effects": [
+       {
+        "type": "shuffle_hand_and_graveyard_into_library",
+        "params": {}
+       },
+       {
+        "type": "draw",
+        "params": {
+         "count": 7
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "cost": {
+    "mana": "{1}{U}",
+    "taps_self": true,
+    "remove_counters": [
+     "time",
+     12
+    ],
+    "exile_self": true,
+    "activation_condition": {
+     "kind": "control_count",
+     "selector": {
+      "zone": "battlefield",
+      "of": "you",
+      "filter": {
+       "subtype": "time lord"
+      }
+     },
+     "min": 1
+    }
+   }
+  }
+ ]
+}

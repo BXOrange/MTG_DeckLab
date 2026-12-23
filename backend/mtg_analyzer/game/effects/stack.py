@@ -160,6 +160,8 @@ class CounterSpellEffect(GameEffect):
         nested = nested_spell_filter or {}
         if nested.get("multicolored"):
             spell_filter["multicolored"] = True
+        if nested.get("legendary"):  # RULE 205.4a: "…or legendary spell" (Tale's End); the ability half is not narrowed by it
+            spell_filter["legendary"] = True
         targets_any = [c for c in nested.get("targets_any") or () if c in tf.STACK_TARGET_CLASSES]
         if targets_any:
             spell_filter["targets_any"] = targets_any

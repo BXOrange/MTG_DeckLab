@@ -1,0 +1,60 @@
+{
+ "names": [
+  "Mm'menon, the Right Hand"
+ ],
+ "doc": "PAR-353 batch 22. Flying and the two top-of-library permissions (look any time, cast artifact spells from the top) are the parser's `top_library_permission` claims. The granted mana ability is `grant_mana_ability` (RULE 613.1f layer 6) over artifacts you control: {T}: Add {U} restricted by the existing `spell_from_zone` restriction with `not_zone: hand` (RULE 106.6 / 605.1a: casting a spell from any zone other than hand; the zone is the one the card is in when cast, RULE 601.2a).",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "top_library_permission",
+     "params": {
+      "look": true
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "top_library_permission",
+     "params": {
+      "look": true,
+      "cast_spells": true,
+      "spell_criteria": {
+       "type": "artifact"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_mana_ability",
+     "params": {
+      "affects": {
+       "zone": "battlefield",
+       "of": "you",
+       "filter": {
+        "card_type": "artifact"
+       }
+      },
+      "mana": [
+       {
+        "U": 1
+       }
+      ],
+      "mana_restriction": {
+       "kind": "spell_from_zone",
+       "not_zone": "hand"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

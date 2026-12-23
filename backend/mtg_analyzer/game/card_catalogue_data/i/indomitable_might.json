@@ -1,0 +1,33 @@
+{
+ "names": [
+  "Indomitable Might"
+ ],
+ "doc": "PAR-353 batch 22. Enchant/Flash are keywords; the anthem is the parser's own. The second static is Ruxa's `combat_restriction` `damage_as_unblocked` (RULE 510.1c: the attacking player's own choice, asked when the enchanted creature is blocked) with the host as its subject (`affects: attached_permanent`).",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "anthem",
+     "params": {
+      "power": 3,
+      "toughness": 3,
+      "affects": "attached_permanent"
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "combat_restriction",
+     "params": {
+      "kind": "damage_as_unblocked",
+      "affects": "attached_permanent"
+     }
+    }
+   ]
+  }
+ ]
+}

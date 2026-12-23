@@ -1,0 +1,71 @@
+{
+ "names": [
+  "Maximum Carnage"
+ ],
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "goad",
+     "params": {
+      "target_kind": null,
+      "selector": {
+       "zone": "battlefield",
+       "of": "any",
+       "filter": {
+        "card_type": "creature"
+       }
+      }
+     }
+    }
+   ],
+   "trigger": {
+    "event": "SAGA_CHAPTER",
+    "chapter": [
+     1
+    ]
+   }
+  },
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "add_mana",
+     "params": {
+      "colors": [
+       "R",
+       "R",
+       "R"
+      ]
+     }
+    }
+   ],
+   "trigger": {
+    "event": "SAGA_CHAPTER",
+    "chapter": [
+     2
+    ]
+   }
+  },
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "damage",
+     "params": {
+      "amount": 5,
+      "selector": "each_opponent"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "SAGA_CHAPTER",
+    "chapter": [
+     3
+    ]
+   }
+  }
+ ],
+ "doc": "PAR-353 batch 22. Chapter I is goad of every creature (RULE 701.15a: until your next turn, attacks each combat if able and attacks a player other than the goader if able: exactly the printed text, goader = the Saga's controller, creatures present at resolution, RULE 611.2c) via the mass `goad` selector over any creature."
+}

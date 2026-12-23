@@ -1,0 +1,50 @@
+{
+ "names": [
+  "Slinn Voda, the Rising Deep"
+ ],
+ "doc": "PAR-353 batch 22. Kicker {1}{U} is the keyword spec (RULE 702.33). The enters trigger carries the printed intervening-if 'if it was kicked' as `active_if` kicked (RULE 603.4), bouncing every creature (any controller, RULE 701.3: to its owner's hand) except the five creature types via the group filter `without_subtype`.",
+ "specs": [
+  {
+   "ability_kind": "keyword",
+   "effects": [],
+   "keyword": {
+    "name": "kicker",
+    "cost": "{1}{U}"
+   }
+  },
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "return_to_hand",
+     "params": {
+      "group": {
+       "zone": "battlefield",
+       "of": "any",
+       "filter": {
+        "card_type": "creature",
+        "without_subtype": [
+         "merfolk",
+         "kraken",
+         "leviathan",
+         "octopus",
+         "serpent"
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "trigger": {
+    "event": "ENTERS_BATTLEFIELD",
+    "condition": {
+     "subject": "self"
+    },
+    "active_if": {
+     "kind": "kicked",
+     "min": 1
+    }
+   }
+  }
+ ]
+}

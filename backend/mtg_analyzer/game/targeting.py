@@ -984,6 +984,9 @@ def _spell_matches_filter(
     # RULE 107.3: the {X} is in the spell's mana cost (an alternative cost or an X-less copy of a card does not count).
     if spell_filter.get("mana_cost_has_x") and "{x}" not in (obj.card.mana_cost_string or "").lower():
         return False
+    # RULE 205.4a: "counter target legendary spell" -- a spell with the legendary supertype.
+    if spell_filter.get("legendary") and not obj.card.is_legendary:
+        return False
     # RULE 105.2a: "counter target multicolored spell" -- a spell of two or more colours.
     if spell_filter.get("multicolored") and len(obj.colors) < MULTICOLORED_MIN_COLORS:
         return False

@@ -1,0 +1,22 @@
+{
+ "names": [
+  "Tale's End"
+ ],
+ "doc": "PAR-353 batch 22. One RULE 601.2c target that is an activated ability, a triggered ability or a legendary spell: `counter` over the existing `spell_or_ability` requirement (Disallow's shape) with the nested `spell_filter` key `legendary` (RULE 205.4a, a new key read by `targeting._spell_matches_filter`; the ability half of the requirement honours only `targets_any`, so abilities stay unfiltered), so the stack item is countered as a spell (RULE 701.5, to its owner's graveyard) or as an ability (RULE 701.5b, removed). Mana abilities never use the stack (RULE 605.3b).",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [
+    {
+     "type": "counter",
+     "params": {
+      "target_kind": "spell_or_ability",
+      "spell_filter": {
+       "legendary": true
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
