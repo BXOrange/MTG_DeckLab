@@ -45,10 +45,6 @@ os.environ.setdefault("MTG_PARSE_JOBS", "1")
 _FULL_CACHE_MODULE_PREFIXES = ("test_cube_batch",)
 
 
-#: xdist group of every test that requests the `full_cache_parse` session fixture.
-FULL_CACHE_PARSE_GROUP = "full_cache_parse"
-
-
 def pytest_addoption(parser):
     parser.addoption(
         "--socket-tests", action="store_true", default=False,
@@ -112,10 +108,6 @@ def pytest_collection_modifyitems(config, items):
         reason="full-cache test; opt in with --full-cache or MTG_FULL_CACHE_TESTS=1"
     )
     for item in items:
-        # ENG-79: every full_cache_parse user shares one xdist worker (`--dist loadgroup`), so
-        # the ~minutes-long session pool parse runs once instead of once per worker.
-        if "full_cache_parse" in getattr(item, "fixturenames", ()):
-            item.add_marker(pytest.mark.xdist_group(FULL_CACHE_PARSE_GROUP))
         if not full_cache and _is_full_cache(item):
             item.add_marker(skip)
         if "full_cache_parse" in getattr(item, "fixturenames", ()) and item.get_closest_marker("timeout") is None:
@@ -160,15 +152,22 @@ _install_fixture_color_shim()
 
 
 @pytest.fixture(scope="session")
-def full_cache_parse():
-    """Fresh observed pool parse; full_cache marks keep this out of ordinary runs."""
+def full_cache_parse(tmp_path_factory):
+    """Fresh observed pool parse; full_cache marks keep this out of ordinary runs.
+
+    ENG-79: under xdist the first worker to need it parses (spawned stripes) and publishes this run's observation
+    in the run-private base temp root; the other workers load it, so the sweeps spread over all workers."""
     from mtg_analyzer.config import DB_PATH
     from mtg_analyzer.services.card_database import CardDatabase
-    from tests.support.full_cache import observe_card_pool
+    from tests.support.full_cache import observe_card_pool, observe_card_pool_shared
 
     with CardDatabase(DB_PATH) as db:
         cards = db.list_cards()
-    return observe_card_pool(cards, workers=os.cpu_count() or 1)
+    workers = os.cpu_count() or 1
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        # The parent of a worker's base temp is the run's shared root (`pytest-N`); serial runs have no such root.
+        return observe_card_pool_shared(cards, workers, tmp_path_factory.getbasetemp().parent)
+    return observe_card_pool(cards, workers=workers)
 
 
 @pytest.fixture(autouse=True)

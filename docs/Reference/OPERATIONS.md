@@ -123,9 +123,11 @@ or the test setup.
 - **Parallel by default (ENG-79).** `run_tests.py` adds `-n auto --dist loadgroup`
   (pytest-xdist, in `requirements-dev.txt`; without it the run falls back to serial
   with a notice). `--serial`, or your own `-n`/`-p no:xdist`, opts out; use `--serial`
-  to tell an order dependency from a genuine failure. Every test that requests
-  `full_cache_parse` is put in the `full_cache_parse` `xdist_group` by
-  `tests/conftest.py`, so the pool parse runs on one worker only. Each worker
+  to tell an order dependency from a genuine failure. Under xdist the
+  first worker that needs `full_cache_parse` performs the one striped pool parse and
+  publishes that run's observation in the run-private base temp root; the other
+  workers load it (`observe_card_pool_shared`), so the heavy sweeps spread over all
+  workers. A failed parse leaves a marker and fails the fixture in every worker. Each worker
   collects the suite (~30s), so tiny targeted runs are faster with `--serial`.
   Under heavy host load (several agents running suites) CPU-bound tests can hit
   the 20s per-test timeout; rerun those alone before calling them regressions.
@@ -173,6 +175,8 @@ or the test setup.
   fixture. Whole-pool sweeps (`test_par175_clause_linkage.py`,
   `test_bug87_frame_bounds.py`) take their cards from `full_cache_parse` instead of
   re-parsing the cache themselves (ENG-79: about 280 s serial, about 65 s striped).
+  Transported memo entries get their coverage string interned, because callers
+  compare verdicts with `is`.
 - **Plain `pytest -q` skips the full-cache tier** (`test_cube_batch_*`, anything
   marked `full_cache`): run `pytest --full-cache` or `MTG_FULL_CACHE_TESTS=1`
   before closing engine or parser work. It reads an isolated cache:
