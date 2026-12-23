@@ -190,7 +190,9 @@ class TestLegalTargetsAreUnchanged:
             "equipment_attached_to_source", "player_or_planeswalker_or_creature_subtype",
             "triggered_ability_you_control", "other_creature_you_own", "aura_or_equipment_you_control",
             "nontoken_creature_you_own", "creature_card_exiled_with_source",
-            "snow_permanent", "nonsnow_permanent", "snow_land", "nonsnow_basic_land"} == set(tf.every_kind())
+            "snow_permanent", "nonsnow_permanent", "snow_land", "nonsnow_basic_land",
+            # PAR-353 batch 16 (Bronzebeak Foragers): any card linked to the source, RULE 607.2a.
+            "card_exiled_with_source"} == set(tf.every_kind())
 
     def test_every_kind_offers_something_somewhere_on_the_board(self, recorded_results) -> None:
         """Guards the board against going vacuous: a kind that never offers anything proves nothing."""
