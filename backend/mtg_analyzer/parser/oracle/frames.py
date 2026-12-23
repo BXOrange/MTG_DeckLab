@@ -2268,7 +2268,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'oversimplify': (),
     'owner_draw_others_lose_per_dying_counter': ('counter_kind',),
     'owner_draw_then_shuffle': (),
-    'owner_puts_on_top_or_bottom': ('chooser', 'optional', 'previous_subject', 'selector', 'target_kind', 'top_depth'),
+    'owner_puts_on_top_or_bottom': ('chooser', 'optional', 'previous_subject', 'selector', 'spell_filter', 'target_kind', 'top_depth'),
     'paradigm_cast_copy': (),
     'paradigm_exile': (),
     'pay_cost_then': (
@@ -2623,7 +2623,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'snort': (),
     'sorcery_speed_marker': (),
     'sorcery_speed_only': (),
-    'spend_mana_as_any_color': ('all_players', 'colors', 'others_only_as_colorless'),
+    'spend_mana_as_any_color': ('all_players', 'colors', 'mana_wildcard', 'others_only_as_colorless', 'spell_filter'),
     'split_multi_draw': ('description', 'min_count'),
     'steal_non_first_draw': ('description',),
     'stun_counters_cant_be_removed': (),
