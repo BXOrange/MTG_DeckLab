@@ -545,7 +545,7 @@ EffectRegistry.register(
     # RULE 701.20 — reveal a library's top card, stash it as
     # `GameContext.revealed_card` (ENG-37 B5). The `of: "revealed"` referent.
     "reveal_top",
-    lambda p: RevealTopEffect(whose=p.get("whose", "you")),
+    lambda p: RevealTopEffect(whose=p.get("whose", "you"), look=bool(p.get("look", False))),
 )
 EffectRegistry.register(
     # Move the revealed card (RULE 121.4 non-draw for "hand"). ENG-37 B5.
@@ -558,7 +558,8 @@ EffectRegistry.register(
 EffectRegistry.register(
     # "You may cast that card without paying its mana cost." (ENG-37 B5).
     "cast_revealed_free",
-    lambda p: CastRevealedCardFreeEffect(whose=p.get("whose", "you"), bottom_if_not_cast=bool(p.get("bottom_if_not_cast", False))),
+    lambda p: CastRevealedCardFreeEffect(whose=p.get("whose", "you"), bottom_if_not_cast=bool(p.get("bottom_if_not_cast", False)),
+        include_lands=bool(p.get("include_lands", False))),
 )
 EffectRegistry.register(
     "destroy",

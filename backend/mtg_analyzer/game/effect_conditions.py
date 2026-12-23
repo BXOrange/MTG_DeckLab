@@ -216,6 +216,8 @@ CONTEXT_CONDITION_KINDS: frozenset[str] = frozenset(
         # Descendants' Path — the revealed card is a creature card sharing a creature type (RULE 205.3m) with a creature
         # the ability's controller controls.
         "revealed_shares_creature_type_with_yours",
+        # Kinship (RULE 207.2c) — the looked-at/revealed card shares a creature type with the ability's *source* (live types).
+        "revealed_shares_creature_type_with_source",
         # Guardian Project — the entering creature (a *group* trigger's
         # subject, off the firing event) is nontoken and shares its name
         # with nothing else you control or have in your graveyard.
@@ -708,6 +710,17 @@ def _context_holds(
             if obj.is_creature:
                 mine |= creature_types_of(obj)
         return bool(creature_types_of(card) & mine)
+
+    if kind == "revealed_shares_creature_type_with_source":
+        from .continuous import creature_types_of  # function-scoped: continuous imports this module lazily
+
+        # Kinship: "if it shares a creature type with ~". The source's types are read live (RULE 205.3m, layer 4); a
+        # changeling on either side shares every type (RULE 702.73a, inside `creature_types_of`). The card need not be a
+        # creature card (a Kindred card has creature types too) -- only its creature types matter.
+        card = context.revealed_card
+        if card is None or source is None:
+            return None
+        return bool(creature_types_of(card) & creature_types_of(source))
 
     if kind == "linked_exile_cards_share_type":
         if source is None:

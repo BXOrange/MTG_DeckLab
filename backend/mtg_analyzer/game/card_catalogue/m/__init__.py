@@ -155,3 +155,4 @@ from . import magnigoth_treefolk  # noqa: F401
 from . import malcolm_alluring_scoundrel  # noqa: F401
 from . import murkfiend_liege  # noqa: F401
 from . import marauding_raptor  # noqa: F401
+from . import mudbutton_clanger  # noqa: F401

@@ -68,3 +68,4 @@ from . import nissa_worldwaker  # noqa: F401
 from . import nazg_l  # noqa: F401
 from . import new_blood  # noqa: F401
 from . import nalfeshnee  # noqa: F401
+from . import nightshade_schemers  # noqa: F401
