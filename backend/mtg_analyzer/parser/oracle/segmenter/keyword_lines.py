@@ -13,6 +13,7 @@ from ..catalogue.clause_primitives import (
 )
 from ..catalogue.keyword_costs import keyword_line_cost_unpaid
 from ..catalogue.keywords import KEYWORDS, PROTOTYPE_RE, RECOVER_LIFE_RE, SQUAD_DASH_RE
+from ..catalogue.cleave import CLEAVE_LINE_RE
 from ..catalogue.overload import OVERLOAD_LINE_RE
 from ..catalogue.craft import parse_craft
 from ..spec import AbilitySpec, EffectSpec, ParserProvenance
@@ -55,6 +56,8 @@ def is_keyword_line(line: str) -> bool:
         return parse_craft(stripped) is not None
     if stripped.lower().startswith("overload"):
         return OVERLOAD_LINE_RE.fullmatch(stripped) is not None
+    if stripped.lower().startswith("cleave"):
+        return CLEAVE_LINE_RE.fullmatch(stripped) is not None
     if stripped.lower().startswith("prototype"):
         return PROTOTYPE_RE.fullmatch(stripped) is not None
     if re.match(r"squad\s*[—–-]", stripped, re.I):

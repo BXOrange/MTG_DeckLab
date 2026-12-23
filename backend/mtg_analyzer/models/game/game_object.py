@@ -473,6 +473,7 @@ class GameObject:
         self.cipher_encoded_on: Optional[tuple[int, int]] = None
         self.prototyped: bool = False
         self.overloaded: bool = False
+        self.cleaved: bool = False  # RULE 702.148b: cast for its cleave cost, the bracketed words removed
         self.cast_via_sneak: bool = False
         self.sneak_defender: Optional[dict[str, Any]] = None
         #: RULE 702.51c — instance ids of the creatures tapped to pay this spell's Convoke ("each creature that
@@ -1588,7 +1589,7 @@ class GameObject:
         Also rebuilds the front face's abilities, since the other face's were bound onto this object (RULE 400.7 /
         712.11).  Used by `reset_as_new_object` and by a converted spell leaving the stack (`Player.add_to_zone`)."""
         # RULE 709.2 / 400.7: the selected Aftermath half only exists on the stack.
-        was_other_face = self.transformed or self.flipped or self.prototyped or self.overloaded or (self.card.has_aftermath and self.card is not self._front_card)
+        was_other_face = self.transformed or self.flipped or self.prototyped or self.overloaded or self.cleaved or (self.card.has_aftermath and self.card is not self._front_card)
         if was_other_face:
             self.card = self._front_card  # RULE 711.8 / 710.4: a new object presents its front face
         self._front_card = self.card
@@ -1596,6 +1597,7 @@ class GameObject:
         self.flipped = False
         self.prototyped = False
         self.overloaded = False
+        self.cleaved = False
         if was_other_face:
             # RULE 400.7 / 712.11: the other face's abilities were bound onto this object, so the front's must
             # replace them now (a bound-once ability list is otherwise only rebuilt by an explicit bind).

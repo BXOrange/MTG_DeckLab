@@ -706,16 +706,18 @@ class LegalActionsMixin:
         # this is the gift preview above, which stamped it on purpose).
         if not getattr(obj, "_gift_preview", False):
             obj.gift_promised, obj.gift_recipient_id = False, None
-        if face in ("back", "fuse", "prototype", "overload"):
+        if face in ("back", "fuse", "prototype", "overload", "cleave"):
             alt = self._face_card(obj, face)
             snapshot = self.rules.snapshot_face(obj)
             self.rules.switch_to_face(obj, alt)
+            obj.cleaved = face == "cleave"  # the preview is of a cleaved spell, so its {X} is the cleave cost's
             try:
                 action = self._cast_action(player, obj)
             finally:
+                obj.cleaved = False
                 self.rules.restore_face(obj, snapshot)
             action["face"] = face
-            if face in ("prototype", "overload"):
+            if face in ("prototype", "overload", "cleave"):
                 action["cost_label"] = self.effective_cast_cost(player, obj, face=face).raw
                 action["effective_cost"] = action["cost_label"]
             return action
@@ -908,6 +910,9 @@ class LegalActionsMixin:
                     action["locked"] = True
                     action["lock_reason"] = "Verflechten-Kosten nicht bezahlbar"
             cost = self._warp_cost(obj) if warp else self.rules.mana_cost_of(obj.card)
+            cast_face = "cleave" if obj.cleaved else "front"
+            if obj.cleaved:
+                cost = self.effective_cast_cost(player, obj, face=cast_face)  # RULE 702.148a: the cleave cost's own {X}
             # RULE 202.3: the printed mana value, always present — a client
             # ordering offers by cost (`services/bots.py`' cheapest-first line)
             # otherwise has nowhere to read it from, since `GameObject.to_dict`
@@ -934,7 +939,7 @@ class LegalActionsMixin:
             )
             if cost.has_variable or _add_has_x:
                 action["has_x"] = True
-                action["max_x"] = assist_x if assist_x is not None else self.max_affordable_x(player, obj, warp=warp)
+                action["max_x"] = assist_x if assist_x is not None else self.max_affordable_x(player, obj, warp=warp, face=cast_face)
                 if _add is not None and _add.sacrifice_count and _add.sacrifice_count[0] == SACRIFICE_COUNT_X:
                     action["max_x"] = min(action["max_x"], len(self._sacrifice_count_pool(player, _add.sacrifice_count[1], obj)))
                 if _add is not None and _add.sacrifice_count_mana_value_x:
@@ -1385,7 +1390,7 @@ class LegalActionsMixin:
                 return True
         if face == "front" and any(
             alternate in obj.parametric_keywords and self._plain_castable_now_or_via_potential(player, obj, face=alternate)
-            for alternate in ("prototype", "overload")
+            for alternate in ("prototype", "overload", "cleave")
         ):
             return True
         # Aluren-shaped: a standing board-wide permission (`continuous.
@@ -1574,7 +1579,7 @@ class LegalActionsMixin:
         # zone would otherwise allow it.
         madness_exiled = getattr(obj, "madness_exiled", False) and obj.zone == Zone.EXILE
         if not madness_exiled:
-            for face in ("prototype", "overload"):
+            for face in ("prototype", "overload", "cleave"):
                 if face in obj.parametric_keywords and self._plain_castable_now_or_via_potential(player, obj, face=face):
                     actions.append(self._cast_action(player, obj, face=face))
         if not madness_exiled and self._plain_castable_now_or_via_potential(player, obj):
