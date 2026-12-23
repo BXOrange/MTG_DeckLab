@@ -1,0 +1,3 @@
+{"names":["Wild Ricochet"],"doc":"RULE 115.7/707.10: target instant or sorcery spell (chosen once); `change_target` optional (you may choose new targets for it), then `copy_spell` with `previous_subject` copies that same spell (no second target choice), the copy's new targets are likewise optional. Changing first, then copying, means the copy copies the retargeted spell.","specs":[{"ability_kind":"spell_effect","effects":[
+{"type":"change_target","params":{"optional":true,"card_types":["instant","sorcery"]}},
+{"type":"copy_spell","params":{"previous_subject":true,"choose_new_targets":true}}]}]}

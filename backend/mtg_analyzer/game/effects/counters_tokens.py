@@ -3405,7 +3405,14 @@ class AttackedCurseGoldEffect(GameEffect):
     only once per turn (``curse_gold_turn`` on the Curse), while every attacking opponent — one
     event each — gets their own. A controller attacking their own Curse's player is not "an
     opponent", so they get no second token.
+
+    ``token`` carries the `CreateTokenEffect` arguments of the token the Curse makes (Gold by default; Curse of
+    Disturbance's 2/2 black Zombie is the same shape).
     """
+
+    def __init__(self, token: Optional[dict[str, Any]] = None, source: Optional[GameObject] = None) -> None:
+        super().__init__(source)
+        self.token = dict(token) if token else {"token_name": "Gold"}
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         if self.source is None:
@@ -3413,11 +3420,11 @@ class AttackedCurseGoldEffect(GameEffect):
         turn = context.state.internal_turn.number
         if getattr(self.source, "curse_gold_turn", None) != turn:
             self.source.curse_gold_turn = turn
-            CreateTokenEffect(token_name="Gold", source=self.source).apply(context, None)
+            CreateTokenEffect(**self.token, source=self.source).apply(context, None)
         attacker_id = (context.trigger_event or {}).get("attacking_player_id")
         if attacker_id is not None and attacker_id != self.source.controller_id:
             CreateTokenEffect(
-                token_name="Gold", creators="trigger_attacking_player", source=self.source,
+                **self.token, creators="trigger_attacking_player", source=self.source,
             ).apply(context, None)
 
 

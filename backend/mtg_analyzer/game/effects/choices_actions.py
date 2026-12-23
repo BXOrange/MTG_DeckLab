@@ -217,6 +217,14 @@ class AddManaEffect(GameEffect):
             self.source.added_mana_with_ability_this_turn = True
         if isinstance(self.amount, int) and self.amount > 0:
             context.add_mana(player, self.color, self.amount, keep_until=self.keep_until, restriction=self.restriction)
+        elif isinstance(self.amount, dict):
+            # RULE 106.1/107.1: a measured amount ("add {C} for each creature you control that shares a creature type
+            # with it", Mana Echoes) resolved through the shared amount vocabulary at resolution time.
+            from .. import effect_amounts  # function-scoped: avoid an import cycle
+
+            measured = effect_amounts.amount_of(self.amount, context, self.source, None)
+            if measured > 0:
+                context.add_mana(player, self.color, measured, keep_until=self.keep_until, restriction=self.restriction)
         if self.amount_from_trigger_event:
             event = context.trigger_event
             extra = int((event or {}).get(self.amount_from_trigger_event) or 0)

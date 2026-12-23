@@ -1,0 +1,4 @@
+{"names":["Bag of Holding"],"doc":"Currency Converter's shape: the discard trigger (mandatory here, not 'may') feeds GameObject.exiled_with_ids via `exile_triggering_discard_may_play_this_turn` (play_permission off, track_exiled_with), so the {4},{T},sacrifice ability's `return_all_exiled_with` (to owners' hands) reads it back. Loot ability is the parser's claim.","specs":[
+{"ability_kind":"triggered","trigger":{"event":"DISCARD_CARD","condition":{"subject":"you"}},"effects":[{"type":"exile_triggering_discard_may_play_this_turn","params":{"play_permission":false,"track_exiled_with":true}}]},
+{"ability_kind":"activated","effects":[{"type":"draw","params":{"count":1}},{"type":"discard","params":{"count":1}}],"cost":{"text":"{2}, {t}"}},
+{"ability_kind":"activated","effects":[{"type":"return_all_exiled_with","params":{"destination":"hand"}}],"cost":{"text":"{4}, {t}, sacrifice ~"}}]}

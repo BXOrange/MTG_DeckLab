@@ -407,8 +407,12 @@ class CopySpellEffect(GameEffect):
         spell_filter: Optional[dict[str, Any]] = None,
         not_legendary: bool = False,
         permanent_grants: Optional[dict[str, Any]] = None,
+        previous_subject: bool = False,
     ) -> None:
         super().__init__(source)
+        #: "…Then copy **that spell**." (Wild Ricochet): the spell an earlier clause of this same resolution targeted
+        #: (`GameContext.previous_targets`), not a second RULE 601.2c target choice.
+        self.previous_subject = bool(previous_subject)
         #: "If it's a permanent spell, the copy gains haste and \"At the beginning of the end step, sacrifice this
         #: permanent.\"" (Nalfeshnee): ``{"keywords": [...], "ability_lines": [...]}`` given to each copy of a permanent
         #: spell. A "gains" is not an "except" (RULE 707.9), so it is not copiable: see `RulesEngine.copy_spell`.
@@ -447,7 +451,7 @@ class CopySpellEffect(GameEffect):
         # RULE 601.2c target choice at all) — same ``target_kind=None`` +
         # ``and … is None`` guard `DestroyEffect.target_from_trigger_event`
         # already established.
-        if spell_from_trigger_event is None:
+        if spell_from_trigger_event is None and not self.previous_subject:
             self.target_spec = TargetSpec(
                 kind=target_kind, spell_filter=spell_filter or None, count=target_count, optional=optional,
             )
@@ -488,6 +492,16 @@ class CopySpellEffect(GameEffect):
                 else:
                     context.copy_spell(target, controller_id, n, choose_new_targets=self.choose_new_targets,
                                        not_legendary=self.not_legendary, permanent_grants=self.permanent_grants)
+            return
+        if self.previous_subject:
+            # RULE 608.2b: "that spell" is still copied only while it is on the stack (`_stack_item_for`).
+            controller_id = getattr(_controller_of(self.source, context), "id", None)
+            n = self._copies(context, controller_id) if controller_id is not None else 0
+            for target in list(context.previous_targets or []):
+                if n > 0 and context.engine._stack_item_for(target) is not None:
+                    context.copy_spell(target, controller_id, n, choose_new_targets=self.choose_new_targets,
+                                       defer_choice=True, not_legendary=self.not_legendary)
+            context.engine._advance_copy_targets()
             return
         if not targets:
             return

@@ -961,6 +961,7 @@ EffectRegistry.register(
         max_mana_value=p.get("max_mana_value"),
         not_legendary=bool(p.get("not_legendary", False)),
         permanent_grants=p.get("permanent_grants"),
+        previous_subject=bool(p.get("previous_subject", False)),
     ),
 )
 EffectRegistry.register(
@@ -1079,7 +1080,7 @@ EffectRegistry.register(
 )
 EffectRegistry.register(
     "attacked_curse_gold",  # Curse of Opulence
-    lambda p: AttackedCurseGoldEffect(),
+    lambda p: AttackedCurseGoldEffect(token={k: p[k] for k in ("token_name", "power", "toughness", "colors", "subtypes") if k in p}),
 )
 EffectRegistry.register(
     "draw_per_damage_dealt_to_source",  # Grothama, All-Devouring
@@ -4023,6 +4024,7 @@ EffectRegistry.register(
         group=p.get("group", {}), kind=p.get("kind"), from_group=bool(p.get("from_group")),
         all_counters=bool(p.get("all_counters")),
         minimum=int(p.get("minimum", 0)),
+        previous_subject=bool(p.get("previous_subject", False)),
     ),
 )
 EffectRegistry.register(

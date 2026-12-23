@@ -351,12 +351,6 @@ class GameContext:
         # counts" idiom as `destroy`/`lose_life` — a prevented or 0 hit, or a
         # hit on a player, does not land in `damaged_this_way`.
         before = int(getattr(target, "damage_marked", 0) or 0) if hasattr(target, "instance_id") else None
-        remaining = None
-        if hasattr(target, "instance_id") and getattr(target, "is_creature", False):
-            from .. import combat
-            remaining = max(0, (target.toughness or 0) - target.damage_marked)
-            if remaining and source is not None and combat.has(source, "deathtouch"):
-                remaining = min(remaining, 1)
         event_start = len(self.state.event_log)
         self.engine.deal_damage(target, amount, source, single_target_hint=single_target_hint)
         hit_id = target.instance_id if hasattr(target, "instance_id") else getattr(target, "id", None)
@@ -364,11 +358,13 @@ class GameContext:
             int(e.get("amount", 0)) for e in self.state.event_log[event_start:]
             if e.type == EventType.DAMAGE and e.get("target_id") == hit_id
             and e.get("source_id") == getattr(source, "instance_id", None))
-        if remaining is not None:
-            dealt = sum(int(e.get("amount", 0)) for e in self.state.event_log[event_start:]
-                        if e.type == EventType.DAMAGE and e.get("target_id") == target.instance_id
-                        and e.get("source_id") == getattr(source, "instance_id", None))
-            self.excess_damage_this_way += max(0, dealt - remaining)
+        if hasattr(target, "instance_id"):
+            # RULE 120.4a: excess is measured by the damage event itself (`_excess_damage`), so a planeswalker's
+            # loyalty and a battle's defense count too, not only a creature's toughness (Bottle-Cap Blast).
+            self.excess_damage_this_way += sum(
+                int(e.get("excess_damage", 0) or 0) for e in self.state.event_log[event_start:]
+                if e.type == EventType.DAMAGE and e.get("target_id") == target.instance_id
+                and e.get("source_id") == getattr(source, "instance_id", None))
         if before is not None and int(getattr(target, "damage_marked", 0) or 0) > before:
             if target not in self.damaged_this_way:
                 self.damaged_this_way.append(target)

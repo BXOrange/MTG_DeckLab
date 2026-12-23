@@ -1,0 +1,3 @@
+{"names":["Slippery Bogbonder"],"doc":"RULE 122.5/608.2: ETB targets a creature, puts a hexproof counter on it, then `move_group_counters` with `previous_subject` lets you allocate any number of counters (any kind) from among the other creatures you control onto that creature, chosen at resolution without targeting. Flash and hexproof are keywords.","specs":[{"ability_kind":"triggered","trigger":{"event":"ENTERS_BATTLEFIELD","condition":{"subject":"self"}},"effects":[
+{"type":"add_counters","params":{"count":1,"kind":"hexproof","target_kind":"creature"}},
+{"type":"move_group_counters","params":{"group":{"zone":"battlefield","of":"you","filter":{"card_type":"creature"}},"from_group":true,"previous_subject":true}}]}]}
