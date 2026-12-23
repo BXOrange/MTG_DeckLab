@@ -35,7 +35,12 @@ _BRANCH_ACTION = {
 #: `chosen_object_actions_mixin` spells the same way (`dig.REVEAL_PICK_TO_HAND_ACTION`).
 _REVEAL_PICK_TO_HAND = "reveal_library_to_hand"
 #: The slot "rest zone": where a card that was not put by the branch goes (`inspect_top_choose.rest_destination`).
-_REST_ZONE = {"into your hand": "hand", "into your graveyard": "graveyard"}
+#: A single card on the bottom has no ordering to choose (RULE 401.4 applies to several cards), so the random-order
+#: spelling is the exact one.
+_REST_ZONE = {
+    "into your hand": "hand", "into your graveyard": "graveyard", "on the bottom of your library": "library_bottom_random",
+}
+_REST_ZONE_WORDS = r"into your hand|into your graveyard|on the bottom of your library"
 #: With no rest slot a card the branch did not take stays where it was (RULE 401.5: a looked-at card is not moved).
 _UNTOUCHED_REST = "library_top"
 
@@ -44,10 +49,12 @@ _BRANCH = re.compile(
     r"if it(?:'s| is) an? (?P<kind>[a-z' -]+?) card, (?P<may>you may )?(?P<reveal>reveal it and )?"
     r"put (?:it|that card) (?P<dest>onto the battlefield(?: tapped)?|into your hand)"
 )
-_REST_OTHERWISE = re.compile(r"otherwise, put (?:it|that card) (?P<zone>into your hand|into your graveyard)")
+_REST_OTHERWISE = re.compile(
+    rf"otherwise, (?P<may>you may )?put (?:it|that card) (?P<zone>{_REST_ZONE_WORDS})"
+)
 _REST_NEGATED = re.compile(
     r"if you don't put (?:it|the card) (?P<dest>onto the battlefield(?: tapped)?|into your hand), "
-    r"put (?:it|that card) (?P<zone>into your hand|into your graveyard)"
+    rf"(?P<may>you may )?put (?:it|that card) (?P<zone>{_REST_ZONE_WORDS})"
 )
 _SENTENCE_BREAK = re.compile(r"\.\s+")
 
@@ -56,9 +63,11 @@ def top_card_sort(body: str) -> Optional[list[EffectSpec]]:
     """One looked-at or revealed top card, a conditional put, and where the others go (RULE 701.20, 401.5).
 
     Chooser: the controller, who owns every choice in the frame ("you may"). The rest slot is read only where the node
-    can say it exactly: "otherwise" after an optional put would route a *missed* card while a *declined* hit stays on
-    top, and an optional rest ("you may put it into your graveyard") is a second choice the node has no place for --
-    both stay unclaimed."""
+    can say it exactly. "Otherwise" after a forced put routes only the missed card. "Otherwise" after an optional put
+    would route a missed card while a declined hit stays on top, so it is read only with an optional rest, where the
+    official ruling (Aid from the Cowl) says a declined hit may be moved too. An optional rest ("you may put it into
+    your graveyard") is the node's own second choice, ``rest_optional`` (MEC-201, RULE 608.2d); declining it leaves the
+    card on top."""
     sentences = _SENTENCE_BREAK.split(body.strip().rstrip("."))
     if not 2 <= len(sentences) <= 3:
         return None
@@ -84,14 +93,19 @@ def top_card_sort(body: str) -> Optional[list[EffectSpec]]:
     negated = _REST_NEGATED.fullmatch(sentences[2])
     otherwise = _REST_OTHERWISE.fullmatch(sentences[2])
     if negated is not None:
-        if negated["dest"] != branch["dest"]:
+        if negated["dest"] != branch["dest"] and not (
+            branch["dest"].startswith(negated["dest"]) and branch["dest"] == f'{negated["dest"]} tapped'
+        ):
             return None  # "if you don't put it into your hand" after a battlefield put names a different move
-        zone = negated["zone"]
-    elif otherwise is not None and not optional:
-        zone = otherwise["zone"]
+        # ("if you don't put the card onto the battlefield" after "onto the battlefield tapped" is the same put)
+        rest = negated
+    elif otherwise is not None and (not optional or otherwise["may"]):
+        rest = otherwise
     else:
         return None
-    params["rest_destination"] = _REST_ZONE[zone]
+    params["rest_destination"] = _REST_ZONE[rest["zone"]]
+    if rest["may"]:
+        params["rest_optional"] = True
     return [EffectSpec("inspect_top_choose", params)]
 
 

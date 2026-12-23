@@ -225,6 +225,7 @@ class ObjectSelectionMixin:
         control_recipient_id: Optional[str] = None,
         rest_ids: Optional[list[int]] = None,
         rest_destination: Optional[str] = None,
+        rest_optional: bool = False,
         decline_leaves_untouched: bool = False,
         total_mana_value_budget: Optional[int] = None,
         then_that_many: Optional[dict] = None,
@@ -424,7 +425,7 @@ class ObjectSelectionMixin:
             if rest_destination and rest_ids:
                 taken_ids = {o.instance_id for o in pool}
                 unpicked_rest = [iid for iid in rest_ids if iid not in taken_ids]
-                self._handle_rest_inspected(player, unpicked_rest, rest_destination)
+                self._route_rest_inspected(player, unpicked_rest, rest_destination, rest_optional)
             self._finish_keyword_action(player, keyword_action, minimum_total_mana_value or 0)
             self._apply_choose_objects_tail(
                 source, then_specs, then_specs_if_commander, commander_taken,
@@ -441,7 +442,7 @@ class ObjectSelectionMixin:
             prevent_shield=prevent_shield, redirect_shield=redirect_shield,
             connive=connive, else_specs=else_specs,
             control_recipient_id=control_recipient_id,
-            rest_ids=rest_ids, rest_destination=rest_destination,
+            rest_ids=rest_ids, rest_destination=rest_destination, rest_optional=rest_optional,
             decline_leaves_untouched=decline_leaves_untouched,
             total_mana_value_budget=total_mana_value_budget,
             then_that_many=then_that_many,
@@ -549,6 +550,7 @@ class ObjectSelectionMixin:
         control_recipient_id: Optional[str] = None,
         rest_ids: Optional[list[int]] = None,
         rest_destination: Optional[str] = None,
+        rest_optional: bool = False,
         decline_leaves_untouched: bool = False,
         total_mana_value_budget: Optional[int] = None,
         then_that_many: Optional[dict] = None,
@@ -648,6 +650,7 @@ class ObjectSelectionMixin:
             "connive": connive,
             "rest_ids": list(rest_ids) if rest_ids else None,
             "rest_destination": rest_destination,
+            "rest_optional": bool(rest_optional),
             "decline_leaves_untouched": decline_leaves_untouched,
             "total_mana_value_budget": total_mana_value_budget,
             "total_power_budget": total_power_budget,
@@ -784,7 +787,9 @@ class ObjectSelectionMixin:
                     pass
                 else:
                     unpicked_rest = [iid for iid in choice["rest_ids"] if iid not in picked]
-                    self._handle_rest_inspected(player, unpicked_rest, choice["rest_destination"])
+                    self._route_rest_inspected(
+                        player, unpicked_rest, choice["rest_destination"], bool(choice.get("rest_optional")),
+                    )
             outer_controller = self.context.resolving_controller_id
             outer_visit = self.context.resolving_source_incarnation
             self.context.resolving_controller_id = choice.get("effect_controller_id")
@@ -824,6 +829,7 @@ class ObjectSelectionMixin:
             connive=bool(choice.get("connive")),
             rest_ids=choice.get("rest_ids"),
             rest_destination=choice.get("rest_destination"),
+            rest_optional=bool(choice.get("rest_optional")),
             decline_leaves_untouched=bool(choice.get("decline_leaves_untouched")),
             total_mana_value_budget=choice.get("total_mana_value_budget"),
             then_that_many=choice.get("then_that_many"),

@@ -56,11 +56,9 @@ def test_forced_hit_without_rest_leaves_a_miss_on_top():
 
 
 @pytest.mark.parametrize("text", [
-    # a second, optional choice for the rest: the node has no place for it
+    # an optional "otherwise" after an optional put is read only with an optional rest (MEC-201); a forced rest is not
     "Look at the top card of your library. If it's a land card, you may reveal it and put it into your hand. "
-    "If you don't put the card into your hand, you may put it into your graveyard.",
-    "Reveal the top card of your library. If it's a creature card, put it onto the battlefield. "
-    "Otherwise, you may put that card on the bottom of your library.",
+    "Otherwise, put it on the bottom of your library.",
     # "otherwise" after an optional put routes a miss while a declined hit stays on top
     "Look at the top card of your library. If it's a land card, you may put it onto the battlefield. "
     "Otherwise, put it into your hand.",
@@ -123,3 +121,81 @@ def test_snow_kind_matches_a_snow_land_by_its_type_line():
     p1 = _taken_into(eng, text, _card("Snow-Covered Forest", "Basic Snow Land — Forest", cost="", cmc=0),
                      _card(*BEAR), take={"Snow-Covered Forest"})
     assert "Snow-Covered Forest" in _names(p1.hand)
+
+
+# ---------------------------------------------------------------------------
+# MEC-201 (RULE 608.2d): "... you may put it into your graveyard / on the bottom" is the rest step's own may-choice
+# ---------------------------------------------------------------------------
+
+OPTIONAL_REST_CARDS = ["Territory Culler", "Sarinth Steelseeker", "Traveling Botanist", "Vivien's Grizzly",
+                       "Lurking Predators", "Nylea, Keen-Eyed", "Lantern of Revealing", "Aid from the Cowl",
+                       "Archghoul of Thraben", "Bucolic Ranch"]
+MAY_BIN = ("Look at the top card of your library. If it's a creature card, you may reveal it and put it into your hand. "
+           "If you don't put the card into your hand, you may put it into your graveyard.")
+FORCED_THEN_MAY_BOTTOM = ("Reveal the top card of your library. If it's a creature card, put it into your hand. "
+                          "Otherwise, you may put it on the bottom of your library.")
+MUST_BOTTOM = ("Look at the top card of your library. If it's a creature card, you may reveal it and put it into your "
+               "hand. If you don't put the card into your hand, put it on the bottom of your library.")
+
+
+@pytest.mark.parametrize("name", OPTIONAL_REST_CARDS)
+def test_optional_rest_cards_are_modeled(name):
+    assert parse_oracle(_real(name)).modeled is True
+
+
+def test_optional_rest_sets_rest_optional_and_a_forced_rest_does_not():
+    assert _params(MAY_BIN)["rest_optional"] is True
+    assert _params(MAY_BIN)["rest_destination"] == "graveyard"
+    assert _params(FORCED_THEN_MAY_BOTTOM)["rest_optional"] is True
+    assert "rest_optional" not in _params(MUST_BOTTOM)
+    assert _params(MUST_BOTTOM)["rest_destination"] == "library_bottom_random"
+
+
+def _answer_rest(eng, move):
+    """Answer the pending ``rest_optional`` may-choice (``move`` True = yes)."""
+    assert eng.state.pending_choice["kind"] == "rest_optional"
+    eng.rules.resolve_choice("move" if move else None)
+    eng.resolve_until_stable()
+
+
+def test_declined_hit_may_go_to_graveyard_or_stay_on_top():
+    for move in (True, False):
+        eng = _engine()
+        _stock(eng[1], _card(*BEAR), _card(*LAND, cost="", cmc=0))
+        _cast(eng[0], eng[1], MAY_BIN)
+        _answer(eng[0], set())  # decline the reveal-and-put: the Bear is "not put into your hand"
+        _answer_rest(eng[0], move)
+        p1 = eng[1]
+        assert "Bear" not in _names(p1.hand)
+        assert ("Bear" in _names(p1.graveyard)) is move and (_names(p1.library)[-1] == "Bear") is not move
+
+
+def test_taken_hit_asks_nothing_and_a_miss_may_go_to_graveyard():
+    eng = _engine()
+    p1 = _taken_into(eng, MAY_BIN, _card(*BEAR), _card(*LAND, cost="", cmc=0), take={"Bear"})
+    assert eng[0].state.pending_choice is None and "Bear" in _names(p1.hand) and "Bear" not in _names(p1.graveyard)
+    eng = _engine()
+    _stock(eng[1], _card(*LAND, cost="", cmc=0), _card(*BEAR))
+    _cast(eng[0], eng[1], MAY_BIN)
+    _answer_rest(eng[0], True)  # a miss: no pick is offered, only the may-choice for the rest
+    assert "Forest" in _names(eng[1].graveyard)
+
+
+def test_forced_hit_then_optional_bottom_for_a_miss():
+    for move in (True, False):
+        eng = _engine()
+        _stock(eng[1], _card(*LAND, cost="", cmc=0), _card(*BEAR))
+        _cast(eng[0], eng[1], FORCED_THEN_MAY_BOTTOM)
+        _answer_rest(eng[0], move)
+        assert (_names(eng[1].library)[0] == "Forest") is move and (_names(eng[1].library)[-1] == "Forest") is not move
+    eng = _engine()
+    p1 = _taken_into(eng, FORCED_THEN_MAY_BOTTOM, _card(*BEAR), _card(*LAND, cost="", cmc=0), take=None)
+    assert eng[0].state.pending_choice is None and "Bear" in _names(p1.hand)
+
+
+def test_forced_bottom_needs_no_question():
+    eng = _engine()
+    _stock(eng[1], _card(*BEAR), _card(*LAND, cost="", cmc=0))
+    _cast(eng[0], eng[1], MUST_BOTTOM)
+    _answer(eng[0], set())
+    assert eng[0].state.pending_choice is None and _names(eng[1].library)[0] == "Bear"

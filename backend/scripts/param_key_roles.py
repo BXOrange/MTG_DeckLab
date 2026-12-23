@@ -176,7 +176,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         choose_opponent_draw choose_tap_or_untap choose_zones chosen_fate contributors convoked copy_amounts
         copy_counters copy_for_other_players copy_of_revealed copy_of_sacrificed cost cost_override
         counter_choices_on_return counter_group counter_if_creature counter_source counters_on create_token
-        creature_effects cumulative_upkeep_cost dealer_optional decline_leaves_untouched delayed departing_copy
+        creature_effects cumulative_upkeep_cost dealer_optional decline_leaves_untouched delayed departing_copy rest_optional
         designation destroy_auras_if_exchanged destroy_own dies_this_turn_effects dig divided division
         division_required donor_subtype dungeon each_kind each_player_pick each_target_if_mana_color_spent
         effects effects_as_payer else else_effects else_simultaneous else_specs enchant_quality enter_counters

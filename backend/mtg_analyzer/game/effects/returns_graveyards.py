@@ -2004,6 +2004,7 @@ class InspectTopChooseEffect(GameEffect):
         optional: bool = False,
         prompt: str = "Wähle eine Karte",
         decline_leaves_untouched: bool = False,
+        rest_optional: bool = False,
         max_picks: Union[int, str] = 1,
         max_picks_if_teamwork: Optional[int] = None,
         distinct_card_types: bool = False,
@@ -2038,6 +2039,8 @@ class InspectTopChooseEffect(GameEffect):
         self.optional = optional
         self.prompt = prompt
         self.decline_leaves_untouched = decline_leaves_untouched
+        #: MEC-201 (RULE 608.2d): "otherwise, you may put it into your graveyard" -- the rest step is its own may-choice.
+        self.rest_optional = bool(rest_optional)
         self.max_picks = max_picks
         self.max_picks_if_teamwork = max_picks_if_teamwork
         #: "For each card type, you may put a card of that type from among them into your hand." (Atraxa,
@@ -2067,6 +2070,7 @@ class InspectTopChooseEffect(GameEffect):
             prompt=self.prompt,
             source=self.source,
             decline_leaves_untouched=self.decline_leaves_untouched,
+            rest_optional=self.rest_optional,
             max_picks=max_picks,
             criteria=criteria,
             else_specs=self.else_effects,
