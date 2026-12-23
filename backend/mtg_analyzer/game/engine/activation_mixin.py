@@ -29,7 +29,7 @@ from ...models.game.game_object import GameObject, Zone
 from ...models.game.game_state import GameState, StackItem
 from ...models.mana.mana_cost import ManaCost
 from ...models.game.player import Player
-from .. import combat, condition_query, continuous, cost_referents, durations, face_down, static_conditions, variants
+from .. import combat, condition_query, loyalty_activations, continuous, cost_referents, durations, face_down, static_conditions, variants
 from ...models.decks import formats as game_format
 from ...models.decks.formats import GameFormat, get_format
 from ..costs import (
@@ -352,7 +352,8 @@ class ActivationMixin:
             # RULE 606.2: the loyalty cost defines the ability, not the
             # source's printed or derived type (Luxior and granted abilities).
             (self._sorcery_speed_ok(player) or has_conditional_flash)
-            and not source.activated_loyalty_this_turn
+            # RULE 606.3: once per turn per planeswalker unless Oath of Teferi / The Chain Veil raise the limit.
+            and source.loyalty_activations_this_turn < loyalty_activations.loyalty_activation_limit(self.state, player)
         )
     def _can_activate_class_level(self, source: GameObject, target_level: int) -> bool:
         """RULE 717.4c: a Class's level-up ability may only be activated when
@@ -2459,7 +2460,7 @@ class ActivationMixin:
             # (Jeska, Thrice Reborn) removes the *announced* X rather than a
             # printed constant — see `ActivationCost.loyalty_is_x`.
             self._pay_loyalty_cost(source, cost.loyalty - x if cost.loyalty_is_x else cost.loyalty)
-            source.activated_loyalty_this_turn = True
+            source.loyalty_activations_this_turn += 1
 
     def _pay_loyalty_cost(self, obj: GameObject, change: int) -> None:
         """RULE 606.4 / 606.5c: a loyalty ability's cost puts (+N) or removes (-N) loyalty counters.

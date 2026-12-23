@@ -1,0 +1,55 @@
+{
+  "names": [
+    "Oath of Teferi"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "blink",
+          "params": {
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "permanent",
+                  "zone": "battlefield",
+                  "scope": "you",
+                  "honours": [
+                    "color",
+                    "mana_value",
+                    "creature_filter"
+                  ],
+                  "emit_controller": true
+                }
+              ]
+            },
+            "excludes_source": true,
+            "return_step": "end",
+            "return_scope": "any"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    },
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "extra_land_drop",
+          "params": {
+            "ability_kind": "loyalty",
+            "count": 1
+          }
+        }
+      ],
+      "raw_text": "you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once."
+    }
+  ],
+  "doc": "Second ability: RULE 606.3's once-per-turn limit becomes two. A standing `extra_land_drop` static with `ability_kind: loyalty` (the same per-turn-allowance static Exploration uses for land plays), read by `game/loyalty_activations.py`; it sets the limit rather than adding per source, so two Oaths still allow two (the 2018-04-27 ruling)."
+}
