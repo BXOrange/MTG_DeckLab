@@ -1,0 +1,75 @@
+{
+ "names": [
+  "Rex, Cyber-Hound"
+ ],
+ "doc": "PAR-353 batch 24. Shared shape (borrowed activated abilities of linked exiled cards): `exile` with `track_exiled_with` (RULE 607.2a link on the source) plus the standing `grant_borrowed_activated_ability` (RULE 113.7c/613.1f, mana abilities included per 605.1). Combat damage trigger: the damaged player mills two (selector event_damaged_player), you get {E}{E} (add_player_counters energy). Pay {E}{E} (cost pay_energy) at sorcery speed: exile target creature card in a graveyard with a brain counter (`exile_counters`, RULE 122.1; any_graveyard_creature). The static borrows from every card in any exile zone with a brain counter (group donor selector over zone exile, has_counter_kind brain), re-read live, so a card that leaves exile stops lending. Not `track_exiled_with`: the text names counters, not the link.",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "mill",
+     "params": {
+      "count": 2,
+      "selector": "event_damaged_player"
+     }
+    },
+    {
+     "type": "add_player_counters",
+     "params": {
+      "amount": 2,
+      "kind": "energy"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "DAMAGE",
+    "condition": {
+     "subject": "self"
+    },
+    "filter": {
+     "combat": true,
+     "is_player": true
+    }
+   }
+  },
+  {
+   "ability_kind": "activated",
+   "effects": [
+    {
+     "type": "exile",
+     "params": {
+      "target_kind": "any_graveyard_creature",
+      "exile_counters": {
+       "brain": 1
+      }
+     }
+    }
+   ],
+   "cost": {
+    "pay_energy": 2,
+    "sorcery_speed_only": true
+   }
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_borrowed_activated_ability",
+     "params": {
+      "affects": "self",
+      "source_mode": "group",
+      "creature_only": false,
+      "source_affects": {
+       "zone": "exile",
+       "of": "any",
+       "filter": {
+        "has_counter_kind": "brain"
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

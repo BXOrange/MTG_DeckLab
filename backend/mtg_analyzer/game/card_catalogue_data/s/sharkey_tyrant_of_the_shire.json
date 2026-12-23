@@ -1,0 +1,61 @@
+{
+ "names": [
+  "Sharkey, Tyrant of the Shire"
+ ],
+ "doc": "PAR-353 batch 24. Three clauses. (1) `activation_prohibition` over lands opponents control with `except_mana_abilities` (RULE 605.1a). (2) `grant_borrowed_activated_ability` group donors = lands opponents control, new `except_mana_abilities` flag drops the donor's mana abilities (same key meaning as the prohibition's). (3) `grant_any_color_for_activation` self_only with new `any_mana_type` flag: the six mana types, colorless included (ruling 2023-06-16; snow is not a type).",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "activation_prohibition",
+     "params": {
+      "affects": {
+       "zone": "battlefield",
+       "of": "opponents",
+       "filter": {
+        "card_type": "land"
+       }
+      },
+      "except_mana_abilities": true
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_borrowed_activated_ability",
+     "params": {
+      "affects": "self",
+      "source_mode": "group",
+      "creature_only": false,
+      "except_mana_abilities": true,
+      "source_affects": {
+       "zone": "battlefield",
+       "of": "opponents",
+       "filter": {
+        "card_type": "land"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_any_color_for_activation",
+     "params": {
+      "affects": "self",
+      "self_only": true,
+      "creature_abilities_only": false,
+      "any_mana_type": true
+     }
+    }
+   ]
+  }
+ ]
+}

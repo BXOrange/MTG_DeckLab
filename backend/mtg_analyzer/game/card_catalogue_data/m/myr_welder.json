@@ -1,0 +1,36 @@
+{
+ "names": [
+  "Myr Welder"
+ ],
+ "doc": "PAR-353 batch 24. Shared shape (borrowed activated abilities of linked exiled cards): `exile` with `track_exiled_with` (RULE 607.2a link on the source) plus the standing `grant_borrowed_activated_ability` (RULE 113.7c/613.1f, mana abilities included per 605.1). Imprint {T}: exile target artifact card from a graveyard (any_graveyard_artifact); every exiled card lends its activated abilities (not only creatures).",
+ "specs": [
+  {
+   "ability_kind": "activated",
+   "effects": [
+    {
+     "type": "exile",
+     "params": {
+      "target_kind": "any_graveyard_artifact",
+      "track_exiled_with": true
+     }
+    }
+   ],
+   "cost": {
+    "taps_self": true
+   }
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_borrowed_activated_ability",
+     "params": {
+      "affects": "self",
+      "source_mode": "exiled_with",
+      "creature_only": false
+     }
+    }
+   ]
+  }
+ ]
+}

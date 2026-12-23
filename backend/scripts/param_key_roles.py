@@ -93,7 +93,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         card_types_any cast_only chosen_type_creature_only color color_any color_from_source colors_from_source
         color_from_source_chosen_color color_from_source_noted_color colored colors combat_only controlled_only
         controller_only controllers_turn_only counter counter_for_phased counter_kind counter_on_regeneration
-        creature_abilities_only creature_filter creature_only criteria criteria_each cycling_type
+        any_mana_type creature_abilities_only creature_filter creature_only criteria criteria_each cycling_type
         defender_planeswalker distinct distinct_card_types distinct_controllers distinct_from_others
         distinct_keys distinct_mana_values distinct_names enters_with_counter entry_counters_by_type escape_only
         even_mana_value event_type exact_group exact_mana_value exclude_card_types

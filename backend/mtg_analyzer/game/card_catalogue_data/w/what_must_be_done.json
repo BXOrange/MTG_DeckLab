@@ -1,0 +1,62 @@
+{
+ "names": [
+  "What Must Be Done"
+ ],
+ "doc": "PAR-353 batch 24. Choose one (RULE 700.2) spell_effect. Mode 1: `destroy` group of all artifacts and creatures (card_type_any). Mode 2: `return_from_graveyard` over graveyard_historic_card (RULE 700.6) with new `typed_entry_counters` plumbed to the effect: two +1/+1 entry counters only if the card is a creature, placed as it enters (RULE 614.1c), via the zone-return batch.",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [],
+   "modes": {
+    "or_both": false,
+    "at_least": false,
+    "choose": 1,
+    "options": [
+     [
+      {
+       "$effect": {
+        "type": "destroy",
+        "params": {
+         "group": {
+          "zone": "battlefield",
+          "of": "any",
+          "filter": {
+           "card_type_any": [
+            "artifact",
+            "creature"
+           ]
+          }
+         }
+        }
+       }
+      }
+     ],
+     [
+      {
+       "$effect": {
+        "type": "return_from_graveyard",
+        "params": {
+         "target_kind": "graveyard_historic_card",
+         "destination": "battlefield",
+         "typed_entry_counters": [
+          {
+           "kind": "+1/+1",
+           "count": 2,
+           "types": [
+            "creature"
+           ]
+          }
+         ]
+        }
+       }
+      }
+     ]
+    ],
+    "descriptions": [
+     "Destroy all artifacts and creatures.",
+     "Return target historic permanent card from your graveyard to the battlefield. It enters with two additional +1/+1 counters on it if it's a creature."
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "names": [
+  "Heir of the Ancient Fang"
+ ],
+ "doc": "PAR-353 batch 24 (shared shape: gated entry counters). RULE 614.1c replacement: enters_with_counters_count (base 1, no scaling selector) with the new `condition` param, a static condition judged as the permanent enters: you control a modified creature (RULE 700.9: counter, Equipment, or your own Aura; the entering creature is not yet on the battlefield).",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "enters_with_counters_count",
+     "params": {
+      "kind": "+1/+1",
+      "base": 1,
+      "condition": {
+       "kind": "control_count",
+       "selector": "modified_creatures_you_control",
+       "min": 1
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

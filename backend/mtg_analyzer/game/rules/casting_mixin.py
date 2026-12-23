@@ -38,7 +38,7 @@ from ...models.mana.mana_cost import ManaCost
 from ...models.game.player import Player
 from ...parser.oracle.catalogue.keywords import parse_keywords
 from ...parser.oracle.catalogue.saga import all_chapter_numbers
-from .. import card_registry, combat, continuous, copy_mechanics, dungeons, face_down, kicker_costs, spell_class, variants
+from .. import card_registry, combat, continuous, copy_mechanics, dungeons, face_down, kicker_costs, spell_class, static_conditions, variants
 from ..combat import is_protected_from
 from ..costs import DISCARD_HAND, ActivationCost, parse_activation_cost
 from ..mana_abilities import restriction_predicate_for_cast
@@ -483,6 +483,10 @@ class CastingResolutionMixin:
         # Chauffeur) — a self static counted as the permanent enters (it is not on the battlefield yet, so "other" is free).
         for ability in getattr(obj, "static_effects", None) or ():
             if getattr(ability, "layer", None) != "entry_counters_self":
+                continue
+            gate = ability.params.get("condition")
+            if gate and not static_conditions.condition_holds(gate, self.state, obj, obj.controller_id):
+                # RULE 614.1c: "...if <condition>" -- judged as it enters; unmet means it enters without them.
                 continue
             removed = 0
             scope = ability.params.get("remove_counters_scope")

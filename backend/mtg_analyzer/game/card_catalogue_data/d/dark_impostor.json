@@ -1,0 +1,43 @@
+{
+ "names": [
+  "Dark Impostor"
+ ],
+ "doc": "PAR-353 batch 24. Shared shape (borrowed activated abilities of linked exiled cards): `exile` with `track_exiled_with` (RULE 607.2a link on the source) plus the standing `grant_borrowed_activated_ability` (RULE 113.7c/613.1f, mana abilities included per 605.1). {4}{B}{B}: exile target creature, then a +1/+1 counter on this creature (always, even if the exiled permanent was no creature card, ruling 2012-05-01); only creature cards exiled with it lend abilities (creature_only), re-read every layer pass so they stop when it leaves.",
+ "specs": [
+  {
+   "ability_kind": "activated",
+   "effects": [
+    {
+     "type": "exile",
+     "params": {
+      "target_kind": "creature",
+      "track_exiled_with": true
+     }
+    },
+    {
+     "type": "add_counters",
+     "params": {
+      "amount": 1,
+      "kind": "+1/+1"
+     }
+    }
+   ],
+   "cost": {
+    "mana": "{4}{B}{B}"
+   }
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_borrowed_activated_ability",
+     "params": {
+      "affects": "self",
+      "source_mode": "exiled_with",
+      "creature_only": true
+     }
+    }
+   ]
+  }
+ ]
+}
