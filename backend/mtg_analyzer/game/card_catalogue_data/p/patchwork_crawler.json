@@ -1,0 +1,43 @@
+{
+ "names": [
+  "Patchwork Crawler"
+ ],
+ "doc": "PAR-353 batch 24. Shared shape (borrowed activated abilities of linked exiled cards): `exile` with `track_exiled_with` (RULE 607.2a link on the source) plus the standing `grant_borrowed_activated_ability` (RULE 113.7c/613.1f, mana abilities included per 605.1). {2}{U}: exile target creature card from your graveyard (graveyard_creature target) and put a +1/+1 counter on this creature.",
+ "specs": [
+  {
+   "ability_kind": "activated",
+   "effects": [
+    {
+     "type": "exile",
+     "params": {
+      "target_kind": "graveyard_creature",
+      "track_exiled_with": true
+     }
+    },
+    {
+     "type": "add_counters",
+     "params": {
+      "amount": 1,
+      "kind": "+1/+1"
+     }
+    }
+   ],
+   "cost": {
+    "mana": "{2}{U}"
+   }
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_borrowed_activated_ability",
+     "params": {
+      "affects": "self",
+      "source_mode": "exiled_with",
+      "creature_only": true
+     }
+    }
+   ]
+  }
+ ]
+}

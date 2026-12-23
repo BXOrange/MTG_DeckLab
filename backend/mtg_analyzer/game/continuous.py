@@ -4650,6 +4650,7 @@ def _apply_borrowed_activated_abilities(state: "GameState", abilities: list) -> 
         source = ability.source
         creature_only = bool(ability.params.get("creature_only", True))
         exclude_loyalty = bool(ability.params.get("exclude_loyalty", False))
+        except_mana = bool(ability.params.get("except_mana_abilities", False))
         source_mode = ability.params.get("source_mode", "exiled_with")
         donors: list["GameObject"] = []
         if source_mode == "exiled_with":
@@ -4735,7 +4736,8 @@ def _apply_borrowed_activated_abilities(state: "GameState", abilities: list) -> 
                 # self-references against the grantee when it is activated.
                 from copy import deepcopy
                 from .mana_abilities import parse_mana_abilities
-                obj._borrowed_mana_abilities.extend(deepcopy(parse_mana_abilities(donor.card)))
+                if not except_mana:
+                    obj._borrowed_mana_abilities.extend(deepcopy(parse_mana_abilities(donor.card)))
                 for idx, base in enumerate(donor.activated_abilities):
                     if exclude_loyalty and base.cost is not None and base.cost.is_loyalty:
                         continue
@@ -8209,6 +8211,8 @@ def any_color_for_activation(state: "GameState", player: "Player", source: "Game
                 continue
         elif not (ability.affects == "each_player" or getattr(ability.source, "controller_id", None) == player.id):
             continue
+        if ability.params.get("any_mana_type"):
+            return "type"  # `ManaPool` wildcard "type": every mana type pays every pip, {C} included
         return ability.params.get("from_color") or "color"
     return None
 

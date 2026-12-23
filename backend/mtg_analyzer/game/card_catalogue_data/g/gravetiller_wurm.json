@@ -1,0 +1,25 @@
+{
+ "names": [
+  "Gravetiller Wurm"
+ ],
+ "doc": "PAR-353 batch 24 (shared shape: gated entry counters). RULE 614.1c replacement: enters_with_counters_count (base 4, no scaling selector) with the new `condition` param, a static condition judged as the permanent enters: morbid: a creature died this turn.",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "enters_with_counters_count",
+     "params": {
+      "kind": "+1/+1",
+      "base": 4,
+      "condition": {
+       "kind": "control_count",
+       "selector": "creatures_died_this_turn",
+       "min": 1
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

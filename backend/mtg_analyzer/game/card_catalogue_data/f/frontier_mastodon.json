@@ -1,0 +1,26 @@
+{
+ "names": [
+  "Frontier Mastodon"
+ ],
+ "doc": "PAR-353 batch 24 (shared shape: gated entry counters). RULE 614.1c replacement: enters_with_counters_count (base 1, no scaling selector) with the new `condition` param, a static condition judged as the permanent enters: ferocious: you control a creature with power 4 or greater, checked as it enters so it never counts itself.",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "enters_with_counters_count",
+     "params": {
+      "kind": "+1/+1",
+      "base": 1,
+      "condition": {
+       "kind": "control_count",
+       "selector": "creatures_you_control",
+       "min_power": 4,
+       "min": 1
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

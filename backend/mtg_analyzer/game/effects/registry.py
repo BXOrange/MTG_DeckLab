@@ -1130,6 +1130,9 @@ EffectRegistry.register(
         # Sin, Unending Cataclysm: strip counters from a scope of permanents as it enters; X = ``multiplier`` × counters removed.
         **({"remove_counters_scope": str(p["remove_counters_scope"])} if p.get("remove_counters_scope") else {}),
         "multiplier": int(p.get("multiplier", 1)),
+        # RULE 614.1c: a gated entry clause ("enters with a +1/+1 counter on it if a creature died this turn" -- morbid,
+        # ferocious, modified), a static condition judged as the permanent enters (it is not yet on the battlefield).
+        **({"condition": dict(p["condition"])} if isinstance(p.get("condition"), dict) else {}),
     }),
 )
 EffectRegistry.register(
@@ -1862,6 +1865,7 @@ EffectRegistry.register(
         count_selector=p.get("count_selector"),
         colors=p.get("colors"),
         extra_counters=p.get("extra_counters"),
+        typed_entry_counters=p.get("typed_entry_counters"),
         exclude_legendary=bool(p.get("exclude_legendary", False)),
         chooser=p.get("chooser"),
         previous_subject=bool(p.get("previous_subject", False)),
@@ -4435,6 +4439,9 @@ EffectRegistry.register(
             "creature_abilities_only": bool(p.get("creature_abilities_only", True)),
             **({"from_color": str(p["from_color"])} if p.get("from_color") else {}),
             **({"self_only": True} if p.get("self_only") else {}),
+            # "Mana of **any type** can be spent to activate ~'s abilities." (Sharkey): the six mana types (RULE 106.1),
+            # so colorless mana also pays a {C} pip -- wider than "as though it were mana of any color" (RULE 609.4b).
+            **({"any_mana_type": True} if p.get("any_mana_type") else {}),
         },
     ),
 )
@@ -4494,6 +4501,10 @@ EffectRegistry.register(
             # ``source_mode="top_of_library"``'s own subtype filter.
             **({"donor_subtype": str(p["donor_subtype"])} if p.get("donor_subtype") else {}),
             **({"exclude_loyalty": True} if p.get("exclude_loyalty") else {}),
+            # "…has all activated abilities of lands your opponents control **except mana abilities**." (Sharkey,
+            # Tyrant of the Shire): RULE 605.1 -- the donor's mana abilities are activated abilities too, so they are
+            # only left out when the text says so.
+            **({"except_mana_abilities": True} if p.get("except_mana_abilities") else {}),
             **_selectors(p),
         },
     ),

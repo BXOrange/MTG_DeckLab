@@ -688,6 +688,7 @@ class ReturnFromGraveyardEffect(GameEffect):
         count_selector: Optional[str] = None,
         colors: Optional[list[str]] = None,
         extra_counters: Optional[dict[str, Any]] = None,
+        typed_entry_counters: Optional[list[dict[str, Any]]] = None,
         exclude_legendary: bool = False,
         positional_top_creature: bool = False,
         unless_flag: Optional[str] = None,
@@ -891,6 +892,10 @@ class ReturnFromGraveyardEffect(GameEffect):
         #: right after it lands (via `context.add_counters`, so a "whenever
         #: a -1/-1 counter is put on a creature" trigger still sees it).
         self.extra_counters = dict(extra_counters) if extra_counters else None
+        #: "It enters with two additional +1/+1 counters on it if it's a creature." (What Must Be Done): entry counters
+        #: (RULE 614.1c/122.6, a replacement, so its enters triggers see them) that only a returned card of the named
+        #: types receives -- `{"kind", "count", "types"}` rules, read by `RulesEngine`'s zone-return placement.
+        self.typed_entry_counters = [dict(rule) for rule in (typed_entry_counters or ()) if isinstance(rule, dict)] or None
         #: "return target **nonlegendary** creature card …" (Persist) — RULE
         #: 205.4a supertype exclusion on the graveyard target pool.
         self.exclude_legendary = bool(exclude_legendary)
@@ -975,7 +980,7 @@ class ReturnFromGraveyardEffect(GameEffect):
             player = _controller_of(self.source, context)
             controller_id = player.id if player is not None else None
         attach_to = None
-        if self.attach_host == ATTACH_HOST_CHOSEN and self.destination == "battlefield":
+        if (self.attach_host == ATTACH_HOST_CHOSEN or self.typed_entry_counters) and self.destination == "battlefield":
             # RULE 303.4f/g: the Aura picks its host as it enters; with no legal one it stays in the graveyard.
             self._return_battlefield_batch(context, [target])
             return
@@ -1063,7 +1068,8 @@ class ReturnFromGraveyardEffect(GameEffect):
                 continue
             cards.append(obj)
         options = dict(tapped=self.tapped, attacking=self.attacking,
-            entry_counters=self.extra_counters, face_down_kind=self.face_down_as)
+            entry_counters=self.extra_counters, face_down_kind=self.face_down_as,
+            typed_entry_counters=self.typed_entry_counters)
         if self.attach_to_previous:
             host = (context.previous_targets or [None])[0]
             if host is None or host.zone != Zone.BATTLEFIELD:

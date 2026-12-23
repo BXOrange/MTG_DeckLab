@@ -1,0 +1,43 @@
+{
+ "names": [
+  "Territory Forge"
+ ],
+ "doc": "PAR-353 batch 24. Shared shape (borrowed activated abilities of linked exiled cards): `exile` with `track_exiled_with` (RULE 607.2a link on the source) plus the standing `grant_borrowed_activated_ability` (RULE 113.7c/613.1f, mana abilities included per 605.1). ETB with the `was_cast` intervening-if (RULE 603.4): exile target artifact or land (new `artifact_or_land` kind), linked; the static lends all of the exiled card's activated abilities (a land's mana abilities too).",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "exile",
+     "params": {
+      "target_kind": "artifact_or_land",
+      "track_exiled_with": true
+     }
+    }
+   ],
+   "trigger": {
+    "event": "ENTERS_BATTLEFIELD",
+    "condition": {
+     "subject": "self"
+    },
+    "active_if": {
+     "kind": "flag",
+     "flag": "was_cast"
+    }
+   }
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "grant_borrowed_activated_ability",
+     "params": {
+      "affects": "self",
+      "source_mode": "exiled_with",
+      "creature_only": false
+     }
+    }
+   ]
+  }
+ ]
+}
