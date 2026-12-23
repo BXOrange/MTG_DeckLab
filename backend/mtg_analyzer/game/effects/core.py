@@ -1144,12 +1144,14 @@ def _group_scope_player(
 
 
 #: The ``reference`` a structured group may carry (ENG-64): the effect's "it" / "that creature" is the object the
-#: firing trigger names. Only the trigger subject exists today; an unlisted word makes the group select nothing.
-GROUP_REFERENCES: frozenset[str] = frozenset({"trigger_subject"})
+#: firing trigger names, or (``target``) the object the spell/ability itself targets -- "Choose target creature you
+#: control. Destroy all creatures with power less than **that creature's** power." (Mandate of Abaddon, RULE 608.2b).
+#: An unlisted word makes the group select nothing.
+GROUP_REFERENCES: frozenset[str] = frozenset({"trigger_subject", "target"})
 
 
 def group_reference_object(
-    context: GameContext, group: dict[str, Any], source: Optional["GameObject"],
+    context: GameContext, group: dict[str, Any], source: Optional["GameObject"], chosen: Optional[Any] = None,
 ) -> tuple[Optional[Any], bool]:
     """``(reference object, ok)`` for a structured group's optional ``reference`` (ENG-64).
 
@@ -1166,7 +1168,7 @@ def group_reference_object(
         return None, False
     from .. import effect_conditions  # function-scoped: effects<->conditions cycle
 
-    subject = effect_conditions.last_known_subject(name, context, source)
+    subject = effect_conditions.last_known_subject(name, context, source, [chosen] if chosen is not None else None)
     return subject, subject is not None
 
 
@@ -1180,7 +1182,7 @@ def _group_objects(
     "it" at the trigger subject (`group_reference_object`)."""
     from ..continuous import group_selector_objects  # avoid the continuous↔effects cycle
 
-    reference, ok = group_reference_object(context, group, source)
+    reference, ok = group_reference_object(context, group, source, chosen)
     if not ok:
         return None
     if (group.get("filter") or {}).get("tapped_to_pay_for_reference") and source is not None:

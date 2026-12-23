@@ -90,6 +90,7 @@ from ..parser.oracle.mana_riders import (
     NONARTIFACT_CAST_BAN_KIND,
     NO_GENERIC_PIPS_KIND,
     INSTEAD_SAME_TYPE_RE,
+    each_player_loses_life_rider,
     opponents_life_rider,
     PLAYER_COUNTER_RIDER_RE,
     SOURCE_COUNTER_RIDER_RE,
@@ -569,6 +570,8 @@ class ManaAbility:
     gain_life_when: Optional[dict[str, Any]] = None
     #: Grove of the Burnwillows: life each opponent gains as the ability resolves (RULE 605.1a).
     opponents_gain_life: int = 0
+    #: Cryptolith Fragment: life every player (the controller included) loses as the ability resolves (RULE 605.1a).
+    each_player_loses_life: int = 0
     #: MEC-175: "Draw a card." as part of the ability (Chromatic Sphere, the Eggs) and "Draw a card at the beginning of
     #: the next turn's upkeep." (Astrolabe, Barbed Sextant), a delayed triggered ability (RULE 603.7) on the stack.
     draw_cards: int = 0
@@ -1015,6 +1018,9 @@ def _line_riders(folded_effect: str, name: Optional[str]) -> dict[str, Any]:
         shared = opponents_life_rider(sentence, name)
         if shared is not None:
             fields["opponents_gain_life"] = shared
+        each_loses = each_player_loses_life_rider(sentence, name)
+        if each_loses is not None:
+            fields["each_player_loses_life"] = each_loses
         life = life_rider(sentence, name)
         if life is not None:
             fields["gain_life"], fields["gain_life_when"] = life.amount, life.condition
@@ -1542,7 +1548,7 @@ def mana_abilities_for(obj: Any, state: Optional[Any] = None, *, resolve_amounts
             amount_from_sacrificed_creature=ability.amount_from_sacrificed_creature,
             instead=ability.instead, instead_when=ability.instead_when,
             gain_life=ability.gain_life, gain_life_when=ability.gain_life_when,
-            opponents_gain_life=ability.opponents_gain_life,
+            opponents_gain_life=ability.opponents_gain_life, each_player_loses_life=ability.each_player_loses_life,
             draw_cards=ability.draw_cards, delayed_draw_cards=ability.delayed_draw_cards,
             sacrifice_when_no_counters=ability.sacrifice_when_no_counters,
         )

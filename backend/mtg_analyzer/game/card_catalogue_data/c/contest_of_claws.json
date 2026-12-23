@@ -1,0 +1,14 @@
+{
+  "names": ["Contest of Claws"],
+  "doc": "PAR-353 batch 23. One-sided damage (`damage_equal_to_power`, RULE 120.3): the dealer is a creature you control, the recipient 'another target creature' (`distinct`, RULE 115.3: two different targets, any controller). 'If excess damage was dealt this way' (RULE 120.4a) is the `excess_damage_this_way` tally, read off the damage event; discover X (RULE 701.57) with X = that tally runs only when it is above zero, so a zero tally never discovers 0.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {"type": "damage_equal_to_power", "params": {"dealer_kind": "creature_you_control", "target_kind": "creature", "distinct": true}},
+        {"type": "discover", "params": {"mana_value": {"kind": "this_way", "tally": "excess_damage_this_way"}},
+         "condition": {"kind": "amount_compare", "op": "gt", "left": {"kind": "this_way", "tally": "excess_damage_this_way"}, "right": {"kind": "fixed", "amount": 0}}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "names": ["Cryptolith Fragment // Aurora of Emrakul", "Cryptolith Fragment"],
+  "doc": "PAR-353 batch 23, front face. Enters tapped and '{T}: Add one mana of any color. Each player loses 1 life.' are the parser's claims (the life loss is a mana-ability rider, RULE 605.1a: it uses no stack and cannot be responded to, `ManaAbility.each_player_loses_life`). The upkeep trigger is gated twice (RULE 603.4 intervening if): `active_if` when it would trigger and the same `each_player_life_at_most` condition on the transform as it resolves, so a player above 10 life as it resolves leaves it untransformed. Back face: Aurora of Emrakul.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {"type": "transform", "params": {}, "condition": {"kind": "each_player_life_at_most", "amount": 10}}
+      ],
+      "trigger": {"event": "STEP_BEGIN", "filter": {"step": "upkeep"}, "phase_relation": "you",
+                  "active_if": {"kind": "each_player_life_at_most", "amount": 10}}
+    }
+  ]
+}

@@ -167,6 +167,9 @@ class DestroyEffect(GameEffect):
         if self.group is not None:
             if self.group_player in ("player", "opponent"):
                 self.target_spec = TargetSpec(kind=self.group_player)
+            elif self.group.get("reference") == "target":
+                # RULE 115.1: the group's reference ("that creature's power") is announced as the spell's target.
+                self.target_spec = TargetSpec(kind=target_kind, creature_filter=creature_filter)
         elif (self.selector is None and target_from_trigger_event is None and not self.source_only
               and not self.previous_subject and not self.trigger_related and target_kind != "attached_permanent"):
             self.target_spec = TargetSpec(

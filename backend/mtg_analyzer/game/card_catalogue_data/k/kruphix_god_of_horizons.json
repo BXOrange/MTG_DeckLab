@@ -1,0 +1,46 @@
+{
+ "names": [
+  "Kruphix, God of Horizons"
+ ],
+ "doc": "PAR-353 batch 23. The devotion type-change and no maximum hand size are the parser's claims, Indestructible a keyword. 'If you would lose unspent mana, that mana becomes colorless instead' (RULE 614.1, 106.4) is the standing `unspent_mana_colorless` static Horizon Stone and Omnath use: what would empty stays in the pool as colorless.",
+ "specs": [
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "type_change",
+     "params": {
+      "remove_types": [
+       "creature"
+      ],
+      "active_if": {
+       "kind": "control_count",
+       "selector": "devotion_to_ug",
+       "max": 6
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "no_max_hand_size",
+     "params": {
+      "affects": "you"
+     }
+    }
+   ]
+  },
+  {
+   "ability_kind": "static",
+   "effects": [
+    {
+     "type": "unspent_mana_colorless",
+     "params": {}
+    }
+   ]
+  }
+ ]
+}

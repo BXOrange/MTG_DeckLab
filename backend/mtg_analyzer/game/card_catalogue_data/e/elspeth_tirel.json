@@ -1,0 +1,85 @@
+{
+  "names": [
+    "Elspeth Tirel"
+  ],
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "for_each",
+          "params": {
+            "over": {
+              "selector": {
+                "zone": "battlefield",
+                "of": "you",
+                "filter": {
+                  "card_type": "creature"
+                }
+              }
+            },
+            "effects": [
+              {
+                "type": "gain_life",
+                "params": {
+                  "amount": 1
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": 2
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "create_token",
+          "params": {
+            "count": 3,
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "W"
+            ],
+            "subtypes": [
+              "Soldier"
+            ],
+            "keywords": [],
+            "token_name": "Soldier"
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": -2
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "destroy",
+          "params": {
+            "group": {
+              "zone": "battlefield",
+              "of": "any",
+              "filter": {
+                "without_card_type": "land",
+                "nontoken": true,
+                "not_reference": true
+              }
+            }
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": -5
+      },
+      "raw_text": "−5: Destroy all other permanents except for lands and tokens."
+    }
+  ],
+  "doc": "PAR-353 batch 23. +2 and -2 are the parser's claims. -5 is an untargeted `destroy` group (RULE 701.8): every permanent except lands (`without_card_type`), tokens (`nontoken`, RULE 111.9) and Elspeth herself (`not_reference`, 'other', RULE 201.5)."
+}
