@@ -1932,6 +1932,8 @@ class GainControlBySourceEffect(GameEffect):
                 if previous_controller != target_id:
                     # RULE 506.4: changing control removes a permanent from combat.
                     TapEffect._remove_from_combat(context, self.source)
+                    # RULE 608.2c: a rider "When they do, ..." (Yes Man) asks whether control really changed.
+                    context.former_controller_ids.append(previous_controller)
                 context.recompute()
             return
         if self.recipient == "player_with_most":
@@ -1942,6 +1944,17 @@ class GainControlBySourceEffect(GameEffect):
             winner = player_with_most(context.state, self.count_selector, self.source)
             if winner is not None and winner.id != self.source.controller_id and gain_control(
                     context.state, self.source, winner.id):
+                TapEffect._remove_from_combat(context, self.source)  # RULE 506.4
+                context.recompute()
+            return
+        if self.recipient == "player_to_your_right":
+            # RULE 101.4 / 800.4: "the player to your right gains control of ~" (Bucknard's Everfull Purse) -- turn order
+            # runs to the left, so the player on your right is the one who takes their turn just before you.
+            living = list(context.state.living_players())
+            if controller not in living or len(living) < 2:
+                return
+            right = living[living.index(controller) - 1]
+            if gain_control(context.state, self.source, right.id):
                 TapEffect._remove_from_combat(context, self.source)  # RULE 506.4
                 context.recompute()
             return

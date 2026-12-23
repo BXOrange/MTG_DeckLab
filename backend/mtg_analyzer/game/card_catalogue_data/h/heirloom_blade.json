@@ -1,0 +1,45 @@
+{
+  "names": [
+    "Heirloom Blade"
+  ],
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "anthem",
+          "params": {
+            "power": 3,
+            "toughness": 1,
+            "affects": "attached_permanent"
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "dig_until",
+          "params": {
+            "criteria": {
+              "type": "creature",
+              "shares_creature_type_with": "trigger_creature"
+            },
+            "hit_destination": "hand",
+            "rest_destination": "library_bottom_random",
+            "reveal": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "DIES",
+        "condition": {
+          "subject": "attached_permanent"
+        }
+      },
+      "optional": true
+    }
+  ],
+  "doc": "PAR-353 batch 14. Equip {3} is the keyword and +3/+1 the parser's anthem. The dies trigger (`attached_permanent` subject, RULE 603.10a) is an optional `dig_until` that reveals (RULE 701.20a) until a creature card sharing a creature type with the dead creature: the criteria's `shares_creature_type_with` placeholder `trigger_creature` is resolved by `DigUntilEffect._resolved_criteria` from the DIES event's last-known subtypes snapshot (changeling expands to every type, RULE 702.73a); the hit goes to hand and the rest to the bottom in a random order (RULE 401.4)."
+}

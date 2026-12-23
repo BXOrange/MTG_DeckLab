@@ -1,0 +1,46 @@
+{
+  "names": [
+    "Bucknard's Everfull Purse"
+  ],
+  "doc": "PAR-353 batch 14. {1},{T}: `roll_die` d4 (RULE 706), a `bind` of the `die_result` into that many Treasure tokens, then `gain_control_by_source` with the new recipient `player_to_your_right` (RULE 101.4: the player whose turn comes just before yours; RULE 800.4 seating): control moves to that player until the game ends or it changes again (RULE 611.2b: no duration).",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "roll_die",
+          "params": {
+            "sides": 4
+          }
+        },
+        {
+          "type": "bind",
+          "params": {
+            "name": "n",
+            "amount": {
+              "kind": "die_result"
+            },
+            "effects": [
+              {
+                "type": "create_token",
+                "params": {
+                  "token_name": "Treasure",
+                  "count": "$n"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "gain_control_by_source",
+          "params": {
+            "recipient": "player_to_your_right"
+          }
+        }
+      ],
+      "cost": {
+        "text": "{1}, {t}"
+      }
+    }
+  ]
+}

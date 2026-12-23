@@ -1,0 +1,40 @@
+{
+  "names": [
+    "Curse of Verbosity"
+  ],
+  "doc": "PAR-353 batch 14. Curse of Opulence's trigger shape (`PLAYER_ATTACKED` scoped by `attacks_enchanted_player`, RULE 508.3d/303.4) built from existing parts instead of a dedicated effect: you draw, then the attacking player draws (`draw` selector attacking_player) when that player is not you (`is_you` negated: 'each opponent attacking that player'). Enchant player is the Aura keyword.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "draw",
+          "params": {
+            "count": 1
+          }
+        },
+        {
+          "type": "draw",
+          "params": {
+            "count": 1,
+            "selector": "attacking_player"
+          },
+          "condition": {
+            "kind": "not",
+            "condition": {
+              "kind": "is_you",
+              "of": "attacking_player"
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "PLAYER_ATTACKED",
+        "condition": {
+          "subject": "group",
+          "attacks_enchanted_player": true
+        }
+      }
+    }
+  ]
+}

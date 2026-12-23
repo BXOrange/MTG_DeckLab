@@ -1,0 +1,44 @@
+{
+  "names": [
+    "Metalworker"
+  ],
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "reveal_any_number_hand_cards",
+          "params": {
+            "card_filter": {
+              "card_type": "artifact"
+            }
+          }
+        },
+        {
+          "type": "bind",
+          "params": {
+            "name": "n",
+            "amount": {
+              "kind": "this_way_count",
+              "pool": "revealed",
+              "multiply": 2
+            },
+            "effects": [
+              {
+                "type": "add_mana",
+                "params": {
+                  "color": "C",
+                  "amount": "$n"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "cost": {
+        "text": "{t}"
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 14. `reveal_any_number_hand_cards` (artifact filter) then a `bind` of the revealed count doubled into colorless mana (RULE 608.2c, the parser's claim)."
+}

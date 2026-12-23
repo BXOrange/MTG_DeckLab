@@ -1,0 +1,77 @@
+{
+  "names": [
+    "Yes Man, Personal Securitron"
+  ],
+  "doc": "PAR-353 batch 14. `{T}`: `gain_control_by_source` aimed at a target opponent (RULE 115.1; `only_during_your_turn_marker` is 'Activate only during your turn', RULE 602.5b), then a RULE 603.12 `reflexive_trigger` -- 'When they do' -- gated on the control change really happening (`control_changed_this_way`, which `GainControlBySourceEffect` now records), controlled by the original ability's controller (RULE 603.7e/603.12), that draws two and puts a quest counter on Yes Man. 'Wild Card': a leaves-the-battlefield trigger creating, for its owner (`creators` trigger_subject_owner, RULE 108.3), a tapped 1/1 white Soldier per quest counter (`count_from_trigger_event_counter`, the last-known counters of the leaves event, RULE 603.10a).",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "gain_control_by_source",
+          "params": {
+            "recipient": "target_opponent"
+          }
+        },
+        {
+          "type": "reflexive_trigger",
+          "params": {
+            "then_trigger": [
+              {
+                "type": "draw",
+                "params": {
+                  "count": 2
+                }
+              },
+              {
+                "type": "add_counters",
+                "params": {
+                  "count": 1,
+                  "kind": "quest"
+                }
+              }
+            ]
+          },
+          "condition": {
+            "kind": "control_changed_this_way"
+          }
+        },
+        {
+          "type": "only_during_your_turn_marker"
+        }
+      ],
+      "cost": {
+        "text": "{t}"
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "create_token",
+          "params": {
+            "token_name": "Soldier",
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "W"
+            ],
+            "subtypes": [
+              "Soldier"
+            ],
+            "keywords": [],
+            "tapped": true,
+            "count_from_trigger_event_counter": "quest",
+            "creators": "trigger_subject_owner"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "LEAVES_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    }
+  ]
+}

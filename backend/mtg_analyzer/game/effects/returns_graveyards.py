@@ -46,6 +46,10 @@ def _resume_opponent_graveyard_batch(rules, choice, answer):
     _continue_opponent_graveyard_batch(rules, frame)
 
 
+#: `ReturnFromGraveyardEffect.pick_mode` values: who chooses from whose graveyard (see the constructor's comment).
+PICK_MODES = ("controller_from_each_opponent", "each_opponent_from_yours", "chosen_player_from_own")
+
+
 class PlayHideawayCardEffect(GameEffect):
     """RULE 607.2a / 608.2g: play a captured linked exile card now."""
 
@@ -733,8 +737,11 @@ class ReturnFromGraveyardEffect(GameEffect):
         #: ``"controller_from_each_opponent"`` — "for each opponent, you may put up to one target creature card from
         #: that player's graveyard onto the battlefield under your control" (Sepulchral Primordial); and
         #: ``"each_opponent_from_yours"`` — "each opponent chooses a creature card in your graveyard that hasn't been
-        #: chosen. Return each card chosen this way … under your control" (Rejoin the Fight).
-        self.pick_mode = pick_mode if pick_mode in ("controller_from_each_opponent", "each_opponent_from_yours") else None
+        #: chosen. Return each card chosen this way … under your control" (Rejoin the Fight); and
+        #: ``"chosen_player_from_own"`` — "choose an opponent. That player returns a card from their graveyard to their
+        #: hand" (Skullwinder): the player an earlier `_request_choose_player` clause stamped on the source picks from
+        #: their own graveyard.
+        self.pick_mode = pick_mode if pick_mode in PICK_MODES else None
         #: "…then return up to two target Aura and/or Equipment cards from your graveyard to the battlefield **attached to that creature**."
         #: (Unfinished Business) — each returned card enters attached to the creature an earlier clause chose
         #: (`GameContext.previous_targets`); one that can't legally be attached there stays in the graveyard.
@@ -1115,6 +1122,8 @@ class ReturnFromGraveyardEffect(GameEffect):
         state = context.state
         kind = graveyard_requirement_frame(self._kind or "graveyard_creature")
         action = "return_from_graveyard_tapped" if self.tapped else "return_from_graveyard"
+        if self.pick_mode == "chosen_player_from_own" and self.destination == "hand":
+            action = "return_from_graveyard_to_hand"  # RULE 400.3: the card goes to its owner's hand
         controller = _controller_of(self.source, context)
         if self.pick_mode == "each_opponent_from_yours" and controller is not None:
             _continue_opponent_graveyard_batch(context.engine, {
@@ -1268,6 +1277,10 @@ class ReturnFromGraveyardEffect(GameEffect):
             return
         if self._remaining_players is not None:
             self._pick_each_in_order(context, self._remaining_players)
+            return
+        if self.pick_mode == "chosen_player_from_own":
+            chosen_id = getattr(self.source, "chosen_player_id", None)
+            self._pick_each_in_order(context, [p for p in context.state.living_players() if p.id == chosen_id])
             return
         if self.pick_mode is not None:
             self._pick_each_in_order(context, self._opponents_in_turn_order(context))

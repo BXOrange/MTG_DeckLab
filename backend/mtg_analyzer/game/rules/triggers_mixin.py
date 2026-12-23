@@ -249,6 +249,10 @@ class TriggerCollectionMixin:
                 EventType.ABILITY_TRIGGERED, instance_id=getattr(obj, "instance_id", None),
                 controller_id=controller_id, stack_id=shell.stack_id,
                 ability_source_incarnation=getattr(obj, "zone_incarnation", None),
+                # RULE 603.6a / 603.2: "a creature entering ... causes a triggered ability of that creature to trigger"
+                # (Aboleth Spawn): the ability's own source is the permanent whose entry fired it.
+                caused_by_own_entry=(event.type == EventType.ENTERS_BATTLEFIELD
+                                     and event.get("instance_id") == getattr(obj, "instance_id", None)),
             ))
             if final_chapter:
                 self._fire_final_saga_chapter(EventType.SAGA_FINAL_CHAPTER_TRIGGERED, captured, controller_id)

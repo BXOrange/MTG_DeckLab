@@ -1,0 +1,99 @@
+{
+  "names": [
+    "The Necrobloom"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "if_else",
+          "params": {
+            "condition": {
+              "kind": "control_count",
+              "selector": {
+                "distinct": "name",
+                "zone": "battlefield",
+                "of": "you",
+                "filter": {
+                  "card_type": "land"
+                }
+              },
+              "min": 7
+            },
+            "then": [
+              {
+                "type": "create_token",
+                "params": {
+                  "count": 1,
+                  "power": 2,
+                  "toughness": 2,
+                  "colors": [
+                    "B"
+                  ],
+                  "subtypes": [
+                    "Zombie"
+                  ],
+                  "keywords": [],
+                  "token_name": "Zombie"
+                }
+              }
+            ],
+            "else": [
+              {
+                "type": "create_token",
+                "params": {
+                  "count": 1,
+                  "power": 0,
+                  "toughness": 1,
+                  "colors": [
+                    "G"
+                  ],
+                  "subtypes": [
+                    "Plant"
+                  ],
+                  "keywords": [],
+                  "token_name": "Plant"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "group",
+          "controller": "you",
+          "other": false,
+          "type": "land"
+        }
+      }
+    },
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "grant_keyword",
+          "params": {
+            "affects": {
+              "zone": "graveyard",
+              "of": "you",
+              "filter": {
+                "card_type": "land"
+              }
+            },
+            "keywords": [],
+            "parametric_keywords": [
+              {
+                "name": "dredge",
+                "n": 2
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "doc": "PAR-353 batch 14. Landfall is the parser's own. 'Land cards in your graveyard have dredge 2' is a graveyard-zone static: `grant_keyword` with `parametric_keywords` aimed at ``affects.zone = graveyard`` (RULE 113.6/702.52a); `continuous._apply_graveyard_parametric_grants` stamps the number on each matching card and `GameObject.parametric_keyword_value`/dredge reads it (RULE 702.52b: replaces a draw)."
+}

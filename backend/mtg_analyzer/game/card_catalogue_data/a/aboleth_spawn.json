@@ -1,0 +1,31 @@
+{
+  "names": [
+    "Aboleth Spawn"
+  ],
+  "doc": "PAR-353 batch 14. Flash and Ward {2} are keywords. Probing Telepathy: the Cosplayzer's copy trigger (`copy_ability` of the firing's stack item, new targets allowed, RULE 707.10c) off `ABILITY_TRIGGERED` events from a group not controlled by you (`controller` not_you), filtered by `caused_by_own_entry` (a new payload field the trigger collector stamps: the entering permanent's own ability was the one its entry fired, RULE 603.6a), optional ('you may').",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "optional": true,
+      "effects": [
+        {
+          "type": "copy_ability",
+          "params": {
+            "ability_from_trigger_event": "stack_id",
+            "choose_new_targets": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ABILITY_TRIGGERED",
+        "condition": {
+          "subject": "group",
+          "controller": "not_you"
+        },
+        "filter": {
+          "caused_by_own_entry": true
+        }
+      }
+    }
+  ]
+}
