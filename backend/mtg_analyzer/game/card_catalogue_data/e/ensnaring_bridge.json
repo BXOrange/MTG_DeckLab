@@ -1,0 +1,15 @@
+{
+  "names": ["Ensnaring Bridge"],
+  "doc": "PAR-353 batch 23. 'Creatures with power greater than the number of cards in your hand can't attack' is a `cant_attack_unless` combat restriction over every creature (RULE 508.1a) whose condition is the creature's power being at most the Bridge controller's hand size (`power_at_most_cards_in_hand`; the controller is stamped from the static's own source, so it is the Bridge controller's hand whoever attacks). It is read when attackers are declared (RULE 508.1), so later hand changes don't take a declared attacker out of combat.",
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {"type": "combat_restriction", "params": {
+          "kind": "cant_attack_unless",
+          "affects": {"zone": "battlefield", "of": "any", "filter": {"card_type": "creature"}},
+          "condition": {"kind": "power_at_most_cards_in_hand"}}}
+      ]
+    }
+  ]
+}

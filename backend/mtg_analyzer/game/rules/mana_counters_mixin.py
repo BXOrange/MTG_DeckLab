@@ -156,6 +156,9 @@ def _counter_totals(target: Union[GameObject, Player]) -> dict[str, int]:
 
 
 
+#: The `Player.counters` key of {E} (RULE 107.14); its removal is logged for `energy_paid_or_lost_this_turn_at_least`.
+ENERGY_COUNTER = "energy"
+
 class ManaCountersMixin:
     """Resolve-time mana production, +1/+1-family counters, randomness (RULE 106.4/122/613)."""
 
@@ -766,7 +769,13 @@ class ManaCountersMixin:
             player.add_counters(kind, final_amount)
 
         if amount <= 0:
+            held = player.counters.get(kind, 0)
             _place(amount)
+            if amount < 0 and kind == ENERGY_COUNTER and held:
+                # RULE 122.1 / 107.14: energy paid or lost is logged (once per removal, as many as were really held) so
+                # "if you've paid or lost four or more {E} this turn" (Izzet Generatorium) reads the turn's event log.
+                self.state.fire_event(GameEvent(
+                    EventType.COUNTERS_REMOVED, target_id=player.id, is_player=True, kind=kind, amount=min(-amount, held)))
             return
 
         event = GameEvent(

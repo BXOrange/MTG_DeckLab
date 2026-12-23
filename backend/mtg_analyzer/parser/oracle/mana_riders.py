@@ -185,6 +185,8 @@ UNCOUNTERABLE_RIDER_KIND = "cant_be_countered"
 
 #: Grove of the Burnwillows (RULE 605.1a): "Each opponent gains N life."
 _OPPONENTS_LIFE_RIDER_RE = re.compile(r"^each opponent gains (?P<n>\d+) life\.$")
+#: Cryptolith Fragment: "Each player loses N life." as part of the mana ability (RULE 605.1a; no stack, no responses).
+_EACH_PLAYER_LOSES_LIFE_RIDER_RE = re.compile(r"^each player loses (?P<n>\d+) life\.$")
 
 
 # --- MEC-174: the wider spend-restriction vocabulary -----------------------------------------------------------
@@ -593,7 +595,8 @@ def is_executed_rider(sentence: str) -> bool:
     if lowered.startswith("spend this mana only"):
         # RULE 605.3a. A "...and that spell can't be countered" tail is the spend rider `counter_mana_riders` reads.
         return _RESTRICTION_CLAUSE_RE.fullmatch(text) is not None and parse_restriction(text) is not None
-    if _CANT_PAY_GENERIC_RE.fullmatch(text) or opponents_life_rider(text) is not None:
+    if (_CANT_PAY_GENERIC_RE.fullmatch(text) or opponents_life_rider(text) is not None
+            or each_player_loses_life_rider(text) is not None):
         return True
     if _CANT_CAST_NONARTIFACT_RE.fullmatch(text):
         return True
@@ -720,6 +723,12 @@ _INSTEAD_CLAUSE_RE = re.compile(
 )
 #: Incubation Druid: "add three mana of that type instead" repeats the base ability's own chosen type.
 INSTEAD_SAME_TYPE_RE = re.compile(r"^(?P<n>\d+) mana of that type$")
+
+
+def each_player_loses_life_rider(sentence: str, name: Optional[str] = None) -> Optional[int]:
+    """The life every player loses from an "Each player loses N life." rider, or ``None``."""
+    match = _EACH_PLAYER_LOSES_LIFE_RIDER_RE.match(rider_text(sentence, name))
+    return None if match is None else int(match.group("n"))
 
 
 def opponents_life_rider(sentence: str, name: Optional[str] = None) -> Optional[int]:

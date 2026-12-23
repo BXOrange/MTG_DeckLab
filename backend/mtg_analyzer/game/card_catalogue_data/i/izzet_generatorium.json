@@ -1,0 +1,20 @@
+{
+  "names": ["Izzet Generatorium"],
+  "doc": "PAR-353 batch 23. 'If you would get one or more {E}, you get that many plus one {E} instead' is the counter-placement replacement `double_counters` ``plus: 1`` (RULE 614.1, 616.1) scoped to energy counters placed on you (``recipient: you_player``, kind energy; player counters ride the same COUNTER event). The draw is gated by `energy_paid_or_lost_this_turn_at_least` (activation condition, RULE 602.5b): the {E} removed from you this turn, whether paid as a cost or lost to an effect, summed from the COUNTERS_REMOVED event `add_player_counters` logs for energy.",
+  "specs": [
+    {
+      "ability_kind": "replacement",
+      "effects": [
+        {"type": "double_counters", "params": {"kind": "energy", "plus": 1, "recipient": "you_player"}}
+      ]
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {"type": "draw", "params": {"count": 1}},
+        {"type": "activation_condition_marker", "params": {"condition": {"kind": "energy_paid_or_lost_this_turn_at_least", "amount": 4}}}
+      ],
+      "cost": {"text": "{t}"}
+    }
+  ]
+}

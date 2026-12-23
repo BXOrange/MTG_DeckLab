@@ -226,10 +226,19 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "card_types_in_graveyard_at_least",  # Delirium; evaluated against distinct RULE 205.2a card types.
         "cards_in_hand_at_least",
         "cards_in_hand_at_most",
+        # RULE 508.1a (Ensnaring Bridge): "creatures with power greater than the number of cards in your hand can't
+        # attack" -- the subject creature's power is at most the card count of ``player_id``'s hand (stamped from the
+        # static's own controller by `continuous._apply_post_layer_combat_restrictions_and_goad`; default "you").
+        "power_at_most_cards_in_hand",
+        # RULE 107.14 / 122.1 (Izzet Generatorium): "if you've paid or lost N or more {E} this turn" -- the controller's energy
+        # removed (cost or effect) this turn, summed from the logged COUNTERS_REMOVED events of kind energy. + ``amount``.
+        "energy_paid_or_lost_this_turn_at_least",
         # "when a player has no cards in hand" (Veiled Crocodile, RULE 603.8): any player, the controller included. + ``amount``.
         "any_player_cards_in_hand_at_most",
         # PAR-299 (Howltooth Hollow): "each player has no cards in hand" -- every living player. + ``amount``.
         "each_player_cards_in_hand_at_most",
+        # Cryptolith Fragment: "if each player has N or less life" -- every living player's life total. + ``amount``.
+        "each_player_life_at_most",
         # PAR-299 (Shelldock Isle): "a library has N or fewer cards in it" -- any player's library. + ``amount``.
         "any_library_cards_at_most",
         # "at the beginning of each opponent's upkeep, if that player has N or
@@ -1569,10 +1578,23 @@ def condition_holds(
         )
     if kind == "any_player_cards_in_hand_at_most":
         return any(len(getattr(p, "hand", [])) <= int(condition.get("amount", 0)) for p in getattr(state, "players", []))
+    if kind == "each_player_life_at_most":
+        return all(int(getattr(p, "life", 0)) <= int(condition.get("amount", 0)) for p in state.living_players())
     if kind == "each_player_cards_in_hand_at_most":
         return all(len(getattr(p, "hand", [])) <= int(condition.get("amount", 0)) for p in state.living_players())
     if kind == "any_library_cards_at_most":
         return any(len(p.library) <= int(condition.get("amount", 0)) for p in state.players)
+    if kind == "energy_paid_or_lost_this_turn_at_least":
+        spent = sum(
+            int(e.get("amount") or 0) for e in state.events_this_turn()
+            if getattr(e.type, "name", e.type) == "COUNTERS_REMOVED" and e.get("is_player")
+            and e.get("kind") == "energy" and e.get("target_id") == controller_id)
+        return spent >= int(condition.get("amount", 0))
+    if kind == "power_at_most_cards_in_hand":
+        hand_owner = _controller(state, condition.get("player_id") or controller_id)
+        creature = _subject(condition, state, source, affected)
+        return (hand_owner is not None and creature is not None
+                and int(creature.power or 0) <= len(getattr(hand_owner, "hand", [])))
     if kind == "cards_in_hand_at_least":
         return len(getattr(player, "hand", [])) >= int(condition.get("amount", 0))
     if kind == "cards_in_hand_at_most":

@@ -1,0 +1,15 @@
+{
+  "names": ["Brought Back"],
+  "doc": "PAR-353 batch 23. 'Up to two target permanent cards in your graveyard that were put there from the battlefield this turn' is a `return_from_graveyard` over `graveyard_permanent` whose pick is narrowed by `arrived_in_graveyard_this_turn: battlefield` (RULE 400.7: this visit's PUT_INTO_GRAVEYARD event from the battlefield, so a card that arrived from hand or library, or an earlier visit, never qualifies); 'up to' is a 0-2 announcement (RULE 115.1a) and they enter the battlefield tapped (RULE 614.1c).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {"type": "return_from_graveyard", "params": {
+          "target_kind": "graveyard_permanent", "destination": "battlefield", "tapped": true,
+          "count": 2, "optional": true,
+          "creature_filter": {"arrived_in_graveyard_this_turn": "battlefield"}}}
+      ]
+    }
+  ]
+}

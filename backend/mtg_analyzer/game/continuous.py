@@ -4565,6 +4565,9 @@ def _apply_post_layer_combat_restrictions_and_goad(state: "GameState", abilities
         # host is controlled (Spectral Grasp, Cowed by Wisdom) -- stamped now, read at combat time.
         if ability.params.get("attacker_you_control"):
             entry["attacker_controller_id"] = getattr(ability.source, "controller_id", None)
+        if (entry.get("condition") or {}).get("kind") == "power_at_most_cards_in_hand":
+            # RULE 508.1a: "cards in **your** hand" is the static's controller's, not the restricted creature's.
+            entry["condition"] = {**entry["condition"], "player_id": getattr(ability.source, "controller_id", None)}
         if entry.get("amount_count_selector"):
             entry["selector_controller_id"] = getattr(ability.source, "controller_id", None)
         if entry.get("kind") == "attacks_other_player_if_able":

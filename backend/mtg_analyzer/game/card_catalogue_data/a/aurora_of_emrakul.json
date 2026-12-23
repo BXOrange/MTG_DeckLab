@@ -1,0 +1,11 @@
+{
+  "names": ["Aurora of Emrakul"],
+  "doc": "PAR-353 batch 23, back face of Cryptolith Fragment. Flying and deathtouch are keywords; 'whenever this creature attacks, each opponent loses 3 life' (RULE 508.1m) is a self ATTACKS trigger over every opponent.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [{"type": "lose_life", "params": {"amount": 3, "selector": "each_opponent"}}],
+      "trigger": {"event": "ATTACKS", "condition": {"subject": "self"}}
+    }
+  ]
+}

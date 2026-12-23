@@ -1,0 +1,15 @@
+{
+  "names": ["Mandate of Abaddon"],
+  "doc": "PAR-353 batch 23. 'Choose target creature you control' is the spell's one target (RULE 115.1); 'destroy all creatures with power less than that creature's power' is an untargeted `destroy` group whose filter `power_vs_reference: less` is anchored on the target (group `reference: target`, RULE 608.2b: read as the spell resolves, so the target's power then is the bound; a target gone from the battlefield makes the spell fizzle, RULE 608.2b).",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {"type": "destroy", "params": {
+          "target_kind": "creature_you_control",
+          "group": {"zone": "battlefield", "of": "any", "reference": "target",
+                    "filter": {"card_type": "creature", "power_vs_reference": "less"}}}}
+      ]
+    }
+  ]
+}
