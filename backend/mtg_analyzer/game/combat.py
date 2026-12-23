@@ -635,6 +635,7 @@ COMBAT_RESTRICTIONS: frozenset[str] = frozenset(
         "companion_attack",
         "companion_block",
         "cant_attack_alone",  # needs a fellow attacker
+        "only_attack_alone",  # RULE 508.1a: "~ can only attack alone" -- no other creature may be declared with it
         "cant_block_alone",  # needs a fellow blocker
         # MEC-181 -- per-combat count caps and defender bars, read off the *source* permanent by `GameEngine`'s
         # declaration checks (the restriction rides its source via ``affects="self"``, whoever the attackers are):

@@ -1,0 +1,18 @@
+{
+  "names": ["All-Out Assault"],
+  "doc": "PAR-353 batch 12. The anthem and deathtouch grant are the parser's claim. The enters trigger carries the printed intervening 'if it's your main phase' (RULE 603.4: `active_if` your_main_phase, checked when it would trigger and again on resolution). It queues an additional combat phase directly after the current phase followed by an additional main phase (RULE 500.8, `extra_combat_phase` `after_current_phase` + `main_phase_too`), and creates a one-shot turn-scoped trigger (RULE 603.7a, `create_turn_trigger` `once`) on your next attack declaration this turn that untaps each creature you control. The additional combat comes before the regular one, so the trigger fires on the additional combat's attack.",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [
+       {"type": "anthem", "params": {"power": 1, "toughness": 1, "affects": {"zone": "battlefield", "of": "you", "filter": {"card_type": "creature"}}}},
+       {"type": "grant_keyword", "params": {"affects": {"zone": "battlefield", "of": "you", "filter": {"card_type": "creature"}}, "keywords": ["deathtouch"]}}]},
+    {"ability_kind": "triggered",
+     "effects": [
+       {"type": "extra_combat_phase", "params": {"after_current_phase": true, "main_phase_too": true}},
+       {"type": "create_turn_trigger", "params": {
+         "once": true,
+         "trigger": {"event": "ATTACKERS_DECLARED", "condition": {"subject": "you"}},
+         "effects": [{"type": "tap", "params": {"selector": {"zone": "battlefield", "of": "you", "filter": {"card_type": "creature"}}, "untap": true}}]}}],
+     "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}, "active_if": {"kind": "your_main_phase"}}}
+  ]
+}

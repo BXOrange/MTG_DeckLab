@@ -109,7 +109,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         mana_value_from_trigger mana_value_from_trigger_event max_mana_value max_mana_value_counter
         max_mana_value_from max_mana_value_from_mana_spent max_mana_value_from_trigger max_power
         max_power_or_toughness max_toughness min_card_types min_mana_value min_mana_value_for_counter min_power
-        min_toughness minimum_card_types name_first_letter named_card next_only non_color nonartifact nonbasic
+        mana_cost_has_x min_toughness minimum_card_types name_first_letter named_card next_only non_color nonartifact nonbasic
         noncombat_only noncreature noncreature_effects noncreature_only nonland nonland_only nontoken
         nontoken_only not_legendary object_filter off_battlefield_filter of_chosen_type only_artifact only_creature only_first
         only_lands only_missing only_reduce only_spells only_to_you only_token only_types only_your_turn

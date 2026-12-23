@@ -1557,6 +1557,13 @@ def count_selector(
         if controller_id is None:
             return 0
         return int((getattr(state, "cards_drawn_this_turn", None) or {}).get(controller_id, 0) or 0)
+    if selector == "opponents_cards_drawn_this_turn":
+        # RULE 121.1: "...for each card your opponents have drawn this turn" (Heliod, the Warped Eclipse) -- the per-turn draw
+        # tally (`GameState.cards_drawn_this_turn`) summed over every opponent of the asking player.
+        if controller_id is None:
+            return 0
+        drawn = getattr(state, "cards_drawn_this_turn", None) or {}
+        return sum(int(drawn.get(p.id, 0) or 0) for p in state.players if p.id != controller_id)
     if selector == "opponents_life_lost_this_turn":
         # "…where X is the total amount of life your opponents lost this turn." (Florian, Voldaren Scion; Rakdos, Lord of
         # Riots' "for each 1 life your opponents have lost this turn") — RULE 119.3, summed over every opponent.
@@ -8556,6 +8563,8 @@ def _describe_combat_restriction(entry: dict[str, Any]) -> str:
         return "can't be blocked while attacking alone"
     if kind == "cant_attack_alone":
         return "can't attack alone"
+    if kind == "only_attack_alone":
+        return "can only attack alone"
     if kind == "cant_block_alone":
         return "can't block alone"
     if kind == "max_attackers":

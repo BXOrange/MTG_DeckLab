@@ -1,0 +1,12 @@
+{
+  "names": ["Titan's Presence"],
+  "doc": "PAR-353 batch 12. The additional cost (reveal a colorless creature card from your hand, RULE 601.2b/f) is the parser's claim; the cost records the revealed card's characteristics as it was revealed (`cost_referents` kind `revealed`, RULE 608.2h). The spell targets any creature (RULE 115.1 -- the target is chosen without regard to the power condition, as printed) and `exile` is gated on an `amount_compare` `le` between the target's power and `cost_referent_revealed_power`, both read as the spell resolves (Ghastly Demise's shape).",
+  "specs": [
+    {"ability_kind": "spell_effect",
+     "effects": [{"type": "exile", "params": {"target_kind": "creature"},
+                  "condition": {"kind": "amount_compare", "op": "le",
+                                "left": {"kind": "characteristic", "of": "target", "characteristic": "power"},
+                                "right": {"kind": "count_selector", "selector": "cost_referent_revealed_power"}}}],
+     "additional_cost": {"reveal_from_hand": "colorless creature"}}
+  ]
+}

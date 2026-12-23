@@ -1,0 +1,11 @@
+{
+  "names": ["Hooded Hydra"],
+  "doc": "PAR-353 batch 12. Morph is the keyword catalogue's; the dies trigger (a 1/1 green Snake per +1/+1 counter it had, RULE 603.10a last-known) is the parser's claim. 'This creature enters with X +1/+1 counters' is the entry metadata (RULE 614.1c, X the paid X). 'As this creature is turned face up, put five +1/+1 counters on it' is the same metadata's `turned_face_up_count` (RULE 708.8): `RulesEngine.turn_face_up` places them as part of turning the permanent face up, like the megamorph counter, so the 0/0 never meets a state-based action. A hard-cast face-up Hydra never gets them.",
+  "entry_counters": {"is_x": true, "counter_type": "+1/+1", "turned_face_up_count": 5},
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "bind", "params": {"name": "n", "amount": {"kind": "counters", "counter": "+1/+1", "of": "source"},
+       "effects": [{"type": "create_token", "params": {"count": "$n", "power": 1, "toughness": 1, "colors": ["G"], "subtypes": ["Snake"], "keywords": [], "token_name": "Snake"}}]}}],
+     "trigger": {"event": "DIES", "condition": {"subject": "self"}}}
+  ]
+}

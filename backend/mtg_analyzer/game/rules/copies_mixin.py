@@ -883,6 +883,13 @@ class CopiesMixin:
             return False
         if megamorph:
             obj.counters["+1/+1"] = obj.counters.get("+1/+1", 0) + 1
+        # RULE 708.8 / 614.1c: "As ~ is turned face up, put N +1/+1 counters on it" (Hooded Hydra) happens as part of turning it
+        # face up, so it never exists as a 0/0 for a state-based action; the count is the card's registered entry metadata.
+        from ..card_registry import entry_counters as _registered_entry_counters  # function-scoped: registry imports the parser
+
+        face_up_counters = int((_registered_entry_counters(obj.card) or {}).get("turned_face_up_count", 0) or 0)
+        if face_up_counters:
+            obj.counters["+1/+1"] = obj.counters.get("+1/+1", 0) + face_up_counters
         self.state.fire_event(
             GameEvent(
                 EventType.TURNED_FACE_UP,

@@ -1,0 +1,10 @@
+{
+  "names": ["Spider-Punk"],
+  "doc": "PAR-353 batch 12. Riot is the keyword catalogue's. 'Other Spiders you control have riot' and 'Damage can't be prevented' are the parser's claims. 'Spells and abilities can't be countered' is `grant_cant_be_countered` with scope `all` and no spell filter: `_is_cant_be_countered` already scans every battlefield permanent's grant for any spell (RULE 101.2) and for the source of an ability being countered (RULE 701.5b), so the unfiltered grant covers both.",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [{"type": "grant_keyword", "params": {"affects": {"zone": "battlefield", "of": "you", "filter": {"card_type": "creature", "not_reference": true, "subtype": "Spider"}}, "keywords": ["riot"]}}]},
+    {"ability_kind": "static", "effects": [{"type": "grant_cant_be_countered", "params": {"scope": "all"}}]},
+    {"ability_kind": "static", "effects": [{"type": "damage_cant_be_prevented", "params": {}}]}
+  ]
+}

@@ -944,7 +944,8 @@ def stack_source_matches(source: Optional[GameObject], source_filter: Optional[d
 #: `CounterSpellEffect` into `TargetSpec.spell_filter` (one list so the three hops cannot drift apart).
 #: RULE 105.2a: a multicolored object is of two or more colours.
 MULTICOLORED_MIN_COLORS = 2
-SPELL_FILTER_EXTRA_KEYS: tuple[str, ...] = ("color_any", "non_color", "without_card_types", "without_subtype")
+#: RULE 107.3: ``mana_cost_has_x`` is "target spell with {X} in its mana cost" (Frontline Medic), read off the printed cost.
+SPELL_FILTER_EXTRA_KEYS: tuple[str, ...] = ("color_any", "non_color", "without_card_types", "without_subtype", "mana_cost_has_x")
 
 
 def _spell_has_card_type(obj: GameObject, type_word: str) -> bool:
@@ -978,6 +979,9 @@ def _spell_matches_filter(
         return False
     non_color = spell_filter.get("non_color")
     if non_color and non_color in obj.colors:
+        return False
+    # RULE 107.3: the {X} is in the spell's mana cost (an alternative cost or an X-less copy of a card does not count).
+    if spell_filter.get("mana_cost_has_x") and "{x}" not in (obj.card.mana_cost_string or "").lower():
         return False
     # RULE 105.2a: "counter target multicolored spell" -- a spell of two or more colours.
     if spell_filter.get("multicolored") and len(obj.colors) < MULTICOLORED_MIN_COLORS:

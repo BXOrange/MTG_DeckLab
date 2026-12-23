@@ -437,6 +437,7 @@ STATIC_CONDITION_KINDS: frozenset[str] = frozenset(
         "spells_cast_this_turn",  # + ``min``/``max``, controller-scoped
         "cards_played_from_exile_this_turn",  # + ``min``/``max``, controller-scoped (Visions of Phyrexia)
         "graveyard_count",  # + ``min``/``max`` — raw card count, RULE 702.19
+        "any_graveyard_count",  # + ``min``/``max`` — "a graveyard has N or more cards" (Visions of Beyond), RULE 404.1
         "ring_tempted",  # + ``min``/``max`` — RULE 701.51b `Player.ring_level`
         "creatures_died_this_turn",  # + ``min``/``max``
         # MEC-84 (Revolt / Disappear): "a permanent left the battlefield under
@@ -1784,6 +1785,9 @@ def condition_holds(
         # ``card_types_in_graveyard_at_least`` (distinct types) or
         # ``graveyard_card_type_count_at_least`` (a type filter).
         return _within(len(getattr(player, "graveyard", []) or []), condition)
+    if kind == "any_graveyard_count":
+        # RULE 404.1: "a graveyard" is any one player's graveyard, so the largest of them decides, not the sum.
+        return _within(max((len(getattr(p, "graveyard", []) or []) for p in state.players), default=0), condition)
     if kind == "ring_tempted":
         # RULE 701.51b — `Player.ring_level`, capped at 4.
         return _within(int(getattr(player, "ring_level", 0) or 0), condition)

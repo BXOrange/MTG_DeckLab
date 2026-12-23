@@ -461,7 +461,7 @@ class SetLifeEffect(GameEffect):
         super().__init__(source)
         self.amount = amount if isinstance(amount, dict) else int(amount)
         #: "up to one target player" (RULE 601.2c): the target may be declined. A mass ``selector`` names no target.
-        self.selector = selector if selector in _LOSE_LIFE_SELECTORS else None
+        self.selector = selector if selector in _LOSE_LIFE_SELECTORS | {ATTACKED_PLAYER_SELECTOR} else None
         if self.selector is not None:
             target_kind = None
         self.target_spec = TargetSpec(kind=target_kind, optional=optional) if target_kind is not None else None
@@ -491,7 +491,13 @@ class SetLifeEffect(GameEffect):
         return shared
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
-        if self.selector is not None:
+        if self.selector == ATTACKED_PLAYER_SELECTOR:
+            # RULE 508.1b: "whenever ~ attacks a player" -- only an attack aimed at the player itself names one (an attacked
+            # planeswalker's controller is not "a player" being attacked).
+            spec = getattr(self.source, "combat_defender", None) or {}
+            player = context.state.player_by_id(spec["id"]) if spec.get("kind") == "player" else None
+            affected = [player] if player is not None else []
+        elif self.selector is not None:
             controller_id = getattr(self.source, "controller_id", None)
             affected = [
                 p for p in context.state.living_players()
@@ -1821,6 +1827,8 @@ class ExchangeLifeTotalWithToughnessEffect(GameEffect):
 #: untargeted-group shape `DealDamageEffect`'s `_DAMAGE_SELECTORS` uses (no
 #: "each_creature" here — life loss never targets a creature).
 _LOSE_LIFE_SELECTORS: frozenset[str] = frozenset({"each_player", "each_opponent"})
+#: `SetLifeEffect` selector: the player the source creature is attacking directly (Master of Cruelties).
+ATTACKED_PLAYER_SELECTOR = "attacked_player"
 
 
 class LoseLifeEffect(GameEffect):
