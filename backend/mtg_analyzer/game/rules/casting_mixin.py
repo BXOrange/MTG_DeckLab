@@ -3138,6 +3138,8 @@ class CastingResolutionMixin:
                     EventType.ENTERS_BATTLEFIELD,
                     from_zone=Zone.STACK.value,
                     cast_from_zone=obj.cast_from_zone,
+                    # RULE 601.2h: "if none of them were cast or no mana was spent to cast them" (Satoru, the Infiltrator).
+                    mana_spent_to_cast=obj.mana_spent_to_cast,
                     # RULE 400.7d: the resulting permanent's ETB can read this spell's convoke payment.
                     convoker_visits=tuple(obj.convoker_visits),
                     controller_id=obj.controller_id,

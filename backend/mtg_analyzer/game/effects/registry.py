@@ -1760,6 +1760,7 @@ EffectRegistry.register(
         creature_filter=p.get("creature_filter"),
         with_source=bool(p.get("with_source", False)),
         same_graveyard=bool(p.get("same_graveyard", False)),
+        group_player=p.get("group_player"),
     ),
 )
 EffectRegistry.register("put_hand_on_bottom", lambda p: PutHandOnBottomEffect())
@@ -2642,6 +2643,7 @@ EffectRegistry.register(
         requires_source_permanent=bool(p.get("requires_source_permanent")),
         rest_destination=p.get("rest_destination"),
         random_pick=bool(p.get("random_pick", False)),
+        attaches_item=bool(p.get("attaches_item", False)),
     ),
 )
 EffectRegistry.register(

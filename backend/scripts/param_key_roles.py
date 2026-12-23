@@ -26,7 +26,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         whose
     """.split()),
     "patient": frozenset("""
-        acceptor_is_target affects attach_host attach_kind attach_target_kind attach_to_creature_you_control
+        acceptor_is_target affects named_token attach_host attach_kind attach_target_kind attach_to_creature_you_control
         attach_to_previous attach_to_trigger_subject attached attached_host attached_subject chosen_ids
         chosen_incarnations controller_from_target copy_ids copy_target_kind created_subject creature_kind dealer_event_key
         dealer_group dealer_kind dealer_subject declined_ids defender_kind dest_is_self dest_target_kind
@@ -160,6 +160,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         categories description descriptions labels note prompt reason result_name template
     """.split()),
     "rider": frozenset("""
+        attaches_item
         unlinked permanent_grants
         as_turned_face_up bottom_if_not_cast
         fixed_new_word granted_statics

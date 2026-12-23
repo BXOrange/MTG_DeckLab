@@ -1510,6 +1510,9 @@ def _additional_creature_tokens_replacement(params: dict[str, Any]) -> Replaceme
     only_creature = bool(params.get("only_creature", False))
     fixed_amount = params.get("fixed_amount")
     definition = {k: v for k, v in params.items() if k not in ("only_artifact", "only_creature", "fixed_amount")}
+    #: RULE 111.10: ``named_token`` takes the extra token from the predefined-token catalogue by ``token_name`` (an
+    #: additional Map, Worldwalker Helm), so it keeps its printed ability; the batch consumer reads the flag.
+    definition["named_token"] = bool(params.get("named_token", False))
 
     def applies(event, context):
         return (effect.source is not None

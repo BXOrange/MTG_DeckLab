@@ -74,3 +74,4 @@ from . import wall_of_deceit  # noqa: F401
 from . import whim_of_volrath  # noqa: F401
 from . import whelming_wave  # noqa: F401
 from . import wild_magic_surge  # noqa: F401
+from . import worldwalker_helm  # noqa: F401

@@ -290,3 +290,6 @@ from . import scourge_of_fleets  # noqa: F401
 from . import semblance_anvil  # noqa: F401
 from . import sire_of_stagnation  # noqa: F401
 from . import sovereign_okinec_ahau  # noqa: F401
+from . import soul_s_majesty  # noqa: F401
+from . import stinging_study  # noqa: F401
+from . import satoru_the_infiltrator  # noqa: F401
