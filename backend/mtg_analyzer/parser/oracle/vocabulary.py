@@ -116,6 +116,7 @@ PLAYER_SCOPES: frozenset[str] = frozenset({
     # Event / iteration references.
     "event_player", "defending", "defending_player", "defending_players", "player_or_planeswalker", "facing", "source_controller",
     "previous_controller", "previous_target_controller", "previous_target_owner", "iteration_item_controller", "trigger_subject_controller",
+    "trigger_subject_owner",  # PAR-353 batch 14: the owner of a leaving permanent (Yes Man, Personal Securitron)
     "enchanted", "host", "chosen", "chosen_player", "attached_permanent", "event_controller",
     "attacked_by_source_this_turn",
     # Non-player words of the shared `scope` / `relation` keys.
