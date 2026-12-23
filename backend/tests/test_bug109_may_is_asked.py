@@ -435,6 +435,7 @@ _CHOICE_TOKENS = r"open_choice|_request_|optional|pending_choice|\.ask|choose|de
 GUARD_ALLOWLIST = {
     # Asked by the dedicated effect class (verified on the engine: the player is offered "take it or keep looking").
     "Tainted Pact": "tainted_pact choice: take it or continue",
+    "Songbirds' Blessing": "dig_until hit_destination battlefield_or_hand asks (dig_hit_entry, MEC-205)",
     "Snort": "snort_decision choice per player",
     # Every "each player / each opponent may put a card from their hand onto the battlefield" card is the one
     # `group_put_from_hand` class, which asks each player in turn (`group_hand_entry`, verified with Show and Tell).
@@ -978,7 +979,6 @@ def test_a_mandatory_self_shuffle_replacement_is_still_modeled():
 # --- Cards whose printed "may" cannot be honoured yet fail closed (UNMODELED) rather than claim support ----------------
 
 UNMODELED_FOR_BUG109 = {
-    "Songbirds' Blessing": "its 'you may put that card onto the battlefield' option was dropped (the Aura always went to hand)",
     "Chain Lightning": "its 'may pay {R}{R}, then may copy' chain was dropped",
     "Zimone's Hypothesis": "its leading 'you may put a +1/+1 counter on a creature' was dropped",
     "Noble Heritage": "every player was assumed to accept and the creature was auto-picked",
