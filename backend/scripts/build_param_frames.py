@@ -413,6 +413,11 @@ def value_token(value) -> str | None:
 
 def build(specs_cache: Path | None, specs=None):
     """``(rows, key_table, stats)``; ``specs`` is an already harvested ``(parsed, authored)`` pair (the full-cache test's)."""
+    from mtg_analyzer.parser.oracle import frame_check
+
+    # ENG-80: `families()` imports the catalogue, which loads the JSON shards and validates them against the frames this
+    # run is about to replace; a shard using a key the old frames lack would fail the import. Off before that import.
+    frame_check.ENFORCE = False
     effect_factories, replacement_factories, markers = families()
     factories = {**replacement_factories, **effect_factories}
     assert not set(effect_factories) & set(replacement_factories)
