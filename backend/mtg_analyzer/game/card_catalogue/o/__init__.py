@@ -14,6 +14,7 @@ from . import oko_thief_of_crowns  # noqa: F401
 from . import omen_machine  # noqa: F401
 from . import omnath_locus_of_the_roil  # noqa: F401
 from . import omnath_locus_of_the_void  # noqa: F401
+from . import one_ring_to_rule_them_all  # noqa: F401
 from . import opal_eye_konda_s_yojimbo  # noqa: F401
 from . import open_the_armory  # noqa: F401
 from . import open_the_way  # noqa: F401

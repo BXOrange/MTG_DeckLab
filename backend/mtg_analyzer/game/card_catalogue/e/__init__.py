@@ -53,6 +53,7 @@ from . import ensign_harry_kim_operations  # noqa: F401
 from . import ensign_pavel_chekov  # noqa: F401
 from . import ensnared_by_the_mara  # noqa: F401
 from . import entrancing_melody  # noqa: F401
+from . import eowyn_fearless_knight  # noqa: F401
 from . import ephemerate  # noqa: F401
 from . import erayo_soratami_ascendant  # noqa: F401
 from . import erestor_of_the_council  # noqa: F401

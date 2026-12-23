@@ -117,7 +117,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         other_spells own own_only owned_cards pair_relation payment_filter per_permanent_type
         per_recipient_controller_counter permanent permanent_filter permanent_only players_only
         power_less_than_source protection_from_chosen_color protection_from_chosen_type
-        protection_from_trigger_spell_colors recipient_filter reference_filter related_filter related_to_source
+        protection_from_previous_target_colors protection_from_trigger_spell_colors recipient_filter reference_filter related_filter related_to_source
         remove_counter_kind_for_x requires_counter resolve_if_color restrict_to_source sacrifice_type
         saddlers_only same_graveyard same_turn_only second_creature_filter select_filter self_only
         share_land_type shared_creature_type shares shares_type shares_type_with shares_type_with_trigger snow
@@ -167,7 +167,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         colored_only others_only_as_colorless
         abilities ability ability_from_trigger_event ability_kind ability_line act_on_chosen action
         add_ability_lines add_colors add_counters add_keywords add_subtypes add_subtypes_from_source add_types
-        additional_cost after all_cards all_counters all_or_nothing allow_colorless allow_partial_division
+        additional_cost after all_cards all_counters all_or_nothing allow_colorless allow_partial_division card_type_choice
         allow_planeswalker alternatives answer arm_all as_permission at_random attach_target_optional
         avoid_last_attacked bake_previous_objects bake_source_object before bend_kind bounce_owner by_item
         can_be_regenerated cant_be_countered capture capture_milled capture_previous card_name

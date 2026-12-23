@@ -32,6 +32,7 @@ from . import phyrexian_metamorph  # noqa: F401
 from . import phyrexian_revoker  # noqa: F401
 from . import pilgrim_of_justice  # noqa: F401
 from . import pilgrim_of_virtue  # noqa: F401
+from . import pippin_guard_of_the_citadel  # noqa: F401
 from . import pithing_needle  # noqa: F401
 from . import plan_for_all_outcomes  # noqa: F401
 from . import planetary_annihilation  # noqa: F401

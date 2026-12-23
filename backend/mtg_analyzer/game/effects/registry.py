@@ -2908,6 +2908,7 @@ EffectRegistry.register(
         selector=p.get("selector"),
         extra_qualities=tuple(p.get("extra_qualities") or ()),
         target_controller_chooses=bool(p.get("target_controller_chooses", False)),
+        card_type_choice=bool(p.get("card_type_choice", False)),
     ),
 )
 EffectRegistry.register(
@@ -6164,6 +6165,7 @@ EffectRegistry.register(
         group_controller=p.get("group_controller"),
         creature_filter=p.get("creature_filter"),
         attached_subject=bool(p.get("attached_subject", False)),
+        protection_from_previous_target_colors=bool(p.get("protection_from_previous_target_colors", False)),
     ),
 )
 EffectRegistry.register(

@@ -30,6 +30,7 @@ from . import wirewood_herald  # noqa: F401
 from . import witch_of_the_moors  # noqa: F401
 from . import witch_s_clinic  # noqa: F401
 from . import witch_s_mark  # noqa: F401
+from . import witch_s_oven  # noqa: F401
 from . import witherbloom_command  # noqa: F401
 from . import within_range  # noqa: F401
 from . import woe_strider  # noqa: F401

@@ -151,6 +151,7 @@ from . import sun_titan  # noqa: F401
 from . import sunbird_s_invocation  # noqa: F401
 from . import sunforger  # noqa: F401
 from . import suppression_field  # noqa: F401
+from . import surge_of_salvation  # noqa: F401
 from . import surge_to_victory  # noqa: F401
 from . import suspend  # noqa: F401
 from . import swallow_whole  # noqa: F401
