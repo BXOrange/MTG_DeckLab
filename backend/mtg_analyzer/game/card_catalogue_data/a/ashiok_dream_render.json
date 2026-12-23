@@ -1,0 +1,40 @@
+{
+  "names": [
+    "Ashiok, Dream Render"
+  ],
+  "doc": "Spells and abilities your opponents control can't cause their controller to search their library: grant_search_prohibited with own_effects_only (a search caused by the searching opponent's own resolving spell/ability only, RULE 701.19a; this controller's effects can still make an opponent search). -1: target player mills four cards, then exile each opponent's graveyard (the parser's claim). PAR-353.",
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "grant_search_prohibited",
+          "params": {
+            "own_effects_only": true
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "mill",
+          "params": {
+            "count": 4,
+            "target_kind": "player"
+          }
+        },
+        {
+          "type": "exile_all_graveyards",
+          "params": {
+            "opponents_only": true
+          }
+        }
+      ],
+      "cost": {
+        "loyalty": -1
+      }
+    }
+  ]
+}

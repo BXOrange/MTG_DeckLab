@@ -1154,12 +1154,17 @@ class GrantSearchProhibitedEffect(GameEffect):
     ``scope="opponents"`` (the default, Stranglehold's own shape) prohibits
     only players other than this effect's own controller; ``scope="all"``
     (MEC-35, "**Players** can't search libraries." — Leonin Arbiter) drops
-    that exemption, prohibiting the controller too.
+    that exemption, prohibiting the controller too. ``own_effects_only`` (Ashiok, Dream Render's "spells and abilities
+    your opponents control can't cause their controller to search") bars only a search that the searching player's *own*
+    spell or ability causes (`RulesEngine.is_search_prohibited_for` reads the resolving controller), so this
+    controller's own effects can still make an opponent search.
     """
 
-    def __init__(self, scope: str = "opponents", source: Optional["GameObject"] = None) -> None:
+    def __init__(self, scope: str = "opponents", source: Optional["GameObject"] = None,
+                 own_effects_only: bool = False) -> None:
         super().__init__(source)
         self.scope = scope if scope in ("opponents", "all") else "opponents"
+        self.own_effects_only = own_effects_only
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         return None

@@ -1,0 +1,33 @@
+{
+  "names": [
+    "Temple of the Dead"
+  ],
+  "doc": "Back face. {T}: Add {B} is the mana ability read off the text. {2}{B},{T}: Transform this land, only if a player has one or fewer cards in hand and only as a sorcery (static condition `any_player_cards_in_hand_at_most`, the Ojer Temples' activation_condition_marker shape). PAR-353.",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "transform",
+          "params": {}
+        },
+        {
+          "type": "sorcery_speed_marker",
+          "params": {}
+        },
+        {
+          "type": "activation_condition_marker",
+          "params": {
+            "condition": {
+              "kind": "any_player_cards_in_hand_at_most",
+              "amount": 1
+            }
+          }
+        }
+      ],
+      "cost": {
+        "text": "{2}{b}, {t}"
+      }
+    }
+  ]
+}

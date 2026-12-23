@@ -1,0 +1,12 @@
+{
+  "names": ["Bloodsoaked Insight // Sanguine Morass", "Bloodsoaked Insight"],
+  "doc": "Cost reduction by the opponents' life lost this turn is the parser's claim (`cost_reduction` per `opponents_life_lost_this_turn`). The spell targets an opponent (RULE 115.1) who exiles their own top three cards (`exile_top_of_library` over the target player, face up); the controller may play those cards until the end of their next turn (`cast_window_exiled_pool` duration `end_of_your_next_turn`, RULE 611.2b), and mana of any type can be spent for the spells cast this way (`mana_wildcard: type`, RULE 609.4). The back face Sanguine Morass is registered by the parser (MODELED). PAR-353.",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [{"type": "cost_reduction", "params": {"affects": "self", "generic": 1, "per": "opponents_life_lost_this_turn"}}]},
+    {"ability_kind": "spell_effect",
+     "effects": [
+       {"type": "exile_top_of_library", "params": {"face_down": false, "player_selector": "target", "target_kind": "opponent", "count": 3, "position": "top"}},
+       {"type": "cast_window_exiled_pool", "params": {"duration": "end_of_your_next_turn", "mana_wildcard": "type"}}]}
+  ]
+}

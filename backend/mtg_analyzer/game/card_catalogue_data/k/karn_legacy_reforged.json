@@ -1,0 +1,14 @@
+{
+  "names": ["Karn, Legacy Reforged"],
+  "doc": "P/T equal to the greatest mana value among artifacts you control (parser claim, a characteristic-defining ability). At the beginning of your upkeep add {C} for each artifact you control: this mana can't be spent to cast nonartifact spells (RULE 106.6/605.3a restriction kind no_nonartifact_spell, the Powerstone vocabulary) and survives steps and phases until end of turn (`keep_until`, RULE 500.4 exception; the amount is measured as the trigger resolves). PAR-353.",
+  "specs": [
+    {"ability_kind": "static", "effects": [{"type": "pt_cda", "params": {"affects": "self",
+      "power_count": {"zone": "battlefield", "of": "you", "filter": {"card_type": "artifact"}, "aggregate": "max", "value": "mana_value"},
+      "toughness_count": {"zone": "battlefield", "of": "you", "filter": {"card_type": "artifact"}, "aggregate": "max", "value": "mana_value"}}}]},
+    {"ability_kind": "triggered",
+     "effects": [{"type": "add_mana", "params": {"color": "C",
+       "amount_selector": {"zone": "battlefield", "of": "you", "filter": {"card_type": "artifact"}},
+       "keep_until": "end_of_turn", "restriction": {"kind": "no_nonartifact_spell"}}}],
+     "trigger": {"event": "STEP_BEGIN", "filter": {"step": "upkeep"}, "phase_relation": "you"}}
+  ]
+}

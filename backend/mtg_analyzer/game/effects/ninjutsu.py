@@ -30,9 +30,11 @@ class NinjutsuEffect(GameEffect):
 
     def __init__(
         self, ninja_id: int, owner_id: str, ninja_incarnation: int,
-        defender: Optional[dict[str, Any]],
+        defender: Optional[dict[str, Any]], from_zone: Zone = Zone.HAND,
     ) -> None:
         super().__init__(None)
+        #: Where the ninja was when the ability was activated: the hand, or (commander ninjutsu) the command zone.
+        self.from_zone = from_zone
         self.ninja_id = ninja_id
         self.owner_id = owner_id
         self.ninja_incarnation = ninja_incarnation
@@ -43,11 +45,11 @@ class NinjutsuEffect(GameEffect):
         ninja = state.find_object(self.ninja_id)
         owner = state.player_by_id(self.owner_id)
         if (
-            ninja is None or owner is None or ninja not in owner.hand
+            ninja is None or owner is None or ninja not in owner.zones[self.from_zone]
             or ninja.zone_incarnation != self.ninja_incarnation
         ):
             return  # RULE 400.7: no longer in hand -> nothing to put onto the battlefield
-        owner.remove_from_zone(ninja, Zone.HAND)
+        owner.remove_from_zone(ninja, self.from_zone)
         # RULE 702.49a / 508.4: enters tapped and attacking, never declared as
         # an attacker, so summoning sickness is irrelevant and no attack triggers.
         ninja.tapped = True
@@ -57,7 +59,7 @@ class NinjutsuEffect(GameEffect):
         state.fire_event(
             GameEvent(
                 EventType.ENTERS_BATTLEFIELD, controller_id=ninja.controller_id,
-                from_zone=Zone.HAND.value,
+                from_zone=self.from_zone.value,
                 card_id=ninja.card.id, object=ninja.name, instance_id=ninja.instance_id,
                 object_types=sorted(ninja.type_words),
             )

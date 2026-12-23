@@ -1,0 +1,14 @@
+{
+  "names": ["Gauntlet of Power"],
+  "doc": "As this enters, choose a color. Creatures of the chosen color get +1/+1 (any player's, parser claim). Whenever a basic land is tapped for mana of the chosen color, its controller adds an additional one mana of that color: a triggered mana ability (RULE 605.1b) on TAPPED_FOR_MANA for any player's basic land, gated on the chosen color being among the mana produced (read live off the source), paid to the event's player (`recipient: event_controller`). PAR-353.",
+  "specs": [
+    {"ability_kind": "enter_replacement", "effects": [{"type": "choose_color_on_enter"}]},
+    {"ability_kind": "static", "effects": [{"type": "anthem", "params": {"power": 1, "toughness": 1,
+      "affects": {"zone": "battlefield", "of": "any", "filter": {"card_type": "creature", "color_from_source": true}}}}]},
+    {"ability_kind": "triggered",
+     "effects": [{"type": "add_mana", "params": {"color_from_source_chosen_color": true, "recipient": "event_controller"}}],
+     "trigger": {"event": "TAPPED_FOR_MANA",
+                 "condition": {"subject": "group", "type": "land", "controller": "any", "filter": {"basic": true}},
+                 "mana_produced_includes": "chosen_color", "mana_ability": true}}
+  ]
+}

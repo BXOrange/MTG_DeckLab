@@ -1312,9 +1312,13 @@ class SearchMixin:
         """
         if self._has_search_exemption(player):
             return False
+        # RULE 701.19a / 609.3: "spells and abilities your opponents control can't cause their controller to search"
+        # (Ashiok, Dream Render) bars only a search the searching player's *own* resolving spell or ability causes.
+        causer = self.context.resolving_controller_id
         return any(
             isinstance(e, GrantSearchProhibitedEffect)
             and (e.scope == "all" or permanent.controller_id != player.id)
+            and (not e.own_effects_only or causer == player.id)
             for permanent in self.state.battlefield
             for e in getattr(permanent, "static_effects", None) or []
         )

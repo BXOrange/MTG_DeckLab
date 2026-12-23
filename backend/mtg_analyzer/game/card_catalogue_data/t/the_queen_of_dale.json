@@ -1,0 +1,10 @@
+{
+  "names": ["The Queen of Dale"],
+  "doc": "Whenever an opponent casts their first noncreature spell each turn, you recruit (RULE 701.70: draw, then discard; a nonland discard makes a 1/1 Human Soldier). The 'first each turn' tally is the casting player's own noncreature-spell count (`is_nth_noncreature_spell_cast_this_turn`), so each opponent has their own first. PAR-353.",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "recruit", "params": {}}],
+     "trigger": {"event": "SPELL_CAST", "condition": {"subject": "group", "controller": "not_you"},
+                 "spell_exclude_card_types": ["creature"], "is_nth_noncreature_spell_cast_this_turn": 1}}
+  ]
+}

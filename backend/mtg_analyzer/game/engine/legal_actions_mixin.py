@@ -2265,7 +2265,7 @@ class LegalActionsMixin:
         # cost the player can pay.
         unblocked = self.ninjutsu_unblocked_attackers(player)
         if unblocked:
-            for ninja in list(player.hand):
+            for ninja in [*player.hand, *(o for o in player.command if self._commander_ninjutsu_ready(player, o))]:
                 cost = self._keyword_cost_adjusted(self._ninjutsu_cost(ninja), "ninjutsu", player, ninja)
                 if cost is None or not player.mana_pool.can_pay(cost):
                     continue

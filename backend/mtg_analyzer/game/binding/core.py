@@ -2800,6 +2800,22 @@ def _trigger_condition(
 
         predicates.append(_chosen_type_cast_ok)
 
+    # "Whenever a nontoken creature you control of the chosen type enters, …" (Molten Echoes): the subtype wanted is the
+    # one the source chose as it entered (`GameObject.chosen_type`, read live at check time), and the entering object is
+    # looked up by the ENTERS_BATTLEFIELD event's stamped ``instance_id``; a trigger condition (RULE 603.2), not an
+    # intervening-if, so it is checked when the creature enters and not again on resolution.
+    if trigger.get("entering_of_chosen_type"):
+        def _entering_chosen_type_ok(event: Any, context: Any, src=source) -> bool:
+            wanted = getattr(src, "chosen_type", None)
+            state = getattr(context, "state", None)
+            instance_id = event.get("instance_id")
+            if not wanted or state is None or instance_id is None:
+                return False
+            obj = state.find_object(instance_id)
+            return obj is not None and wanted.lower() in _card_subtypes(obj.card)
+
+        predicates.append(_entering_chosen_type_ok)
+
     # "Whenever you cast a red spell, …" (Runaway Steam-Kin) — a colour
     # filter on the cast card, unlike `spell_card_types`'s card-type-word
     # filter; the event carries no colour of its own, so the cast object is
@@ -5874,6 +5890,7 @@ def attach_to_object(obj: Any, specs: list[AbilitySpec]) -> None:
                 # (`GameEngine.ninjutsu` pays the costs and stacks it) — the
                 # mana cost is read off `obj.ninjutsu_cost`.
                 obj.ninjutsu_cost = ManaCost.parse((spec.keyword or {}).get("cost") or "{0}")
+                obj.commander_ninjutsu = bool((spec.keyword or {}).get("commander"))  # RULE 702.49: also from the command zone
             if str((spec.keyword or {}).get("name") or "") == "miracle":
                 # RULE 702.94a Miracle (PAR-26): "You may cast this card for
                 # its miracle cost when you draw it if it's the first card

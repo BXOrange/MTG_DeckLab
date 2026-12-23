@@ -113,7 +113,7 @@ ROLE_KEYS: dict[str, frozenset[str]] = {
         noncombat_only noncreature noncreature_effects noncreature_only nonland nonland_only nontoken
         nontoken_only not_legendary object_filter off_battlefield_filter of_chosen_type only_artifact only_creature only_first
         only_lands only_missing only_reduce only_spells only_to_you only_token only_types only_your_turn
-        opponent_effects_only opponents_only other_equipment other_exact_mana_value other_filter other_only
+        opponent_effects_only opponents_only own_effects_only other_equipment other_exact_mana_value other_filter other_only
         other_spells own own_only owned_cards pair_relation payment_filter per_permanent_type
         per_recipient_controller_counter permanent permanent_filter permanent_only players_only
         power_less_than_source protection_from_chosen_color protection_from_chosen_type

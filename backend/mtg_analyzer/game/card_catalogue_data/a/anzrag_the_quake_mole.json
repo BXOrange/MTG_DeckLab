@@ -1,0 +1,83 @@
+{
+  "names": [
+    "Anzrag, the Quake-Mole"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "for_each",
+          "params": {
+            "over": {
+              "selector": {
+                "zone": "battlefield",
+                "of": "you",
+                "filter": {
+                  "card_type": "creature"
+                }
+              },
+              "remember": true,
+              "simultaneous": true
+            },
+            "effects": [
+              {
+                "type": "tap",
+                "params": {
+                  "target_kind": {
+                    "pools": [
+                      {
+                        "object": "permanent",
+                        "zone": "battlefield",
+                        "honours": [
+                          "color",
+                          "mana_value",
+                          "creature_filter"
+                        ],
+                        "emit_controller": true,
+                        "terms": [
+                          {
+                            "types": [
+                              "creature"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "untap": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "extra_combat_phase"
+        }
+      ],
+      "trigger": {
+        "event": "BECOMES_BLOCKED",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "pump",
+          "params": {
+            "keywords": [
+              "must_be_blocked"
+            ]
+          }
+        }
+      ],
+      "cost": {
+        "mana": "{3}{R}{R}{G}{G}"
+      }
+    }
+  ],
+  "doc": "Anzrag: blocked trigger untaps your creatures + extra combat (parser claim); {3}{R}{R}{G}{G} grants must_be_blocked until end of turn via the pump keyword (RULE 509.1c), same shape as Loathsome Catoblepas. PAR-353."
+}
