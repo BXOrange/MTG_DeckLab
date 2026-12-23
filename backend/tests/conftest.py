@@ -168,7 +168,7 @@ def full_cache_parse():
 
     with CardDatabase(DB_PATH) as db:
         cards = db.list_cards()
-    return observe_card_pool(cards)
+    return observe_card_pool(cards, workers=os.cpu_count() or 1)
 
 
 @pytest.fixture(autouse=True)

@@ -304,10 +304,8 @@ def test_antecedent_allowlist_matches_the_engine_view_and_refuses_unobservable_t
 
 
 @pytest.mark.full_cache
-@pytest.mark.timeout(900)  # parses the whole cache
-def test_every_emitted_if_you_do_antecedent_is_in_the_allowlist():
+def test_every_emitted_if_you_do_antecedent_is_in_the_allowlist(full_cache_parse):
     from mtg_analyzer.parser.oracle.spec import if_you_do_antecedent_ok
-    from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH
 
     def walk(node, name, out):
         if isinstance(node, dict):
@@ -321,7 +319,7 @@ def test_every_emitted_if_you_do_antecedent_is_in_the_allowlist():
                 walk(value, name, out)
 
     antecedents = []
-    for card in CardDatabase(DEFAULT_DB_PATH).list_cards():
+    for card in full_cache_parse.cards:
         result = parse_oracle(card)
         if result.modeled:
             walk([s.to_dict() for s in result.specs], card.name, antecedents)
@@ -438,12 +436,9 @@ def test_treasure_and_other_predefined_tokens_are_untouched_by_the_rider_row():
 
 
 @pytest.mark.full_cache
-@pytest.mark.timeout(900)  # parses the whole cache
-def test_no_created_grant_quotes_the_printing_cards_own_name():
+def test_no_created_grant_quotes_the_printing_cards_own_name(full_cache_parse):
     # A granted body's "~" is the token; a card whose quoted text names *itself* would silently mean the token.
     import re
-
-    from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH
 
     def has_created_grant(node):
         if isinstance(node, dict):
@@ -453,7 +448,7 @@ def test_no_created_grant_quotes_the_printing_cards_own_name():
         return isinstance(node, list) and any(has_created_grant(v) for v in node)
 
     offenders = []
-    for card in CardDatabase(DEFAULT_DB_PATH).list_cards():
+    for card in full_cache_parse.cards:
         result = parse_oracle(card)
         if result.modeled and has_created_grant([s.to_dict() for s in result.specs]):
             quoted = " ".join(re.findall(r'"([^"]+)"', card.oracle_text or ""))
@@ -535,10 +530,7 @@ def test_mordor_on_the_march_exiles_the_token_copy_at_the_end_step():
 
 
 @pytest.mark.full_cache
-@pytest.mark.timeout(900)  # parses the whole cache
-def test_no_modeled_card_resolves_a_pronoun_after_a_creation_through_a_stale_pick():
-    from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH
-
+def test_no_modeled_card_resolves_a_pronoun_after_a_creation_through_a_stale_pick(full_cache_parse):
     creators = {"create_token", "manifest", "manifest_dread"}  # copy_permanent hands its copies on itself
     offenders = []
 
@@ -564,7 +556,7 @@ def test_no_modeled_card_resolves_a_pronoun_after_a_creation_through_a_stale_pic
                 if isinstance(params.get(key), list):
                     scan(params[key], name)
 
-    for card in CardDatabase(DEFAULT_DB_PATH).list_cards():
+    for card in full_cache_parse.cards:
         result = parse_oracle(card)
         if result.modeled:
             for spec in result.specs:
@@ -858,10 +850,7 @@ def test_a_conditioned_follow_up_runs_only_when_the_pool_has_a_matching_object()
 
 
 @pytest.mark.full_cache
-@pytest.mark.timeout(900)  # parses the whole cache
-def test_every_typed_this_way_amount_follows_a_clause_that_fills_its_pool():
-    from mtg_analyzer.services.card_database import CardDatabase, DEFAULT_DB_PATH
-
+def test_every_typed_this_way_amount_follows_a_clause_that_fills_its_pool(full_cache_parse):
     offenders = []
 
     def uses_pool(node):
@@ -876,7 +865,7 @@ def test_every_typed_this_way_amount_follows_a_clause_that_fills_its_pool():
                 found += uses_pool(v)
         return found
 
-    for card in CardDatabase(DEFAULT_DB_PATH).list_cards():
+    for card in full_cache_parse.cards:
         result = parse_oracle(card)
         if not result.modeled:
             continue

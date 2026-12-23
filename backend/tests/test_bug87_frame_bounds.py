@@ -5,14 +5,12 @@ Frames whose pools do not honour a qualifier used to drop a parsed mana-value / 
 bounds a frame ignores; the full-cache sweep below proves no covered card binds a target the frame would not bound."""
 import pytest
 
-from mtg_analyzer.config import DB_PATH
 from mtg_analyzer.game import targeting
 from mtg_analyzer.game.binding.core import bind_from_catalogue
 from mtg_analyzer.game.card_registry import is_card_covered
 from mtg_analyzer.game.targeting import TargetSpec, legal_targets, unhonoured_qualifiers
 from mtg_analyzer.parser.oracle.gate import castable_back_half
 from mtg_analyzer.models.game.game_object import GameObject, Zone
-from mtg_analyzer.services.card_database import CardDatabase
 
 from test_mec171_reflexive_referents import make, new_board, on_battlefield
 
@@ -67,13 +65,11 @@ def test_unhonoured_qualifiers_names_a_frame_that_ignores_a_bound():
     assert unhonoured_qualifiers(TargetSpec(kind="graveyard_creature", max_mana_value=3)) == ()  # the graveyard pool honours it
 
 
-#: Binding every covered card that names a target takes minutes; the suite's 20s default would cut it off.
-FULL_CACHE_SWEEP_TIMEOUT_SECONDS = 900
-
-
+# ENG-79: the sweep reads the session's observed pool parse (`full_cache_parse`, one xdist group with its other users), so
+# the minutes of parsing happen once, in parallel, and only the binding below is this test's own work. The parser builds no
+# `TargetSpec` (the binder does), so a warm parse memo cannot hide a spec from the recorder.
 @pytest.mark.full_cache
-@pytest.mark.timeout(FULL_CACHE_SWEEP_TIMEOUT_SECONDS)
-def test_no_covered_card_binds_a_target_bound_its_frame_ignores():
+def test_no_covered_card_binds_a_target_bound_its_frame_ignores(full_cache_parse):
     original = targeting.TargetSpec.__init__
     current: list[str] = []
     found: dict[str, set[str]] = {}
@@ -83,8 +79,7 @@ def test_no_covered_card_binds_a_target_bound_its_frame_ignores():
         if current and (dropped := unhonoured_qualifiers(self)):
             found.setdefault(f"{self.kind}:{','.join(dropped)}", set()).add(current[0])
 
-    with CardDatabase(DB_PATH) as db:
-        cards = db.list_cards()
+    cards = full_cache_parse.cards
     targeting.TargetSpec.__init__ = recording_init
     try:
         for card in cards:
