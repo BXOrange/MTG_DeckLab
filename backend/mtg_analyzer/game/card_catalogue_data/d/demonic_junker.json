@@ -1,0 +1,12 @@
+{
+  "names": ["Demonic Junker"],
+  "doc": "PAR-353 batch 17. Affinity and Crew are the keyword catalogue's. The enters trigger announces one 'up to one target creature that player controls' per player (one `destroy` requirement with `per_player: players`: one round per living player in turn order from the controller, each scoped to that player's own creatures, and `optional` the 'up to'; RULE 601.2c / 115.1a, PAR-130). They are destroyed together (RULE 701.7a). 'If a creature you controlled was destroyed this way' is the `this_way_pool` condition over the destroyed pool narrowed with `of: you` (new: judged by who controlled each object before the destroy moved it, RULE 608.2h, `target_controllers_before`), so a creature you merely owned but did not control does not count, and a creature that regenerated or was indestructible is not in the pool; then two +1/+1 counters go on Demonic Junker (RULE 122.1).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [
+       {"type": "destroy", "params": {"target_kind": "creature_that_player_controls", "per_player": "players", "optional": true}},
+       {"type": "add_counters", "params": {"count": 2, "kind": "+1/+1", "target_kind": null},
+        "condition": {"kind": "this_way_pool", "pool": "destroyed", "card_type": "creature", "of": "you"}}],
+     "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}}}
+  ]
+}

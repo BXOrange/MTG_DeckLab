@@ -1,0 +1,17 @@
+{
+  "names": ["Assault Suit"],
+  "doc": "PAR-353 batch 17. Equip is the keyword catalogue's; the static line is the parser's four claims (+2/+2, haste, `cant_attack_defender` you and your planeswalkers for the equipped creature, RULE 701.17 / `sacrifice_prohibition`: it can't be sacrificed, rulings 2014-11-07). The upkeep ability fires at the beginning of each opponent's upkeep (`phase_relation: not_you`, RULE 503.1); the controller may decline (`optional`, asked as it resolves, RULE 603.5). If they accept, the upkeep's active player gains control of the equipped creature until end of turn (`gain_control_until_eot` on the permanent this Equipment is attached to, `target_kind: attached_permanent`, the hook added with this card: read live, no RULE 115 target, `new_controller: active_player`, RULE 500.1: 'that player'; RULE 611.2 end-of-turn control reverts at cleanup) and it is untapped (`untap`, 'if you do, untap it'); the Equipment stays attached (RULE 301.5c) and its own haste is the static's.",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [
+       {"type": "anthem", "params": {"power": 2, "toughness": 2, "affects": "attached_permanent"}},
+       {"type": "grant_keyword", "params": {"affects": "attached_permanent", "keywords": ["haste"]}},
+       {"type": "cant_attack_defender", "params": {"defender_scope": "player_or_planeswalker", "attacker_filter": {"attached_to_source": true}}},
+       {"type": "sacrifice_prohibition", "params": {"affects": "attached_permanent"}}]},
+    {"ability_kind": "triggered", "optional": true,
+     "effects": [{"type": "gain_control_until_eot", "params": {
+       "target_kind": "attached_permanent", "new_controller": "active_player", "duration": "end_of_turn",
+       "untap": true, "haste": false}}],
+     "trigger": {"event": "STEP_BEGIN", "filter": {"step": "upkeep"}, "phase_relation": "not_you"}}
+  ]
+}

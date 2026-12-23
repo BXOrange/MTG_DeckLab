@@ -1,0 +1,15 @@
+{
+  "names": ["Sword of Sinew and Steel"],
+  "doc": "PAR-353 batch 17. Equip is the keyword catalogue's; the +2/+2 and protection from black and red are the parser's claim (the protection ruling: no extra effects beyond RULE 702.16). The trigger is the Sword family's equipped-creature combat-damage-to-a-player shape (RULE 603.2, `attached_permanent`) with two independent 'up to one' targets announced when it goes on the stack (RULE 601.2c/115.1a: each effect is its own optional target group, so either, both or neither may be chosen, and each destroy only affects its own target, RULE 608.2b).",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [
+       {"type": "anthem", "params": {"power": 2, "toughness": 2, "affects": "attached_permanent"}},
+       {"type": "grant_protection_static", "params": {"affects": "attached_permanent", "protections": ["black", "red"]}}]},
+    {"ability_kind": "triggered",
+     "effects": [
+       {"type": "destroy", "params": {"target_kind": "planeswalker", "optional": true}},
+       {"type": "destroy", "params": {"target_kind": "artifact", "optional": true}}],
+     "trigger": {"event": "DAMAGE", "condition": {"subject": "attached_permanent"}, "filter": {"is_player": true, "combat": true}}}
+  ]
+}

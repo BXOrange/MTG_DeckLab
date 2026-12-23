@@ -2260,6 +2260,22 @@ def _trigger_condition(
 
         predicates.append(_declaration_defends_you_ok)
 
+    # RULE 508.1 / 122.1f / 603.4: "whenever a player attacks, if one or more players being attacked are poisoned" (Norn's
+    # Decree) -- the `ATTACKERS_DECLARED` declaration's ``defending_player_ids`` are the *players* attacked (a planeswalker
+    # or battle is not a player); any of them with a poison counter satisfies it. Read live at trigger time; the resolution
+    # re-check is the effect condition `attacked_players_poisoned` (RULE 603.4).
+    if trigger.get("declaration_attacks_poisoned_player"):
+        def _declaration_attacks_poisoned_ok(event: Any, context: Any) -> bool:
+            state = getattr(context, "state", None)
+            if state is None:
+                return False
+            return any(
+                int(getattr(p, "poison", 0) or 0) > 0
+                for p in state.players if p.id in (event.get("defending_player_ids") or ())
+            )
+
+        predicates.append(_declaration_attacks_poisoned_ok)
+
     # RULE 701.3b / 603.2: "whenever an Aura becomes attached to ~ / to a creature you control" (Bramble Elemental, Siona) --
     # the `ATTACHED_TO_CREATURE` event's ``target_id`` is the new host; it must be this source, or a creature its controller
     # controls. Read live; a host that already left the battlefield fails closed.

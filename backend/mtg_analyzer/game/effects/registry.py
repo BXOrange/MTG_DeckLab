@@ -352,7 +352,7 @@ EffectRegistry.register(
         chooser=p.get("chooser", "owner"),
         top_depth=p.get("top_depth", 1),
         previous_subject=bool(p.get("previous_subject", False)),
-        selector=p.get("selector"),
+        selector=p.get("selector"), spell_filter=p.get("spell_filter"),
     ),
 )
 EffectRegistry.register(
@@ -4948,8 +4948,11 @@ EffectRegistry.register(
         StaticAbility("mana_spend_restriction", affects="self",
                       params={"colors": [str(c) for c in p.get("colors") or ()]})
         if p.get("others_only_as_colorless") else
+        # ``mana_wildcard: "type"`` is "mana of any type" (RULE 609.4, colorless included for a {C} pip); ``spell_filter``
+        # narrows the permission to the spells it names (`continuous.standing_mana_wildcard`).
         StaticAbility("mana_wildcard", affects="each_player" if p.get("all_players") else "self",
-                      params={"wildcard": "color"})),
+                      params={"wildcard": p.get("mana_wildcard") or "color",
+                              **({"spell_filter": dict(p["spell_filter"])} if p.get("spell_filter") else {})})),
 )
 EffectRegistry.register(
     # "You gain hexproof until end of turn" (Dawn's Truce) / "You gain shroud until end of turn" (Gilded Light) / "You gain

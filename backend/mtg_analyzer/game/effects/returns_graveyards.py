@@ -1777,8 +1777,12 @@ class OwnerChoosesLibraryPositionEffect(GameEffect):
         top_depth: int = 1,
         previous_subject: bool = False,
         selector: Optional[dict[str, Any]] = None,
+        spell_filter: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
+        #: "choose up to one target creature spell or planeswalker spell" (Subtlety): the ``spell`` kind's own filter
+        #: (RULE 115.1, `TargetSpec.spell_filter`) narrows which spells may be chosen.
+        self.spell_filter = dict(spell_filter) if isinstance(spell_filter, dict) else None
         #: "For each attacking creature, its owner puts it on their choice of the top or bottom of their library."
         #: (Aetherspouts) -- the untargeted group form: every owner answers for each of their creatures, then all move
         #: together (RULE 401.4, 608.2c).
@@ -1790,7 +1794,7 @@ class OwnerChoosesLibraryPositionEffect(GameEffect):
         self.previous_subject = bool(previous_subject)
         self.self_target = target_kind is None and not self.previous_subject and self.selector is None
         if not self.self_target and not self.previous_subject and self.selector is None:
-            self.target_spec = TargetSpec(kind=target_kind, optional=optional)
+            self.target_spec = TargetSpec(kind=target_kind, optional=optional, spell_filter=self.spell_filter)
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         if self.selector is not None:

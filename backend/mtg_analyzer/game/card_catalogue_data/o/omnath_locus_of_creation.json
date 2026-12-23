@@ -1,0 +1,18 @@
+{
+  "names": ["Omnath, Locus of Creation"],
+  "doc": "PAR-353 batch 17. The enters draw is the parser's claim. The landfall ability is one triggered ability whose three effects are each gated by the engine's `ability_resolution_count` condition (PAR-120, RULE 608.2c: the resolving ability's own Nth resolution this turn, counted on the source and stamped with the turn; resolutions count, not triggers, and a new object starts over per ruling). Gain 4 life on the first, add {R}{G}{W}{U} on the second (RULE 106.4: the mana empties at end of step), and on the third 4 damage from Omnath to each opponent and each planeswalker you don't control (a `damage` group of the opponents' planeswalkers plus `group_and_players: each_opponent`, RULE 120.3 one event per recipient).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "draw", "params": {"count": 1}}],
+     "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}}},
+    {"ability_kind": "triggered",
+     "effects": [
+       {"type": "gain_life", "params": {"amount": 4}, "condition": {"kind": "ability_resolution_count", "min": 1, "max": 1}},
+       {"type": "add_mana", "params": {"colors": ["R", "G", "W", "U"]}, "condition": {"kind": "ability_resolution_count", "min": 2, "max": 2}},
+       {"type": "damage", "params": {
+          "group": {"zone": "battlefield", "of": "opponents", "filter": {"card_type": "planeswalker"}},
+          "group_and_players": "each_opponent", "amount": 4},
+        "condition": {"kind": "ability_resolution_count", "min": 3, "max": 3}}],
+     "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "group", "controller": "you", "other": false, "type": "land"}}}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "names": ["Zur, Eternal Schemer"],
+  "doc": "PAR-353 batch 17. Flying is the keyword catalogue's; the enchantment-creature keyword grant is the parser's claim. The activated ability targets a non-Aura enchantment you control (new frame row `non_aura_enchantment_you_control`: RULE 303.4/205.3h, an Aura is excluded by the `not_subtypes` term, controller scope you) and makes it a creature in addition to its other types with base power and toughness each equal to its mana value (`type_change` add_types creature + `pt_selector: mana_value`, RULE 613.1d / 613.4b base P/T). The card names no duration, so the effect lasts indefinitely (RULE 611.2a, `rest_of_game`, the Workshop Elders shape), through a `grant_until` that locks the affected object at resolution.",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [{"type": "grant_keyword", "params": {
+       "affects": {"zone": "battlefield", "of": "you", "filter": {"card_type_all": ["creature", "enchantment"]}},
+       "keywords": ["deathtouch", "lifelink", "hexproof"]}}]},
+    {"ability_kind": "activated",
+     "effects": [{"type": "grant_until", "params": {
+       "static": {"type": "type_change", "params": {"add_types": ["creature"], "pt_selector": "mana_value"}},
+       "duration": "rest_of_game", "target_kind": "non_aura_enchantment_you_control"}}],
+     "cost": {"text": "{1}{w}"}}
+  ]
+}

@@ -1,0 +1,131 @@
+{
+ "names": [
+  "Turnabout"
+ ],
+ "doc": "PAR-353 batch 17. Target player announced when cast (RULE 601.2c); the controller decides on resolution (ruling 2022-12-08; RULE 608.2d) both the type (artifact, creature or land) and tap vs. untap. Nothing happens between the two decisions, so they are offered as one `choose_effect_on_resolution` over the six combinations (the Faces of the Past shape, ENG-64), each a mass `tap` of that player's untapped (tap) or tapped (untap) permanents of the type (`group_player: player` reads the announced target; RULE 608.2b: if the player is gone the spell does nothing).",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [
+    {
+     "type": "choose_effect_on_resolution",
+     "params": {
+      "target_kind": "player",
+      "options": [
+       [
+        {
+         "type": "tap",
+         "params": {
+          "selector": {
+           "zone": "battlefield",
+           "of": "you",
+           "filter": {
+            "tapped": false,
+            "card_type": "artifact"
+           }
+          },
+          "group_player": "player",
+          "untap": false
+         }
+        }
+       ],
+       [
+        {
+         "type": "tap",
+         "params": {
+          "selector": {
+           "zone": "battlefield",
+           "of": "you",
+           "filter": {
+            "tapped": true,
+            "card_type": "artifact"
+           }
+          },
+          "group_player": "player",
+          "untap": true
+         }
+        }
+       ],
+       [
+        {
+         "type": "tap",
+         "params": {
+          "selector": {
+           "zone": "battlefield",
+           "of": "you",
+           "filter": {
+            "tapped": false,
+            "card_type": "creature"
+           }
+          },
+          "group_player": "player",
+          "untap": false
+         }
+        }
+       ],
+       [
+        {
+         "type": "tap",
+         "params": {
+          "selector": {
+           "zone": "battlefield",
+           "of": "you",
+           "filter": {
+            "tapped": true,
+            "card_type": "creature"
+           }
+          },
+          "group_player": "player",
+          "untap": true
+         }
+        }
+       ],
+       [
+        {
+         "type": "tap",
+         "params": {
+          "selector": {
+           "zone": "battlefield",
+           "of": "you",
+           "filter": {
+            "tapped": false,
+            "card_type": "land"
+           }
+          },
+          "group_player": "player",
+          "untap": false
+         }
+        }
+       ],
+       [
+        {
+         "type": "tap",
+         "params": {
+          "selector": {
+           "zone": "battlefield",
+           "of": "you",
+           "filter": {
+            "tapped": true,
+            "card_type": "land"
+           }
+          },
+          "group_player": "player",
+          "untap": true
+         }
+        }
+       ]
+      ],
+      "descriptions": [
+       "Alle ungetappten Artefakte des Spielers tappen.",
+       "Alle getappten Artefakte des Spielers enttappen.",
+       "Alle ungetappten Kreaturen des Spielers tappen.",
+       "Alle getappten Kreaturen des Spielers enttappen.",
+       "Alle ungetappten Länder des Spielers tappen.",
+       "Alle getappten Länder des Spielers enttappen."
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

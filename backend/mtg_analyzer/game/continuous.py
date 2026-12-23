@@ -5241,12 +5241,20 @@ def cost_reduction_for(
     return net, contributors
 
 
-def standing_mana_wildcard(state: "GameState", player: "Player") -> Optional[str]:
+def standing_mana_wildcard(state: "GameState", player: "Player", spell: Optional["GameObject"] = None) -> Optional[str]:
     """RULE 605.1a: "You may spend mana as though it were mana of any color." (Chromatic Orrery) — the
     `ManaPool` ``wildcard`` token (``"color"``) while a `mana_wildcard` static controlled by ``player``
     is on the battlefield, else ``None``. The standing sibling of the per-card
-    `GameState.mana_wildcard_permission` grant; callers use whichever is set."""
+    `GameState.mana_wildcard_permission` grant; callers use whichever is set.
+
+    A ``spell_filter`` on the static narrows it to the spells it names (RULE 609.4: "You can spend mana of any type to cast
+    creature spells", Vizier of the Menagerie); without the casting ``spell`` such a static never applies."""
+    from .combat import matches_object_filter  # function-scoped: combat imports this module's models lazily too
+
     for ability in _battlefield_static_abilities(state):
+        spell_filter = ability.layer == "mana_wildcard" and ability.params.get("spell_filter")
+        if spell_filter and (spell is None or not matches_object_filter(spell, spell_filter, state=state)):
+            continue
         # RULE 609.4b: "Players may spend mana as though ..." (Mycosynth Lattice) covers every player.
         if ability.layer == "mana_wildcard" and (
                 ability.affects == "each_player" or getattr(ability.source, "controller_id", None) == player.id):

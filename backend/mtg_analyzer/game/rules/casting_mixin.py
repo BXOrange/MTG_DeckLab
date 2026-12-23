@@ -1113,7 +1113,7 @@ class CastingResolutionMixin:
             wildcard = (
                 self.state.mana_wildcard_permission.get(obj.instance_id)
                 or linked_exile.mana_wildcard(self.state, player, obj)
-                or continuous.standing_mana_wildcard(self.state, player)
+                or continuous.standing_mana_wildcard(self.state, player, obj)
             )
             # PAR-19: "Spend only mana produced by basic lands/creatures to
             # cast this spell." (Imperiosaur/Myr Superion) — a standing
