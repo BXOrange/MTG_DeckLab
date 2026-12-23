@@ -1464,7 +1464,8 @@ EffectRegistry.register(
                                       sacrifice_source=bool(p.get("sacrifice_source", False)),
                                       under_your_control=bool(p.get("under_your_control", False)),
                                       card_types=p.get("card_types"), destination=p.get("destination", "battlefield"),
-                                      own_only=bool(p.get("own_only", False))),
+                                      own_only=bool(p.get("own_only", False)),
+                                      entry_characteristics=p.get("entry_characteristics")),
 )
 EffectRegistry.register(
     "exile_any_number_you_control",
@@ -4754,8 +4755,14 @@ EffectRegistry.register(
         affects="all",
         params={
             "kind": str(p.get("kind", "+1/+1")),
-            "count": int(p.get("count", 1) or 1),
+            # An explicit ``count`` of 0 is kept: a pure characteristic stamp (Displaced Dinosaurs) puts no counter on it.
+            **({"count": int(p["count"])} if p.get("entry_characteristics") and p.get("count") is not None
+               else {"count": int(p.get("count", 1) or 1)} if not p.get("entry_characteristics") else {}),
             "self_only": bool(p.get("self_only", False)),
+            # RULE 614.12: "…it becomes a 7/7 Dinosaur creature in addition to its other types" / "…and as a Mutant in
+            # addition to its other types" — layer-4 changes (`entry_characteristics.STAMP_KEYS`) the entering object has
+            # from the moment it enters (`continuous.entry_characteristics_for`).
+            **({"entry_characteristics": dict(p["entry_characteristics"])} if p.get("entry_characteristics") else {}),
             # "…an additional +1/+1 counter on them **for each creature that
             # died under your control this turn**." (Gorma, the Gullet,
             # PAR-60) — a live `continuous.count_selector`, overriding

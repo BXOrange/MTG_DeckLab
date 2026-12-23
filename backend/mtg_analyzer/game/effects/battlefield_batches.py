@@ -409,6 +409,9 @@ def _commit_battlefield_batch(rules, frame):
                 amounts[kind] = amounts.get(kind, 0) + int(counter.get('count', 1))
         obj.entry_bonus_counters.update({str(k): max(0, int(v)) for k, v in amounts.items()})
         rules._apply_entry_counters(obj)
+        if record.get('entry_characteristics'):
+            from ..entry_characteristics import stamp_entering_characteristics
+            stamp_entering_characteristics(state, obj, record['entry_characteristics'], record.get('controller_id'))
         obj.summoning_sick = True
     outer_events = getattr(state, '_deferred_entry_events', None)
     buffered = outer_events if outer_events is not None else []

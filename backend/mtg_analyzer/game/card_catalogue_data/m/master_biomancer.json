@@ -1,0 +1,9 @@
+{
+  "names": ["Master Biomancer"],
+  "doc": "Each other creature you control enters with a number of additional +1/+1 counters on it equal to Master Biomancer's power and as a Mutant in addition to its other types. RULE 614.12: one `extra_etb_counter` static; the count is read as the creature enters (ruling 2013-01-24).",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [{"type": "extra_etb_counter", "params": {
+       "count_selector": "source_power", "entry_characteristics": {"add_subtypes": ["Mutant"]}}}]}
+  ]
+}

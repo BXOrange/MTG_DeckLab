@@ -1,0 +1,10 @@
+{
+  "names": ["Barbara Wright"],
+  "doc": "Sagas you control have read ahead. RULE 702.155 / 614.12: the grant is read as the Saga enters (`casting_mixin._has_read_ahead_as_entering`), through `riot.entry_keyword_instances`.",
+  "specs": [
+    {"ability_kind": "static",
+     "effects": [{"type": "grant_keyword", "params": {
+       "affects": {"zone": "battlefield", "of": "you", "filter": {"subtype": "Saga"}},
+       "keywords": ["read_ahead"]}}]}
+  ]
+}

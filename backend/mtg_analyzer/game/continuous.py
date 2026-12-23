@@ -7244,6 +7244,39 @@ def extra_etb_counters_for(state: "GameState", obj: "GameObject") -> dict[str, i
     (`obj.is_creature`), matching both printed clauses' own wording.
     """
     totals: dict[str, int] = {}
+    for ability in _applicable_extra_etb_abilities(state, obj):
+        controller_id = getattr(ability.source, "controller_id", None)
+        source = ability.source
+        mana_value = int(getattr(obj, "mana_value", 0) or 0)
+        kind = str(ability.params.get("kind", "+1/+1"))
+        selector = ability.params.get("count_selector")
+        if selector:
+            amount = count_selector(state, controller_id, selector if isinstance(selector, dict) else str(selector), source)
+        elif ability.params.get("count_per_artifact_mana"):
+            # "…an additional +1/+1 counter on it for each mana from an artifact source spent to cast it." (Coin of Mastery)
+            amount = int(getattr(obj, "mana_spent_to_cast_artifact", 0) or 0)
+        elif ability.params.get("count_mana_value_minus") is not None:
+            amount = max(0, mana_value - int(ability.params["count_mana_value_minus"]))
+        elif ability.params.get("entry_characteristics") and "count" not in ability.params:
+            amount = 0  # a pure characteristic stamp (Displaced Dinosaurs) puts no counter on it
+        else:
+            amount = int(ability.params.get("count", 1) or 1)
+        if amount:
+            totals[kind] = totals.get(kind, 0) + amount
+    return totals
+
+
+def entry_characteristics_for(state: "GameState", obj: "GameObject") -> list[tuple[dict[str, Any], "GameObject"]]:
+    """RULE 614.12: the ``entry_characteristics`` stamps (``(changes, granting source)``) every live
+    ``"extra_etb_counter"`` static applies to ``obj`` as it enters — "as a historic permanent you control enters, it
+    becomes a 7/7 Dinosaur creature" / "…enters with … counters … and as a Mutant in addition to its other types".
+    Applied by `RulesEngine._apply_granted_entry_counters` through `entry_characteristics.stamp_entering_characteristics`."""
+    return [(dict(ability.params["entry_characteristics"]), ability.source)
+            for ability in _applicable_extra_etb_abilities(state, obj) if ability.params.get("entry_characteristics")]
+
+
+def _applicable_extra_etb_abilities(state: "GameState", obj: "GameObject"):
+    """The live ``extra_etb_counter`` statics whose scope, gates and cast/mana-value conditions admit ``obj``."""
     obj_is_creature = bool(getattr(obj, "is_creature", False))
     for ability in _battlefield_static_abilities(state):
         if ability.layer != "extra_etb_counter":
@@ -7294,20 +7327,7 @@ def extra_etb_counters_for(state: "GameState", obj: "GameObject") -> dict[str, i
         mana_value = int(getattr(obj, "mana_value", 0) or 0)
         if mana_value < int(ability.params.get("min_mana_value", 0) or 0):
             continue
-        kind = str(ability.params.get("kind", "+1/+1"))
-        selector = ability.params.get("count_selector")
-        if selector:
-            amount = count_selector(state, controller_id, selector if isinstance(selector, dict) else str(selector), source)
-        elif ability.params.get("count_per_artifact_mana"):
-            # "…an additional +1/+1 counter on it for each mana from an artifact source spent to cast it." (Coin of Mastery)
-            amount = int(getattr(obj, "mana_spent_to_cast_artifact", 0) or 0)
-        elif ability.params.get("count_mana_value_minus") is not None:
-            amount = max(0, mana_value - int(ability.params["count_mana_value_minus"]))
-        else:
-            amount = int(ability.params.get("count", 1) or 1)
-        if amount:
-            totals[kind] = totals.get(kind, 0) + amount
-    return totals
+        yield ability
 
 
 def dungeon_room_trigger_doubler_bonus(state: "GameState", player_id: Optional[str]) -> int:

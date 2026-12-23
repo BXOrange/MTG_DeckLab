@@ -2394,8 +2394,12 @@ class ReturnAllExiledWithEffect(GameEffect):
         card_types: Optional[list[str]] = None,
         destination: str = "battlefield",
         own_only: bool = False,
+        entry_characteristics: Optional[dict[str, Any]] = None,
     ) -> None:
         super().__init__(source)
+        #: RULE 614.12: "each of them is a 1/1 Spirit in addition to its other types" (Ghost Vacuum) -- stamped on
+        #: every returned card as it enters (`entry_characteristics.stamp_entering_characteristics`).
+        self.entry_characteristics = dict(entry_characteristics) if entry_characteristics else None
         self.counter_if_creature = dict(counter_if_creature or {}) or None
         self.sacrifice_source = bool(sacrifice_source)
         self.under_your_control = bool(under_your_control)
@@ -2473,6 +2477,8 @@ class ReturnAllExiledWithEffect(GameEffect):
         options = {'tapped': self.tapped}
         if self.counter_if_creature:
             options['typed_entry_counters'] = [dict(self.counter_if_creature, types=['creature'])]
+        if self.entry_characteristics:
+            options['entry_characteristics'] = dict(self.entry_characteristics)
         start_exile_return_batch(context.engine, visits, controller_id,
                                 entry_options=options, source=self.source)
 

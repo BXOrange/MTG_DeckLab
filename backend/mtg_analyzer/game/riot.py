@@ -9,15 +9,22 @@ from ..models.game.game_object import Zone
 
 
 def entry_instances(state, obj, controller_id=None):
-    """RULE 614.12: include existing grants without admitting a real permanent.
+    """RULE 702.136: how many instances of Riot the prospective entrant has (`entry_keyword_instances`)."""
+    return entry_keyword_instances(state, obj, 'riot', controller_id)
+
+
+def entry_keyword_instances(state, obj, keyword, controller_id=None):
+    """RULE 614.12: how many instances of ``keyword`` the prospective entrant ``obj`` has as it enters, including
+    grants from permanents already on the battlefield ("Other Dogs you control have unleash", "Sagas you control have
+    read ahead"), without admitting a real permanent.
 
     Evaluate on an isolated position: layer evaluation can rebind abilities,
     change control and populate caches, so a shallow battlefield view is unsafe.
     Other members of a simultaneous entry batch are deliberately still absent.
     """
     abilities = [*continuous._battlefield_static_abilities(state), *obj.static_effects]
-    if not ('riot' in obj.intrinsic_keywords or combat.keyword_instances(obj, 'riot') or any(
-        'riot' in ability.params.get('keywords', []) for ability in abilities
+    if not (keyword in obj.intrinsic_keywords or combat.keyword_instances(obj, keyword) or any(
+        keyword in ability.params.get('keywords', []) for ability in abilities
         if isinstance(ability, StaticAbility)
     )):
         return 0
@@ -34,7 +41,7 @@ def entry_instances(state, obj, controller_id=None):
     entrant.timestamp = view.next_timestamp()
     view.battlefield = [o for o in view.battlefield if o.instance_id != obj.instance_id] + [entrant]
     continuous.recompute(view)
-    return combat.keyword_instances(entrant, 'riot')
+    return combat.keyword_instances(entrant, keyword)
 
 
 def apply_entry_haste(state, obj):

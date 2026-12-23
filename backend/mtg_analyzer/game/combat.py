@@ -722,6 +722,10 @@ JOINT_STAT_BOUNDS: dict[str, Callable[[tuple[int, int], int], bool]] = {
 #: ``attached_to_creature`` value naming the host's controller ("attached to a creature you control").
 ATTACHED_TO_CREATURE_YOU_CONTROL = "you_control"
 
+#: RULE 700.6: a historic permanent or spell is legendary, an artifact (both among `type_words`), or a Saga (a subtype).
+HISTORIC_TYPE_WORDS: frozenset[str] = frozenset({"legendary", "artifact"})
+HISTORIC_SUBTYPE = "Saga"
+
 _FILTER_KEYS: frozenset[str] = frozenset(
     {
         "all_of", "not_basic_land", "stat_relation",
@@ -766,6 +770,8 @@ _FILTER_KEYS: frozenset[str] = frozenset(
         # graveyard whose arrival this turn came from the battlefield (``"battlefield"``) or from anywhere (``"any"``).
         "arrived_in_graveyard_this_turn",
         "even_mana_value",
+        # RULE 700.6: "a historic permanent" (Displaced Dinosaurs) -- legendary, an artifact, or a Saga.
+        "historic",
         # RULE 608.2d: "mana value of the chosen quality" (Extinction Event, Mutinous Massacre, Thanos) -- "odd" / "even"
         # after the ``$chosen_parity`` placeholder resolved; an unresolved placeholder matches nothing.
         "mana_value_parity",
@@ -1420,6 +1426,11 @@ def matches_object_filter(
     if card_type is not None and str(card_type).lower() not in {
         str(w).lower() for w in (getattr(obj, "type_words", None) or set())
     }:
+        return False
+    if filt.get("historic") and not (
+        HISTORIC_TYPE_WORDS & {str(w).lower() for w in (getattr(obj, "type_words", None) or set())}
+        or _has_subtype(obj, HISTORIC_SUBTYPE)
+    ):
         return False
     # "destroy target **nonartifact** creature" (Go for the Throat-shaped) —
     # the negated sibling of ``card_type`` above, same ``without_keyword``
