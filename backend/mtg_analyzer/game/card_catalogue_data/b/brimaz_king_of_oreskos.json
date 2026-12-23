@@ -66,5 +66,5 @@
       }
     }
   ],
-  "doc": "PAR-353 batch 11: Vigilance is the keyword and the attack trigger is the parser's claim. The block trigger is the BLOCKS event of Brimaz itself (once per creature it blocks, ruling 2014-02-01) creating the Cat Soldier token with `blocking: true`, the hook added with this card (`create_token` -> `RulesEngine.put_onto_battlefield_blocking`): the token enters blocking the attacker the event names (related_ids[0], RULE 509.3d), never declared as a blocker, so no BLOCKS trigger fires for it."
+  "doc": "PAR-353 batch 11: Vigilance is the keyword and the attack trigger is the parser's claim. The block trigger is the BLOCKS event of Brimaz itself (once per creature it blocks, ruling 2014-02-01) creating the Cat Soldier token with `blocking: true`, the hook added with this card (`create_token` -> `RulesEngine._put_onto_battlefield_blocking`): the token enters blocking the attacker the event names (related_ids[0], RULE 509.3d), never declared as a blocker, so no BLOCKS trigger fires for it."
 }
