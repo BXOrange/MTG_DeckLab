@@ -4,8 +4,13 @@ No disk memo or test verdicts are reused. Public parse_oracle still returns
 fresh specs; only its private memo is warmed by this session's observed pass.
 """
 
+import os
+import pickle
+import sys
+import time
 from dataclasses import dataclass
 from collections.abc import Iterable
+from pathlib import Path
 
 from mtg_analyzer.models.cards.card import Card
 from mtg_analyzer.parser.oracle import gate
@@ -69,9 +74,55 @@ def _observe_parallel(cards: tuple[Card, ...], workers: int):
     return seen, memo
 
 
+def _intern_verdicts(memo: dict) -> dict:
+    """Unpickling a memo entry yields an equal but distinct coverage string, and callers compare it with `is`
+    (`result.coverage is UNMODELED`): a test that met a transported entry failed on identity alone."""
+    for result in memo.values():
+        result.coverage = sys.intern(result.coverage)
+    return memo
+
+
 def observe_card_pool(cards: Iterable[Card], workers: int = 1) -> FullCacheParse:
     cards = tuple(cards)
     seen, fresh_memo = _observe_serial(cards) if workers <= 1 else _observe_parallel(cards, workers)
     # Only publish a completed pass. An exception leaves the original memo intact.
-    gate._PARSE_CACHE.update(fresh_memo)
+    gate._PARSE_CACHE.update(_intern_verdicts(fresh_memo))
     return FullCacheParse(cards, frozenset(seen))
+
+
+#: Seconds between looks at the shared directory while another xdist worker is still parsing.
+SHARED_PARSE_POLL_SECONDS = 0.5
+_RESULT, _CLAIM, _FAILED = "observed_parse.pkl", "observed_parse.claim", "observed_parse.failed"
+
+
+def observe_card_pool_shared(cards: Iterable[Card], workers: int, shared_dir: Path) -> FullCacheParse:
+    """`observe_card_pool`, performed once per xdist run and handed to every worker (ENG-79).
+
+    `shared_dir` must belong to this run alone (the xdist base temp root): the first worker to claim it parses the
+    pool cold and publishes its observation there, the others wait and load it. That is one fresh, observed parse
+    of this session, shared; nothing from an earlier run is ever read. A failed parse leaves a marker so every
+    worker's fixture fails (both checks stay unverified) instead of waiting or re-parsing."""
+    cards = tuple(cards)
+    result, claim, failed = shared_dir / _RESULT, shared_dir / _CLAIM, shared_dir / _FAILED
+    try:
+        os.close(os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        while not result.exists():
+            if failed.exists():
+                raise RuntimeError(f"the shared observed pool parse failed in another worker: {failed.read_text()}")
+            time.sleep(SHARED_PARSE_POLL_SECONDS)
+        with result.open("rb") as handle:
+            seen, memo = pickle.load(handle)
+        gate._PARSE_CACHE.update(_intern_verdicts(memo))
+        return FullCacheParse(cards, frozenset(seen))
+    try:
+        parse = observe_card_pool(cards, workers=workers)
+        # The memo this pass warmed is exactly what the other workers need; publish atomically.
+        partial = result.with_suffix(".tmp")
+        with partial.open("wb") as handle:
+            pickle.dump((set(parse.clauses), dict(gate._PARSE_CACHE)), handle, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(partial, result)
+        return parse
+    except BaseException as error:
+        failed.write_text(repr(error))
+        raise
