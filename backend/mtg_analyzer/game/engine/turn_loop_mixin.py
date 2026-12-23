@@ -189,6 +189,8 @@ class TurnLoopMixin:
         self.state.pending_extra_combats.clear()  # RULE 500.8: additions belong only to the outgoing turn.
         self.state.first_turn_draw_step_skipped = False
         self.state.pending_extra_end_steps = 0
+        self.state.pending_extra_upkeep_steps = 0
+        self.state.upkeep_steps_this_turn = 0
         # RULE 606.3: loyalty usage expires every turn, including an
         # opponent's turn on which an emblem may permit activation.
         for permanent in self.state.battlefield:
@@ -439,6 +441,7 @@ class TurnLoopMixin:
                 self.insert_additional_combat_phase(request)
         self._insert_pending_beginning_phases()
         self._insert_pending_end_steps()
+        self._insert_pending_upkeep_steps()
         ended_combat = self.state.end_combat_requested
         if ended_combat:
             self.state.end_combat_requested = False
@@ -538,6 +541,8 @@ class TurnLoopMixin:
             return
         if step.name == "end":
             self.state.end_steps_this_turn += 1
+        if step.name == "upkeep":
+            self.state.upkeep_steps_this_turn += 1
         if phase.name in {"precombat_main", "postcombat_main"} and step is phase.steps[0]:
             self.state.main_phases_this_turn += 1
             phase.main_phase_number = self.state.main_phases_this_turn
@@ -555,7 +560,9 @@ class TurnLoopMixin:
         if step.name in ("end", "upkeep") and durations.sweep(self.state, "end_step" if step.name == "end" else "upkeep"):
             self.recompute_continuous_effects()
         self.state.fire_event(GameEvent(EventType.STEP_BEGIN, step=step.name, phase=phase.name,
-                                       main_phase_number=getattr(phase, 'main_phase_number', None)))
+                                       main_phase_number=getattr(phase, 'main_phase_number', None),
+                                       # "…your first upkeep each turn" (Paradox Haze): which upkeep step of the turn this is.
+                                       step_number=self.state.upkeep_steps_this_turn if step.name == "upkeep" else None))
         if phase.steps and step is phase.steps[0] and getattr(phase, "untap_controller_id", None):
             # RULE 603.7: the delayed trigger belongs to this specific combat.
             from ..effects.attachments_transforms import TapEffect
@@ -671,6 +678,17 @@ class TurnLoopMixin:
         for _ in range(count):
             phase = default_turn_sequence().phases[0]  # the standard beginning phase (RULE 501-504)
             steps[insert_at:insert_at] = [(phase, step) for step in phase.steps]
+
+    def _insert_pending_upkeep_steps(self) -> None:
+        """RULE 500.8: "that player gets an additional upkeep step after this step" (Paradox Haze) -- each queued step
+        goes directly after the upkeep step in progress, inside the same beginning phase, and opens its own trigger
+        and priority window."""
+        count = self.state.pending_extra_upkeep_steps
+        self.state.pending_extra_upkeep_steps = 0
+        if not count or self.state.current_step != 'upkeep' or not self._turn_steps:
+            return
+        phase = self._turn_steps[max(0, self._cursor - 1)][0]
+        self._turn_steps[self._cursor:self._cursor] = [(phase, GameStep('upkeep', rule='503')) for _ in range(count)]
 
     def _insert_pending_end_steps(self) -> None:
         count = self.state.pending_extra_end_steps

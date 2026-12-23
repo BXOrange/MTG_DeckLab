@@ -1,0 +1,25 @@
+{
+  "names": [
+    "Sundial of the Infinite"
+  ],
+  "doc": "PAR-353 batch 10. `end_the_turn` (Day's Undoing) behind the `only_during_your_turn_marker` timing restriction.",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "end_the_turn",
+          "params": {}
+        },
+        {
+          "type": "only_during_your_turn_marker",
+          "params": {}
+        }
+      ],
+      "cost": {
+        "mana": "{1}",
+        "taps_self": true
+      }
+    }
+  ]
+}

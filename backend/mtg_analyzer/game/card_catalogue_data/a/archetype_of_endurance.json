@@ -1,0 +1,48 @@
+{
+  "names": [
+    "Archetype of Endurance"
+  ],
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "grant_keyword",
+          "params": {
+            "affects": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "creature"
+              }
+            },
+            "keywords": [
+              "hexproof"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "remove_keyword",
+          "params": {
+            "affects": {
+              "zone": "battlefield",
+              "of": "opponents",
+              "filter": {
+                "card_type": "creature"
+              }
+            },
+            "keywords": [
+              "hexproof"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "doc": "PAR-353 batch 10. Creatures you control have hexproof is the parser's grant_keyword. The opponent clause is a layer-6 remove_keyword over opponents' creatures: removal is read off every keyword source, so a creature that gains hexproof later still loses it (Archetype of Imagination's shape)."
+}

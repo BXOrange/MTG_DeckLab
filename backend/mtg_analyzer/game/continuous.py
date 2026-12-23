@@ -2814,8 +2814,12 @@ def _granted_trigger_condition(
     event_filter: Optional[dict[str, Any]] = None,
     phase_relation: Optional[str] = None,
     related_to_source: bool = False,
+    host_is_subject: bool = False,
 ):
     """The `TriggeredAbility.condition` for one object's granted ability.
+
+    ``host_is_subject``: the event is about the permanent ``target`` is attached to, not ``target`` itself -- an
+    Equipment that "gains 'Whenever equipped creature deals combat damage to a player, …'" (Vorpal Sword).
 
     Each object under a "X have '<triggered ability>'" grant (Dionus, Elvish
     Archdruid; a quoted Aura/Equipment grant, `static_handlers.
@@ -2892,7 +2896,7 @@ def _granted_trigger_condition(
                     # rather than let every object under the same grant react to
                     # an event about none of them.
                     return False
-            elif event_subject != target.instance_id:
+            elif event_subject != (target.attached_to if host_is_subject else target.instance_id):
                 return False
         if filt and not all(event.get(k) == v for k, v in filt.items()):
             return False
@@ -3922,6 +3926,7 @@ def _apply_layer_6_ability(state: "GameState", abilities: list) -> None:
                             trigger_event, ability.params.get("filter"),
                             ability.params.get("phase_relation"),
                             bool(ability.params.get("related_to_source", False)),
+                            bool(ability.params.get("host_is_subject", False)),
                         )
                     # PAR-32: AND any firing-event gate flags the re-granted
                     # trigger carried ("no opponent has more life than that
@@ -5274,7 +5279,25 @@ def hexproof_ignored_for(state: "GameState", controller_id: Optional[str], targe
     ]
     if is_player:
         return any(players for players, _scope in grants)
-    return any(scope == "permanent" or getattr(target, "is_creature", False) for _players, scope in grants)
+    if any(scope == "permanent" or getattr(target, "is_creature", False) for _players, scope in grants):
+        return True
+    # Nowhere to Run: "Creatures your opponents control can be the targets of spells and abilities as though they didn't
+    # have hexproof" -- the permission is every caster's, so it also frees a creature from a *third* player's targeting.
+    return any(_opponent_creature_waiver(ab, target) and ab.params.get("caster") == "any"
+               for ab in _battlefield_static_abilities(state) if ab.layer == "hexproof_ignored")
+
+
+def _opponent_creature_waiver(ab: Any, target: Any) -> bool:
+    """A `hexproof_ignored` static that reaches ``target``: a creature an opponent of the static's controller controls."""
+    return (getattr(target, "is_creature", False) and ab.params.get("scope", "creature") == "creature"
+            and getattr(target, "controller_id", None) != getattr(ab.source, "controller_id", None))
+
+
+def ward_suppressed_for(state: "GameState", target: Any) -> bool:
+    """RULE 702.21a: "Ward abilities of those creatures don't trigger." (Nowhere to Run) -- no ward ability of an opponent's
+    creature of the static's controller triggers, whoever targets it (the source of the target spell does not matter)."""
+    return any(ab.params.get("ward_suppressed") and _opponent_creature_waiver(ab, target)
+               for ab in _battlefield_static_abilities(state) if ab.layer == "hexproof_ignored")
 
 
 def mana_production_multiplier_for(state: "GameState", player: "Player", source: Optional["GameObject"] = None) -> int:

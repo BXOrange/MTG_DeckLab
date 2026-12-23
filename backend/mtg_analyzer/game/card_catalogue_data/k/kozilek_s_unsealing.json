@@ -1,0 +1,60 @@
+{
+  "names": [
+    "Kozilek's Unsealing"
+  ],
+  "doc": "PAR-353 batch 10. Devoid is a keyword. Two cast triggers on creature spells of yours: MV 7 or more draws three (parser claim); MV 4 to 6 (`min_mana_value`/`max_mana_value`, RULE 202.3 as cast, X as chosen) makes two Eldrazi Spawn tokens (Awakening Zone's token shape).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "draw",
+          "params": {
+            "count": 3
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SPELL_CAST",
+        "condition": {
+          "subject": "you"
+        },
+        "spell_filter": {
+          "card_type": "creature",
+          "min_mana_value": 7
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "create_token",
+          "params": {
+            "count": 2,
+            "power": 0,
+            "toughness": 1,
+            "colors": [],
+            "subtypes": [
+              "Eldrazi",
+              "Spawn"
+            ],
+            "token_name": "Eldrazi Spawn",
+            "oracle_text": "Sacrifice this token: Add {C}."
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SPELL_CAST",
+        "condition": {
+          "subject": "you"
+        },
+        "spell_filter": {
+          "card_type": "creature",
+          "min_mana_value": 4,
+          "max_mana_value": 6
+        }
+      }
+    }
+  ]
+}

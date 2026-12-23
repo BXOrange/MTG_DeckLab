@@ -106,8 +106,13 @@ class DestroyEffect(GameEffect):
         any_number: bool = False,
         group_relation: Optional[str] = None,
         at_random: bool = False,
+        total_mana_value_max: Optional[int | str] = None,
     ) -> None:
         super().__init__(source)
+        #: "Destroy any number of target artifacts and/or enchantments with total mana value X or less." (Rampaging Yao
+        #: Guai) -- RULE 601.2c's aggregate bound across one requirement's picks (`TargetSpec.total_mana_value_max`);
+        #: ``"x"`` is the source's cast {X}, fixed by `targeting.stamped_specs`.
+        self.total_mana_value_max = total_mana_value_max
         #: "Choose three target nonenchantment permanents. Destroy one of them at random." (Wild Swing): the engine's RNG
         #: picks one of the targets that are still legal as it resolves (RULE 608.2b), nobody is asked (RULE 706).
         self.at_random = bool(at_random)
@@ -172,6 +177,7 @@ class DestroyEffect(GameEffect):
                 distinct_controllers=distinct_controllers, count_selector=count_selector,
                 # "any number of target creatures with equal toughness" (V.A.T.S.): RULE 601.2c group relation.
                 any_number=bool(any_number), group_relation=group_relation,
+                total_mana_value_max=total_mana_value_max,
             )
 
     def target_polarity(self) -> Optional[str]:

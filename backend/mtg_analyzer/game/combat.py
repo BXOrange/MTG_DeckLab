@@ -1236,13 +1236,15 @@ def matches_object_filter(
         # controllers does not. "You" remains the resolving ability's player.
         recipient = filt["dealt_damage_this_turn"]
         you = controller_id if controller_id is not None else getattr(reference, "controller_id", None)
-        if recipient not in ("any", "you") or (recipient == "you" and you is None):
+        # ``"you_combat"``: "…that dealt **combat** damage to you this turn" (Witch-king of Angmar, RULE 510.2).
+        if recipient not in ("any", "you", "you_combat") or (recipient != "any" and you is None):
             return False
         if state is None or not any(
             event.type == "DAMAGE" and event.get("source_id") == obj.instance_id
             and event.get("source_zone_incarnation") == obj.zone_incarnation
             and int(event.get("amount") or 0) > 0
-            and (recipient == "any" or (event.get("is_player") and event.get("target_id") == you))
+            and (recipient == "any" or (event.get("is_player") and event.get("target_id") == you
+                                        and (recipient == "you" or event.get("combat"))))
             for event in state.events_this_turn()
         ):
             return False

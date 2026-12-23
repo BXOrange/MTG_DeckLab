@@ -1,0 +1,68 @@
+{
+  "names": [
+    "Witch-king of Angmar"
+  ],
+  "doc": "PAR-353 batch 10. Flying is a keyword. The batch trigger is Tamiyo, Upriser Crowned's (RULE 603.2c: one trigger per damage batch). Each opponent then sacrifices a creature of their choice among those that dealt combat damage to the Witch-king's controller this turn (`object_filter` `dealt_damage_this_turn: you_combat`, read off the turn's DAMAGE events by object incarnation, RULE 510.2), then the Ring tempts the controller (RULE 701.54). The discard ability is the parser's own claim.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "sacrifice",
+          "params": {
+            "selector": "each_opponent",
+            "what": "creature",
+            "object_filter": {
+              "dealt_damage_this_turn": "you_combat"
+            }
+          }
+        },
+        {
+          "type": "the_ring_tempts_you",
+          "params": {}
+        }
+      ],
+      "trigger": {
+        "event": "EVENT_BATCH",
+        "batch": {
+          "of": "DAMAGE",
+          "min": 1
+        },
+        "filter": {
+          "combat": true,
+          "is_player": true
+        },
+        "condition": {
+          "subject": "group",
+          "recipient_is_you": true,
+          "filter": {
+            "card_type": "creature"
+          }
+        }
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "pump",
+          "params": {
+            "keywords": [
+              "indestructible"
+            ]
+          }
+        },
+        {
+          "type": "tap",
+          "params": {
+            "target_kind": null,
+            "untap": false
+          }
+        }
+      ],
+      "cost": {
+        "text": "discard a card"
+      }
+    }
+  ]
+}

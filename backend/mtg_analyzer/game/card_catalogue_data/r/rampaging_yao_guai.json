@@ -1,0 +1,31 @@
+{
+  "names": [
+    "Rampaging Yao Guai"
+  ],
+  "doc": "PAR-353 batch 10. Vigilance and trample are keywords; the X counters are the registration's `entry_counters` (RULE 614.1c). The ETB trigger is a `destroy` of any number of artifacts and/or enchantments whose total mana value is at most the cast X (`total_mana_value_max` as the aggregate bound of RULE 601.2c, \"x\" fixed from the source's x_paid).",
+  "entry_counters": {
+    "is_x": true,
+    "counter_type": "+1/+1"
+  },
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "destroy",
+          "params": {
+            "target_kind": "artifact_or_enchantment",
+            "any_number": true,
+            "total_mana_value_max": "x"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    }
+  ]
+}

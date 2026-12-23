@@ -1,0 +1,53 @@
+{
+  "names": [
+    "Finale of Glory"
+  ],
+  "doc": "PAR-353 batch 10. X Soldier tokens; the Angel clause is gated by `source_x_paid_at_least` 10 (Martial Coup's X gate), RULE 107.3.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "create_token",
+          "params": {
+            "count": "x",
+            "power": 2,
+            "toughness": 2,
+            "colors": [
+              "W"
+            ],
+            "subtypes": [
+              "Soldier"
+            ],
+            "keywords": [
+              "vigilance"
+            ],
+            "token_name": "Soldier"
+          }
+        },
+        {
+          "type": "create_token",
+          "params": {
+            "count": "x",
+            "power": 4,
+            "toughness": 4,
+            "colors": [
+              "W"
+            ],
+            "subtypes": [
+              "Angel"
+            ],
+            "keywords": [
+              "flying",
+              "vigilance"
+            ],
+            "token_name": "Angel"
+          },
+          "condition": {
+            "source_x_paid_at_least": 10
+          }
+        }
+      ]
+    }
+  ]
+}

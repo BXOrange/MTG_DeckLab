@@ -1012,6 +1012,9 @@ class GameState:
         #: RULE 500.9: state-owned inserted end steps survive cloning/undo.
         self.pending_extra_end_steps: int = 0
         self.end_steps_this_turn: int = 0
+        #: RULE 500.8 / 503: additional upkeep steps queued by Paradox Haze, and how many upkeep steps this turn has begun.
+        self.pending_extra_upkeep_steps: int = 0
+        self.upkeep_steps_this_turn: int = 0
         self.main_phases_this_turn: int = 0  # RULE 505.1b: actual main phases begun, including inserted phases.
         #: RULE 103.8a: the first-turn draw skip covers the turn's one original draw step only; set once it has
         #: been skipped so an additional beginning phase's draw step (RULE 500.8) draws normally. Plain state, so

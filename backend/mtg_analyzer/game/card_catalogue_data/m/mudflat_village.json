@@ -1,0 +1,31 @@
+{
+  "names": [
+    "Mudflat Village"
+  ],
+  "doc": "PAR-353 batch 10. Mana abilities are intrinsic. The sacrifice ability returns a graveyard card with any of four creature types (`subtype_any`) to hand (Haven of the Spirit Dragon shape).",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "return_from_graveyard",
+          "params": {
+            "target_kind": "graveyard_permanent",
+            "destination": "hand",
+            "creature_filter": {
+              "subtype_any": [
+                "Bat",
+                "Lizard",
+                "Rat",
+                "Squirrel"
+              ]
+            }
+          }
+        }
+      ],
+      "cost": {
+        "text": "{1}{b}, {t}, sacrifice ~"
+      }
+    }
+  ]
+}
