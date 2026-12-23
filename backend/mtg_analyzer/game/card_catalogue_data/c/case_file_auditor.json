@@ -1,0 +1,73 @@
+{
+  "names": [
+    "Case File Auditor"
+  ],
+  "doc": "PAR-353 batch 25. 'When ~ enters and whenever you solve a case' is two triggers sharing one body (RULE 603.2): the enters trigger and a SOLVED trigger (`SolveEffect` fires EventType.SOLVED for the Case's controller, RULE 719.2). Body is Oath of Nissa's `inspect_top_choose` with six cards, an enchantment criterion and a random bottom order. Case spells are cast with any-colour mana through `spend_mana_as_any_color` narrowed by `spell_filter` on the Case subtype (RULE 609.4b).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "inspect_top_choose",
+          "params": {
+            "count": 6,
+            "action": "reveal_library_to_hand",
+            "max_picks": 1,
+            "optional": true,
+            "criteria": {
+              "type": [
+                "enchantment"
+              ]
+            },
+            "rest_destination": "library_bottom_random"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "inspect_top_choose",
+          "params": {
+            "count": 6,
+            "action": "reveal_library_to_hand",
+            "max_picks": 1,
+            "optional": true,
+            "criteria": {
+              "type": [
+                "enchantment"
+              ]
+            },
+            "rest_destination": "library_bottom_random"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SOLVED",
+        "condition": {
+          "subject": "you"
+        }
+      }
+    },
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "spend_mana_as_any_color",
+          "params": {
+            "spell_filter": {
+              "subtype": "Case"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

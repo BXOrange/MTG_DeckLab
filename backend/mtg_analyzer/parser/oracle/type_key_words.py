@@ -90,7 +90,7 @@ TYPE_KEY_WORDS: dict[tuple[str, str], frozenset[str]] = {
     ('put_revealed_card', 'whose'): frozenset({'defending_player', 'target'}),
     ('return_all_exiled_with', 'destination'): frozenset({'hand'}),
     ('return_dying_subject_to_battlefield', 'destination'): frozenset({'battlefield', 'hand'}),
-    ('return_from_graveyard', 'chooser'): frozenset({'chosen_player'}),
+    ('return_from_graveyard', 'chooser'): frozenset({'chosen_player', 'target'}),
     ('return_from_graveyard', 'destination'): frozenset({'battlefield', 'hand', 'library_bottom', 'library_top'}),
     ('return_from_graveyard', 'else_destination'): frozenset({'hand'}),
     ('return_from_graveyard', 'players'): frozenset({'each_player', 'you'}),

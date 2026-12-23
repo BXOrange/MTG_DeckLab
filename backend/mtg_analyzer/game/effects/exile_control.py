@@ -3596,11 +3596,13 @@ class TargetPlayerCounterEachCreatureEffect(GameEffect):
 
     def __init__(
         self, amount: int = 1, kind: str = "+1/+1", target: Any = None,
-        source: Optional["GameObject"] = None, target_kind: str = "player",
+        source: Optional["GameObject"] = None, target_kind: str = "player", excludes_source: bool = False,
     ) -> None:
         super().__init__(source)
         self.amount = int(amount)
         self.kind = kind
+        #: RULE 109.5: "each **other** creature" -- the ability's own source gets no counter (Splinter & Leo).
+        self.excludes_source = bool(excludes_source)
         self.target = target
         self.target_spec = TargetSpec(kind=target_kind)
 
@@ -3609,7 +3611,7 @@ class TargetPlayerCounterEachCreatureEffect(GameEffect):
         if player is None:
             return
         for obj in list(context.state.permanents_controlled_by(player.id)):
-            if obj.is_creature:
+            if obj.is_creature and not (self.excludes_source and obj is self.source):
                 context.add_counters(obj, self.amount, self.kind, source=self.source)
         context.recompute()
 

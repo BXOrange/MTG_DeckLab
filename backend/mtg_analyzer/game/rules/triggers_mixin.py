@@ -1774,6 +1774,11 @@ class TriggerCollectionMixin:
                 o for o in options
                 if o.get("instance_id", o.get("player_id")) not in picked
             ]
+        if getattr(ability, "modes_distinct_players", False):
+            # RULE 115.3 / 700.2 ("each mode must target a different player"): a player an earlier chosen mode
+            # already targets is no longer offered.
+            used = {getattr(o, "id", None) for group in groups for o in group}
+            options = [o for o in options if o.get("player_id") not in used]
         if not options:
             # A `per_player` round (PAR-130) whose player controls nothing
             # legal is skipped: no target is chosen for that player.
@@ -1892,6 +1897,7 @@ class TriggerCollectionMixin:
         if (
             ability.modes_or_both and choose == 1 and len(options) == 2 and not picked
             and not ({0, 1} & exhausted)
+            and not (ability.modes_distinct_players and self._distinct_player_cap(ability) < len(options))
         ):
             # RULE 700.2e — only offered for the fixed choose-1-of-2 case.
             choice_options.append({"id": "both", "label": "Beides"})
@@ -1913,6 +1919,18 @@ class TriggerCollectionMixin:
             "chosen": list(chosen or []),
             "mode_history_key": history_key,
         }
+    def _distinct_player_cap(self, ability: "TriggeredAbility", event: Optional[GameEvent] = None) -> int:
+        """RULE 115.3 / 700.2 ("each mode must target a different player"): how many modes can be chosen at most -- the
+        players some mode could legally target, since no player may be targeted by two modes."""
+        controller_id = self._trigger_controller_id(ability, event)
+        players: set[Any] = set()
+        for mode in ability.modes or []:
+            for spec in self._trigger_target_specs(mode["effects"]):
+                for option in legal_targets(self.state, controller_id, spec, source=ability.source, trigger_event=event):
+                    if option.get("player_id") is not None:
+                        players.add(option["player_id"])
+        return len(players)
+
     @continuations.choice("trigger_mode", answer=continuations.ANSWER_STR, rule="700.2")
     def _resume_trigger_mode(self, choice: dict[str, Any], answer: Optional[str]) -> None:
         """Answer a pending `trigger_mode` choice (RULE 700.2): pick which
@@ -2007,6 +2025,8 @@ class TriggerCollectionMixin:
             more_needed = len(picked) < choose or (
                 at_least and len(picked) < len(options)
             )
+            if more_needed and ability.modes_distinct_players and len(picked) >= self._distinct_player_cap(ability, event):
+                more_needed = False  # RULE 700.2: no further mode has a player left to target
             if more_needed:
                 # RULE 700.2 "choose N"/"choose N or more": re-open, excluding what's picked.
                 self.open_choice(self._trigger_mode_choice(ability, chosen=picked))

@@ -787,7 +787,10 @@ class ReturnFromGraveyardEffect(GameEffect):
         #: ``"chosen_player"`` — "return a nonland card **of an opponent's choice** from your graveyard to your
         #: hand" (Tasigur): the pick is made by the player an earlier `_request_choose_player` clause stamped on the
         #: source (`GameObject.chosen_player_id`), not by this effect's controller. Only meaningful with ``pick``.
-        self.chooser = chooser if chooser == "chosen_player" else None
+        #: ``"target"`` -- "**target player** returns a creature card from **their** graveyard to their hand" (Mikey &
+        #: Mona): with ``pick`` and a ``controller_target_kind`` player requirement, the targeted player (not this effect's
+        #: controller) chooses from their own graveyard (RULE 608.2d); nothing in the graveyard is targeted.
+        self.chooser = chooser if chooser in ("chosen_player", "target") else None
         self.controller_target_spec = (
             TargetSpec(kind=controller_target_kind, active_player_only=controller_target_active)
             if controller_target_kind is not None else None
@@ -1198,9 +1201,10 @@ class ReturnFromGraveyardEffect(GameEffect):
         finally:
             self.destination = original
 
-    def _request_pick(self, context: GameContext) -> None:
-        """An untargeted "return a `<type>` card from your graveyard" — the controller chooses one."""
-        player = _controller_of(self.source, context)
+    def _request_pick(self, context: GameContext, picker: Any = None) -> None:
+        """An untargeted "return a `<type>` card from your graveyard" — the controller (or ``picker``, the targeted
+        player of "target player returns a card from their graveyard") chooses one."""
+        player = picker or _controller_of(self.source, context)
         if player is None or self._pool_spec is None:
             return
         found = legal_targets(context.state, player.id, self._pool_spec, self.source)
@@ -1273,6 +1277,12 @@ class ReturnFromGraveyardEffect(GameEffect):
                 chosen.append(self.source)
             # RULE 608.2c/400.7: return this graveyard visit and the chosen card together.
             self._return_battlefield_batch(context, list(dict.fromkeys(chosen)))
+            return
+        if self.chooser == "target" and self.pick:
+            picker = next((t for t in targets or [] if getattr(t, "instance_id", None) is None
+                           and getattr(t, "id", None) is not None), None)
+            if picker is not None:
+                self._request_pick(context, picker)
             return
         if self.controller_target_spec is not None:
             controller = _controller_of(self.source, context)

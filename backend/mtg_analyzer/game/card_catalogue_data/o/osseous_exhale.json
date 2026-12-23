@@ -1,0 +1,33 @@
+{
+  "names": [
+    "Osseous Exhale"
+  ],
+  "doc": "PAR-353 batch 25. Behold cluster (RULE 701.4a): the optional 'you may behold a Dragon' is the existing `additional_cost={'behold':..}` + `additional_cost_optional` cast variant (offered only when a matching permanent or hand card exists, so choosing it means something WAS beheld); 'if a Dragon was beheld' reads `additional_cost_paid`. Osseous Exhale: 5 damage to an attacking or blocking creature, then gain 2 only when beheld.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "damage",
+          "params": {
+            "amount": 5,
+            "target_kind": "attacking_or_blocking_creature"
+          }
+        },
+        {
+          "type": "gain_life",
+          "params": {
+            "amount": 2
+          },
+          "condition": {
+            "additional_cost_paid": true
+          }
+        }
+      ],
+      "additional_cost": {
+        "behold": "dragon"
+      },
+      "additional_cost_optional": true
+    }
+  ]
+}

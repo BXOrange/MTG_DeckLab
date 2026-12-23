@@ -1,0 +1,99 @@
+{
+  "names": [
+    "Mikey & Mona, Mutant Sitters"
+  ],
+  "doc": "PAR-353 batch 25. 'Each mode must target a different player' is the modal-block key `distinct_players` (RULE 115.3, 700.2; see Vindictive Lich). 'Target player returns a <type> card from their graveyard to their hand' is `return_from_graveyard` with `pick` and `chooser: target` (a new reading of the existing `chooser` value, plus the existing `controller_target_kind` player requirement): the targeted player, not the controller, chooses from their OWN graveyard (RULE 608.2d); no card is targeted. Mikey & Mona: mode 1 is a `for_each` over the target player (`over.as_item_player`: the body runs as that player, so `add_counters` over THEIR creatures with `choose_one` asks THEM which creature gets the two +1/+1 counters, RULE 608.2d; a lone creature is taken without asking). Mode 2 is the creature-or-land return.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      },
+      "modes": {
+        "choose": 1,
+        "or_both": true,
+        "at_least": false,
+        "distinct_players": true,
+        "options": [
+          [
+            {
+              "$effect": {
+                "type": "for_each",
+                "params": {
+                  "target_kind": "player",
+                  "over": {
+                    "targets": true,
+                    "as_item_player": true
+                  },
+                  "effects": [
+                    {
+                      "type": "add_counters",
+                      "params": {
+                        "amount": 2,
+                        "kind": "+1/+1",
+                        "group": {
+                          "zone": "battlefield",
+                          "of": "you",
+                          "filter": {
+                            "card_type": "creature"
+                          }
+                        },
+                        "choose_one": true
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "return_from_graveyard",
+                "params": {
+                  "target_kind": {
+                    "pools": [
+                      {
+                        "object": "card",
+                        "zone": "graveyard",
+                        "scope": "you",
+                        "targetable": false,
+                        "honours": [
+                          "color",
+                          "mana_value",
+                          "creature_filter",
+                          "subtype",
+                          "exclude_legendary"
+                        ],
+                        "terms": [
+                          {
+                            "types": [
+                              "creature",
+                              "land"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "destination": "hand",
+                  "pick": true,
+                  "chooser": "target",
+                  "controller_target_kind": "player"
+                }
+              }
+            }
+          ]
+        ],
+        "descriptions": [
+          "Target player chooses a creature they control and puts two +1/+1 counters on it.",
+          "Target player returns a creature or land card from their graveyard to their hand."
+        ]
+      }
+    }
+  ]
+}

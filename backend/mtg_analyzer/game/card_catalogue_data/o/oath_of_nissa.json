@@ -1,0 +1,49 @@
+{
+  "names": [
+    "Oath of Nissa"
+  ],
+  "doc": "PAR-353 batch 25. The enters trigger is the parser's own claim (look at 3, may reveal a creature, land or planeswalker, rest to the bottom in any order). The permission is `spend_mana_as_any_color` narrowed by `spell_filter` to planeswalker spells (RULE 609.4b, read by `continuous.standing_mana_wildcard` against the spell being cast, like Vizier of the Menagerie); mana only, so costs other than mana are untouched.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "inspect_top_choose",
+          "params": {
+            "count": 3,
+            "action": "reveal_library_to_hand",
+            "max_picks": 1,
+            "optional": true,
+            "criteria": {
+              "type": [
+                "creature",
+                "land",
+                "planeswalker"
+              ]
+            },
+            "rest_destination": "library_bottom_order"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    },
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "spend_mana_as_any_color",
+          "params": {
+            "spell_filter": {
+              "card_type": "planeswalker"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

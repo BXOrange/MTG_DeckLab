@@ -1,0 +1,67 @@
+{
+  "names": [
+    "Casey & Raph, Hotheads"
+  ],
+  "doc": "PAR-353 batch 25. 'Each mode must target a different player' is the modal-block key `distinct_players` (RULE 115.3, 700.2; see Vindictive Lich). Casey & Raph: mode 1 is `exile_top_of_library` over the target player's own library (`player_selector: target`, as Bloodsoaked Insight) followed by `cast_window_exiled_pool` held by THAT player (`holder: target`), free (RULE 118.9), lands too (RULE 305.1 'play'), until that player's next end step (`your_next_end_step` armed on the holder's turns, RULE 611.2b: `_arm_play_clock` stamps the holder). Mode 2: the target player creates two Treasures (`create_token` creators target).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      },
+      "modes": {
+        "choose": 1,
+        "or_both": true,
+        "at_least": false,
+        "distinct_players": true,
+        "options": [
+          [
+            {
+              "$effect": {
+                "type": "exile_top_of_library",
+                "params": {
+                  "face_down": false,
+                  "player_selector": "target",
+                  "target_kind": "player",
+                  "count": 1,
+                  "position": "top"
+                }
+              }
+            },
+            {
+              "$effect": {
+                "type": "cast_window_exiled_pool",
+                "params": {
+                  "duration": "your_next_end_step",
+                  "free": true,
+                  "holder": {"of": "target", "as": "self"}
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "create_token",
+                "params": {
+                  "count": 2,
+                  "token_name": "Treasure",
+                  "target_kind": "player",
+                  "creators": "target"
+                }
+              }
+            }
+          ]
+        ],
+        "descriptions": [
+          "Target player exiles the top card of their library. Until that player's next end step, they may play that card without paying its mana cost.",
+          "Target player creates two Treasure tokens."
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "names": [
+    "Donnie & April, Adorkable Duo"
+  ],
+  "doc": "PAR-353 batch 25. 'Each mode must target a different player' is the modal-block key `distinct_players` (RULE 115.3, 700.2; see Vindictive Lich). 'Target player returns a <type> card from their graveyard to their hand' is `return_from_graveyard` with `pick` and `chooser: target` (a new reading of the existing `chooser` value, plus the existing `controller_target_kind` player requirement): the targeted player, not the controller, chooses from their OWN graveyard (RULE 608.2d); no card is targeted. Donnie & April: mode 1 target player draws two (`draw`), mode 2 the artifact/instant/sorcery return.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      },
+      "modes": {
+        "choose": 1,
+        "or_both": true,
+        "at_least": false,
+        "distinct_players": true,
+        "options": [
+          [
+            {
+              "$effect": {
+                "type": "draw",
+                "params": {
+                  "count": 2,
+                  "target_kind": {
+                    "pools": [
+                      {
+                        "object": "player",
+                        "zone": null,
+                        "honours": [
+                          "active_player"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "return_from_graveyard",
+                "params": {
+                  "target_kind": {
+                    "pools": [
+                      {
+                        "object": "card",
+                        "zone": "graveyard",
+                        "scope": "you",
+                        "targetable": false,
+                        "honours": [
+                          "color",
+                          "mana_value",
+                          "creature_filter",
+                          "subtype",
+                          "exclude_legendary"
+                        ],
+                        "terms": [
+                          {
+                            "types": [
+                              "artifact",
+                              "instant",
+                              "sorcery"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "destination": "hand",
+                  "pick": true,
+                  "chooser": "target",
+                  "controller_target_kind": "player"
+                }
+              }
+            }
+          ]
+        ],
+        "descriptions": [
+          "Target player draws two cards.",
+          "Target player returns an artifact, instant, or sorcery card from their graveyard to their hand."
+        ]
+      }
+    }
+  ]
+}

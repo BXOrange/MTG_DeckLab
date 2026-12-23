@@ -2210,6 +2210,7 @@ class TriggeredAbility(GameEffect):
         modes_exhaust_permanent: bool = False,
         modes_optional: bool = False,
         modes_random: bool = False,
+        modes_distinct_players: bool = False,
         haunt_linked: bool = False,
         modes_override: Optional[dict[str, Any]] = None,
         reflexive: bool = False,
@@ -2314,6 +2315,10 @@ class TriggeredAbility(GameEffect):
         #: "choose one **at random**" (Umaro, Raging Yeti): the mode is picked by the engine as the trigger is put on
         #: the stack, not by its controller.
         self.modes_random = modes_random
+        #: "Each mode must target a different player" (Vindictive Lich, Donnie & April, Balor): no player may be the
+        #: target of two chosen modes, so the modes picked are capped by the players available
+        #: (`triggers_mixin._distinct_player_cap`) and later modes' targets exclude earlier picks (RULE 115.3 / 700.2).
+        self.modes_distinct_players = modes_distinct_players
         #: RULE 702.55c: a modal "the creature it haunts dies" ability. It never triggers from the ordinary scan (it
         #: has no event condition of its own, so every death would match); `_collect_haunt_triggers` queues it for
         #: the one creature its exiled source haunts.

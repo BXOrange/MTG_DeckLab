@@ -1,0 +1,62 @@
+{
+  "names": [
+    "Splinter & Leo, Father & Son"
+  ],
+  "doc": "PAR-353 batch 25. 'Each mode must target a different player' (also Balor's gap) is the modal-block key `distinct_players` (RULE 115.3, 700.2): `TriggeredAbility.modes_distinct_players` caps how many modes may be chosen at the number of players some mode can target and removes a player an earlier chosen mode already targets from later modes' options. Splinter & Leo: 'choose one or both'. Mode 1 is the target player creating a 2/2 red Mutant token (`create_token` with creators=target); mode 2 puts a +1/+1 counter on each OTHER creature the target player controls (`target_player_counter_each_creature` with `excludes_source`, RULE 109.5).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      },
+      "modes": {
+        "choose": 1,
+        "or_both": true,
+        "at_least": false,
+        "distinct_players": true,
+        "options": [
+          [
+            {
+              "$effect": {
+                "type": "create_token",
+                "params": {
+                  "token_name": "Mutant",
+                  "power": 2,
+                  "toughness": 2,
+                  "colors": [
+                    "R"
+                  ],
+                  "subtypes": [
+                    "Mutant"
+                  ],
+                  "target_kind": "player",
+                  "creators": "target"
+                }
+              }
+            }
+          ],
+          [
+            {
+              "$effect": {
+                "type": "target_player_counter_each_creature",
+                "params": {
+                  "amount": 1,
+                  "kind": "+1/+1",
+                  "excludes_source": true
+                }
+              }
+            }
+          ]
+        ],
+        "descriptions": [
+          "Target player creates a 2/2 red Mutant creature token.",
+          "Put a +1/+1 counter on each other creature target player controls."
+        ]
+      }
+    }
+  ]
+}
