@@ -1,0 +1,18 @@
+{
+  "names": ["Skullwinder"],
+  "doc": "PAR-353 batch 14. Deathtouch is a keyword. The ETB trigger targets a card in your graveyard (RULE 601.2c) and `seq`s: `return_from_graveyard` to hand; `_request_choose_player` (opponents_only: you choose, RULE 608.2d) whose follow-up is a `return_from_graveyard` with `pick_mode` chosen_player_from_own: that opponent chooses a card from their own graveyard and returns it to their hand (a new categorical value of an existing key, the `each_opponent_from_yours` family).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {"type": "seq", "params": {"effects": [
+          {"type": "return_from_graveyard", "params": {"target_kind": "graveyard_card", "destination": "hand"}},
+          {"type": "_request_choose_player", "params": {"opponents_only": true, "then_effects": [
+            {"type": "return_from_graveyard", "params": {"target_kind": "graveyard_card", "destination": "hand", "pick": true, "pick_mode": "chosen_player_from_own"}}
+          ]}}
+        ]}}
+      ],
+      "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}}
+    }
+  ]
+}

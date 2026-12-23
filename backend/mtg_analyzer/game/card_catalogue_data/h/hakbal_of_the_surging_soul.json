@@ -1,0 +1,91 @@
+{
+  "names": [
+    "Hakbal of the Surging Soul"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "for_each",
+          "params": {
+            "over": {
+              "selector": {
+                "zone": "battlefield",
+                "of": "you",
+                "filter": {
+                  "subtype": "merfolk",
+                  "card_type": "creature"
+                }
+              },
+              "remember": true,
+              "simultaneous": true
+            },
+            "effects": [
+              {
+                "type": "explore",
+                "params": {
+                  "target_kind": {
+                    "pools": [
+                      {
+                        "object": "permanent",
+                        "zone": "battlefield",
+                        "honours": [
+                          "color",
+                          "mana_value",
+                          "creature_filter"
+                        ],
+                        "emit_controller": true,
+                        "terms": [
+                          {
+                            "types": [
+                              "creature"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "STEP_BEGIN",
+        "filter": {
+          "step": "begin_combat"
+        },
+        "phase_relation": "you"
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "put_from_hand_onto_battlefield",
+          "params": {
+            "criteria": "land",
+            "count": 1,
+            "miss_effect_specs": [
+              {
+                "type": "draw",
+                "params": {
+                  "count": 1
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ATTACKS",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 14. The combat-start explore of every Merfolk is the parser's own (`for_each` over your Merfolk, RULE 701.44). 'Whenever ~ attacks, you may put a land card from your hand onto the battlefield. If you don't, draw a card.' is the optional `put_from_hand_onto_battlefield` (land criteria) whose `miss_effect_specs` draw runs when nothing was placed, declined or nothing eligible (RULE 608.2c, The Vast Scrier's shape)."
+}

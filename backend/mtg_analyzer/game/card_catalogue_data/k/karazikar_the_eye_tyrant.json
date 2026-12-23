@@ -1,0 +1,94 @@
+{
+  "names": [
+    "Karazikar, the Eye Tyrant"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "tap",
+          "params": {
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "permanent",
+                  "zone": "battlefield",
+                  "scope": "that_player",
+                  "honours": [
+                    "color",
+                    "mana_value",
+                    "creature_filter"
+                  ],
+                  "terms": [
+                    {
+                      "types": [
+                        "creature"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "untap": false
+          }
+        },
+        {
+          "type": "goad",
+          "params": {
+            "target_kind": null
+          }
+        }
+      ],
+      "trigger": {
+        "event": "PLAYER_ATTACKED",
+        "condition": {
+          "subject": "you"
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "draw",
+          "params": {
+            "count": 1
+          }
+        },
+        {
+          "type": "lose_life",
+          "params": {
+            "amount": 1
+          }
+        },
+        {
+          "type": "draw",
+          "params": {
+            "count": 1,
+            "selector": "attacking_player"
+          }
+        },
+        {
+          "type": "lose_life",
+          "params": {
+            "amount": 1,
+            "player": {
+              "of": "attacking_player",
+              "as": "self"
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "PLAYER_ATTACKED",
+        "defender_is_opponent": true,
+        "condition": {
+          "subject": "group",
+          "controller": "opponent"
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 14. The attack tap-and-goad trigger is the parser's claim. 'Whenever an opponent attacks another one of your opponents': `PLAYER_ATTACKED` (RULE 508.3d, one event per attacker/defender group) from a group whose controller is an opponent, with `defender_is_opponent` (the attacked player is not you; the attacker is an opponent too, so it is another one of your opponents). The body draws and loses 1 life for you, then the same for the attacking player (`draw` selector attacking_player; `lose_life` player attacking_player), RULE 608.2c."
+}

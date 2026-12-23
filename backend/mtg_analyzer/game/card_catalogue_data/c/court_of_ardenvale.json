@@ -1,0 +1,48 @@
+{
+  "names": [
+    "Court of Ardenvale"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "become_monarch"
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "return_from_graveyard",
+          "params": {
+            "target_kind": "graveyard_permanent",
+            "max_mana_value": 3,
+            "destination": "hand",
+            "destination_if": {
+              "condition": {
+                "kind": "is_monarch"
+              },
+              "destination": "battlefield"
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "STEP_BEGIN",
+        "filter": {
+          "step": "upkeep"
+        },
+        "phase_relation": "you"
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 14. The parser's monarch ETB trigger plus an upkeep `return_from_graveyard` of a target permanent card with mana value 3 or less to hand; `destination_if` is_monarch swaps the destination to the battlefield, read on resolution (RULE 726.1 / 608.2c, Meren's idiom)."
+}

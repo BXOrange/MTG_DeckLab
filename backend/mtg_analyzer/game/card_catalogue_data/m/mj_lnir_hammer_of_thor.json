@@ -1,0 +1,103 @@
+{
+  "names": [
+    "Mjölnir, Hammer of Thor"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "damage",
+          "params": {
+            "amount": 4,
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "permanent",
+                  "zone": "battlefield",
+                  "honours": [
+                    "color",
+                    "mana_value",
+                    "creature_filter"
+                  ],
+                  "emit_controller": true,
+                  "terms": [
+                    {
+                      "types": [
+                        "creature"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "optional": true
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "damage",
+          "params": {
+            "group": {
+              "zone": "battlefield",
+              "of": "any",
+              "filter": {
+                "card_type": "creature"
+              }
+            },
+            "amount": 2
+          }
+        }
+      ],
+      "cost": {
+        "text": "{2}{r}, discard this card"
+      }
+    },
+    {
+      "ability_kind": "replacement",
+      "effects": [
+        {
+          "type": "double_damage",
+          "params": {
+            "attached_only": true
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "attach",
+          "params": {
+            "target_kind": "creature_you_control",
+            "creature_filter": {
+              "legendary": true,
+              "without_subtype": "villain",
+              "color_any": [
+                "R",
+                "W"
+              ]
+            }
+          }
+        }
+      ],
+      "cost": {
+        "text": "{1}",
+        "sorcery_speed_only": true,
+        "attach_kind": "equip"
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 14. ETB damage and the discard-from-hand sweep are the parser's claims. 'Double all damage equipped creature would deal' is a `double_damage` replacement scoped `attached_only` (RULE 614.1/616.1, any damage the equipped creature would deal, combat or not). 'Equip worthy {1}' is a hand-authored equip-cost `attach` (RULE 702.6, sorcery speed) whose host filter is the card's reminder: a legendary creature that is not a Villain and is red and/or white (`legendary`, `without_subtype` villain, `color_any` R/W), RULE 702.6e/301.5."
+}

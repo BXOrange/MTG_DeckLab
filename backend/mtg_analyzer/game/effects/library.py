@@ -2443,6 +2443,19 @@ class DigUntilEffect(GameEffect):
         self.digger = digger
         self.caster = caster
 
+    def _resolved_criteria(self, context: GameContext) -> Any:
+        """"…a creature card that shares a creature type with it" (Heirloom Blade): the ``shares_creature_type_with``
+        placeholder ``"trigger_creature"`` becomes the creature types of the creature the firing event names, read from
+        the event's last-known snapshot (RULE 603.10a / 608.2h: the dying creature is already in a graveyard, a new
+        object), so nothing is read off the card that left."""
+        from ...models.cards.creature_types import CREATURE_SUBTYPES
+
+        criteria = self.criteria
+        if not isinstance(criteria, dict) or criteria.get("shares_creature_type_with") != "trigger_creature":
+            return criteria
+        subtypes = (context.trigger_event or {}).get("subtypes") or []
+        return {**criteria, "shares_creature_type_with": sorted(w for w in subtypes if w in CREATURE_SUBTYPES)}
+
     @staticmethod
     def _event_digger(context: GameContext) -> Any:
         from .core import _combat_defending_player, _event_player, _is_defending_combat_event
@@ -2494,7 +2507,7 @@ class DigUntilEffect(GameEffect):
         )
         matched = context.engine.dig_until(
             player,
-            self.criteria,
+            self._resolved_criteria(context),
             hit_destination=self.hit_destination,
             rest_destination=self.rest_destination,
             pre_exile=self.pre_exile,

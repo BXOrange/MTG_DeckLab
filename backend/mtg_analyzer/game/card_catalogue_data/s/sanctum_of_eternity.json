@@ -1,0 +1,14 @@
+{
+  "names": ["Sanctum of Eternity"],
+  "doc": "PAR-353 batch 14. {T}: Add {C} is the parser's own. The second ability is `return_to_hand` aimed at a permanent whose `creature_filter` is a commander (`is_commander`, RULE 903.3) the activator owns (`owned_by_you`: \"you own\", RULE 108.3), targeted on activation (RULE 601.2c); `only_during_your_turn_marker` is the printed \"Activate only during your turn\" (RULE 602.5b).",
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {"type": "return_to_hand", "params": {"target_kind": "permanent", "creature_filter": {"is_commander": true, "owned_by_you": true}}},
+        {"type": "only_during_your_turn_marker"}
+      ],
+      "cost": {"text": "{2}, {t}"}
+    }
+  ]
+}

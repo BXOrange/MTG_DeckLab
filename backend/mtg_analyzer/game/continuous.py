@@ -4846,6 +4846,7 @@ def recompute(state: "GameState") -> None:
     # begin applying in layers 7+.
     abilities = _drop_statics_removed_in_layer_6(state, abilities)
     _apply_graveyard_ability_loss(state, abilities)
+    _apply_graveyard_parametric_grants(state, abilities)
     _apply_owned_card_types(state, abilities)
     _apply_sacrifice_prohibitions(state, abilities)
     _apply_spell_keyword_grants(state, abilities)
@@ -4888,6 +4889,33 @@ def _apply_graveyard_ability_loss(state: "GameState", abilities: list[StaticAbil
                     if not card._loses_all_abilities:
                         card._keeps_mana_abilities = bool(ability.params.get("except_mana_abilities"))
                     card._loses_all_abilities = True
+
+
+def _apply_graveyard_parametric_grants(state: "GameState", abilities: list[StaticAbility]) -> None:
+    """RULE 113.6 / 702.52a: "<cards> in your graveyard have dredge N" (The Necrobloom). A graveyard card is not run
+    through the battlefield layers, so a static whose ``affects`` names the graveyard stamps its ``parametric_keywords``
+    on the matching cards' `_granted_parametric_keywords`, the table `GameObject.parametric_keyword_value` (dredge)
+    reads. Re-derived every pass: the grant ends the moment the source leaves or the card changes zone."""
+    from . import combat  # function-scoped: combat imports this module
+
+    for player in state.players:
+        for card in player.graveyard:
+            card._granted_parametric_keywords = {}
+    for ability in abilities:
+        scope = ability.affects
+        grants = ability.params.get("parametric_keywords")
+        if not grants or not isinstance(scope, dict) or scope.get("zone") != "graveyard" or _static_ability_ceased(ability):
+            continue
+        controller = getattr(ability.source, "controller_id", None)
+        for player in state.players:
+            of = scope.get("of", "any")
+            if (of == "you" and player.id != controller) or (of == "opponents" and player.id == controller):
+                continue
+            for card in player.graveyard:
+                if combat.matches_object_filter(card, scope.get("filter"), reference=ability.source, state=state,
+                                                controller_id=controller):
+                    for grant in grants:
+                        card._granted_parametric_keywords[str(grant["name"])] = int(grant["n"])
 
 
 def _apply_sacrifice_prohibitions(state: "GameState", abilities: list[StaticAbility]) -> None:

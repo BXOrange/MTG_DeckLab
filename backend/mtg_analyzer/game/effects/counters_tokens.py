@@ -3458,7 +3458,7 @@ class CreateTokenEffect(GameEffect):
         {
             "you", "each_player", "each_opponent", "previous_target_controller", "target",
             "trigger_subject_controller", "trigger_attacking_player", "iteration_item_controller",
-            "chosen_player", "source_controller",
+            "chosen_player", "source_controller", "trigger_subject_owner",
         }
     )
 
@@ -3770,6 +3770,11 @@ class CreateTokenEffect(GameEffect):
             # the Dragons) — the loop item is the just-removed object, so its last-known controller (RULE 608.2h)
             # is the creator, once per item.
             owner = getattr(getattr(context, "iteration_item", None), "controller_id", None)
+            creator_ids = [owner] if owner is not None else []
+        elif self.creators == "trigger_subject_owner":
+            # "When ~ leaves the battlefield, **its owner** creates ..." (Yes Man): RULE 108.3 the owner the leaves event
+            # recorded, not the controller (the permanent may have been given away).
+            owner = (context.trigger_event or {}).get("owner_id")
             creator_ids = [owner] if owner is not None else []
         elif self.creators == "trigger_attacking_player":
             # "…each opponent attacking that player does the same." (Curse of Opulence) — the

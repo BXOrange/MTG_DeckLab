@@ -168,6 +168,9 @@ def _dredge_value(obj: Any) -> Optional[int]:
     if getattr(obj, "loses_all_abilities", False):
         return None
     n = ((getattr(obj, "parametric_keywords", None) or {}).get("dredge") or {}).get("n")
+    granted = (getattr(obj, "_granted_parametric_keywords", None) or {}).get("dredge")  # "have dredge N" (The Necrobloom)
+    if granted and not n:  # no printed land has dredge; a granted number only matters where there is none printed
+        n = granted
     try:
         n = int(n)
     except (TypeError, ValueError):

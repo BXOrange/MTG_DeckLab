@@ -1,0 +1,21 @@
+{
+  "names": ["Astarion's Thirst"],
+  "doc": "PAR-353 batch 14. Swords to Plowshares' shape: `exile` a targeted creature, then a `bind` measures its power (`characteristic` of `previous_target`, RULE 608.2h: last known information of the exiled creature) and puts that many +1/+1 counters on a commander creature you control. The recipient is not a target: `add_counters` over the `group` of your creatures narrowed by `creature_filter` is_commander, `choose_one` asking you when you control several (partner commanders), RULE 903.3.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {"type": "exile", "params": {"target_kind": "creature"}},
+        {"type": "bind", "params": {
+          "name": "x",
+          "amount": {"kind": "characteristic", "characteristic": "power", "of": "previous_target"},
+          "effects": [{"type": "add_counters", "params": {
+            "amount": "$x", "kind": "+1/+1",
+            "group": {"zone": "battlefield", "of": "you", "filter": {"card_type": "creature"}},
+            "creature_filter": {"is_commander": true}, "choose_one": true
+          }}]
+        }}
+      ]
+    }
+  ]
+}

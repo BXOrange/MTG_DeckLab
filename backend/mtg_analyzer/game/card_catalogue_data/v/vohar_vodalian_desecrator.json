@@ -1,0 +1,118 @@
+{
+  "names": [
+    "Vohar, Vodalian Desecrator"
+  ],
+  "specs": [
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "mark_event_log"
+        },
+        {
+          "type": "draw",
+          "params": {
+            "count": 1
+          }
+        },
+        {
+          "type": "discard",
+          "params": {
+            "count": 1
+          }
+        },
+        {
+          "type": "lose_life",
+          "params": {
+            "amount": 1,
+            "selector": "each_opponent"
+          },
+          "condition": {
+            "kind": "any",
+            "conditions": [
+              {
+                "kind": "this_way_pool",
+                "pool": "discarded",
+                "card_type": "instant"
+              },
+              {
+                "kind": "this_way_pool",
+                "pool": "discarded",
+                "card_type": "sorcery"
+              }
+            ]
+          }
+        },
+        {
+          "type": "gain_life",
+          "params": {
+            "amount": 1
+          },
+          "condition": {
+            "kind": "any",
+            "conditions": [
+              {
+                "kind": "this_way_pool",
+                "pool": "discarded",
+                "card_type": "instant"
+              },
+              {
+                "kind": "this_way_pool",
+                "pool": "discarded",
+                "card_type": "sorcery"
+              }
+            ]
+          }
+        }
+      ],
+      "cost": {
+        "text": "{t}"
+      }
+    },
+    {
+      "ability_kind": "activated",
+      "effects": [
+        {
+          "type": "grant_flashback_to_target",
+          "params": {
+            "target_kind": {
+              "pools": [
+                {
+                  "object": "card",
+                  "zone": "graveyard",
+                  "scope": "you",
+                  "targetable": false,
+                  "honours": [
+                    "color",
+                    "mana_value",
+                    "creature_filter",
+                    "subtype",
+                    "exclude_legendary"
+                  ],
+                  "terms": [
+                    {
+                      "types": [
+                        "instant",
+                        "sorcery"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "as_permission": true,
+            "exile_if_would_be_put_into_graveyard": true
+          }
+        },
+        {
+          "type": "sorcery_speed_marker"
+        }
+      ],
+      "cost": {
+        "text": "{2}, sacrifice ~"
+      },
+      "optional": true
+    }
+  ],
+  "doc": "PAR-353 batch 14. The sacrifice ability (cast a graveyard instant/sorcery, exiled if it would go to the graveyard, sorcery speed) is the parser's claim. The looting ability: `mark_event_log` opens the RULE 608.2c 'this way' window, then draw and discard, then the drain (each opponent loses 1, you gain 1) gated on a `this_way_pool` condition over the discarded cards being an instant or a sorcery."
+}
