@@ -1965,6 +1965,15 @@ def _legal_targets_for(
             from .continuous import count_selector as _bound_count
 
             spec = replace(spec, **{bound_attr: _bound_count(state, controller_id, bound["count_selector"], source)})
+    # PAR-353 (Spellstutter Sprite): "counter target spell with mana value X or less, where X is the number of Faeries you
+    # control" -- the same count selector, measured for the controller on each offer (RULE 601.2c) and again when the
+    # target's legality is rechecked on resolution (RULE 608.2b), as the 2007 ruling requires.
+    _spell_bound = (spec.spell_filter or {}).get("max_mana_value")
+    if isinstance(_spell_bound, dict) and "count_selector" in _spell_bound:
+        from .continuous import count_selector as _spell_bound_count
+
+        spec = replace(spec, spell_filter={**spec.spell_filter, "max_mana_value": _spell_bound_count(
+            state, controller_id, _spell_bound["count_selector"], source)})
     if spec.max_mana_value == "counters_on_permanents_you_control":
         from .continuous import count_selector
         spec = replace(spec, max_mana_value=count_selector(state, controller_id, spec.max_mana_value))

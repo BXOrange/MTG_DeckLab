@@ -604,6 +604,19 @@ class DealDamageEffect(GameEffect):
             if entered is not None and getattr(entered, "zone", None) == Zone.BATTLEFIELD:
                 context.deal_damage(entered, self._amount_for(entered, context), self.source)
             return
+        if self.recipient_subject == "damage_recipient_target":
+            # "…~ deals 2 damage to **that permanent or player**" (Ghyrson Starn, Kelermorph): whatever the firing DAMAGE
+            # event dealt damage to (RULE 120.3), a player or a permanent still on the battlefield (RULE 608.2b).
+            event = context.trigger_event or {}
+            if event.get("is_player"):
+                recipient = next((p for p in context.state.players if p.id == event.get("target_id")), None)
+            else:
+                recipient = context.state.find_object(event.get("target_id"))
+                if getattr(recipient, "zone", None) != Zone.BATTLEFIELD:
+                    recipient = None
+            if recipient is not None:
+                context.deal_damage(recipient, self._amount_for(recipient, context), self.source)
+            return
         if self.recipient_subject == "attached_permanent_object":
             # "~ deals that much damage to **that creature**" under an Aura's own trigger (Guilty Conscience): the
             # host itself (RULE 303.4), damaged only while it is still a battlefield permanent.

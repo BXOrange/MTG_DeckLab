@@ -1,0 +1,12 @@
+{
+  "names": ["Screaming Nemesis"],
+  "doc": "PAR-353 batch 13: Haste is the keyword. Whenever it is dealt damage (`self` as recipient, RULE 603.2), it deals that much damage (the firing event's amount) to any other target (`excludes_source`, RULE 115.4); then, if damage was actually dealt to a player this way (`target_is_player` plus `previous_target_players` reading `damage_dealt_this_way`, RULE 120.3), that player can't gain life for the rest of the game (`prevent_life_gain` with duration rest_of_game, RULE 611.2c, a player-effect shield the end-of-turn sweep keeps).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [
+       {"type": "damage", "params": {"amount_from_trigger_event": "amount", "target_kind": "any", "excludes_source": true}},
+       {"type": "prevent_life_gain", "params": {"recipient": "previous_target_players", "duration": "rest_of_game"}, "condition": {"target_is_player": true}}
+     ],
+     "trigger": {"event": "DAMAGE", "condition": {"subject": "self", "recipient": true}}}
+  ]
+}

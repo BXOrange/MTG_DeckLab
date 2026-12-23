@@ -1,0 +1,16 @@
+{
+  "names": ["Krark, the Thumbless"],
+  "doc": "PAR-353 batch 13: whenever you cast an instant or sorcery spell (RULE 603.2), flip a coin (RULE 705.1, on resolution of the trigger). Win: copy that spell (RULE 707.10), choosing new targets optionally. Lose: return that spell to its owner's hand (RULE 400.1, bounce_spell_or_permanent pulls it off the stack). Both branches name the cast spell through the trigger event's instance_id.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {"type": "coin_flip", "params": {
+          "win_effects": [{"type": "copy_spell", "params": {"spell_from_trigger_event": "instance_id", "choose_new_targets": true}}],
+          "lose_effects": [{"type": "return_to_hand", "params": {"target_kind": "trigger_subject", "trigger_event_key": "instance_id", "spell_or_permanent": true}}]
+        }}
+      ],
+      "trigger": {"event": "SPELL_CAST", "condition": {"subject": "you"}, "spell_filter": {"card_type_any": ["instant", "sorcery"]}}
+    }
+  ]
+}

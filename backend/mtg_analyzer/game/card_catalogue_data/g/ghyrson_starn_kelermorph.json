@@ -1,0 +1,9 @@
+{
+  "names": ["Ghyrson Starn, Kelermorph"],
+  "doc": "PAR-353 batch 13: Ward {3} is the keyword. Whenever another source you control (any object, a spell or ability's source included: the group subject names the DAMAGE event's source_id, other than itself, controlled by you, RULE 603.1) deals exactly 1 damage (event filter amount 1, RULE 120.3 after any replacement) to a permanent or player, Ghyrson deals 2 damage to that same recipient (`recipient_subject: damage_recipient_target`). Its own 2 damage does not retrigger it (other: true, and 2 is not 1).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "damage", "params": {"amount": 2, "recipient_subject": "damage_recipient_target"}}],
+     "trigger": {"event": "DAMAGE", "condition": {"subject": "group", "controller": "you", "other": true}, "filter": {"amount": 1}}}
+  ]
+}

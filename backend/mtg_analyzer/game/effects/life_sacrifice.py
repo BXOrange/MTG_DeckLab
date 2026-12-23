@@ -831,12 +831,26 @@ class PreventLifeGainEffect(GameEffect):
     `PreventDamageEffect`'s numeric shield.
     """
 
-    def __init__(self, recipient: str = "opponents", source: Optional["GameObject"] = None) -> None:
+    def __init__(self, recipient: str = "opponents", source: Optional["GameObject"] = None,
+                 duration: Optional[str] = None) -> None:
         super().__init__(source)
         self.recipient = recipient
+        #: ``"rest_of_game"`` (RULE 611.2c: no stated duration for a one-shot effect that changes the rules lasts
+        #: indefinitely, Screaming Nemesis) instead of this turn only.
+        self.duration = duration
 
     def apply(self, context: GameContext, targets: Optional[list[Any]] = None) -> None:
         controller = _controller_of(self.source, context)
+        rest_of_game = self.duration == "rest_of_game"
+        if self.recipient == "previous_target_players":
+            # "If a player is dealt damage this way, they can't gain life for the rest of the game" (Screaming Nemesis):
+            # the player(s) the preceding damage clause targeted, only when it actually dealt damage (RULE 120.3 -- damage
+            # that was prevented was not dealt).
+            if context.damage_dealt_this_way > 0:
+                players = [t for t in context.previous_targets if hasattr(t, "life")]
+                if players:
+                    context.prevent_life_gain_this_turn(players, rest_of_game=rest_of_game)
+            return
         if self.recipient == "all":
             # "Players can't gain life this turn." (Skullcrack / Erebos's
             # Intervention / Rain of Gore) — every living player, no
@@ -849,7 +863,7 @@ class PreventLifeGainEffect(GameEffect):
         else:
             players = [controller]
         if players:
-            context.prevent_life_gain_this_turn(players)
+            context.prevent_life_gain_this_turn(players, rest_of_game=rest_of_game)
 
 
 class DoubleTokensThisTurnEffect(GameEffect):

@@ -1,0 +1,11 @@
+{
+  "names": ["Spellstutter Sprite"],
+  "doc": "PAR-353 batch 13: ETB trigger counters target spell with mana value X or less, X = Faeries you control (itself included, it is on the battlefield). The ceiling is a count_selector bound on the target's spell filter, measured when the target is offered (RULE 601.2c) and again when legality is rechecked on resolution (RULE 608.2b, ruling 2007-10-01).",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [{"type": "counter", "params": {"max_mana_value": {"count_selector": {"zone": "battlefield", "of": "you", "filter": {"subtype": "Faerie"}}}}}],
+      "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}}
+    }
+  ]
+}

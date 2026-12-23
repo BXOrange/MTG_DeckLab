@@ -1,0 +1,16 @@
+{
+  "names": ["Mardu Siegebreaker"],
+  "doc": "PAR-353 batch 13: ETB is the parser-claimed `exile up to one other creature you control until ~ leaves` (RULE 610.3). The attack trigger loops over each opponent (RULE 508.4: the copy is put onto the battlefield tapped and attacking that opponent, the Myriad `attack_iteration_player` shape) making a token copy of the exiled card (`referent: exiled_by_source`, RULE 707.2), then one delayed trigger sacrifices all of those tokens (captured created_objects, 'those tokens') at the beginning of the controller's next end step (RULE 603.7).",
+  "specs": [
+    {"ability_kind": "triggered",
+     "effects": [{"type": "exile", "params": {"target_kind": {"pools": [{"object": "permanent", "zone": "battlefield", "scope": "you", "exclude_source": true, "honours": ["color", "creature_filter"], "terms": [{"types": ["creature"]}]}]}, "optional": true, "excludes_source": true, "until_source_leaves": true}}],
+     "trigger": {"event": "ENTERS_BATTLEFIELD", "condition": {"subject": "self"}}},
+    {"ability_kind": "triggered",
+     "effects": [
+       {"type": "for_each", "params": {"over": {"players": "each_opponent"}, "effects": [
+         {"type": "copy_permanent", "params": {"target_kind": null, "referent": "exiled_by_source", "tapped": true, "attacking": true, "attack_iteration_player": true}}]}},
+       {"type": "create_delayed_trigger", "params": {"step": "end", "scope": "controller", "capture": "created_objects", "effects": [{"type": "sacrifice_specific", "params": {}}]}}
+     ],
+     "trigger": {"event": "ATTACKS", "condition": {"subject": "self"}}}
+  ]
+}

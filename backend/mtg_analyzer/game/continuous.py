@@ -1746,6 +1746,14 @@ def count_selector(
         # "…for each unspent mana you have." (Omnath, Locus of the Void) — every mana in the pool, restricted lots included.
         player = state.player_by_id(controller_id) if controller_id is not None else None
         return player.mana_pool.total() if player is not None else 0
+    if selector == "unspent_green_mana_you_have":
+        # "…for each unspent green mana you have." (Omnath, Locus of Mana) -- RULE 106.4: green mana in the pool, the
+        # restricted lots (RULE 605.3a) included, colourless and other colours not.
+        player = state.player_by_id(controller_id) if controller_id is not None else None
+        if player is None:
+            return 0
+        pool = player.mana_pool
+        return pool.pool.get("G", 0) + sum(lot["amounts"].get("G", 0) for lot in pool.restricted)
     if selector == "cards_in_your_hand":
         # "…where X is the number of cards in your hand." (Baldin, Century Herdmaster)
         player = state.player_by_id(controller_id) if controller_id is not None else None
