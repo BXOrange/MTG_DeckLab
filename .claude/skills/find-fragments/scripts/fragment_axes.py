@@ -347,7 +347,7 @@ def load_candidates(path: Path = DEFAULT_CANDIDATES_PATH) -> frozenset[str]:
         return frozenset()
     lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
     stamped = re.match(r"# parser_version (\d+)", lines[0]) if lines else None
-    if stamped and int(stamped.group(1)) != PARSER_VERSION:
+    if stamped and stamped.group(1) != str(PARSER_VERSION):
         print(f"warning: {path.name} was built at parser {stamped.group(1)}, now {PARSER_VERSION}; "
               "rerun `slot_inventory.py build` for current PAR-354 routing", file=sys.stderr)
     return frozenset(line for line in lines if line and not line.startswith("#"))
