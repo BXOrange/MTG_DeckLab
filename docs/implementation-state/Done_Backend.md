@@ -3805,6 +3805,22 @@ Trigger heads that count a group within one event, built as shared event aggrega
 
 ## Continuous Effects & Layer System
 
+### Aura cards entering attached without being cast (MEC-205, RULE 303.4f, 303.4g)
+
+- **What:** an Aura put onto the battlefield without being cast chooses its host as it enters; the choice is not a
+  target (hexproof is irrelevant) and an Aura with no legal host stays where it was. The chooser and legality of the
+  hand-entry attachment (`battlefield_batches`) now serve any batch: `start_battlefield_batch(aura_host=...)` with
+  `choose_host` per record (`True`, `"creature"`, `"creature_you_control"`). Wired to `return_from_graveyard`
+  (`attach_host: "chosen"`, `attach_host_kind`; the mass return is one simultaneous batch, legality checked before any
+  Aura returns), search finds without a named host, reveal pools (`inspection._move`), and the dig destination
+  `hit_destination: "battlefield_or_hand"` (a `dig_hit_entry` choice). `inspect_cards` resolves an `"x"` count and
+  mana-value bound from `x_paid` (RULE 107.3c).
+- **Cards:** Retether, Nomad Mythmaker, Songbirds' Blessing, Knickknack Ouphe. Academy Researchers, Danitha, Benalia's
+  Hope and Iridescent Drake proved buildable with existing params and returned to the authoring queue; Holy Avenger,
+  Liberated Livestock, Evershrike, Vault 101: Birthday Party, Glimpse of Tomorrow and Auratouched Mage each need a
+  further one-card piece (queue hints).
+- **Tests:** `tests/test_mec205_aura_entering_attached.py`; BUG-109's guard now counts Songbirds' Blessing as asked.
+
 ### Entry-time characteristic stamps and granted as-enters keywords (MEC-191, RULE 614.12, 613.1d, 400.7)
 
 - **What:** another permanent's static can change how an object enters. `extra_etb_counter` and

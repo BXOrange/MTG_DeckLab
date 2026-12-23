@@ -215,22 +215,7 @@ DEFAULT_OWNER = "PAR-353"
 #: Card -> the MEC ticket that must land before the card can be covered: a missing engine mechanism confirmed by grep and
 #: `engine_bench.py primitives`. Overrides both tracks. Every value must be an open ticket (`tests/test_par_card_owners.py`);
 #: drop the entry once the card is covered.
-CARD_OWNERS: dict[str, str] = {
-    # MEC-205 (filed 2026-12-23, wave 7): Aura cards entering attached without being cast.
-    "Academy Researchers": "MEC-205",
-    "Auratouched Mage": "MEC-205",
-    "Danitha, Benalia's Hope": "MEC-205",
-    "Evershrike": "MEC-205",
-    "Glimpse of Tomorrow": "MEC-205",
-    "Holy Avenger": "MEC-205",
-    "Iridescent Drake": "MEC-205",
-    "Knickknack Ouphe": "MEC-205",
-    "Liberated Livestock": "MEC-205",
-    "Nomad Mythmaker": "MEC-205",
-    "Vault 101: Birthday Party": "MEC-205",
-    "Retether": "MEC-205",
-    "Songbirds' Blessing": "MEC-205",
-}
+CARD_OWNERS: dict[str, str] = {}
 #: Card -> a one-line hint at what its open sentence needs, kept from the retired family routing (2026-12-21 triage).
 #: Routes nothing; the work queue prints it beside the card. Drop the entry once the card is covered.
 GAP_NOTES: dict[str, str] = {
@@ -351,6 +336,29 @@ GAP_NOTES: dict[str, str] = {
     "Desecrate Reality": "one target per opponent, plus 'three or more colorless mana spent' (no colorless-spent tally)",
     "Sorcerer Class": "level-gated mana ability whose spend restriction allows paying Class levels; 'that spell deals damage' trigger",
     "Sorin of House Markov // Sorin, Ravenous Neonate": "front face MODELED; back face missing from the test cache, re-check before authoring",
+    # Wave 8 (2026-12-23): MEC-205 residue and needs.
+    "Academy Researchers": "buildable (MEC-205): put_from_hand_onto_battlefield criteria {type: Aura} + then_effects attach target_kind source, mover created; optional",
+    "Danitha, Benalia's Hope": "buildable (MEC-205): search zones graveyard+hand, Aura or Equipment, then_specs attach to source",
+    "Iridescent Drake": "buildable (MEC-205): return_from_graveyard any_graveyard_enchantment, creature_filter subtype aura, under_your_control, attach_host source",
+    "Holy Avenger": "Aura put from hand attached to the trigger's creature (no trigger_subject attach host)",
+    "Liberated Livestock": "per-created-token Aura host (iteration_item) for a put from hand and/or graveyard",
+    "Evershrike": "graveyard-activated ability; 'if you don't, exile ~' after a self-return plus an Aura put from hand attached to it",
+    "Vault 101: Birthday Party": "optional untargeted attach of a just-entered Equipment to a creature you control (attach_to_creature_you_control is mandatory)",
+    "Glimpse of Tomorrow": "mass shuffle-and-reveal: non-Auras enter first, then Auras attached to what entered",
+    "Auratouched Mage": "search criterion 'Aura that could enchant <source>' plus 'if still on the battlefield, else hand' branch",
+    "Scavenger's Talent": "return_from_graveyard pick path ignores extra_counters (finality counter); sacrifice 'three other nonland permanents' needs excludes_source",
+    "Alania, Divergent Storm": "SPELL_CAST 'first instant, first sorcery or first Otter other than ~ this turn' (one predicate, three filters, no double fire)",
+    "Unable to Scream": "'can't be turned face up' static (3 cards, different shapes)",
+    "Rise and Shine": "overload (RULE 702.96) is not stamped on the cast; permanent 'becomes a 0/0 artifact creature'",
+    "The Second Doctor": "per-opponent 'can't attack you during their next turn' (grant_until cant_attack_defender knows only your_next_turn)",
+    "Calix, Guided by Fate": "'this or an enchanted creature you control deals combat damage' trigger, once per turn, copy of a chosen nonlegendary enchantment",
+    "Noble Heritage": "commanders you own gain an ability where each player chooses, granting protection from that player",
+    "Reins of Power": "simultaneous exchange of control of two creature sets (snapshot before the swap)",
+    "Mystic Reflection": "one-shot 'next creatures/planeswalkers entering this turn enter as copies' replacement",
+    "Solemnity": "static prohibitions on putting counters on players and on artifacts/creatures/enchantments/lands",
+    "The Irencrag": "becomes a legendary Equipment named Everflame with equip {3}, +3/+3, losing other abilities",
+    "Vesuvan Duplimancy": "SPELL_CAST 'targets only a single artifact or creature you control' plus copy of that target",
+    "Karmic Justice": "post-destroy event carrying the destroying spell or ability's controller",
 }
 #: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
 PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})
