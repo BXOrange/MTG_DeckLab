@@ -1305,7 +1305,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'active_if', 'amount', 'amount_count_selector', 'amount_per_attacker_counter', 'attacker_filter',
         'defender_scope',
     ),
-    'attacked_curse_gold': (),
+    'attacked_curse_gold': ('colors', 'power', 'subtypes', 'token_name', 'toughness'),
     'attacker_creates_attacking_token': ('colors', 'keywords', 'power', 'subtypes', 'token_name', 'toughness'),
     'autumn_tail_attach': (),
     'azula_exile': (),
@@ -1506,8 +1506,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'copy_self_spell': ('controller',),
     'copy_spell': (
         'card_types', 'controller_from_target', 'controller_from_trigger_event', 'count', 'count_from_trigger_event',
-        'count_selector', 'max_mana_value', 'not_legendary', 'optional', 'permanent_grants', 'spell_filter',
-        'spell_from_trigger_event', 'target_count', 'target_kind',
+        'count_selector', 'max_mana_value', 'not_legendary', 'optional', 'permanent_grants', 'previous_subject',
+        'spell_filter', 'spell_from_trigger_event', 'target_count', 'target_kind',
     ),
     'copy_target_ability': ('count', 'source_filter', 'target_kind'),
     'cost_reduction': (
@@ -2151,8 +2151,8 @@ FRAMES: dict[str, tuple[str, ...]] = {
     'licid_revert': (),
     'life_gain_to_draw': (),
     'linked_exile_move': (
-        'all_cards', 'card_filter', 'destination', 'entry_counters', 'haste', 'keywords', 'position', 'tapped',
-        'target_kind', 'under_your_control', 'visits',
+        'all_cards', 'card_filter', 'destination', 'entry_counters', 'exact_mana_value', 'haste', 'keywords',
+        'position', 'tapped', 'target_kind', 'under_your_control', 'visits',
     ),
     'linked_exile_permission': (
         'active_if', 'card_filter', 'flash', 'free', 'life_payment', 'mana_wildcard', 'only_lands', 'only_spells',
@@ -2222,7 +2222,7 @@ FRAMES: dict[str, tuple[str, ...]] = {
         'any_number', 'choose_kind', 'count', 'dest_is_self', 'dest_target_kind', 'each_kind',
         'exclude_existing_dest', 'kind', 'minimum', 'move_all_kinds', 'source_is_self', 'source_target_kind',
     ),
-    'move_group_counters': ('all_counters', 'from_group', 'group', 'kind', 'minimum'),
+    'move_group_counters': ('all_counters', 'from_group', 'group', 'kind', 'minimum', 'previous_subject'),
     'multiply_damage_from_target': ('combat_only', 'multiplier', 'to'),
     'mutate': ('target_kind',),
     'mutual_reveal_compare_mana_value': ('target_kind',),
