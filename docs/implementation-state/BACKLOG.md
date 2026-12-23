@@ -96,17 +96,11 @@ general coverage.
 ## MEC — Game mechanic
 
 - **MEC-144 · Sideboards as a feature for non-Commander formats.** Sideboard use (cards outside the game, RULE 400.11, 100.4) as a deliberate per-format feature; Commander games stay without one (RULE 903.5f). Scope (per-format rules, matches and sideboarding between games, UI) to be refined before starting. Base: `game/sideboard.py`, `Player.sideboard`. PAR-292 residue (cards from outside the game, Unsupported in Commander until then): the Wishes (Burning Wish, Cunning Wish, Glittering Wish, Golden Wish), Research // Development, Turtles Forever, Rock Star, The Trivia Mastermind. Companion setup belongs here as well (RULE 702.139), including designation outside the game, starting-deck validation, the one-time {3} special action, and Commander eligibility for companions.
-- **MEC-191 · Statics of other permanents that change how an object enters (RULE 614.12).** Nothing applies a characteristic change or a granted as-enters choice to another entering permanent. Cards: Displaced Dinosaurs ("as a historic permanent you control enters, it becomes a 7/7 Dinosaur"), Barbara Wright ("Sagas you control have read ahead").
 - **MEC-199 · Rules-accurate time travel (RULE 701.56a).** `RulesEngine.time_travel` always removes a time counter from
   your suspended cards and adds one to your permanents; the rule is a per-object choice (add, remove or neither) for
   each permanent you control and suspended card you own that has a time counter, applied at once. Cards: The Tenth Doctor
   (its first ability is buildable with `dig_until` plus MEC-188's `time_counters_on_exiled.count`); re-check every
   claimed time-travel card against the choice.
-
-- **MEC-203 · Extra loyalty activations per turn (RULE 606.3).** `GameObject.activated_loyalty_this_turn` is a bool
-  checked in `activation_mixin`; a static that raises the per-turn limit (also for planeswalkers that arrive later,
-  The Chain Veil ruling 2014-07-18) and the "didn't activate a loyalty ability this turn" player condition are
-  missing. Cards: The Chain Veil, Oath of Teferi.
 
 ## PLR — Player management
 

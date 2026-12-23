@@ -3805,6 +3805,18 @@ Trigger heads that count a group within one event, built as shared event aggrega
 
 ## Continuous Effects & Layer System
 
+### Entry-time characteristic stamps and granted as-enters keywords (MEC-191, RULE 614.12, 613.1d, 400.7)
+
+- **What:** another permanent's static can change how an object enters. `extra_etb_counter` and
+  `return_all_exiled_with` take `entry_characteristics` (rider: `add_types`, `add_subtypes`, `power`, `toughness`);
+  `game/entry_characteristics.py` turns it into a layer-4/7b floating static pinned to the object's next battlefield
+  visit (the `assimilate` shape): it survives `continuous.recompute`, outlives its source and ends with the visit
+  (RULE 400.7). `GameState.add_to_battlefield` recomputes before the entry event when a stamp is pending, so entry
+  triggers see the new types and P/T. Granted read ahead and unleash are read as the object enters
+  (`riot.entry_keyword_instances`, generalised from riot). New object-filter key `historic` (RULE 700.6).
+- **Cards:** Displaced Dinosaurs, Master Biomancer, Ghost Vacuum, Barbara Wright, Tesak, Judith's Hellhound.
+- **Tests:** `tests/test_mec191_entry_statics.py`.
+
 ### Supertype changes in layer 4 (MEC-195, RULE 205.4a, 205.4g, 613.1d)
 
 - **What:** `type_change` takes `add_supertypes` / `remove_supertypes` (rider); `continuous._apply_type_ability` applies
@@ -4445,6 +4457,16 @@ valid offers. Regressions: `test_play_all_correctness.py`.
 `active_player` scope so only the player whose turn it is gets the pay-or prompt.
 
 ## Casting & Costs
+
+### Extra loyalty activations per turn (MEC-203, RULE 606.3)
+
+- **What:** the per-turn loyalty limit is a count (`loyalty_activations_this_turn`, `game/loyalty_activations.py`)
+  read at activation time, so a raise also reaches planeswalkers that arrive later (The Chain Veil ruling 2014-07-18).
+  Oath of Teferi is a static `extra_land_drop {ability_kind: loyalty}` (a second Oath adds nothing, per ruling); each
+  Chain Veil activation is an `extra_land_play {ability_kind: loyalty}` for the turn, stacking with Oath; the Veil's
+  end-step life loss reads the turn's activation log through an `event_this_turn` condition.
+- **Cards:** The Chain Veil, Oath of Teferi.
+- **Tests:** `tests/test_mec203_extra_loyalty_activations.py`.
 
 ### Cleave (MEC-204, RULE 702.148)
 

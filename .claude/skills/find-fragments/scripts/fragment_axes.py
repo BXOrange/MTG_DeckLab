@@ -215,13 +215,7 @@ DEFAULT_OWNER = "PAR-353"
 #: Card -> the MEC ticket that must land before the card can be covered: a missing engine mechanism confirmed by grep and
 #: `engine_bench.py primitives`. Overrides both tracks. Every value must be an open ticket (`tests/test_par_card_owners.py`);
 #: drop the entry once the card is covered.
-CARD_OWNERS: dict[str, str] = {
-    "Displaced Dinosaurs": "MEC-191", "Barbara Wright": "MEC-191",
-    "Tesak, Judith's Hellhound": "MEC-191",
-    # MEC-203 (filed 2026-12-22, wave 3).
-    "The Chain Veil": "MEC-203",
-    "Oath of Teferi": "MEC-203",
-}
+CARD_OWNERS: dict[str, str] = {}
 #: Card -> a one-line hint at what its open sentence needs, kept from the retired family routing (2026-12-21 triage).
 #: Routes nothing; the work queue prints it beside the card. Drop the entry once the card is covered.
 GAP_NOTES: dict[str, str] = {
@@ -250,8 +244,6 @@ GAP_NOTES: dict[str, str] = {
     "Master of Ceremonies": "each opponent chooses a mode, results per chooser (vote has no per-voter result)",
     "Frontier Warmonger": "attack trigger scoped to an opponent or their planeswalker + 'those creatures' pump referent",
     "Light-Paws, Emperor's Voice": "search attach_to_source + 'different name than each Aura you control' criterion",
-    "Master Biomancer": "entry-time subtype stamp on other creatures (_added_subtypes is wiped on recompute)",
-    "Ghost Vacuum": "entry-time 1/1 Spirit stamp on linked-exile returns (no created-object handle)",
     "Ojer Pakpatiq, Deepest Epoch // Temple of Cyclical Time": "one-shot rebound grant on the triggering spell",
     "Transmutation Font": "sacrifice cost with a distinct-names constraint (costs.py has discard_different_names only)",
     "Selective Obliteration": "per-player colour choice in APNAP order, then exile by controller's choice",
@@ -266,7 +258,7 @@ GAP_NOTES: dict[str, str] = {
     "Wyll's Reversal": "change_target / copy over a spell-or-ability referent with targets",
     "Library of Leng": "optional discard-destination replacement (effect discards only, top of library)",
     "Biomancer's Familiar": "one-shot adapt as though it had no +1/+1 counters",
-    "Klauth, Unrivaled Ancient": "restricted mana (spells only) that survives step end (ManaPool.empty)",
+    "Klauth, Unrivaled Ancient": "buildable: restricted mana lots with keep_until survive ManaPool.empty (batch 9, Karn, Legacy Reforged)",
     "Mirri, Weatherlight Duelist": "per-defending-player blocker cap this combat (max_blockers_total is global)",
     "Xantcha, Sleeper Agent": "enters under the control of an opponent of your choice",
     "Edgar Markov": "eminence: a trigger that functions from the command zone",
@@ -312,6 +304,18 @@ GAP_NOTES: dict[str, str] = {
     "Viral Spawning": "self flashback from the graveyard",
     "Welcome to . . . // Jurassic Park": "one target-frame row each",
     "Whispering Specter": "poison count as an amount",
+    # Wave 6 (2026-12-23) needs, each with its search in the batch report.
+    "Brass's Tunnel-Grinder // Tecutlan, the Searing Rift": "back face: 'cast a permanent spell using mana produced by Tecutlan' needs per-permanent mana origin (SPELL_CAST.mana_spent_by_source counts kinds)",
+    "Primal Amulet // Primal Wellspring": "back face mana rider 'when that mana is spent to cast an instant or sorcery, copy that spell' (no copy_spell rider kind)",
+    "Pyromancer's Goggles": "mana rider 'when that mana is spent to cast a red instant or sorcery, copy that spell' (no copy_spell rider kind)",
+    "Selfless Squire": "trigger on damage to you being prevented (no prevention event)",
+    "Wand of Wonder": "cast_window_exiled_pool max_casts from the d20 result (int only)",
+    "Gwenom, Remorseless": "until-end-of-turn top-library play permission from a resolved trigger (grants are battlefield statics only)",
+    "Questing Beast": "target kind 'planeswalker that player controls' (target_frames.py may grow with a justified kind)",
+    "Spider-Sense": "target kind 'spell or triggered ability' (target_frames.py may grow with a justified kind)",
+    "Silent-Blade Oni": "cast a spell from another player's hand without paying its cost",
+    "Songbirds' Blessing": "dig_until hit optionally onto the battlefield, else to hand, with a chosen Aura host (RULE 303.4f)",
+    "Vincent Valentine // Galian Beast": "front face MODELED; the queue keeps it open (back face?), re-check before authoring",
 }
 #: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
 PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})

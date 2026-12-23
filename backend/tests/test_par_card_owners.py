@@ -22,8 +22,10 @@ def test_every_owner_is_an_open_ticket():
     assert owners <= _open_tickets()
 
 
-def test_a_card_routed_to_a_mechanism_belongs_to_that_ticket_even_as_a_candidate():
-    card, ticket = next(iter(axes.CARD_OWNERS.items()))
+def test_a_card_routed_to_a_mechanism_belongs_to_that_ticket_even_as_a_candidate(monkeypatch):
+    # A stand-in route: the table is empty whenever no MEC ticket owns cards (wave 6 closed the last ones).
+    card, ticket = "Some Routed Card", "MEC-0"
+    monkeypatch.setitem(axes.CARD_OWNERS, card, ticket)
     assert axes.owner_of(card) == ticket
     assert axes.owner_of(card, {card}) == ticket
 
