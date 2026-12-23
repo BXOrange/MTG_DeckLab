@@ -25,10 +25,11 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from mtg_analyzer.parser.oracle import abstract_clause
+from mtg_analyzer.parser.oracle import PARSER_VERSION, abstract_clause
 from scripts import popularity  # backend/scripts/popularity.py (PAR-335): EDHREC rank weights, offline
 from mtg_analyzer.parser.composition_diagnostics import (
     _ACTIVATED_SPLIT,
@@ -341,7 +342,11 @@ def load_candidates(path: Path = DEFAULT_CANDIDATES_PATH) -> frozenset[str]:
     """The composition candidates of the last slot-inventory run (PAR-355); empty when it has not run yet."""
     if not path.is_file():
         return frozenset()
-    lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
+    lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
+    stamped = re.match(r"# parser_version (\d+)", lines[0]) if lines else None
+    if stamped and stamped.group(1) != str(PARSER_VERSION):
+        print(f"warning: {path.name} was built at parser {stamped.group(1)}, now {PARSER_VERSION}; "
+              "rerun `slot_inventory.py build` for current PAR-354 routing", file=sys.stderr)
     return frozenset(line for line in lines if line and not line.startswith("#"))
 
 

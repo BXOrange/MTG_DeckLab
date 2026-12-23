@@ -44,7 +44,11 @@ from scripts.parallel_pool import JOBS_ENV, ordered_map  # noqa: E402  (PAR-355:
 
 
 def _parse_card(card):
-    """The ledger fields of one card the ledger has no fresh row for: (coverage, is_covered, unclaimed, source)."""
+    """The ledger fields of one card the ledger has no fresh row for: (coverage, is_covered, unclaimed, source,
+    evidence hash or None).
+
+    PAR-355: the evidence hash of a covered card is derived here, in the worker that just parsed it, so the
+    parser's per-process parse cache answers the spec derivation instead of the report parsing the card again."""
     authored = is_authored_card(card)
     result = card_coverage(card)  # BUG-86: every half the engine binds
     source = "authored" if authored else "parser"
@@ -53,17 +57,21 @@ def _parse_card(card):
     else:
         coverage = cov.MODELED if result.modeled else cov.UNMODELED
     is_covered = authored or result.modeled
-    return coverage, is_covered, ([] if is_covered else list(result.unclaimed)), source
+    chash = cov.evidence_hash(card) if is_covered and coverage != cov.NEVER_SUPPORTED else None
+    return coverage, is_covered, ([] if is_covered else list(result.unclaimed)), source, chash
 
 
-def measure(cards, cov_db, use_ledger=True, status=None, jobs=None):
+def measure(cards, cov_db, use_ledger=True, status=None, jobs=None, evidence_hashes=None):
     """Return (total, covered, never_supported, template_counter). Reuses ledger rows when fresh.
 
     `status`, when a dict, is filled with card name -> "covered" / "open" /
     "never_supported" for the popularity bucket report (PAR-335).
 
     The cards without a fresh ledger row are parsed by `jobs` forked workers (PAR-355); the ledger is read and
-    written by this process only, in card order, so the result and the ledger are the same as a serial run."""
+    written by this process only, in card order, so the result and the ledger are the same as a serial run.
+
+    `evidence_hashes`, when a dict, is filled with card name -> (card, evidence hash) for the covered cards parsed
+    here (the last card of a name wins)."""
     total = covered = never_supported = 0
     template_cards: Counter[str] = Counter()
     reused = parsed = 0
@@ -85,7 +93,9 @@ def measure(cards, cov_db, use_ledger=True, status=None, jobs=None):
             is_covered, unclaimed, coverage = row.covered, row.unclaimed, row.coverage
         else:
             parsed += 1
-            coverage, is_covered, unclaimed, source = next(fresh)
+            coverage, is_covered, unclaimed, source, ehash = next(fresh)
+            if evidence_hashes is not None and ehash is not None:
+                evidence_hashes[getattr(card, "name", "") or ""] = (card, ehash)
             if cov_db:
                 cov_db.upsert(chash, getattr(card, "name", "") or "",
                               coverage, source, unclaimed)
@@ -145,14 +155,19 @@ def main() -> None:
 
     cov_db = None if args.no_db else cov.CoverageDatabase(args.coverage_db)
     status: dict[str, str] = {}
+    fresh_hashes: dict[str, tuple] = {}
     total, covered, never_supported, template_cards, reused, parsed = measure(
-        cards, cov_db, status=status)
+        cards, cov_db, status=status, evidence_hashes=fresh_hashes)
     ranks = popularity.load_ranks()
     by_name = {getattr(card, "name", "") or "": card for card in cards}
     covered_names = [name for name, state in status.items() if state == "covered"]
     # `evidence_hash` re-derives each card's specs (a parse); the parse caches live in the forked workers of
     # `measure`, so the hashes are computed the same forked, order-preserving way (PAR-355).
-    evidence_hashes = ordered_map(cov.evidence_hash, [by_name[name] for name in covered_names])
+    # The cards parsed by `measure` already carry theirs; only ledger-reused cards are hashed here.
+    fresh = {name: ehash for name, (card, ehash) in fresh_hashes.items() if by_name.get(name) is card}
+    stale = [name for name in covered_names if name not in fresh]
+    stale_hashes = dict(zip(stale, ordered_map(cov.evidence_hash, [by_name[name] for name in stale])))
+    evidence_hashes = [fresh[name] if name in fresh else stale_hashes[name] for name in covered_names]
     evidence, bind_failures = behaviour_evidence.measure_evidence(
         ((name, chash, by_name[name]) for name, chash in zip(covered_names, evidence_hashes)),
         cov_db, run_bound=args.evidence)

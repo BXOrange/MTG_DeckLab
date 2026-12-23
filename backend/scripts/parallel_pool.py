@@ -15,6 +15,7 @@ from __future__ import annotations
 import gc
 import multiprocessing
 import os
+import re
 from typing import Callable, Sequence, TypeVar
 
 T = TypeVar("T")
@@ -24,6 +25,10 @@ R = TypeVar("R")
 JOBS_ENV = "MTG_PARSE_JOBS"
 #: Chunks per worker. More than one so a slow chunk (a run of long cards) cannot leave the other workers idle.
 CHUNKS_PER_WORKER = 32
+
+#: The parser compiles about 22,000 distinct patterns over the pool; `re` keeps only 512 and recompiles the rest, which
+#: costs about 15 % of the parse CPU. A pool-scan tool is short-lived, so the cache is lifted for the run.
+RE_CACHE_SIZE = 1_000_000
 
 # Set in the parent right before the pool forks; the workers read them through copy-on-write memory.
 _WORK: tuple[Callable, Sequence] | None = None
@@ -49,6 +54,7 @@ def ordered_map(func: Callable[[T], R], items: Sequence[T], jobs: int | None = N
     The results come back in input order. `func` must not depend on state a previous item left behind other than
     pure caches (each worker sees only its own chunks)."""
     global _WORK
+    re._MAXCACHE = max(re._MAXCACHE, RE_CACHE_SIZE)  # type: ignore[attr-defined]
     jobs = default_jobs() if jobs is None else max(1, jobs)
     if jobs == 1 or len(items) < 3 or "fork" not in multiprocessing.get_all_start_methods():
         return [func(item) for item in items]
