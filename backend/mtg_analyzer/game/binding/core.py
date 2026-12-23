@@ -2662,6 +2662,16 @@ def _trigger_condition(
 
         predicates.append(_spell_cast_via_teamwork_ok)
 
+    # "Whenever a creature becomes tapped, if it isn't being declared as an attacker" (Verity Circle, RULE 508.1f): the
+    # declaration tap carries `reason == TAP_REASON_ATTACK`, so the negative form excludes exactly that reason.
+    if trigger.get("excludes_tap_reason"):
+        excluded_reason = trigger["excludes_tap_reason"]
+
+        def _tap_reason_not_ok(event: Any, context: Any, unwanted=excluded_reason) -> bool:
+            return event.get("reason") != unwanted
+
+        predicates.append(_tap_reason_not_ok)
+
     # "Whenever ~ becomes tapped to pay a teamwork cost, `<effect>`." (Agent
     # Maria Hill, PAR-68, RULE 702.194a) — `TAPPED` already fires generically
     # for every genuine tap transition (`set_tapped`'s own docstring); this

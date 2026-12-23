@@ -1,0 +1,68 @@
+{
+ "names": [
+  "Verity Circle"
+ ],
+ "doc": "PAR-353 batch 18. {4}{U}: tap target creature without flying is the parser's claim. The draw is a TAPPED trigger over an opponent's creature (RULE 603.2), 'you may' (optional, asked on resolution), narrowed by `excludes_tap_reason: attack`: the declare-attackers tap (RULE 508.1f) is stamped reason 'attack' (small combat_mixin hook), so only other taps (tap abilities, tap effects, costs) trigger it.",
+ "specs": [
+  {
+   "ability_kind": "activated",
+   "effects": [
+    {
+     "type": "tap",
+     "params": {
+      "target_kind": {
+       "pools": [
+        {
+         "object": "permanent",
+         "zone": "battlefield",
+         "honours": [
+          "color",
+          "mana_value",
+          "creature_filter"
+         ],
+         "emit_controller": true,
+         "terms": [
+          {
+           "types": [
+            "creature"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "untap": false,
+      "creature_filter": {
+       "without_keyword": "flying"
+      }
+     }
+    }
+   ],
+   "cost": {
+    "text": "{4}{u}"
+   },
+   "raw_text": "{4}{u}: tap target creature without flying."
+  },
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "draw",
+     "params": {
+      "count": 1
+     }
+    }
+   ],
+   "optional": true,
+   "trigger": {
+    "event": "TAPPED",
+    "condition": {
+     "subject": "group",
+     "controller": "not_you",
+     "type": "creature"
+    },
+    "excludes_tap_reason": "attack"
+   }
+  }
+ ]
+}

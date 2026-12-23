@@ -1,0 +1,51 @@
+{
+ "names": [
+  "Braid of Fire"
+ ],
+ "doc": "PAR-353 batch 18. 'Cumulative upkeep-Add {R}.' (RULE 702.24b): the keyword catalogue only binds mana/dash costs it can scale, so this is the upkeep trigger written out: put an age counter on it, then you may pay its upkeep cost once per age counter. Paying an 'Add {R}' cost (RULE 118.1, 106.4a) means adding that mana, so the `optional` body adds {R} per age counter (mana stays in the pool through the upkeep step); declining runs `else_effects`, sacrificing the enchantment.",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "add_counters",
+     "params": {
+      "count": 1,
+      "kind": "age"
+     }
+    },
+    {
+     "type": "optional",
+     "params": {
+      "effects": [
+       {
+        "type": "add_mana",
+        "params": {
+         "color": "R",
+         "amount": {
+          "kind": "counters",
+          "counter": "age",
+          "of": "source"
+         }
+        }
+       }
+      ],
+      "else_effects": [
+       {
+        "type": "sacrifice_self",
+        "params": {}
+       }
+      ]
+     }
+    }
+   ],
+   "trigger": {
+    "event": "STEP_BEGIN",
+    "filter": {
+     "step": "upkeep"
+    },
+    "phase_relation": "you"
+   }
+  }
+ ]
+}

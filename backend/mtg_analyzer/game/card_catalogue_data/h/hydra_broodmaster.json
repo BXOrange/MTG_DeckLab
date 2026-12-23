@@ -1,0 +1,54 @@
+{
+ "names": [
+  "Hydra Broodmaster"
+ ],
+ "doc": "PAR-353 batch 18. {X}{X}{G}: Monstrosity X is the parser's claim. 'When it becomes monstrous' is a BECAME_MONSTROUS self trigger creating X green Hydra X/X tokens where X is the monstrosity amount carried on the BECAME_MONSTROUS event (RULE 701.37c; `trigger_event` field `amount`, count and P/T alike).",
+ "specs": [
+  {
+   "ability_kind": "activated",
+   "effects": [
+    {
+     "type": "monstrosity",
+     "params": {
+      "amount": "x"
+     }
+    }
+   ],
+   "cost": {
+    "text": "{x}{x}{g}"
+   },
+   "raw_text": "{x}{x}{g}: monstrosity x."
+  },
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "create_token",
+     "params": {
+      "count": {
+       "kind": "trigger_event",
+       "field": "amount"
+      },
+      "pt_amount": {
+       "kind": "trigger_event",
+       "field": "amount"
+      },
+      "colors": [
+       "G"
+      ],
+      "subtypes": [
+       "Hydra"
+      ],
+      "token_name": "Hydra"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "BECAME_MONSTROUS",
+    "condition": {
+     "subject": "self"
+    }
+   }
+  }
+ ]
+}

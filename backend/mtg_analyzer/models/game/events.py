@@ -16,6 +16,11 @@ from __future__ import annotations
 from typing import Any
 
 
+#: `TAPPED` event ``reason`` stamped on the tap that declaring an attacker causes (RULE 508.1f), so a trigger can tell it
+#: from every other tap ("if it isn't being declared as an attacker", Verity Circle).
+TAP_REASON_ATTACK = "attack"
+
+
 class EventType:
     """Well-known event type names fired by the engine."""
 

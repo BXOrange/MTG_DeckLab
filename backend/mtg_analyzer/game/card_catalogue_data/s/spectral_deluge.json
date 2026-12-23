@@ -1,0 +1,36 @@
+{
+ "names": [
+  "Spectral Deluge"
+ ],
+ "doc": "PAR-353 batch 18. Sorcery: `return_to_hand` over opponents' creatures bounded by toughness <= Islands you control (Scourge of Fleets' `stat_count_bound`). RULE 608.2h: X is read once on resolution before any creature moves. Foretell is a keyword.",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [
+    {
+     "type": "return_to_hand",
+     "params": {
+      "group": {
+       "zone": "battlefield",
+       "of": "opponents",
+       "filter": {
+        "card_type": "creature",
+        "stat_count_bound": {
+         "stat": "toughness",
+         "cmp": "le",
+         "selector": {
+          "zone": "battlefield",
+          "of": "you",
+          "filter": {
+           "subtype": "island"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

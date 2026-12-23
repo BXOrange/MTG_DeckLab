@@ -1,0 +1,40 @@
+{
+ "names": [
+  "Permission Denied"
+ ],
+ "doc": "PAR-353 batch 18. `counter` (noncreature target) then a floating end-of-turn `cast_prohibition` for the caster's opponents restricted to noncreature spells (RULE 601.3a, 611.2b; Silence's shape with the `noncreature` knob). A spell that can't be countered is still a legal target and the prohibition still applies.",
+ "specs": [
+  {
+   "ability_kind": "spell_effect",
+   "effects": [
+    {
+     "type": "seq",
+     "params": {
+      "effects": [
+       {
+        "type": "counter",
+        "params": {
+         "noncreature": true
+        }
+       },
+       {
+        "type": "grant_until",
+        "params": {
+         "duration": "end_of_turn",
+         "target_kind": null,
+         "static": {
+          "type": "cast_prohibition",
+          "params": {
+           "scope": "opponents",
+           "noncreature": true
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "names": [
+  "Archmage of Echoes"
+ ],
+ "doc": "PAR-353 batch 18. Flying and ward {2} are keywords. SPELL_CAST by you (RULE 601.2i) filtered on the cast spell (still on the stack): a Faerie or Wizard (`subtype_any`) that is a permanent spell, i.e. one of the permanent card types (RULE 110.1; a Faerie instant is not one). Body: `copy_spell` of the cast spell (Mendicant Core's shape); the copy remembers the original's X, kicker and other choices (RULE 707.10, ruling 2023-09-01) and becomes a token as it resolves (RULE 111.1 / 707.10f).",
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "copy_spell",
+     "params": {
+      "spell_from_trigger_event": "instance_id"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "SPELL_CAST",
+    "condition": {
+     "subject": "you"
+    },
+    "spell_filter": {
+     "subtype_any": [
+      "faerie",
+      "wizard"
+     ],
+     "card_type_any": [
+      "artifact",
+      "battle",
+      "creature",
+      "enchantment",
+      "planeswalker"
+     ]
+    }
+   }
+  }
+ ]
+}

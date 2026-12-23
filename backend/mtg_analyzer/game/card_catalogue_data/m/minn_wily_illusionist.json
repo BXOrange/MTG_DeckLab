@@ -1,0 +1,70 @@
+{
+ "names": [
+  "Minn, Wily Illusionist"
+ ],
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "create_token",
+     "params": {
+      "count": 1,
+      "power": 1,
+      "toughness": 1,
+      "colors": [
+       "U"
+      ],
+      "subtypes": [
+       "Illusion"
+      ],
+      "keywords": [],
+      "token_name": "Illusion",
+      "oracle_text": "~ gets +1/+0 for each other illusion you control"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "DRAW",
+    "condition": {
+     "subject": "you"
+    },
+    "is_nth_draw_this_turn": 2
+   }
+  },
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "put_from_hand_onto_battlefield",
+     "params": {
+      "criteria": {
+       "type": [
+        "Land",
+        "Creature",
+        "Artifact",
+        "Enchantment",
+        "Planeswalker",
+        "Battle"
+       ]
+      },
+      "count": 1,
+      "max_mana_value_from_trigger": "power"
+     }
+    }
+   ],
+   "trigger": {
+    "event": "DIES",
+    "condition": {
+     "subject": "group",
+     "controller": "you",
+     "other": false,
+     "filter": {
+      "subtype": "illusion"
+     }
+    }
+   }
+  }
+ ],
+ "doc": "PAR-353 batch 18. The 'second card drawn each turn' Illusion token trigger is the parser's claim. Dies trigger: an Illusion you control (the group subject includes Minn herself, `other: false`; subtypes are snapshotted on the DIES event, RULE 603.10a) puts a permanent card from your hand onto the battlefield (`put_from_hand_onto_battlefield`, the six permanent types, the pick is optional) with mana value at most the dying creature's power, read from the event's last-known `power` snapshot (RULE 608.2h; `max_mana_value_from_trigger`, Broodcaller Scourge's cap)."
+}

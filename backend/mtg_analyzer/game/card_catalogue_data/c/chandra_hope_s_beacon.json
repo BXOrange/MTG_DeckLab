@@ -1,0 +1,144 @@
+{
+ "names": [
+  "Chandra, Hope's Beacon"
+ ],
+ "specs": [
+  {
+   "ability_kind": "triggered",
+   "effects": [
+    {
+     "type": "copy_spell",
+     "params": {
+      "spell_from_trigger_event": "instance_id",
+      "choose_new_targets": true
+     }
+    }
+   ],
+   "trigger": {
+    "event": "SPELL_CAST",
+    "condition": {
+     "subject": "you"
+    },
+    "spell_filter": {
+     "card_type_any": [
+      "instant",
+      "sorcery"
+     ]
+    },
+    "limit": true
+   }
+  },
+  {
+   "ability_kind": "activated",
+   "effects": [
+    {
+     "type": "add_mana",
+     "params": {
+      "colors": [
+       "ANY"
+      ]
+     }
+    },
+    {
+     "type": "add_mana",
+     "params": {
+      "colors": [
+       "ANY"
+      ]
+     }
+    }
+   ],
+   "cost": {
+    "loyalty": 2
+   }
+  },
+  {
+   "ability_kind": "activated",
+   "effects": [
+    {
+     "type": "damage",
+     "params": {
+      "amount": "x",
+      "target_kind": {
+       "pools": [
+        {
+         "object": "permanent",
+         "zone": "battlefield",
+         "honours": [
+          "color",
+          "creature_filter"
+         ],
+         "terms": [
+          {
+           "types": [
+            "creature"
+           ]
+          }
+         ]
+        },
+        {
+         "object": "permanent",
+         "zone": "battlefield",
+         "terms": [
+          {
+           "types": [
+            "planeswalker",
+            "battle"
+           ],
+           "not_types": [
+            "creature"
+           ]
+          }
+         ]
+        },
+        {
+         "object": "player",
+         "zone": null,
+         "honours": [
+          "color"
+         ]
+        }
+       ]
+      },
+      "count": 2,
+      "optional": true
+     }
+    }
+   ],
+   "cost": {
+    "loyalty": "-x"
+   }
+  },
+  {
+   "ability_kind": "activated",
+   "cost": {
+    "loyalty": 1
+   },
+   "effects": [
+    {
+     "type": "exile_top_of_library",
+     "params": {
+      "face_down": false,
+      "count": 5,
+      "position": "top"
+     }
+    },
+    {
+     "type": "cast_window_exiled_pool",
+     "params": {
+      "duration": "end_of_your_next_turn",
+      "only_spells": true,
+      "card_filter": {
+       "card_type_any": [
+        "instant",
+        "sorcery"
+       ]
+      }
+     }
+    }
+   ],
+   "raw_text": "+1: exile the top 5 cards of your library. until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards."
+  }
+ ],
+ "doc": "PAR-353 batch 18. The once-per-turn copy trigger, +2 mana and -X damage are the parser's claims. +1: `exile_top_of_library` (your top five, face up, RULE 701.13) then `cast_window_exiled_pool` for those cards: only instant and sorcery spells (`card_filter`), until the end of your next turn (`duration: end_of_your_next_turn`, RULE 611.2b, the Bloodsoaked Insight window). Cards left uncast stay exiled."
+}

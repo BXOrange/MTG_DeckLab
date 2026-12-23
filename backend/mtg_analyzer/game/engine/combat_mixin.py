@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from typing import Any, Optional
 
 from ...models.cards.card import Card
-from ...models.game.events import EventType, GameEvent
+from ...models.game.events import EventType, GameEvent, TAP_REASON_ATTACK
 from ...models.game.game_object import GameObject, Zone
 from ...models.game.game_state import GameState, StackItem
 from ...models.mana.mana_cost import ManaCost
@@ -1104,7 +1104,9 @@ class CombatMixin:
         with self.state.simultaneous():
             for obj, _defender, _exert in resolved:
                 if not combat.has_vigilance(obj):
-                    self.rules.set_tapped(obj, True)
+                    # RULE 508.1f: tagged so "becomes tapped, if it isn't being declared as an attacker" (Verity Circle) can tell
+                    # the declaration tap from any other tap.
+                    self.rules.set_tapped(obj, True, reason=TAP_REASON_ATTACK)
             for _, enlisted in enlistments:
                 self.rules.set_tapped(enlisted, True, reason="enlist", tapper_id=player.id)
         if enlistments:
