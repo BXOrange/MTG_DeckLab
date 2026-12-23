@@ -290,8 +290,24 @@ class SearchLibraryEffect(GameEffect):
 
     def _resolved_criteria(self, context: Optional[GameContext] = None) -> Any:
         """``criteria`` with any `mana_value_from` bound to a real number."""
+        shared = self.criteria.get("shares_creature_type_with") if isinstance(self.criteria, dict) else None
+        if shared == "sacrificed":
+            # "...a creature card that shares a creature type with the sacrificed creature" (Pyre of Heroes): the creature
+            # types it had as the cost moved it (RULE 608.2h, `cost_referents` kind "sacrificed"), creature types only
+            # (RULE 205.3m). Nothing recorded -> an empty list, which matches nothing (fail closed).
+            from ...models.cards.creature_types import CREATURE_SUBTYPES
+
+            records = (getattr(self.source, "cost_referents", None) or {}).get("sacrificed") or ()
+            words = sorted({str(w) for r in records for w in r.get("subtypes") or ()} & CREATURE_SUBTYPES)
+            resolved = {**self.criteria, "shares_creature_type_with": words}
+            if not self.mana_value_from:
+                return resolved
+            return self._bind_mana_value(context, resolved)
         if not self.mana_value_from:
             return self.criteria
+        return self._bind_mana_value(context, self.criteria)
+
+    def _bind_mana_value(self, context: Optional[GameContext], base_criteria: Any) -> Any:
         if self.mana_value_from.get("source") == "count_selector" and context is not None:
             from .. import continuous  # avoid the continuous↔effects import cycle
             base = continuous.count_selector(
@@ -313,8 +329,8 @@ class SearchLibraryEffect(GameEffect):
                 # searching for an unrestricted card.
                 base = -1
         value = base + int(self.mana_value_from.get("plus", 0))
-        criteria = dict(self.criteria) if isinstance(self.criteria, dict) else (
-            {"type": self.criteria} if self.criteria else {}
+        criteria = dict(base_criteria) if isinstance(base_criteria, dict) else (
+            {"type": base_criteria} if base_criteria else {}
         )
         criteria["max_mana_value"] = value
         if self.mana_value_from.get("cmp") == "eq":

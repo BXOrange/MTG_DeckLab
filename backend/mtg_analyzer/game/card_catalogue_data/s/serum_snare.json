@@ -1,0 +1,43 @@
+{
+  "names": [
+    "Serum Snare"
+  ],
+  "doc": "PAR-353 batch 21. Geistwave's shape: the mana-value read is made before the bounce (RULE 608.2h, last-known information); then proliferate (RULE 701.34) only when the returned permanent had mana value 3 or less.",
+  "specs": [
+    {
+      "ability_kind": "spell_effect",
+      "effects": [
+        {
+          "type": "if_else",
+          "params": {
+            "condition": {
+              "kind": "mana_value",
+              "of": "target",
+              "max": 3
+            },
+            "then": [
+              {
+                "type": "return_to_hand",
+                "params": {
+                  "target_kind": "nonland_permanent"
+                }
+              },
+              {
+                "type": "proliferate",
+                "params": {}
+              }
+            ],
+            "else": [
+              {
+                "type": "return_to_hand",
+                "params": {
+                  "target_kind": "nonland_permanent"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

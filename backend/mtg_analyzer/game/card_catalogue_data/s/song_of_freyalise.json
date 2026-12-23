@@ -1,0 +1,93 @@
+{
+  "names": [
+    "Song of Freyalise"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "grant_until",
+          "params": {
+            "duration": "your_next_turn",
+            "target_kind": null,
+            "lock_group": true,
+            "static": {
+              "type": "grant_mana_ability",
+              "params": {
+                "mana": [
+                  {
+                    "W": 1
+                  },
+                  {
+                    "U": 1
+                  },
+                  {
+                    "B": 1
+                  },
+                  {
+                    "R": 1
+                  },
+                  {
+                    "G": 1
+                  }
+                ],
+                "affects": {
+                  "zone": "battlefield",
+                  "of": "you",
+                  "filter": {
+                    "card_type": "creature"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SAGA_CHAPTER",
+        "chapter": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "add_counters",
+          "params": {
+            "count": 1,
+            "kind": "+1/+1",
+            "group": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "creature"
+              }
+            }
+          }
+        },
+        {
+          "type": "pump",
+          "params": {
+            "keywords": [
+              "vigilance",
+              "trample",
+              "indestructible"
+            ],
+            "selector": "previous_selector"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "SAGA_CHAPTER",
+        "chapter": [
+          3
+        ]
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 21. Chapter III is the parser's claim. Chapters I and II share one SAGA_CHAPTER trigger [1, 2]: `grant_until` (duration your_next_turn, RULE 611.2b) of the quoted mana ability `grant_mana_ability` (any of the five colors, the Toxicrene shape), with `lock_group` so only the creatures you control as the chapter resolves get it (RULE 611.2c): a creature that enters later does not."
+}

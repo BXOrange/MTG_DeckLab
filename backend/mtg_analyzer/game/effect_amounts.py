@@ -901,7 +901,11 @@ def this_way_matching(context: "GameContext", source: Any, spec: dict[str, Any])
         return []
     by_you = getattr(source, "controller_id", None) if spec.get("of") == "you" and pool in THIS_WAY_EVENTS else None
     if pool in THIS_WAY_EVENTS and not (spec.get("subtype") or spec.get("color")):
-        return discarded_this_way(context, source, spec.get("card_type"), bool(spec.get("negate")), pool, by_you)
+        events = discarded_this_way(context, source, spec.get("card_type"), bool(spec.get("negate")), pool, by_you)
+        if spec.get("nontoken"):
+            # RULE 111.1 + 608.2h: "nontoken permanents you returned this way" -- the event snapshots the Token marker.
+            events = [e for e in events if "token" not in (e.get("object_types") or ())]
+        return events
     found = [o for o in this_way_objects(context, source, pool) if this_way_matches(o, spec)]
     if spec.get("of") == "you" and pool == "destroyed":
         # RULE 608.2h / 400.7: "creatures you controlled that were destroyed this way" (Kaya's Wrath) -- the controller each
@@ -968,6 +972,8 @@ def this_way_matches(obj: Any, spec: dict[str, Any]) -> bool:
     card_type = str(spec.get("card_type") or "").lower()
     if card_type and (type_marker_matches(card_types_of(obj), card_type) == bool(spec.get("negate"))):
         return False
+    if spec.get("nontoken") and getattr(obj, "is_token", False):
+        return False
     subtype = str(spec.get("subtype") or "").lower()
     if subtype and not has_subtype(obj, subtype):
         return False
@@ -991,7 +997,9 @@ def discarded_this_way(
     zone = THIS_WAY_EVENT_ZONES.get(pool)
     events = [e for e in context.state.event_log[start:] if e.type == kind and (zone is None or e.get("to_zone") == zone)]
     if player_id is not None:  # "if you sacrificed a creature this way": only that player's own events (RULE 701.17a)
-        events = [e for e in events if e.get("player_id") == player_id]
+        # A leaves-the-battlefield event (the "returned" pool) names the permanent's last-known controller (RULE 608.2h).
+        events = [e for e in events if (e.get("player_id") if e.get("player_id") is not None
+                                        else e.get("controller_id")) == player_id]
     if not wanted:
         return events
     return [e for e in events if type_marker_matches(e.get("object_types") or (), wanted) != negate]

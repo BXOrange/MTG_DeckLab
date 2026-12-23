@@ -1,0 +1,79 @@
+{
+  "names": [
+    "Grim Reaper's Sprint"
+  ],
+  "specs": [
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "cost_reduction",
+          "params": {
+            "affects": "self",
+            "generic": 3,
+            "active_if": {
+              "kind": "creatures_died_this_turn",
+              "min": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "static",
+      "effects": [
+        {
+          "type": "anthem",
+          "params": {
+            "power": 2,
+            "toughness": 2,
+            "affects": "attached_permanent"
+          }
+        },
+        {
+          "type": "grant_keyword",
+          "params": {
+            "affects": "attached_permanent",
+            "keywords": [
+              "haste"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "tap",
+          "params": {
+            "selector": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "creature"
+              }
+            },
+            "untap": true
+          }
+        },
+        {
+          "type": "extra_combat_phase",
+          "params": {
+            "after_current_phase": true
+          },
+          "condition": {
+            "kind": "your_main_phase"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "ENTERS_BATTLEFIELD",
+        "condition": {
+          "subject": "self"
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 21. Morbid cost reduction, enchant and the +2/+2 haste static are the parser's claims. The ETB trigger untaps each creature you control (tap with untap, Overpowering Attack's shape) then queues the extra combat phase after the current phase (`after_current_phase`, RULE 500.8) only when the effect-level `your_main_phase` condition holds on resolution (RULE 505.1: it is your main phase), so a flashed-in or reanimated Aura outside a main phase untaps but adds no combat."
+}

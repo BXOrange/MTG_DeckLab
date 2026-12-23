@@ -1,0 +1,49 @@
+{
+  "names": [
+    "Endless Evil"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "copy_permanent",
+          "params": {
+            "target_kind": "attached_permanent",
+            "set_power": 1,
+            "set_toughness": 1
+          }
+        }
+      ],
+      "trigger": {
+        "event": "STEP_BEGIN",
+        "filter": {
+          "step": "upkeep"
+        },
+        "phase_relation": "you"
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "return_to_hand",
+          "params": {
+            "target_kind": null
+          },
+          "condition": {
+            "kind": "trigger_event_object",
+            "subtype": "horror"
+          }
+        }
+      ],
+      "trigger": {
+        "event": "DIES",
+        "condition": {
+          "subject": "attached_permanent"
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 21. The upkeep token copy (1/1 except for power and toughness) is the parser's claim. The dies clause is Angelic Destiny's shape (DIES of the attached permanent, `return_to_hand` with no target = this card) gated by `trigger_event_object` subtype horror, read off the dying creature's last-known snapshot (RULE 603.10a / 608.2h: it is a new object in the graveyard). The Aura itself goes to the graveyard as a state-based action (RULE 704.5m) and the trigger returns that card."
+}

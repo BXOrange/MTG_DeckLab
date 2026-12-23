@@ -1,0 +1,36 @@
+{
+  "names": [
+    "Angelic Skirmisher"
+  ],
+  "doc": "PAR-353 batch 21. Flying and vigilance are keywords. The trigger is each player's beginning of combat (no phase_relation). The pick is made on resolution (RULE 608.2d, the card says 'choose', not a mode), via pump `keyword_options` (PAR-102) applied to the controller's creatures selector: the keyword is granted until end of turn to the creatures the controller has at that moment.",
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "pump",
+          "params": {
+            "keyword_options": [
+              "first_strike",
+              "vigilance",
+              "lifelink"
+            ],
+            "selector": {
+              "zone": "battlefield",
+              "of": "you",
+              "filter": {
+                "card_type": "creature"
+              }
+            }
+          }
+        }
+      ],
+      "trigger": {
+        "event": "STEP_BEGIN",
+        "filter": {
+          "step": "begin_combat"
+        }
+      }
+    }
+  ]
+}

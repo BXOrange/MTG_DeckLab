@@ -1,0 +1,91 @@
+{
+  "names": [
+    "Strixhaven Stadium"
+  ],
+  "specs": [
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "remove_counters",
+          "params": {
+            "self_only": true,
+            "kind": "point",
+            "count": 1
+          }
+        }
+      ],
+      "trigger": {
+        "event": "DAMAGE",
+        "condition": {
+          "subject": "group",
+          "controller": "any",
+          "other": false,
+          "filter": {
+            "card_type": "creature"
+          },
+          "recipient_is_you": true
+        },
+        "filter": {
+          "combat": true,
+          "is_player": true
+        }
+      }
+    },
+    {
+      "ability_kind": "triggered",
+      "effects": [
+        {
+          "type": "add_counters",
+          "params": {
+            "count": 1,
+            "kind": "point"
+          }
+        },
+        {
+          "type": "if_else",
+          "params": {
+            "condition": {
+              "kind": "source_counters",
+              "counter": "point",
+              "min": 10
+            },
+            "then": [
+              {
+                "type": "remove_counters",
+                "params": {
+                  "self_only": true,
+                  "kind": "point"
+                }
+              },
+              {
+                "type": "lose_game",
+                "params": {
+                  "damaged_player": true
+                }
+              }
+            ],
+            "else": []
+          }
+        }
+      ],
+      "trigger": {
+        "event": "DAMAGE",
+        "condition": {
+          "subject": "group",
+          "controller": "you",
+          "other": false,
+          "filter": {
+            "card_type": "creature"
+          },
+          "recipient_is_opponent": true
+        },
+        "filter": {
+          "combat": true,
+          "is_player": true
+        }
+      }
+    }
+  ],
+  "doc": "PAR-353 batch 21. Line 2 is the parser's claim. Line 3: DAMAGE trigger (your creature, combat, to an opponent: recipient_is_opponent) then seq: put a point counter on ~, then if it has 10+ point counters (source_counters), remove them all (remove_counters self_only, no count = all) and that player (damaged_player) loses the game, RULE 104.3a. The count is read after the counter lands (RULE 608.2c, sequential)."
+}

@@ -4036,6 +4036,10 @@ class CopyPermanentEffect(GameEffect):
         #: ``"target"``: "target opponent creates a token that's a copy of it" (Wedding Ring) -- the copy is
         #: made by (so controlled by) the opponent this effect's own RULE 115 target names, not the ability's controller.
         self.creators_target = creators == "target"
+        #: ``"trigger_subject_controller"``: "that creature's controller creates a token that's a copy of that creature"
+        #: (Bramble Sovereign) -- the token's creator (RULE 111.2, so its controller) is the controller of the object
+        #: the firing trigger names, not the ability's controller.
+        self.creators_trigger_subject = creators == "trigger_subject_controller"
         #: "…a token that's a copy of ~ that's tapped and attacking **that player or a planeswalker they
         #: control**" (Myriad, RULE 702.116a): inside a `for_each` over players, the copy attacks the iteration
         #: player, and its controller may then pick one of that player's planeswalkers instead (RULE 508.4a).
@@ -4178,6 +4182,11 @@ class CopyPermanentEffect(GameEffect):
             self.target = self.source  # the copy is of this permanent; the target named only its creator
             targets = None
         self._iteration_targets = targets  # the `for_each` item, kept across an `optional` pause (Myriad)
+        if self.creators_trigger_subject:
+            from .. import effect_conditions  # function-scoped: effects<->conditions cycle
+
+            subject = effect_conditions.subject_of("entering", context, self.source, targets)
+            self.controller_id = getattr(subject, "controller_id", None) or (context.trigger_event or {}).get("controller_id")
         if self.other_opponents:
             controller_id = _controller_of(self.source, context).id
             defending = (context.trigger_event or {}).get("defending_player_id")

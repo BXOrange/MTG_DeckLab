@@ -3024,6 +3024,7 @@ class CastingMixin:
             for creature in helpers:
                 self.rules.set_tapped(creature, True, tapper_id=player.id)
                 obj.convoker_visits.append((creature.instance_id, creature.zone_incarnation))
+                obj.convoker_creature_types |= set(continuous.derived_subtype_words(creature))  # RULE 608.2h snapshot
             return remaining
         pool = iter(self._cast_help_pool(player, obj))
         # RULE 601.2h / 603.2c: paying the cost is one action, so every card delve
