@@ -398,6 +398,17 @@ GAP_NOTES: dict[str, str] = {
     "Sothera, the Supervoid": "each opponent exiles a creature linked to ~; end-step sacrifice that still reads 'exiled with it' (last-known linkage)",
     "Platinum Emperion": "'your life total can't change' (distinct from can't gain / can't lose)",
     "Norman Osborn // Green Goblin": "front face MODELED, card still open: check the back face before authoring",
+    # Wave 11 (2026-12-24) needs.
+    "Bringer of the Last Gift": "each player sacrifices all other creatures, then returns all creature cards not put there this way",
+    "Sorin, Lord of Innistrad": "untargeted 'return each card destroyed this way to the battlefield under your control'",
+    "Faerie Artisans": "not attempted in wave 11 (no search yet)",
+    "Aang, at the Crossroads // Aang, Destined Savior": "delayed 'transform ~ at the next upkeep' bound to this visit, skipped if already transformed; back face unwritten",
+    "Timeline Culler": "warp cast from the graveyard with a life-payment warp cost",
+    "Treasure Chest": "search with an optional per-found-card destination (artifact may go to the battlefield, else hand)",
+    "Mission Briefing": "choose one graveyard instant/sorcery, then grant a cast permission for it this turn",
+    "Tempt with Mayhem": "per-opponent copy control in copy_spell, opponents' copies on the stack first",
+    "Xanathar, Guild Kingpin": "play the top card of a chosen opponent's library this turn (look permission) plus 'can't cast spells'",
+    "Intellect Devourer": "standing permission to play cards exiled with the source until it leaves, any-colour mana",
 }
 #: Packages of cards that are not Commander-legal: parked in `DEFERRED.md`, so they have no ticket.
 PARKED_PACKAGES = frozenset({PARKED_UN_SETS, PARKED_HORDE, TICKET_SPECIAL_POOL})
